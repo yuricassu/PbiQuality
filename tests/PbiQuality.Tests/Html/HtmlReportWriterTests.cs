@@ -51,6 +51,8 @@ public class HtmlReportWriterTests
         Assert.Equal("Relatório ação ç", PbiQuality.Html.Html.Escape("Relatório ação ç"));
         Assert.Equal("a\nb\nc\n", PbiQuality.Html.Html.Escape("a\r\nb\rc\n"));
         Assert.Equal("a\uFFFDb", PbiQuality.Html.Html.Escape("a\0b"));
+        Assert.Equal("a\uFFFDb\uFFFDc\uFFFDd\uFFFDe", PbiQuality.Html.Html.Escape("a\u0001b\u001Fc\u007Fd\u0085e"));
+        Assert.Equal("a\tb\uFFFDc", PbiQuality.Html.Html.Escape("a\tb\fc"));
         Assert.Equal("", PbiQuality.Html.Html.Escape(null));
     }
 
@@ -402,10 +404,9 @@ public class HtmlReportWriterTests
     }
 
     /// <summary>PBIQ_WRITE_SAMPLES=1 writes sample reports to artifacts/html (ignored by git) to look at in a browser.</summary>
-    [Fact]
+    [EnvironmentFact("PBIQ_WRITE_SAMPLES")]
     public void Writes_sample_reports_when_asked()
     {
-        if (Environment.GetEnvironmentVariable("PBIQ_WRITE_SAMPLES") != "1") return;
         var dir = Path.Combine(Path.GetDirectoryName(GoldenPath())!, "..", "..", "..", "..", "artifacts", "html");
         Directory.CreateDirectory(dir);
         var rules = Enumerable.Range(1, 25)

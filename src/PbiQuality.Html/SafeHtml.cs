@@ -27,7 +27,8 @@ internal static partial class Html
 {
     /// <summary>
     /// Escapes text for element content and attribute values: &amp; &lt; &gt; &quot; and &#39;. Accents stay as they
-    /// are (the page is UTF-8). Line breaks become "\n" and NUL becomes U+FFFD.
+    /// are (the page is UTF-8). Line breaks become "\n"; other control characters (NUL, U+0001-U+001F except tab and line feed, U+007F-U+009F)
+    /// become U+FFFD, because HTML treats them as parse errors.
     /// </summary>
     public static SafeHtml Text(string? text) => SafeHtml.Create(Escape(text));
 
@@ -48,8 +49,9 @@ internal static partial class Html
                 '>' => "&gt;",
                 '"' => "&quot;",
                 '\'' => "&#39;",
-                '\0' => "\uFFFD",
                 '\r' => i + 1 < text.Length && text[i + 1] == '\n' ? "" : "\n",
+                '\t' or '\n' => null,
+                _ when char.IsControl(c) => "\uFFFD",
                 _ => null,
             };
             if (replacement is null)
