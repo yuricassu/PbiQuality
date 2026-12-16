@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 2026-12-16)
-- **Em andamento agora:** T2 aguarda o usuário iniciar a sessão paralela (avisar: `ScoreCalculator` está em `PbiQuality.Analysis.Scoring`; `LayoutSummary.Format` é o nome do enum, traduzir com `Labels.LayoutFormat`); T4 depois da T2
-- **Próximo passo:** T2 (sessão paralela, aguardando o usuário iniciar); T4 depois da T2 integrada.
+- **Em andamento agora:** T4 (esteira, nesta sessão)
+- **Próximo passo:** T4 (botão "Gerar relatório" na Visão geral). Pendências da T2 para a integração: tema escuro, impressão e teclado no navegador real (CA8, CA9); skill `quality-report-html` (seções, Observações, CSP); "Crítico" usado para faixa e gravidade; teste de desempenho de 2 s pode oscilar.
 
 ## Objetivo
 
@@ -84,9 +84,9 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Commit |
 |---|---|---|---|---|---|---|---|
-| T0 | Contratos: tipos da nota e do relatório, assinatura do gerador (stub), interface do serviço | `Analysis/Scoring/QualityScore.cs`, `Analysis/Report/QualityReport.cs`, `Html/HtmlReportWriter.cs` (stub), `App/Services/IQualityReportStore.cs` | — | esteira | — | Integrada | (este commit) |
-| T1 | Cálculo da nota e montagem do relatório; USO002 → Info | `Analysis/Scoring/ScoreCalculator.cs`, `Analysis/Report/QualityReportBuilder.cs`, `Analysis/Rules/DocUsageRules.cs` (só USO002), testes em `tests/.../Analysis/` | T0 | esteira | — | Integrada | (este commit) |
-| T2 | Gerador HTML completo: seções, CSS/JS embutidos, CSP, escape, testes | `src/PbiQuality.Html/**`, `tests/.../Html/**`, `tests/.../Fixtures/html/**` | T0 | sessão | card proposto (aguardando o usuário iniciar) | Pendente | |
+| T0 | Contratos: tipos da nota e do relatório, assinatura do gerador (stub), interface do serviço | `Analysis/Scoring/QualityScore.cs`, `Analysis/Report/QualityReport.cs`, `Html/HtmlReportWriter.cs` (stub), `App/Services/IQualityReportStore.cs` | — | esteira | — | Integrada | f53a24d |
+| T1 | Cálculo da nota e montagem do relatório; USO002 → Info | `Analysis/Scoring/ScoreCalculator.cs`, `Analysis/Report/QualityReportBuilder.cs`, `Analysis/Rules/DocUsageRules.cs` (só USO002), testes em `tests/.../Analysis/` | T0 | esteira | — | Integrada | f53a24d |
+| T2 | Gerador HTML completo: seções, CSS/JS embutidos, CSP, escape, testes | `src/PbiQuality.Html/**`, `tests/.../Html/**`, `tests/.../Fixtures/html/**` | T0 | sessão | `fase-5-t2-gerador-do-rel`, branch `claude/gallant-napier-161b15` | Integrada | 48d2d3e, 85c13fe (merge) |
 | T3 | Serviço de arquivo: salvar com nome único, abrir no navegador, abrir pasta | `App/Services/QualityReportStore.cs`, `tests/.../App/QualityReportStoreTests.cs` | T0 | esteira | — | Integrada | 626d4b0 |
 | T4 | Integração na App: nota e botão no cartão Qualidade, ViewModel, estados | `App/ViewModels/QualityReportViewModel.cs`, `ModelViewModel.cs`, `RulesViewModel.cs`, `FormatViewModel.cs`, `MainViewModel.cs`, `App.xaml.cs`, `Views/Pages/OverviewPage.xaml`, testes da App | T1, T2, T3 | esteira | — | Pendente | |
 

@@ -9,4 +9,13 @@
     <TargetFramework>net8.0</TargetFramework>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\report.css" LogicalName="PbiQuality.Html.report.css" />
+    <EmbeddedResource Include="Assets\report.js" LogicalName="PbiQuality.Html.report.js" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PbiQuality.Tests" />
+  </ItemGroup>
+
 </Project>
