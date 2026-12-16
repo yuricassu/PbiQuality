@@ -12,7 +12,8 @@ public sealed class MeasureWithoutFormat : Rule
         "medida sem formato", "medidas sem formato",
         "Todas as medidas têm formato",
         "Sem formato, cada visual mostra o número de um jeito (casas decimais, sem separador de milhar ou de moeda).",
-        "Selecione a medida e defina o formato em Ferramentas de medida › Formatação (moeda, porcentagem, número inteiro…).");
+        "Selecione a medida e defina o formato em Ferramentas de medida › Formatação (moeda, porcentagem, número inteiro…).",
+        Subject: ObjectTypes.Measure);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         ctx.Measures
@@ -30,7 +31,8 @@ public sealed class MeasureWithoutDescription : Rule
         "Todas as medidas têm descrição",
         "A descrição aparece como dica no painel de campos e ajuda quem usa o modelo a escolher a medida certa.",
         "No painel Propriedades da medida, escreva em Descrição o que ela calcula e quando usar.",
-        Kind: FindingKind.Improvement);
+        Kind: FindingKind.Improvement,
+        Subject: ObjectTypes.Measure);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         ctx.Measures.Where(m => !m.IsHidden && m.Description is null).Select(m => Hit(Measure(m), "Sem descrição."));
@@ -48,7 +50,8 @@ public sealed class MeasuresWithoutFolder : Rule
         "Tabelas com muitas medidas estão organizadas em pastas",
         $"Em tabelas com mais de {MinMeasures} medidas, as que ficam fora de pasta se perdem no painel de campos.",
         "Agrupe as medidas em pastas de exibição (painel Propriedades › Pasta de exibição), por assunto ou por tipo de cálculo.",
-        Kind: FindingKind.Improvement);
+        Kind: FindingKind.Improvement,
+        Subject: ObjectTypes.Measure);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx)
     {
@@ -94,14 +97,15 @@ public sealed class NameWithOuterSpaces : Rule
 }
 
 /// <summary>USO001–USO003: translation of the usage analysis; the page "Não usados" has the full detail.</summary>
-public sealed class NotUsedInReport(string id, string objectType, string singular, string plural, string ok) : Rule
+public sealed class NotUsedInReport(string id, string objectType, string singular, string plural, string ok, Severity severity = Severity.Warning) : Rule
 {
     public override RuleInfo Info { get; } = new(
-        id, Categories.Usage, Severity.Warning,
+        id, Categories.Usage, severity,
         singular, plural, ok,
         "Objetos sem uso deixam o modelo maior e mais difícil de entender. Atenção: outros relatórios ligados ao mesmo modelo não são lidos.",
         "Confira na página Não usados e remova no Power BI Desktop o que de fato não for necessário.",
-        NeedsReport: true);
+        NeedsReport: true,
+        Subject: objectType);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         ctx.Usage!.Unused.Where(u => u.Object.ObjectType == objectType).Select(u => Hit(u.Object, u.Reason));
@@ -157,7 +161,8 @@ public static class RuleCatalog
         new MeasuresWithoutFolder(),
         new NameWithOuterSpaces(),
         new NotUsedInReport("USO001", ObjectTypes.Column, "coluna não usada neste relatório", "colunas não usadas neste relatório", "Todas as colunas são usadas neste relatório"),
-        new NotUsedInReport("USO002", ObjectTypes.Measure, "medida não usada neste relatório", "medidas não usadas neste relatório", "Todas as medidas são usadas neste relatório"),
+        new NotUsedInReport("USO002", ObjectTypes.Measure, "medida não usada neste relatório", "medidas não usadas neste relatório", "Todas as medidas são usadas neste relatório",
+            Severity.Info), // a measure takes no memory and often serves other (thin) reports
         new NotUsedInReport("USO003", ObjectTypes.Table, "tabela não usada neste relatório", "tabelas não usadas neste relatório", "Todas as tabelas são usadas neste relatório"),
     ];
 }

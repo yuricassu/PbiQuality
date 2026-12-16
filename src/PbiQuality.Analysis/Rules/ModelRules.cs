@@ -1,4 +1,5 @@
 using PbiQuality.Analysis.Overview;
+using PbiQuality.Analysis.Usage;
 using PbiQuality.Core;
 using PbiQuality.Core.Model;
 using PbiQuality.Dax;
@@ -22,7 +23,8 @@ public sealed class BidirectionalRelationship : Rule
         "Todos os relacionamentos filtram em uma direção",
         "Filtro nos dois sentidos cria caminhos ambíguos, deixa o modelo mais lento e pode dar totais inesperados.",
         "Deixe a direção única e ligue o filtro nos dois sentidos só na medida que precisa, com CROSSFILTER.",
-        "CALCULATE ( [Clientes], CROSSFILTER ( Vendas[id cliente], Clientes[id], BOTH ) )");
+        "CALCULATE ( [Clientes], CROSSFILTER ( Vendas[id cliente], Clientes[id], BOTH ) )",
+        Subject: ObjectTypes.Relationship);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         ctx.Model.UserRelationships().Where(r => r.IsBidirectional)
@@ -37,7 +39,8 @@ public sealed class ManyToManyRelationship : Rule
         "relacionamento muitos-para-muitos", "relacionamentos muitos-para-muitos",
         "Nenhum relacionamento muitos-para-muitos",
         "Com muitos dos dois lados, totais podem repetir valores e o resultado fica difícil de explicar.",
-        "Confirme que a granularidade é intencional ou use uma tabela ponte com valores únicos.");
+        "Confirme que a granularidade é intencional ou use uma tabela ponte com valores únicos.",
+        Subject: ObjectTypes.Relationship);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         ctx.Model.UserRelationships().Where(r => r.IsManyToMany)
@@ -115,7 +118,8 @@ public sealed class InactiveRelationshipNotUsed : Rule
         "Todo relacionamento inativo é usado por alguma medida",
         "Relacionamento inativo só tem efeito quando uma medida o ativa com USERELATIONSHIP; sem isso ele só confunde quem lê o modelo.",
         "Ative-o numa medida com USERELATIONSHIP ou remova o relacionamento.",
-        "CALCULATE ( [Vendas], USERELATIONSHIP ( Vendas[data entrega], Datas[data] ) )");
+        "CALCULATE ( [Vendas], USERELATIONSHIP ( Vendas[data entrega], Datas[data] ) )",
+        Subject: ObjectTypes.Relationship);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx)
     {
@@ -153,7 +157,8 @@ public sealed class VisibleForeignKey : Rule
         "chave de relacionamento visível", "chaves de relacionamento visíveis",
         "Chaves de relacionamento ocultas",
         "A coluna do lado \"muitos\" só serve para ligar tabelas. Visível, ela convida a filtrar pela tabela de fatos em vez da dimensão, o que dá resultados diferentes.",
-        "Oculte a coluna e use os campos da tabela de dimensão nos visuais.");
+        "Oculte a coluna e use os campos da tabela de dimensão nos visuais.",
+        Subject: ObjectTypes.Relationship);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         ctx.Index.Tables.SelectMany(t => t.Columns)
@@ -194,7 +199,8 @@ public sealed class ColumnWithMeasureVisible : Rule
         "coluna numérica visível que já tem medida", "colunas numéricas visíveis que já têm medida",
         "Colunas com medida estão ocultas",
         "Com a coluna visível, quem monta o relatório pode arrastá-la e o Power BI soma por conta própria, ignorando a regra de negócio da medida.",
-        "Oculte a coluna e use a medida nos visuais.");
+        "Oculte a coluna e use a medida nos visuais.",
+        Subject: ObjectTypes.Measure);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx)
     {
@@ -243,7 +249,8 @@ public sealed class TableWithoutRelationship : Rule
         "tabela sem relacionamento", "tabelas sem relacionamento",
         "Todas as tabelas de dados têm relacionamento",
         "Sem relacionamento, os filtros de outras tabelas não chegam a ela: um visual que mistura os dados mostra o mesmo valor em todas as linhas.",
-        "Relacione a tabela às dimensões que a filtram. Se ela é ligada de propósito só por TREATAS ou é auxiliar (parâmetro, opções de segmentação), pode ficar como está.");
+        "Relacione a tabela às dimensões que a filtram. Se ela é ligada de propósito só por TREATAS ou é auxiliar (parâmetro, opções de segmentação), pode ficar como está.",
+        Subject: ObjectTypes.Relationship);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx)
     {

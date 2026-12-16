@@ -26,19 +26,32 @@ description: Estrutura, texto e cálculo da nota do relatório HTML de qualidade
 
 ## Nota
 
-Por categoria: começa em 100 e desconta por achado `Problem`:
+Fonte única: `ScoreCalculator.Calculate` (`src/PbiQuality.Analysis/Scoring/`), com a regra como dados em `ScoreRules`.
+O app e o HTML usam o mesmo cálculo sobre o mesmo `RuleRun`.
 
-| Gravidade | Desconto |
-|---|---|
-| Error | 10 |
-| Warning | 3 |
-| Info | 1 |
+Por categoria: começa em 100 e cada regra com achados `Problem` desconta `min(teto, valor × achados)`:
 
-- O desconto de cada regra é limitado a 30 pontos (uma regra com 200 colunas não zera tudo sozinha). Mínimo 0.
-- Nota geral = média ponderada: Uso 25%, DAX 35%, Modelo 25%, Documentação 15%.
+| Gravidade | Por achado | Teto por regra |
+|---|---|---|
+| Error (Crítico) | 10 | 40 |
+| Warning (Atenção) | 3 | 20 |
+| Info (Sugestão) | 1 | 5 |
+
+- Achado do modelo inteiro (`ObjectType` Model, ex.: data/hora automática) desconta o teto da gravidade de uma vez.
+- `Improvement` e `Good` não mudam a nota. Mínimo 0.
+- Pesos: DAX 30%, Modelo 30%, Uso 25%, Documentação 15%.
+- **Não avaliada** (sem nota, fora da média, pesos redistribuídos): Uso sem layout lido ou com 0 visuais; DAX sem medidas
+  nem objetos calculados; Modelo e Documentação sem tabelas. Nunca mostrar 100 onde nada foi avaliado.
+- **Parcial**: alguma regra da categoria falhou (a nota pode estar alta demais); mostrar o aviso.
+- Qualquer achado Error numa categoria avaliada limita a nota geral a **74**.
+- Arredondamento: `MidpointRounding.AwayFromZero`, só na nota geral (as das categorias já são inteiras).
 - Faixas: 90+ Excelente, 75-89 Bom, 50-74 Precisa de atenção, <50 Crítico.
-- `Improvement` e `Good` não mudam a nota.
-- Qualquer mudança aqui exige atualizar os testes da nota.
+- "Por que esta nota" (`QualityScore.Reasons`): os descontos das categorias avaliadas, do maior para o menor.
+- Pontos bons: texto `Ok` das regras avaliadas sem achado, só em categorias avaliadas e com algo a avaliar
+  (nada de "todas as medidas têm formato" sem medidas).
+- Exemplos com valores exatos nos testes (`ScoreCalculatorTests`): modelo real sem layout 96 Excelente; modelo grande 63;
+  modelo limpo com uma medida com erro 74.
+- Qualquer mudança aqui exige atualizar `ScoreRules`, os testes da nota e esta skill.
 
 ## Escrita dos achados
 

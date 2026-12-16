@@ -56,6 +56,16 @@ public static class Labels
         _ => "Sugestão",
     };
 
+    /// <summary>Layout format as read by ReportLayout (<see cref="LayoutSummary.Format"/>) in words.</summary>
+    public static string LayoutFormat(string format) => format switch
+    {
+        "PbixLegacy" => ".pbix (layout antigo)",
+        "PbixPbir" => ".pbix (PBIR)",
+        "PbipLegacy" => "pasta PBIP (layout antigo)",
+        "PbipPbir" => "pasta PBIP (PBIR)",
+        _ => format,
+    };
+
     public static string Band(ScoreBand band) => band switch
     {
         ScoreBand.Excellent => "Excelente",
@@ -65,20 +75,3 @@ public static class Labels
     };
 }
 
-/// <summary>Builds the score (T1 of phase 5).</summary>
-public static class ScoreCalculator
-{
-    /// <summary>
-    /// Scores a rule run. The model and the usage decide which categories can be evaluated
-    /// (usage needs a report with visuals; DAX needs expressions; documentation needs objects).
-    /// </summary>
-    public static QualityScore Calculate(RuleRun run, ModelSnapshot model, UsageAnalysis? usage) =>
-        throw new NotImplementedException("Fase 5, T1.");
-}
-
-/// <summary>Builds the report input (T1 of phase 5).</summary>
-public static class QualityReportBuilder
-{
-    public static QualityReport Build(ModelSnapshot model, UsageAnalysis? usage, RuleRun run, int measuresToFormat, ReportMetadata meta) =>
-        throw new NotImplementedException("Fase 5, T1.");
-}

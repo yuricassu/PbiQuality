@@ -23,6 +23,8 @@ public static class Categories
 /// <param name="Fix">What to do (pt-BR).</param>
 /// <param name="Example">Optional DAX example of the fix.</param>
 /// <param name="NeedsReport">Evaluated only when the report usage is known.</param>
+/// <param name="Subject">Object type the rule is about (<see cref="ObjectTypes"/>), when <paramref name="Ok"/> only makes sense
+/// if the model has such objects ("Todas as medidas têm formato" says nothing in a model without measures).</param>
 public sealed record RuleInfo(
     string Id,
     string Category,
@@ -34,7 +36,8 @@ public sealed record RuleInfo(
     string Fix,
     string? Example = null,
     FindingKind Kind = FindingKind.Problem,
-    bool NeedsReport = false);
+    bool NeedsReport = false,
+    string? Subject = null);
 
 public interface IRule
 {
@@ -174,7 +177,9 @@ public static class RuleEngine
             if (rule.Info.NeedsReport && context.Usage is null) continue;
             try
             {
-                findings.AddRange(rule.Evaluate(context));
+                // Materialized first: a rule that throws halfway through must not leave half of its findings behind.
+                var hits = rule.Evaluate(context).ToList();
+                findings.AddRange(hits);
                 evaluated.Add(rule.Info);
             }
             catch (Exception ex)

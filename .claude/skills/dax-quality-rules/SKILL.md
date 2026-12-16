@@ -7,11 +7,13 @@ description: Catálogo das regras de qualidade de DAX e de modelo do PbiQuality 
 
 ## Como uma regra funciona
 
-- Motor em `src/PbiQuality.Analysis/Rules/RuleEngine.cs`. Cada regra herda `Rule` (implementa `IRule`), declara um `RuleInfo` (id, categoria, gravidade, título singular/plural, texto "OK", por que importa, como corrigir, exemplo de DAX, `Kind`, `NeedsReport`) e implementa `Evaluate(RuleContext) -> IEnumerable<Finding>`.
+- Motor em `src/PbiQuality.Analysis/Rules/RuleEngine.cs`. Cada regra herda `Rule` (implementa `IRule`), declara um `RuleInfo` (id, categoria, gravidade, título singular/plural, texto "OK", por que importa, como corrigir, exemplo de DAX, `Kind`, `NeedsReport`, `Subject`) e implementa `Evaluate(RuleContext) -> IEnumerable<Finding>`.
 - **Um `Finding` por objeto afetado**, sempre com `Target` (medida, coluna, tabela, relacionamento ou `Model` para achados do modelo inteiro). A UI agrupa por regra com `RuleSummary` ("6 medidas sem formato").
 - `RuleContext` tem o retrato, o `UsageAnalysis` (null quando o relatório não foi lido), o `ModelIndex` (busca por nome, sem diferenciar maiúsculas; lado "muitos" dos relacionamentos) e `Dax(texto)`, que tokeniza **uma vez por texto** e guarda em cache (`ConcurrentDictionary` compartilhado por `WithUsage`: rodadas com e sem relatório podem se sobrepor). O cache guarda só tokens e chamadas; a resolução de nomes depende de onde a expressão está e é feita pela regra.
 - DAX é lido por **tokens** (`PbiQuality.Dax`), nunca com regex: comentários, strings e nomes entre colchetes já vêm separados. `DaxExpression` dá as chamadas de função com pai e argumentos (`CallsTo`, `Parent`, `HasAncestor`, `Arg`). Não é um parser completo: sem precedência de operadores. Expressão com parênteses desbalanceados tem `IsWellFormed = false` e regras de padrão não disparam nela.
 - `RuleEngine.Run` captura exceção de cada regra (`RuleFailure`): uma regra com bug não derruba as outras. Regras `NeedsReport` só rodam com `Usage`.
+- Os achados de uma regra só entram no resultado se ela terminar sem exceção (o motor materializa antes de juntar).
+- `Subject` (`ObjectTypes.Measure`, `Relationship`…): declare quando o texto "OK" só faz sentido se o modelo tiver esse tipo de objeto. Sem ele, o relatório elogiaria "todas as medidas têm formato" num modelo sem medidas. Um teste do catálogo exige `Subject` quando o OK cita medida ou relacionamento.
 - `Kind = Improvement` para sugestões que não contam como problema (DOC001). Regra sem achados aparece no grupo "OK" com o texto `Ok`.
 - Na dúvida, **não dispara**: um achado falso ensina errado e faz o usuário desconfiar da ferramenta.
 
@@ -71,7 +73,7 @@ Adiadas: MOD005 (data com hora; precisa de cardinalidade).
 | Id | Gravidade | Detecta |
 |---|---|---|
 | USO001 | Warning | Coluna não usada neste relatório |
-| USO002 | Warning | Medida não usada neste relatório |
+| USO002 | Info | Medida não usada neste relatório (Info desde a fase 5: medida não ocupa memória e costuma servir a relatórios finos) |
 | USO003 | Warning | Tabela não usada neste relatório |
 | USO005 | Error | Campo usado num visual que não existe mais no modelo (visual quebrado) |
 

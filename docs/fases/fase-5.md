@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 2026-12-16)
-- **Em andamento agora:** T1 (esteira), T2 (sessão paralela)
-- **Próximo passo:** T1 nesta sessão; T2 na sessão paralela; depois T3.
+- **Em andamento agora:** T2 aguarda o usuário iniciar a sessão paralela (avisar: `ScoreCalculator` está em `PbiQuality.Analysis.Scoring`; `LayoutSummary.Format` é o nome do enum, traduzir com `Labels.LayoutFormat`); T4 depois da T2
+- **Próximo passo:** T2 (sessão paralela, aguardando o usuário iniciar); T4 depois da T2 integrada.
 
 ## Objetivo
 
@@ -85,9 +85,9 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Commit |
 |---|---|---|---|---|---|---|---|
 | T0 | Contratos: tipos da nota e do relatório, assinatura do gerador (stub), interface do serviço | `Analysis/Scoring/QualityScore.cs`, `Analysis/Report/QualityReport.cs`, `Html/HtmlReportWriter.cs` (stub), `App/Services/IQualityReportStore.cs` | — | esteira | — | Integrada | (este commit) |
-| T1 | Cálculo da nota e montagem do relatório; USO002 → Info | `Analysis/Scoring/ScoreCalculator.cs`, `Analysis/Report/QualityReportBuilder.cs`, `Analysis/Rules/DocUsageRules.cs` (só USO002), testes em `tests/.../Analysis/` | T0 | esteira | — | Pendente | |
-| T2 | Gerador HTML completo: seções, CSS/JS embutidos, CSP, escape, testes | `src/PbiQuality.Html/**`, `tests/.../Html/**`, `tests/.../Fixtures/html/**` | T0 | sessão | (a definir) | Pendente | |
-| T3 | Serviço de arquivo: salvar com nome único, abrir no navegador, abrir pasta | `App/Services/QualityReportStore.cs`, `tests/.../App/QualityReportStoreTests.cs` | T0 | esteira | — | Pendente | |
+| T1 | Cálculo da nota e montagem do relatório; USO002 → Info | `Analysis/Scoring/ScoreCalculator.cs`, `Analysis/Report/QualityReportBuilder.cs`, `Analysis/Rules/DocUsageRules.cs` (só USO002), testes em `tests/.../Analysis/` | T0 | esteira | — | Integrada | (este commit) |
+| T2 | Gerador HTML completo: seções, CSS/JS embutidos, CSP, escape, testes | `src/PbiQuality.Html/**`, `tests/.../Html/**`, `tests/.../Fixtures/html/**` | T0 | sessão | card proposto (aguardando o usuário iniciar) | Pendente | |
+| T3 | Serviço de arquivo: salvar com nome único, abrir no navegador, abrir pasta | `App/Services/QualityReportStore.cs`, `tests/.../App/QualityReportStoreTests.cs` | T0 | esteira | — | Integrada | 626d4b0 |
 | T4 | Integração na App: nota e botão no cartão Qualidade, ViewModel, estados | `App/ViewModels/QualityReportViewModel.cs`, `ModelViewModel.cs`, `RulesViewModel.cs`, `FormatViewModel.cs`, `MainViewModel.cs`, `App.xaml.cs`, `Views/Pages/OverviewPage.xaml`, testes da App | T1, T2, T3 | esteira | — | Pendente | |
 
 Depois da T0, **T1, T2 e T3 correm ao mesmo tempo**: a T2 numa sessão paralela, e T1 e T3 em sequência na esteira.
@@ -114,6 +114,16 @@ são atualizados na integração da fase.
 
 | Id | Tarefa | Origem | Gravidade | Descrição | Situação |
 |---|---|---|---|---|---|
+| D1 | T1 | dev-senior | IMPORTANTE | Média em double arredondava empates x,5 para baixo (49,5 → 49, mudando a faixa) | corrigido (rodada 1): média em decimal |
+| D2 | T1 | dev-senior | IMPORTANTE | Pontos bons decididos pelo texto do Ok ("medida", "relacionamento"); MOD009 já errava | corrigido (rodada 1): `RuleInfo.Subject` + teste de proteção do catálogo |
+| D3 | T1 | dev-senior | MENOR | Motor deixava achados de uma regra que quebrava no meio | corrigido (rodada 1): materializa antes de juntar |
+| D4 | T1 | qa-tester | IMPORTANTE | Achados de categoria não avaliada (Uso com 0 visuais) apareciam em "Corrigir primeiro" | corrigido (rodada 2): builder lista só categorias avaliadas |
+| D5 | T1 | qa-tester | MENOR | Categoria com todas as regras falhando saía 100 (Parcial) | corrigido (rodada 2): não avaliada |
+| D6 | T1 | qa-tester | MENOR | "Por que esta nota" somava mais de 100 numa categoria zerada | corrigido (rodada 2): descontos cortados no que a categoria tinha |
+| D7 | T1 | qa-tester | MENOR | Trava de 74 olhava achados que não descontam | corrigido (rodada 2): trava pelos descontos |
+| D8 | T1 | qa-tester | MENOR | Pontos bons sem objeto: DOC003 sem tabela com mais de 20 medidas, MOD008 sem inteligência de tempo | pendência (não é falso; exige "população" por regra, fase futura) |
+| D9 | T3 | dev-senior | MENOR | `Open` com arquivo inexistente parecia "sem programa"; `fileName` nulo | corrigido antes do commit |
+| D10 | T1 | qa-tester + revisor-pbi | MENOR | Comentário XML da média sobre o método errado; `Capped` continuava verdadeiro num desconto cortado; trava de 74 decidida depois do corte em 100 | corrigido (rodada 3): comentário no lugar, `Capped` só se o desconto ficou inteiro, trava pela gravidade antes do corte |
 
 ## Validação no modelo real
 

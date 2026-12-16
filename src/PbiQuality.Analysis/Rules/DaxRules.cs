@@ -1,4 +1,5 @@
 using PbiQuality.Analysis.Overview;
+using PbiQuality.Analysis.Usage;
 using PbiQuality.Core;
 using PbiQuality.Core.Model;
 using PbiQuality.Dax;
@@ -61,7 +62,8 @@ public sealed class MeasureWithError : Rule
         "medida com erro", "medidas com erro",
         "Nenhuma medida com erro",
         "O Power BI não consegue calcular a medida: todo visual que a usa mostra erro.",
-        "Abra a medida no Power BI Desktop e corrija o erro indicado.");
+        "Abra a medida no Power BI Desktop e corrija o erro indicado.",
+        Subject: ObjectTypes.Measure);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         ctx.Measures.Where(m => m.ErrorMessage is not null).Select(m => Hit(Measure(m), m.ErrorMessage!));
@@ -135,7 +137,8 @@ public sealed class AmbiguousReference : Rule
         "Colunas sempre com tabela e medidas sem tabela",
         "Na convenção do DAX, coluna leva o nome da tabela e medida não. Assim quem lê sabe na hora o que é cálculo e o que é dado, e renomear uma medida não confunde com uma coluna.",
         "Escreva colunas como Tabela[Coluna] e medidas como [Medida].",
-        "SUM ( vendas[valor] )   -- coluna com tabela\n[soma_venda]           -- medida sem tabela");
+        "SUM ( vendas[valor] )   -- coluna com tabela\n[soma_venda]           -- medida sem tabela",
+        Subject: ObjectTypes.Measure);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         DaxSources.OncePerTarget(
@@ -366,7 +369,8 @@ public sealed class CalculateWithoutFilter : Rule
         "Nenhum CALCULATE sem filtro em volta de medida",
         "Chamar uma medida já faz a transição de contexto, como um CALCULATE. Envolver a medida em CALCULATE sem filtros não muda o resultado e só alonga o código.",
         "Use a medida direto.",
-        "[Vendas]   -- em vez de CALCULATE ( [Vendas] )");
+        "[Vendas]   -- em vez de CALCULATE ( [Vendas] )",
+        Subject: ObjectTypes.Measure);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         DaxSources.OncePerTarget(
