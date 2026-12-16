@@ -1,0 +1,167 @@
+using PbiQuality.Analysis.Overview;
+using PbiQuality.Core;
+using PbiQuality.Core.Model;
+using Wpf.Ui.Controls;
+
+namespace PbiQuality.App.ViewModels;
+
+/// <summary>Row models for lists and grids. Plain read-only wrappers around the snapshot.</summary>
+public sealed class ObservationItem(Observation observation)
+{
+    public string Title => observation.Title;
+    public string Detail => observation.Detail;
+    public ObservationArea Area => observation.Area;
+    public Severity Severity => observation.Severity;
+    public bool IsInfo => Severity == Severity.Info;
+
+    public SymbolRegular Icon => Severity switch
+    {
+        Severity.Error => SymbolRegular.ErrorCircle24,
+        Severity.Warning => SymbolRegular.Warning24,
+        _ => SymbolRegular.Info24,
+    };
+
+    /// <summary>Text equivalent of the icon color, so meaning never depends on color alone.</summary>
+    public string SeverityLabel => Severity switch
+    {
+        Severity.Error => "Erro",
+        Severity.Warning => "Atenção",
+        _ => "Informação",
+    };
+}
+
+public sealed class ColumnItem(ColumnSnapshot c)
+{
+    public string Name => c.Name;
+    public string DataType => Display.DataType(c.DataType);
+    public string Kind => Display.ColumnKind(c.Kind);
+    public string SummarizeBy => Display.SummarizeBy(c.SummarizeBy);
+    public string Format => c.FormatString ?? "";
+    public string Folder => c.DisplayFolder ?? "";
+    public string SortBy => c.SortByColumn ?? "";
+    public string Description => c.Description ?? "";
+    public string Expression => Display.Dax(c.Expression);
+    public bool IsHidden => c.IsHidden;
+    public bool IsKey => c.IsKey;
+    public bool IsCalculated => c.Kind == ColumnKind.Calculated;
+}
+
+public sealed class MeasureItem(MeasureSnapshot m)
+{
+    public string Table => m.Table;
+    public string Name => m.Name;
+    public string Expression { get; } = Display.Dax(m.Expression);
+    public string Format => m.FormatString ?? (m.FormatStringExpression is null ? "" : "Dinâmico");
+    public string FormatExpression => Display.Dax(m.FormatStringExpression);
+    public string Folder => m.DisplayFolder ?? "";
+    public string Description => m.Description ?? "";
+    public string ErrorMessage => m.ErrorMessage ?? "";
+    public string DetailRowsExpression => Display.Dax(m.DetailRowsExpression);
+    public string KpiTarget => Display.Dax(m.KpiTargetExpression);
+    public bool IsHidden => m.IsHidden;
+    public bool HasError => m.ErrorMessage is not null;
+    public bool HasDescription => m.Description is not null;
+    public bool HasFormatExpression => m.FormatStringExpression is not null;
+    public bool HasDetailRows => m.DetailRowsExpression is not null;
+    public bool IsKpi => m.KpiTargetExpression is not null || m.KpiStatusExpression is not null;
+
+    /// <summary>"[Medida]" as referenced in DAX.</summary>
+    public string Reference => $"[{m.Name}]";
+
+    public bool Matches(string term) =>
+        Name.Contains(term, StringComparison.OrdinalIgnoreCase)
+        || Table.Contains(term, StringComparison.OrdinalIgnoreCase)
+        || Folder.Contains(term, StringComparison.OrdinalIgnoreCase)
+        || Expression.Contains(term, StringComparison.OrdinalIgnoreCase);
+}
+
+public sealed class HierarchyItem(HierarchySnapshot h)
+{
+    public string Name => h.Name;
+    public string Levels => string.Join(" › ", h.LevelColumns);
+}
+
+public sealed class TableItem
+{
+    public TableItem(TableSnapshot t)
+    {
+        Snapshot = t;
+        Columns = t.Columns.Select(c => new ColumnItem(c)).ToList();
+        Measures = t.Measures.Select(m => new MeasureItem(m)).ToList();
+        Hierarchies = t.Hierarchies.Select(h => new HierarchyItem(h)).ToList();
+        CalculationItems = t.CalculationItems.Select(i => $"{i.Name}: {Display.Dax(i.Expression)}").ToList();
+    }
+
+    public TableSnapshot Snapshot { get; }
+    public string Name => Snapshot.Name;
+    public TableKind KindValue => Snapshot.Kind;
+    public string Kind => Display.TableKind(Snapshot.Kind);
+    public string Storage => Display.StorageMode(Snapshot.StorageMode);
+    public string Description => Snapshot.Description ?? "";
+    public string Expression => Display.Dax(Snapshot.Expression);
+    public bool IsHidden => Snapshot.IsHidden;
+    public bool HasExpression => Snapshot.Expression is not null;
+    public IReadOnlyList<ColumnItem> Columns { get; }
+    public IReadOnlyList<MeasureItem> Measures { get; }
+    public IReadOnlyList<HierarchyItem> Hierarchies { get; }
+    public IReadOnlyList<string> CalculationItems { get; }
+
+    /// <summary>"24 colunas · 12 medidas" for the list.</summary>
+    public string Summary
+    {
+        get
+        {
+            var parts = new List<string> { Plural(Columns.Count, "coluna", "colunas") };
+            if (Measures.Count > 0) parts.Add(Plural(Measures.Count, "medida", "medidas"));
+            if (Hierarchies.Count > 0) parts.Add(Plural(Hierarchies.Count, "hierarquia", "hierarquias"));
+            return string.Join(" · ", parts);
+        }
+    }
+
+    public string Subtitle => string.IsNullOrEmpty(Storage) ? Kind : $"{Kind} · {Storage}";
+
+    public bool Matches(string term) =>
+        Name.Contains(term, StringComparison.OrdinalIgnoreCase)
+        || Columns.Any(c => c.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
+        || Measures.Any(m => m.Name.Contains(term, StringComparison.OrdinalIgnoreCase));
+
+    internal static string Plural(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
+}
+
+public sealed class RelationshipItem(RelationshipSnapshot r)
+{
+    public string From => $"{r.FromTable}[{r.FromColumn}]";
+    public string To => $"{r.ToTable}[{r.ToColumn}]";
+    public string Cardinality => Display.Cardinality(r);
+    public string Direction => Display.Direction(r.CrossFilteringBehavior);
+    public bool IsBidirectional => r.IsBidirectional;
+    public bool IsManyToMany => r.IsManyToMany;
+    public bool IsActive => r.IsActive;
+    public string Status => r.IsActive ? "Ativo" : "Inativo";
+}
+
+public sealed class RoleItem(RoleSnapshot role)
+{
+    public string Name => role.Name;
+    public string Permission => role.ModelPermission switch
+    {
+        "Read" => "Leitura",
+        "ReadRefresh" => "Leitura e atualização",
+        "Administrator" => "Administrador",
+        "None" => "Nenhuma",
+        _ => role.ModelPermission,
+    };
+
+    public IReadOnlyList<RoleTableItem> Tables { get; } = role.TablePermissions.Select(p => new RoleTableItem(p)).ToList();
+    public string Summary => TableItem.Plural(Tables.Count, "tabela com regra", "tabelas com regra");
+}
+
+public sealed class RoleTableItem(TablePermissionSnapshot p)
+{
+    public string Table => p.Table;
+    public string Filter => Display.Dax(p.FilterExpression);
+    public bool HasFilter => p.FilterExpression is not null;
+    public bool TableHidden => p.MetadataPermission == "None";
+    public string HiddenColumns => string.Join(", ", p.HiddenColumns);
+    public bool HasHiddenColumns => p.HiddenColumns.Count > 0;
+}

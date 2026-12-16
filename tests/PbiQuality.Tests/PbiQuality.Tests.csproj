@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
 
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
@@ -25,6 +26,7 @@
     <ProjectReference Include="..\..\src\PbiQuality.Analysis\PbiQuality.Analysis.csproj" />
     <ProjectReference Include="..\..\src\PbiQuality.Html\PbiQuality.Html.csproj" />
     <ProjectReference Include="..\..\src\PbiQuality.Tom\PbiQuality.Tom.csproj" />
+    <ProjectReference Include="..\..\src\PbiQuality.App\PbiQuality.App.csproj" />
   </ItemGroup>
 
 </Project>

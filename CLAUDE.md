@@ -7,15 +7,17 @@ e um relatório HTML com pontos bons, ruins e melhorias.
 ## Stack
 
 - C# / .NET 8 (`global.json` fixa o SDK 8.0.x). Windows x64.
+- Interface: WPF (`net8.0-windows`) com WPF-UI (Fluent) e CommunityToolkit.Mvvm, só no projeto `PbiQuality.App`.
 - Conexão com o modelo: TOM (`Microsoft.AnalysisServices.NetCore.retail.amd64`), só no projeto `PbiQuality.Tom`.
-- Testes: xUnit em `tests/PbiQuality.Tests`.
+- Testes: xUnit em `tests/PbiQuality.Tests` (`net8.0-windows`; cobre também ViewModels e serviços da App, com serviços falsos).
 
 ## Comandos
 
 ```powershell
 dotnet build
 dotnet test
-dotnet run --project src/PbiQuality.App -- localhost:PORTA
+dotnet run --project src/PbiQuality.App                    # procura o Desktop aberto
+dotnet run --project src/PbiQuality.App -- localhost:PORTA   # como o Power BI chama
 ```
 
 ## Arquitetura (dependências só para baixo)
@@ -28,7 +30,7 @@ dotnet run --project src/PbiQuality.App -- localhost:PORTA
 | `PbiQuality.Dax` | Tokenizador, referências e formatador de DAX | Core |
 | `PbiQuality.Analysis` | Detecção de não usados, regras (em `Rules/`), nota | Core, Dax, ReportLayout |
 | `PbiQuality.Html` | Relatório HTML | Core, Analysis |
-| `PbiQuality.App` | Executável aberto pelo Power BI | todos |
+| `PbiQuality.App` | Executável aberto pelo Power BI: janela WPF (MVVM; serviços em `Services/`, telas em `Views/`) | todos |
 
 - A análise trabalha sobre o **retrato** (`Core`), nunca sobre objetos TOM. Assim tudo é testável sem Power BI aberto.
 - Só `PbiQuality.Tom` referencia TOM (e os testes, para montar modelos em memória e testar o mapeamento). Só `PbiQuality.App` faz E/S de console, arquivos, janelas ou abre o navegador, exceto a descoberta local do Desktop no `PbiQuality.Tom` (consulta de processos, leitura de `msmdsrv.port.txt` e do título da janela, sempre somente leitura).
@@ -41,6 +43,19 @@ dotnet run --project src/PbiQuality.App -- localhost:PORTA
 4. **Toda regra nova tem teste** com caso que dispara e caso que não dispara, e está documentada na skill `dax-quality-rules`.
 5. Textos para o usuário em português do Brasil; código, identificadores e commits em inglês.
 6. Antes de cada commit, rodar o agente `revisor-pbi` e só commitar com veredito **APROVADO**.
+
+## Agentes do projeto (`.claude/agents`)
+
+Todos só leem; quem edita é a sessão principal.
+
+| Agente | Quando usar |
+|---|---|
+| `analytics-engineer` | Ao planejar uma fase/tela: o que o usuário de Power BI precisa, o que adicionar ou cortar, riscos de falso positivo |
+| `designer-ui` | Antes de implementar uma tela (proposta) e depois (revisão do XAML e de capturas) |
+| `dev-senior` | Ao planejar a estrutura e depois de implementar: design, MVVM, async, testes |
+| `revisor-pbi` | Por último, antes de cada commit: regras invioláveis, build e testes (regra 6) |
+
+Fluxo de uma funcionalidade: analytics-engineer + designer-ui (proposta) → implementar → dev-senior + designer-ui (revisão) → revisor-pbi → commit.
 
 ## Skills do projeto (`.claude/skills`)
 

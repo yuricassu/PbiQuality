@@ -1,0 +1,55 @@
+<Page
+    x:Class="PbiQuality.App.Views.Pages.RelationshipsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:PbiQuality.App.ViewModels"
+    mc:Ignorable="d"
+    d:DataContext="{d:DesignInstance vm:MainViewModel}"
+    Title="Relacionamentos">
+
+    <DockPanel Margin="{StaticResource PageMargin}" DataContext="{Binding Model.Relationships}">
+        <StackPanel DockPanel.Dock="Top">
+            <ui:TextBlock Style="{StaticResource PageTitle}" Text="Relacionamentos" />
+            <ui:TextBlock Style="{StaticResource PageSubtitle}"
+                          Text="Ligações entre as tabelas do modelo. Os relacionamentos criados pela data/hora automática não aparecem aqui." />
+        </StackPanel>
+
+        <ui:TextBlock DockPanel.Dock="Top" FontTypography="Body" Text="Este modelo não tem relacionamentos."
+                      Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" />
+
+        <DataGrid ItemsSource="{Binding Relationships}" AutoGenerateColumns="False" IsReadOnly="True"
+                  HeadersVisibility="Column" GridLinesVisibility="None" CanUserReorderColumns="False"
+                  Visibility="{Binding IsEmpty, Converter={StaticResource InverseBoolToVisibility}}"
+                  AutomationProperties.Name="Relacionamentos">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="De" Binding="{Binding From}" Width="2*" />
+                <DataGridTemplateColumn Header="" Width="40" CanUserSort="False">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <ui:SymbolIcon Symbol="ArrowRight20" HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Para" Binding="{Binding To}" Width="2*" />
+                <DataGridTextColumn Header="Cardinalidade" Binding="{Binding Cardinality}" Width="*" />
+                <DataGridTemplateColumn Header="Direção do filtro" Width="Auto" MinWidth="170" SortMemberPath="Direction">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate DataType="{x:Type vm:RelationshipItem}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <ui:SymbolIcon Symbol="ArrowSwap20" Margin="0,0,6,0"
+                                               Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                               Visibility="{Binding IsBidirectional, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Text="{Binding Direction}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="*" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</Page>

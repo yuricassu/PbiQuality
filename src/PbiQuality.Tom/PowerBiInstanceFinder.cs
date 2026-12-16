@@ -56,6 +56,23 @@ public static partial class PowerBiInstanceFinder
             .ToList();
     }
 
+    /// <summary>
+    /// The instance listening on <paramref name="port"/>, to show the file name when the tool is opened from
+    /// External Tools (which only passes the port). Falls back to a nameless instance.
+    /// </summary>
+    [SupportedOSPlatform("windows")]
+    public static PowerBiInstance FindByPort(int port)
+    {
+        try
+        {
+            return FindRunning().FirstOrDefault(i => i.Port == port) ?? new PowerBiInstance(port, null, null);
+        }
+        catch (Exception ex) when (ex is ManagementException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
+        {
+            return new PowerBiInstance(port, null, null);
+        }
+    }
+
     /// <summary>msmdsrv may keep the port file open; read it without blocking the writer.</summary>
     private static byte[] ReadShared(string path)
     {

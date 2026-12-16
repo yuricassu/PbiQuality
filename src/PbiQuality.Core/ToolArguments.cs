@@ -6,6 +6,11 @@ namespace PbiQuality.Core;
 /// </summary>
 public sealed record ToolArguments(string Server, string? Database)
 {
+    /// <summary>Port of the local Analysis Services instance; 0 when Server is not "localhost:PORT".</summary>
+    public int Port =>
+        Server.StartsWith("localhost:", StringComparison.OrdinalIgnoreCase)
+        && int.TryParse(Server["localhost:".Length..], out var port) ? port : 0;
+
     public static bool TryParse(IReadOnlyList<string> args, out ToolArguments? result, out string? error)
     {
         result = null;

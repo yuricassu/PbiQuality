@@ -9,9 +9,15 @@
     <ProjectReference Include="..\PbiQuality.Html\PbiQuality.Html.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+  </ItemGroup>
+
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
     <AssemblyName>PbiQuality</AssemblyName>
     <RootNamespace>PbiQuality.App</RootNamespace>
   </PropertyGroup>

@@ -3,6 +3,9 @@
 ## [Não lançado]
 
 ### Adicionado
+- Interface gráfica (WPF, visual Fluent do Windows 11) no lugar do console: visão geral com pontos de atenção,
+  tabelas, medidas (busca no DAX, filtros, copiar DAX, `usada por`), relacionamentos, segurança e configurações de tema.
+- Agentes do projeto `designer-ui`, `analytics-engineer` e `dev-senior`.
 - Aberto sem argumentos (duplo clique), o PbiQuality encontra o Power BI Desktop aberto; com mais de um, pede para escolher.
 - Fase 1: conexão com o modelo aberto no Power BI Desktop (somente leitura), retrato do modelo
   (tabelas, colunas, medidas, hierarquias, grupos de cálculo, relacionamentos, RLS, data/hora automática),

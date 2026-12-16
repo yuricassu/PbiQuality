@@ -1,0 +1,158 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using PbiQuality.Core.Model;
+
+namespace PbiQuality.App.ViewModels;
+
+public sealed partial class TablesViewModel : ObservableObject
+{
+    private readonly IReadOnlyList<TableItem> _all;
+
+    public TablesViewModel(ModelSnapshot snapshot)
+    {
+        _all = snapshot.Tables.Select(t => new TableItem(t)).OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        AutoDateCount = _all.Count(t => t.KindValue == TableKind.AutoDate);
+        Apply();
+        SelectedTable = Tables.FirstOrDefault();
+    }
+
+    public ObservableCollection<TableItem> Tables { get; } = [];
+    public int AutoDateCount { get; }
+    public bool HasAutoDate => AutoDateCount > 0;
+    public bool IsEmpty => Tables.Count == 0;
+
+    [ObservableProperty] private string _searchText = "";
+    [ObservableProperty] private bool _showAutoDate;
+    [ObservableProperty] private TableItem? _selectedTable;
+
+    partial void OnSearchTextChanged(string value) => Apply();
+    partial void OnShowAutoDateChanged(bool value) => Apply();
+
+    [RelayCommand]
+    private void ClearSearch() => SearchText = "";
+
+    private void Apply()
+    {
+        var term = SearchText.Trim();
+        var selected = SelectedTable;
+        Tables.Clear();
+        foreach (var t in _all.Where(t => (ShowAutoDate || t.KindValue != TableKind.AutoDate) && (term.Length == 0 || t.Matches(term))))
+            Tables.Add(t);
+        SelectedTable = selected is not null && Tables.Contains(selected) ? selected : Tables.FirstOrDefault();
+        OnPropertyChanged(nameof(IsEmpty));
+    }
+}
+
+public sealed partial class MeasuresViewModel : ObservableObject
+{
+    private readonly IReadOnlyList<MeasureItem> _all;
+    private readonly Action<string> _copy;
+
+    public MeasuresViewModel(ModelSnapshot snapshot, Action<string> copyToClipboard)
+    {
+        _copy = copyToClipboard;
+        _all = snapshot.Tables.Where(t => t.Kind != TableKind.AutoDate)
+            .SelectMany(t => t.Measures)
+            .Select(m => new MeasureItem(m))
+            .OrderBy(m => m.Table, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        TotalCount = _all.Count;
+        ErrorCount = _all.Count(m => m.HasError);
+        Apply();
+        SelectedMeasure = Measures.FirstOrDefault();
+    }
+
+    public ObservableCollection<MeasureItem> Measures { get; } = [];
+    public int TotalCount { get; }
+    public int ErrorCount { get; }
+    public bool HasMeasures => TotalCount > 0;
+    public bool NoResults => HasMeasures && Measures.Count == 0;
+    public string CountText => Measures.Count == TotalCount
+        ? TableItem.Plural(TotalCount, "medida", "medidas")
+        : $"{Measures.Count} de {TotalCount} medidas";
+
+    [ObservableProperty] private string _searchText = "";
+    [ObservableProperty] private bool _onlyErrors;
+    [ObservableProperty] private bool _onlyHidden;
+    [ObservableProperty] private bool _onlyWithoutDescription;
+    [ObservableProperty] private bool _onlyWithoutFormat;
+    [ObservableProperty] private MeasureItem? _selectedMeasure;
+    [ObservableProperty] private string? _copiedMessage;
+
+    partial void OnSearchTextChanged(string value) => Apply();
+    partial void OnOnlyErrorsChanged(bool value) => Apply();
+    partial void OnOnlyHiddenChanged(bool value) => Apply();
+    partial void OnOnlyWithoutDescriptionChanged(bool value) => Apply();
+    partial void OnOnlyWithoutFormatChanged(bool value) => Apply();
+    partial void OnSelectedMeasureChanged(MeasureItem? value)
+    {
+        CopiedMessage = null;
+        OnPropertyChanged(nameof(SelectedUsedBy));
+    }
+
+    [RelayCommand]
+    private void ClearSearch()
+    {
+        SearchText = "";
+        OnlyErrors = OnlyHidden = OnlyWithoutDescription = OnlyWithoutFormat = false;
+    }
+
+    [RelayCommand]
+    private void CopyDax(MeasureItem? measure)
+    {
+        measure ??= SelectedMeasure;
+        if (measure is null) return;
+        try
+        {
+            _copy($"{measure.Name} =\n{measure.Expression}");
+            CopiedMessage = "DAX copiado.";
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            // The clipboard is busy (another app holds it).
+            CopiedMessage = "Não foi possível copiar. Tente de novo.";
+        }
+    }
+
+    /// <summary>Measures whose DAX mentions the selected one: a quick "who uses this" by text search.</summary>
+    public IReadOnlyList<MeasureItem> UsedBy(MeasureItem measure) =>
+        _all.Where(m => m != measure && m.Expression.Contains(measure.Reference, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    public IReadOnlyList<MeasureItem> SelectedUsedBy => SelectedMeasure is null ? [] : UsedBy(SelectedMeasure);
+
+    private void Apply()
+    {
+        var term = SearchText.Trim();
+        var selected = SelectedMeasure;
+        Measures.Clear();
+        foreach (var m in _all.Where(m =>
+                     (term.Length == 0 || m.Matches(term))
+                     && (!OnlyErrors || m.HasError)
+                     && (!OnlyHidden || m.IsHidden)
+                     && (!OnlyWithoutDescription || !m.HasDescription)
+                     && (!OnlyWithoutFormat || m.Format.Length == 0)))
+            Measures.Add(m);
+        SelectedMeasure = selected is not null && Measures.Contains(selected) ? selected : Measures.FirstOrDefault();
+        OnPropertyChanged(nameof(NoResults));
+        OnPropertyChanged(nameof(CountText));
+    }
+}
+
+public sealed class RelationshipsViewModel(ModelSnapshot snapshot)
+{
+    public IReadOnlyList<RelationshipItem> Relationships { get; } =
+        Analysis.Overview.SnapshotExtensions.UserRelationships(snapshot)
+            .Select(r => new RelationshipItem(r))
+            .OrderBy(r => r.From, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+    public bool IsEmpty => Relationships.Count == 0;
+}
+
+public sealed class SecurityViewModel(ModelSnapshot snapshot)
+{
+    public IReadOnlyList<RoleItem> Roles { get; } = snapshot.Roles.Select(r => new RoleItem(r)).ToList();
+    public bool IsEmpty => Roles.Count == 0;
+}

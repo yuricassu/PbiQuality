@@ -1,0 +1,160 @@
+<Page
+    x:Class="PbiQuality.App.Views.Pages.MeasuresPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:PbiQuality.App.ViewModels"
+    mc:Ignorable="d"
+    d:DataContext="{d:DesignInstance vm:MainViewModel}"
+    Title="Medidas">
+
+    <Grid x:Name="Root" Margin="{StaticResource PageMargin}" DataContext="{Binding Model.Measures}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MinWidth="360" />
+            <ColumnDefinition Width="24" />
+            <ColumnDefinition Width="440" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.ColumnSpan="3">
+            <ui:TextBlock Style="{StaticResource PageTitle}" Text="Medidas" />
+            <ui:TextBlock Style="{StaticResource PageSubtitle}" Margin="0,0,0,16" Text="{Binding CountText}" />
+        </StackPanel>
+
+        <!-- Empty model -->
+        <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Visibility="{Binding HasMeasures, Converter={StaticResource InverseBoolToVisibility}}">
+            <ui:TextBlock FontTypography="Body" Text="Este modelo não tem medidas." />
+        </StackPanel>
+
+        <!-- List with search and quick filters -->
+        <DockPanel Grid.Row="1" Grid.Column="0" Visibility="{Binding HasMeasures, Converter={StaticResource BoolToVisibility}}">
+            <ui:TextBox DockPanel.Dock="Top" PlaceholderText="Buscar por nome, tabela, pasta ou trecho do DAX"
+                        Icon="{ui:SymbolIcon Search24}" ClearButtonEnabled="True"
+                        Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}"
+                        AutomationProperties.Name="Buscar medidas" />
+            <WrapPanel DockPanel.Dock="Top" Margin="0,8,0,8">
+                <WrapPanel.Resources>
+                    <Style TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+                        <Setter Property="Margin" Value="0,0,8,0" />
+                        <Setter Property="Padding" Value="12,4" />
+                    </Style>
+                </WrapPanel.Resources>
+                <ToggleButton IsChecked="{Binding OnlyErrors}">
+                    <TextBlock><Run Text="Com erro (" /><Run Text="{Binding ErrorCount, Mode=OneWay}" /><Run Text=")" /></TextBlock>
+                </ToggleButton>
+                <ToggleButton Content="Sem formato" IsChecked="{Binding OnlyWithoutFormat}" />
+                <ToggleButton Content="Sem descrição" IsChecked="{Binding OnlyWithoutDescription}" />
+                <ToggleButton Content="Ocultas" IsChecked="{Binding OnlyHidden}" />
+            </WrapPanel>
+            <StackPanel DockPanel.Dock="Top" Margin="0,8" Visibility="{Binding NoResults, Converter={StaticResource BoolToVisibility}}">
+                <ui:TextBlock FontTypography="Body" Text="Nenhuma medida encontrada com essa busca e esses filtros." />
+                <ui:HyperlinkButton Content="Limpar busca e filtros" Command="{Binding ClearSearchCommand}" Padding="0,4" />
+            </StackPanel>
+            <DataGrid ItemsSource="{Binding Measures}" SelectedItem="{Binding SelectedMeasure}"
+                      AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+                      HeadersVisibility="Column" GridLinesVisibility="None" CanUserReorderColumns="False"
+                      EnableRowVirtualization="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                      AutomationProperties.Name="Lista de medidas">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="Nome" Width="2*" SortMemberPath="Name">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate DataType="{x:Type vm:MeasureItem}">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <ui:SymbolIcon Symbol="ErrorCircle24" FontSize="16" Margin="0,0,6,0" ToolTip="Medida com erro"
+                                                   Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                                   Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                    <ui:SymbolIcon Symbol="EyeOff16" Margin="6,0,0,0" ToolTip="Oculta"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                   Visibility="{Binding IsHidden, Converter={StaticResource BoolToVisibility}}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Tabela" Binding="{Binding Table}" Width="*" />
+                    <DataGridTextColumn Header="Pasta" Binding="{Binding Folder, Converter={StaticResource EmptyToDash}}" Width="*" />
+                    <DataGridTextColumn Header="Formato" Binding="{Binding Format, Converter={StaticResource EmptyToDash}}" Width="*" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </DockPanel>
+
+        <!-- Detail of the selected measure -->
+        <ui:Card Grid.Row="1" Grid.Column="2" Padding="{StaticResource CardPadding}" VerticalAlignment="Stretch" VerticalContentAlignment="Stretch"
+                 DataContext="{Binding SelectedMeasure}"
+                 Visibility="{Binding Converter={StaticResource EmptyToCollapsed}}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top">
+                    <ui:TextBlock FontTypography="Subtitle" Text="{Binding Name}" TextWrapping="Wrap" />
+                    <ui:TextBlock Style="{StaticResource Caption}" Margin="0,2,0,12">
+                        <Run Text="Tabela" /> <Run Text="{Binding Table, Mode=OneWay}" />
+                    </ui:TextBlock>
+                    <ui:InfoBar Severity="Error" IsOpen="True" IsClosable="False" Title="Medida com erro" Margin="0,0,0,12"
+                                Message="{Binding ErrorMessage}"
+                                Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
+                    <Grid Margin="0,0,0,8">
+                        <ui:TextBlock Style="{StaticResource SectionTitle}" VerticalAlignment="Center" Margin="0" Text="DAX" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                          Text="{Binding DataContext.CopiedMessage, ElementName=Root}" />
+                            <ui:Button Content="Copiar DAX" Icon="{ui:SymbolIcon Copy24}"
+                                       Command="{Binding DataContext.CopyDaxCommand, ElementName=Root}"
+                                       CommandParameter="{Binding}" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                    <StackPanel.Resources>
+                        <Style TargetType="ui:TextBlock" BasedOn="{StaticResource TextBase}">
+                            <Setter Property="FontTypography" Value="Body" />
+                            <Setter Property="TextWrapping" Value="Wrap" />
+                        </Style>
+                    </StackPanel.Resources>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <ui:TextBlock Grid.Row="0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="Formato" Margin="0,2" />
+                        <ui:TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Format, Converter={StaticResource EmptyToDash}}" Margin="0,2" />
+                        <ui:TextBlock Grid.Row="1" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="Pasta" Margin="0,2" />
+                        <ui:TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Folder, Converter={StaticResource EmptyToDash}}" Margin="0,2" />
+                        <ui:TextBlock Grid.Row="2" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="Descrição" Margin="0,2" />
+                        <ui:TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Description, Converter={StaticResource EmptyToDash}}" Margin="0,2" />
+                    </Grid>
+                    <Expander Header="Formato dinâmico (DAX)" Margin="0,8,0,0"
+                              Visibility="{Binding HasFormatExpression, Converter={StaticResource BoolToVisibility}}">
+                        <TextBox Style="{StaticResource DaxBox}" Text="{Binding FormatExpression, Mode=OneWay}" MaxHeight="120" />
+                    </Expander>
+                    <Expander Header="Linhas de detalhe (DAX)" Margin="0,8,0,0"
+                              Visibility="{Binding HasDetailRows, Converter={StaticResource BoolToVisibility}}">
+                        <TextBox Style="{StaticResource DaxBox}" Text="{Binding DetailRowsExpression, Mode=OneWay}" MaxHeight="120" />
+                    </Expander>
+                    <ui:TextBlock Style="{StaticResource SectionTitle}" Margin="0,16,0,4" Text="Usada por outras medidas" />
+                    <ItemsControl ItemsSource="{Binding DataContext.SelectedUsedBy, ElementName=Root}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:MeasureItem}">
+                                <ui:TextBlock FontTypography="Body" Text="{Binding Reference}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ui:TextBlock Style="{StaticResource Caption}" Text="Nenhuma medida cita esta no DAX."
+                                  Visibility="{Binding DataContext.SelectedUsedBy, ElementName=Root, Converter={StaticResource EmptyToCollapsed}, ConverterParameter=inverse}" />
+                </StackPanel>
+
+                <TextBox Style="{StaticResource DaxBox}" Text="{Binding Expression, Mode=OneWay}" MinHeight="120"
+                         AutomationProperties.Name="Expressão DAX da medida" />
+            </DockPanel>
+        </ui:Card>
+    </Grid>
+</Page>

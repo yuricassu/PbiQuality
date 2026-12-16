@@ -1,0 +1,46 @@
+using System.ComponentModel;
+using System.Windows.Threading;
+using PbiQuality.Analysis.Overview;
+using PbiQuality.App.ViewModels;
+using PbiQuality.App.Views.Pages;
+using Wpf.Ui.Appearance;
+using Wpf.Ui.Controls;
+
+namespace PbiQuality.App.Views;
+
+public partial class MainWindow : FluentWindow
+{
+    private readonly MainViewModel _vm;
+    private bool _navigated;
+
+    public MainWindow(MainViewModel vm)
+    {
+        _vm = vm;
+        DataContext = vm;
+        InitializeComponent();
+
+        SystemThemeWatcher.Watch(this);
+        RootNavigation.SetPageProviderService(new PageProvider(vm));
+
+        vm.PropertyChanged += OnViewModelPropertyChanged;
+        vm.NavigateRequested += area => RootNavigation.Navigate(PageFor(area));
+        Closed += (_, _) => vm.PropertyChanged -= OnViewModelPropertyChanged;
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(MainViewModel.IsReady) || !_vm.IsReady || _navigated) return;
+
+        // The navigation view was collapsed until now; navigate once it has been laid out.
+        _navigated = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => RootNavigation.Navigate(typeof(OverviewPage)));
+    }
+
+    private static Type PageFor(ObservationArea area) => area switch
+    {
+        ObservationArea.Tables => typeof(TablesPage),
+        ObservationArea.Measures => typeof(MeasuresPage),
+        ObservationArea.Relationships => typeof(RelationshipsPage),
+        _ => typeof(OverviewPage),
+    };
+}

@@ -1,0 +1,247 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using PbiQuality.App.Services;
+using PbiQuality.Core;
+using PbiQuality.Tom;
+
+namespace PbiQuality.App.ViewModels;
+
+public enum ShellState
+{
+    Searching,
+    Choosing,
+    NoInstance,
+    Loading,
+    Error,
+    Ready,
+}
+
+/// <summary>Window-level flow: find Power BI Desktop → choose → load → show the model.</summary>
+public sealed partial class MainViewModel : ObservableObject
+{
+    private readonly IModelService _models;
+    private readonly ISnapshotStore _store;
+    private readonly Action<string> _copy;
+    private CancellationTokenSource? _loadCts;
+
+    public MainViewModel(IModelService models, ISnapshotStore store, Action<string> copyToClipboard)
+    {
+        _models = models;
+        _store = store;
+        _copy = copyToClipboard;
+    }
+
+    public ObservableCollection<PowerBiInstance> Instances { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSearching), nameof(IsChoosing), nameof(IsNoInstance), nameof(IsLoading), nameof(IsError), nameof(IsReady), nameof(IsBusy))]
+    private ShellState _state = ShellState.Searching;
+
+    [ObservableProperty] private string _searchMessage = "";
+    [ObservableProperty] private string? _searchWarning;
+    [ObservableProperty] private PowerBiInstance? _currentInstance;
+    [ObservableProperty] private string _loadingStep = "";
+    [ObservableProperty] private string _errorTitle = "";
+    [ObservableProperty] private string _errorMessage = "";
+    [ObservableProperty] private string? _errorDetail;
+    [ObservableProperty] private ModelViewModel? _model;
+    [ObservableProperty] private string? _snapshotWarning;
+    [ObservableProperty] private bool _snapshotSaved;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WindowTitle))]
+    private string? _fileName;
+
+    public bool IsSearching => State == ShellState.Searching;
+    public bool IsChoosing => State == ShellState.Choosing;
+    public bool IsNoInstance => State == ShellState.NoInstance;
+    public bool IsLoading => State == ShellState.Loading;
+    public bool IsError => State == ShellState.Error;
+    public bool IsReady => State == ShellState.Ready;
+    public bool IsBusy => State is ShellState.Searching or ShellState.Loading;
+    public string WindowTitle => FileName is null ? "PbiQuality" : $"PbiQuality · {FileName}";
+
+    /// <summary>Entry point. With arguments (External Tools) goes straight to the model.</summary>
+    public async Task StartAsync(ToolArguments? args)
+    {
+        if (args is null)
+        {
+            await SearchAsync();
+            return;
+        }
+
+        State = ShellState.Loading;
+        LoadingStep = "Identificando o arquivo…";
+        PowerBiInstance instance;
+        try
+        {
+            instance = await _models.DescribeAsync(args);
+        }
+        catch (Exception)
+        {
+            // Naming the file is a nicety: without it we still connect by port.
+            instance = new PowerBiInstance(args.Port, null, null);
+        }
+        await LoadAsync(instance);
+    }
+
+    /// <summary>Invalid command-line arguments: explain and offer to search instead.</summary>
+    public Task ShowStartupErrorAsync(string message)
+    {
+        ShowError("Argumentos inválidos", message, null);
+        return Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    private Task SearchAsync() => FindAsync(autoLoad: true);
+
+    /// <summary>Lists the open Desktops. With autoLoad, a single one is opened right away.</summary>
+    private async Task FindAsync(bool autoLoad)
+    {
+        State = ShellState.Searching;
+        SearchWarning = null;
+        Instances.Clear();
+
+        IReadOnlyList<PowerBiInstance> found;
+        try
+        {
+            found = await _models.FindInstancesAsync();
+        }
+        catch (Exception ex)
+        {
+            ShowError("Não foi possível procurar o Power BI Desktop nesta máquina.", "Nada foi alterado no Power BI.", ex);
+            return;
+        }
+
+        var usable = found.Where(i => i.HasDesktopWindow).ToList();
+        if (usable.Count == 0)
+        {
+            SearchWarning = found.Count > 0
+                ? "Só encontramos um modelo sem a janela do Power BI Desktop. Abra o arquivo de novo no Desktop e procure de novo."
+                : null;
+            State = ShellState.NoInstance;
+            return;
+        }
+
+        if (autoLoad && usable.Count == 1 && found.Count == 1)
+        {
+            await LoadAsync(usable[0]);
+            return;
+        }
+
+        foreach (var i in found) Instances.Add(i);
+        SearchMessage = usable.Count == 1
+            ? (found.Count == 1 ? "Leitura cancelada. Escolha o modelo para ler de novo." : "Encontramos um Power BI Desktop aberto e um modelo sem janela.")
+            : $"Há {usable.Count} Power BI Desktop abertos. Escolha o modelo para analisar.";
+        State = ShellState.Choosing;
+    }
+
+    [RelayCommand]
+    private async Task ChooseAsync(PowerBiInstance? instance)
+    {
+        if (instance is null || !instance.HasDesktopWindow) return;
+        await LoadAsync(instance);
+    }
+
+    [RelayCommand]
+    private async Task RetryAsync()
+    {
+        if (CurrentInstance is null) await SearchAsync();
+        else await LoadAsync(CurrentInstance);
+    }
+
+    [RelayCommand]
+    private async Task ReloadAsync()
+    {
+        if (CurrentInstance is not null) await LoadAsync(CurrentInstance);
+    }
+
+    [RelayCommand]
+    private Task ChooseAnotherAsync() => SearchAsync();
+
+    [RelayCommand]
+    private void Cancel()
+    {
+        _loadCts?.Cancel();
+    }
+
+    /// <summary>Raised to show the page of an area (e.g. clicking an observation). The window maps it to a page.</summary>
+    public event Action<Analysis.Overview.ObservationArea>? NavigateRequested;
+
+    [RelayCommand]
+    private void Navigate(Analysis.Overview.ObservationArea area) => NavigateRequested?.Invoke(area);
+
+    [RelayCommand]
+    private void OpenSnapshotFolder()
+    {
+        try { _store.OpenFolder(); }
+        catch (Exception ex) { SnapshotWarning = $"Não foi possível abrir a pasta: {ex.Message}"; }
+    }
+
+    private async Task LoadAsync(PowerBiInstance instance)
+    {
+        _loadCts?.Cancel();
+        using var cts = new CancellationTokenSource();
+        _loadCts = cts;
+
+        CurrentInstance = instance;
+        FileName = instance.DisplayName;
+        State = ShellState.Loading;
+        LoadingStep = "Lendo o modelo…";
+        SnapshotWarning = null;
+        SnapshotSaved = false;
+
+        ModelViewModel model;
+        try
+        {
+            var snapshot = await _models.ReadAsync(instance, cts.Token);
+            model = new ModelViewModel(snapshot, instance, DateTime.Now, _copy);
+            Model = model;
+            State = ShellState.Ready;
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            if (_loadCts != cts) return; // superseded by a newer load
+            if (Model is not null) State = ShellState.Ready;
+            else await FindAsync(autoLoad: false); // never reload on its own after the user cancels
+            return;
+        }
+        catch (Exception) when (_loadCts != cts)
+        {
+            return; // a newer load owns the screen
+        }
+        catch (ModelConnectionException ex)
+        {
+            ShowError("Não foi possível conectar ao modelo", ex.Message, ex.InnerException);
+            return;
+        }
+        catch (Exception ex)
+        {
+            ShowError("Erro inesperado ao ler o modelo", "Nada foi alterado no Power BI.", ex);
+            return;
+        }
+        finally
+        {
+            if (_loadCts == cts) _loadCts = null;
+        }
+
+        try
+        {
+            await _store.SaveAsync(model.Snapshot, instance.FileName);
+            SnapshotSaved = true;
+        }
+        catch (Exception ex)
+        {
+            SnapshotWarning = $"Não foi possível salvar o retrato do modelo ({ex.Message}). Você ainda pode explorar o modelo.";
+        }
+    }
+
+    private void ShowError(string title, string message, Exception? detail)
+    {
+        ErrorTitle = title;
+        ErrorMessage = message;
+        ErrorDetail = detail?.ToString();
+        State = ShellState.Error;
+    }
+}
