@@ -33,13 +33,26 @@ finally
 
 static int Run(string[] args)
 {
-    if (!ToolArguments.TryParse(args, out var toolArgs, out var error))
+    ToolArguments? toolArgs;
+    string? fileName = null;
+
+    if (args.Length == 0)
+    {
+        // Started by double click: look for an open Power BI Desktop.
+        var instance = ChooseRunningInstance();
+        if (instance is null) return 1;
+        toolArgs = new ToolArguments(instance.Server, null);
+        fileName = instance.DisplayName;
+    }
+    else if (!ToolArguments.TryParse(args, out toolArgs, out var error))
     {
         Console.Error.WriteLine(error);
         return 1;
     }
 
-    Console.WriteLine($"Conectando em {toolArgs!.Server}...");
+    Console.WriteLine(fileName is null
+        ? $"Conectando em {toolArgs!.Server}..."
+        : $"Conectando em {fileName} ({toolArgs!.Server})...");
     ModelSnapshot snapshot;
     try
     {
@@ -74,6 +87,52 @@ static int Run(string[] args)
     }
 
     return 0;
+}
+
+static PowerBiInstance? ChooseRunningInstance()
+{
+    Console.WriteLine("Procurando o Power BI Desktop aberto...");
+    IReadOnlyList<PowerBiInstance> instances;
+    try
+    {
+        instances = PowerBiInstanceFinder.FindRunning();
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine("Não foi possível procurar o Power BI Desktop nesta máquina.");
+        Console.Error.WriteLine($"Detalhe técnico: {ex.GetType().Name}: {ex.Message}");
+        return null;
+    }
+
+    switch (instances.Count)
+    {
+        case 0:
+            Console.Error.WriteLine("Nenhum Power BI Desktop com arquivo aberto foi encontrado.");
+            Console.Error.WriteLine("Abra um .pbix no Power BI Desktop, espere o modelo carregar e rode o PbiQuality de novo.");
+            return null;
+        case 1:
+            return instances[0];
+    }
+
+    Console.WriteLine();
+    Console.WriteLine("Mais de um Power BI Desktop está aberto:");
+    for (var i = 0; i < instances.Count; i++)
+        Console.WriteLine($"  {i + 1}. {instances[i].DisplayName}  ({instances[i].Server})");
+
+    if (Console.IsInputRedirected)
+    {
+        Console.Error.WriteLine("Escolha um passando a porta: PbiQuality.exe localhost:PORTA");
+        return null;
+    }
+
+    while (true)
+    {
+        Console.Write($"Digite o número (1-{instances.Count}) ou Enter para cancelar: ");
+        var answer = Console.ReadLine()?.Trim();
+        if (string.IsNullOrEmpty(answer)) return null;
+        if (int.TryParse(answer, out var n) && n >= 1 && n <= instances.Count) return instances[n - 1];
+        Console.WriteLine("Número inválido.");
+    }
 }
 
 static void PrintSummary(ModelSnapshot s)

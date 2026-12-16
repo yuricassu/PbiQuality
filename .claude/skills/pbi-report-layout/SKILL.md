@@ -9,6 +9,11 @@ A conexão de ferramenta externa só enxerga o **modelo**. Os visuais vêm do ar
 
 ## 1. Descobrir o arquivo aberto
 
+Já implementado em `PbiQuality.Tom.PowerBiInstanceFinder` (usado quando o exe roda sem argumentos):
+WMI `Win32_Process` → `msmdsrv.exe` (`-s "<workspace>\Data"`, porta em `msmdsrv.port.txt`, UTF-16) → processo pai
+`PBIDesktop.exe` → linha de comando (caminho do arquivo, quando aberto por duplo clique) e título da janela
+(versões recentes mostram só o nome do arquivo, sem " - Power BI Desktop"). Use `PowerBiInstance.FilePath` quando existir.
+
 Ordem de tentativa:
 
 1. Linha de comando do processo `PBIDesktop.exe` (WMI `Win32_Process.CommandLine`): contém o caminho quando o arquivo foi aberto por duplo clique.
