@@ -3,3 +3,5 @@
 *.sln text eol=crlf
 *.png binary
 *.pbix binary
+# Fixture that must keep its CRLF line endings
+tests/PbiQuality.Tests/Fixtures/dax/edge/a-crlf-tabs.dax -text
