@@ -136,6 +136,17 @@ public class UsageViewModelTests
     }
 
     [Fact]
+    public void Csv_keeps_formula_like_names_as_text()
+    {
+        var usage = new PbiQuality.Analysis.Usage.ObjectUsage(
+            new ObjectRef("Measure", "medidas", "=HYPERLINK(\"x\")"), PbiQuality.Analysis.Usage.UsageStatus.Unused, false, [], [], "-motivo");
+
+        var line = UsageViewModel.ToCsv([new UnusedItem(usage)]).Split(Environment.NewLine)[1];
+
+        Assert.Equal("Medida;medidas;\"'=HYPERLINK(\"\"x\"\")\";Não;Sem uso;'-motivo;", line);
+    }
+
+    [Fact]
     public async Task Overview_gets_a_point_of_attention_and_measures_get_locations()
     {
         var instance = new PowerBiInstance(1, "projeto", null);

@@ -72,6 +72,16 @@ public class UsageAnalyzerTests
     }
 
     [Fact]
+    public void Reason_names_a_used_referrer_not_an_unused_one()
+    {
+        // [Antiga] (unused) and [Dobro] (in the report) both use [Total].
+        var model = Model([M("Antiga", "[Total] + 1"), M("Dobro", "[Total] * 2"), M("Total", "1")]);
+        var a = UsageAnalyzer.Analyze(model, Report(new FieldRef("medidas", "Dobro", FieldKind.Measure)));
+
+        Assert.Equal("Usado por [Dobro].", a.Find(ObjectTypes.Measure, null, "Total")!.Reason);
+    }
+
+    [Fact]
     public void Sort_by_column_of_a_used_column_is_used()
     {
         var a = UsageAnalyzer.Analyze(Model(), Report(new FieldRef("produto", "mes", FieldKind.Column)));

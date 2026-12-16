@@ -40,8 +40,12 @@ public sealed record ObjectUsage(
 }
 
 /// <param name="MissingFields">Report fields that do not exist in the model (renamed or deleted after the file was saved).</param>
-public sealed record UsageAnalysis(ReportUsage Report, IReadOnlyList<ObjectUsage> Objects, IReadOnlyList<FieldUse> MissingFields)
+public sealed class UsageAnalysis(ReportUsage report, IReadOnlyList<ObjectUsage> objects, IReadOnlyList<FieldUse> missingFields)
 {
+    public ReportUsage Report { get; } = report;
+    public IReadOnlyList<ObjectUsage> Objects { get; } = objects;
+    public IReadOnlyList<FieldUse> MissingFields { get; } = missingFields;
+
     private Dictionary<(string Type, string Table, string Name), ObjectUsage>? _index;
 
     public IEnumerable<ObjectUsage> Unused => Objects.Where(o => o.IsUnused);
@@ -128,7 +132,7 @@ public static class UsageAnalyzer
                 obj, s, graph.IsHidden(obj),
                 locations.TryGetValue(obj, out var l) ? l : [],
                 referencedBy,
-                Reason(obj, s, referencedBy, byModelReason.GetValueOrDefault(obj))));
+                Reason(obj, s, referencedBy.FirstOrDefault(status.ContainsKey), byModelReason.GetValueOrDefault(obj))));
         }
 
         return new UsageAnalysis(report, result, missing);
@@ -146,11 +150,12 @@ public static class UsageAnalyzer
         }
     }
 
-    private static string Reason(ObjectRef obj, UsageStatus status, IReadOnlyList<ObjectRef> referencedBy, string? byModel) => status switch
+    /// <param name="keeper">A used object that refers to this one (never an unused one), when there is one.</param>
+    private static string Reason(ObjectRef obj, UsageStatus status, ObjectRef? keeper, string? byModel) => status switch
     {
         UsageStatus.InReport => "Aparece no relatório.",
-        UsageStatus.Indirect => referencedBy.Count > 0 ? $"Usado por {Describe(referencedBy[0])}." : "Usado por objetos do relatório.",
-        UsageStatus.ByModel => byModel is not null ? $"Usado pelo modelo: {byModel}." : $"Usado pelo modelo, via {Describe(referencedBy.FirstOrDefault())}.",
+        UsageStatus.Indirect => keeper is not null ? $"Usado por {Describe(keeper)}." : "Usado por objetos do relatório.",
+        UsageStatus.ByModel => byModel is not null ? $"Usado pelo modelo: {byModel}." : $"Usado pelo modelo, via {Describe(keeper)}.",
         UsageStatus.UnusedChain => "Usado só por objetos que também não são usados.",
         _ => obj.ObjectType switch
         {
