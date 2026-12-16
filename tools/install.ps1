@@ -53,10 +53,11 @@ function Assert-InstalledAppClosed {
 }
 
 if ($Uninstall) {
+    # Check first, so an open app never leaves a half-removed install (button gone, exe still there).
+    Assert-InstalledAppClosed
     if (Test-Path $toolFile) {
         Invoke-Elevated "Remove-Item -LiteralPath $(ConvertTo-Quoted $toolFile) -Force"
     }
-    Assert-InstalledAppClosed
     if (Test-Path $appDir) { Remove-Item -LiteralPath $appDir -Recurse -Force }
     Write-Host 'PbiQuality removido. Feche e abra de novo o Power BI Desktop.'
     return
