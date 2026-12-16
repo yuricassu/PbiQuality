@@ -31,7 +31,7 @@ dotnet run --project src/PbiQuality.App -- localhost:PORTA
 | `PbiQuality.App` | Executável aberto pelo Power BI | todos |
 
 - A análise trabalha sobre o **retrato** (`Core`), nunca sobre objetos TOM. Assim tudo é testável sem Power BI aberto.
-- Só `PbiQuality.Tom` referencia TOM. Só `PbiQuality.App` faz E/S de console, janelas ou abre o navegador.
+- Só `PbiQuality.Tom` referencia TOM (e os testes, para montar modelos em memória e testar o mapeamento). Só `PbiQuality.App` faz E/S de console, arquivos, janelas ou abre o navegador.
 
 ## Regras invioláveis
 
@@ -54,7 +54,7 @@ dotnet run --project src/PbiQuality.App -- localhost:PORTA
 ## Fases
 
 0. Base (repositório, skills, agente, esqueleto) ← concluída
-1. Conexão TOM e retrato do modelo; botão aparecendo no Desktop
+1. Conexão TOM e retrato do modelo; botão aparecendo no Desktop ← código pronto, falta validar no Desktop
 2. Leitura de visuais e detecção de não usados
 3. Regras de DAX e de modelo
 4. Formatador com prévia e aplicação confirmada

@@ -32,8 +32,34 @@ var model = db.Model;
 - Leia `model.Tables`, `table.Columns` (inclui `CalculatedColumn` e `CalculatedTableColumn`), `table.Measures`,
   `table.Hierarchies`, `model.Relationships`, `model.Roles[].TablePermissions[].FilterExpression`,
   `column.SortByColumn`, `table.Partitions` (tabela calculada = `CalculatedPartitionSource`),
-  `model.Perspectives`, `table.CalculationGroup`.
+  `table.CalculationGroup`, `measure.KPI`, OLS (`TablePermission.MetadataPermission`, `ColumnPermissions`).
+- Ainda **não** estão no retrato: `model.Perspectives` e `column.Variations`. Os relacionamentos com `LocalDateTable_*`
+  já cobrem o uso das variações; perspectivas entram quando alguma regra precisar.
+- Tipos especiais de tabela: data automática (`LocalDateTable_*` com `ShowAsVariationsOnly`, `DateTableTemplate_*` com `IsPrivate`)
+  e parâmetro de campo (coluna com extended property `ParameterMetadata`).
+- `Partition.Mode = Default` significa "herda `model.DefaultMode`": o retrato guarda o modo efetivo.
+- No Desktop, `Database.Name` é um GUID, não o nome do .pbix. O nome do arquivo vem da skill `pbi-report-layout`.
 - Converta tudo para o **retrato** em `PbiQuality.Core` e feche a conexão. A análise nunca recebe objetos TOM.
+
+## Onde está no código
+
+- `PbiQuality.Tom.ModelReader.ReadSnapshot(ToolArguments)`: conecta, escolhe o banco, mapeia e desconecta.
+- `PbiQuality.Tom.TomSnapshotMapper.Map(Model)`: conversão pura TOM → `PbiQuality.Core.Model.ModelSnapshot`.
+  Toda propriedade nova do retrato entra aqui e ganha teste em `tests/PbiQuality.Tests/Tom/`.
+- Erros de conexão viram `ModelConnectionException` com mensagem para o usuário.
+
+## Testar sem Power BI
+
+Monte o modelo TOM em memória. O TOM valida compatibilidade ao adicionar objetos, então declare o banco como Power BI:
+
+```csharp
+var db = new Database { Name = "x", ID = "id", CompatibilityLevel = 1601,
+    CompatibilityMode = Microsoft.AnalysisServices.CompatibilityMode.PowerBI };
+db.Model = new Model();
+```
+
+Sem isso, `Tables.Add` lança `CompatibilityViolationException`; `FormatStringDefinition` exige nível 1601 ou mais.
+`Measure.ErrorMessage` só é preenchido pelo servidor: em memória fica vazio.
 
 ## O que conta como "uso" no modelo
 
