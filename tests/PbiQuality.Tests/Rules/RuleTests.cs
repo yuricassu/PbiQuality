@@ -717,3 +717,42 @@ public class SecondWaveReviewTests
         Assert.Equal("COUNTX ( vendas, … ) pode ser COUNT ( vendas[qtd] ).", findings[2].Detail);
     }
 }
+
+public class SecondWaveFollowUpTests
+{
+    [Fact]
+    public void MOD006_slicer_and_treatas_only_in_comment_or_string_do_not_exempt()
+    {
+        var model = M.Model(
+            [M.Measure("m", "1 -- SELECTEDVALUE ( Metas[Cliente] ) TREATAS ( VALUES ( produto[id] ), Metas[Cliente] )\n& \"ISFILTERED ( Metas[Cliente] )\"")],
+            extraTables: [new TableSnapshot { Name = "Metas", Columns = [M.Col("Metas", "Cliente", "String")] }]);
+
+        Assert.Equal(["Metas"], M.Names(M.Run(new TableWithoutRelationship(), model)));
+    }
+
+    [Fact]
+    public void DAX002_negative_constant_variable_is_a_literal()
+    {
+        var model = M.Model([M.Measure("v", "1"), M.Measure("neg", "VAR x = -12 VAR y = +3 RETURN [v] / x + [v] / y")]);
+
+        Assert.Empty(M.Run(new DivisionOperator(), model));
+    }
+
+    [Fact]
+    public void DAX007_countx_over_boolean_column_suggests_counta()
+    {
+        var model = M.Model([M.Measure("ativos", "COUNTX ( vendas, vendas[ativo] )")], extraVendas: [M.Col("vendas", "ativo", "Boolean")]);
+
+        var f = Assert.Single(M.Run(new IteratorOverSingleColumn(), model));
+        Assert.Equal("COUNTX ( vendas, … ) pode ser COUNTA ( vendas[ativo] ).", f.Detail);
+    }
+
+    [Fact]
+    public void DOC004_table_name_with_outer_space()
+    {
+        var model = M.Model([M.Measure("a", "1")], extraTables: [new TableSnapshot { Name = "Metas ", Columns = [M.Col("Metas ", "valor")] }]);
+
+        var f = Assert.Single(M.Run(new NameWithOuterSpaces(), model));
+        Assert.Equal(("Metas ", "Espaço no fim do nome."), (f.Target!.Name, f.Detail));
+    }
+}

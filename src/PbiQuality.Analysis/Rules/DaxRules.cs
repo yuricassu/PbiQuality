@@ -297,9 +297,12 @@ public sealed class DivisionOperator : Rule
         for (var i = 0; i + 3 < tokens.Count; i++)
         {
             if (tokens[i] is not { Kind: DaxTokenKind.Identifier } || !tokens[i].Value.Equals("VAR", StringComparison.OrdinalIgnoreCase)) continue;
-            if (tokens[i + 1].Kind != DaxTokenKind.Identifier || tokens[i + 2].Value != "=" || tokens[i + 3].Kind != DaxTokenKind.Number) continue;
-            var end = i + 4 == tokens.Count || tokens[i + 4].Kind == DaxTokenKind.Identifier
-                && tokens[i + 4].Value.ToUpperInvariant() is "VAR" or "RETURN";
+            if (tokens[i + 1].Kind != DaxTokenKind.Identifier || tokens[i + 2].Value != "=") continue;
+            var at = i + 3;
+            if (tokens[at] is { Kind: DaxTokenKind.Symbol, Value: "-" or "+" } && at + 1 < tokens.Count) at++; // VAR x = -12
+            if (tokens[at].Kind != DaxTokenKind.Number) continue;
+            var end = at + 1 == tokens.Count || tokens[at + 1].Kind == DaxTokenKind.Identifier
+                && tokens[at + 1].Value.ToUpperInvariant() is "VAR" or "RETURN";
             if (end) result.Add(tokens[i + 1].Value);
         }
         return result;
@@ -343,9 +346,11 @@ public sealed class IteratorOverSingleColumn : Rule
             if (table.Count != 1 || table[0].Kind is not (DaxTokenKind.Identifier or DaxTokenKind.QuotedName)) continue;
             if (column.Count != 2 || column[0].Kind is not (DaxTokenKind.Identifier or DaxTokenKind.QuotedName) || column[1].Kind != DaxTokenKind.BracketName) continue;
             if (!string.Equals(table[0].Value, column[0].Value, StringComparison.OrdinalIgnoreCase)) continue;
-            if (ctx.Index.FindColumn(table[0].Value, column[1].Value) is null) continue;
+            if (ctx.Index.FindColumn(table[0].Value, column[1].Value) is not { } col) continue;
 
-            var text = $"{call.Name.ToUpperInvariant()} ( {table[0].Text}, … ) pode ser {Simple[call.Name]} ( {column[0].Text}{column[1].Text} ).";
+            // COUNT does not take Boolean columns; COUNTA does.
+            var simple = Simple[call.Name] == "COUNT" && string.Equals(col.DataType, "Boolean", StringComparison.OrdinalIgnoreCase) ? "COUNTA" : Simple[call.Name];
+            var text = $"{call.Name.ToUpperInvariant()} ( {table[0].Text}, … ) pode ser {simple} ( {column[0].Text}{column[1].Text} ).";
             if (!result.Contains(text)) result.Add(text);
         }
         return result;

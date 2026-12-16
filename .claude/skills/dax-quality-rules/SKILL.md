@@ -31,11 +31,11 @@ description: Catálogo das regras de qualidade de DAX e de modelo do PbiQuality 
 | Id | Gravidade | Detecta |
 |---|---|---|
 | DAX001 | Warning | `FILTER(<tabela>, pred)` como filtro direto de `CALCULATE`/`CALCULATETABLE`, com `pred` citando só colunas dessa tabela. Não dispara se `pred` cita medida ou outra tabela |
-| DAX002 | Info (Improvement) | Divisão com `/` cujo denominador não é número literal (medida, coluna, variável, função ou expressão); sugere `DIVIDE`. Não dispara com número literal (também com sinal) nem com variável declarada como número (`VAR meses = 12`). Não conta como problema: não dá para provar que o denominador pode ser zero |
+| DAX002 | Info (Improvement) | Divisão com `/` cujo denominador não é número literal (medida, coluna, variável, função ou expressão); sugere `DIVIDE`. Não dispara com número literal (também com sinal) nem com variável declarada como número (`VAR meses = 12`, também com sinal). Não conta como problema: não dá para provar que o denominador pode ser zero |
 | DAX003 | Warning | Chamada de `IFERROR` / `ISERROR` (medidas, colunas e tabelas calculadas, itens de cálculo) |
 | DAX004 | Info | Variável declarada com `VAR` e nunca usada. Nome repetido em escopos diferentes conta como usado |
 | DAX005 | Warning | Em medidas, itens de cálculo e KPI: `[X]` que é coluna real (não medida), ou `'T'[X]` que é medida. Nome que não resolve ou que aparece como texto na expressão (coluna virtual de ADDCOLUMNS, SELECTCOLUMNS, SUMMARIZE…) não dispara; nome presente em várias tabelas recebe dica genérica; colunas calculadas ficam fora |
-| DAX007 | Info | `SUMX`/`AVERAGEX`/`MINX`/`MAXX`/`COUNTX` com 2 argumentos: tabela do modelo e uma coluna dessa mesma tabela (`SUMX ( T, T[c] )`); equivale a `SUM ( T[c] )`. Só legibilidade |
+| DAX007 | Info | `SUMX`/`AVERAGEX`/`MINX`/`MAXX`/`COUNTX` com 2 argumentos: tabela do modelo e uma coluna dessa mesma tabela (`SUMX ( T, T[c] )`); equivale a `SUM ( T[c] )`. Só legibilidade (sobre coluna booleana, `COUNTX` sugere `COUNTA`, porque `COUNT` não aceita booleano) |
 | DAX008 | Error | Medida com erro informado pelo motor |
 | DAX009 | Info | `CALCULATE ( [Medida] )` com um único argumento que é uma medida: a referência a medida já tem CALCULATE implícito. `CALCULATE ( SUM ( … ) )` não dispara (faz transição de contexto) |
 
