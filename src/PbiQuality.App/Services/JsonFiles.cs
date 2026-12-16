@@ -39,7 +39,7 @@ public static class JsonFiles
         }
         catch
         {
-            try { File.Delete(temp); } catch (IOException) { /* best effort */ }
+            try { File.Delete(temp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* best effort: keep the original error */ }
             throw;
         }
     }
