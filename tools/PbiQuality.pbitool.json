@@ -1,7 +1,7 @@
 {
   "version": "1.0",
   "name": "PbiQuality",
-  "description": "Avalia a qualidade do relatório e gera um relatório HTML",
+  "description": "Avalia a qualidade do modelo e do relatório: estrutura, medidas e objetos não usados",
   "path": "{{PATH}}",
   "arguments": "\"%server%\" \"%database%\"",
   "iconData": "{{ICON}}"
