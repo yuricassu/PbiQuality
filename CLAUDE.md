@@ -46,8 +46,8 @@ dotnet run --project src/PbiQuality.App -- localhost:PORTA   # como o Power BI c
 
 ## Agentes do projeto (`.claude/agents`)
 
-Todos só leem; quem edita é a sessão principal, que também é o **orquestrador** (skill `fluxo-de-fase`):
-agentes não conseguem chamar outros agentes.
+Todos só leem. Quem edita é a sessão principal, que também é o **orquestrador** (skill `fluxo-de-fase`), ou uma sessão
+paralela, só nos arquivos da sua tarefa e no seu worktree; agentes não conseguem chamar outros agentes.
 
 | Agente | Quando usar |
 |---|---|
@@ -57,14 +57,17 @@ agentes não conseguem chamar outros agentes.
 | `qa-tester` | Na etapa de testes e nos retestes: comportamento contra os critérios de aceite, casos de borda, capturas (`tools\capture.ps1`); nunca grava no modelo |
 | `revisor-pbi` | Por último, antes de cada commit: regras invioláveis, build e testes (regra 6) |
 
-Fluxo de uma fase (detalhes na skill `fluxo-de-fase`; registro em `docs/fases/fase-N.md`):
+Fluxo de uma fase (detalhes na skill `fluxo-de-fase`; registro e quadro de tarefas em `docs/fases/fase-N.md`):
 
-1. **Planejamento**: analytics-engineer + designer-ui + dev-senior → plano com critérios de aceite. ⛳ usuário aprova o escopo.
-2. **Desenvolvimento**: sessão principal implementa, com testes.
-3. **Testes**: qa-tester + dev-senior + designer-ui.
-4. **Ajustes**: corrigir e retestar, no máximo 3 rodadas; depois disso, ⛳ perguntar ao usuário.
-5. **Validação no modelo real**: ⛳ gravações são confirmadas pelo usuário.
-6. **Implementação**: revisor-pbi APROVADO → commit → reinstalar (⛳ permissão de administrador é do usuário).
+1. **Planejamento da fase**: analytics-engineer + designer-ui + dev-senior → critérios de aceite e **quadro de tarefas**
+   (arquivos de cada uma, dependências, modo). ⛳ usuário aprova o quadro.
+2. **Ciclo de cada tarefa**, até 3 em andamento ao mesmo tempo: desenvolvimento → testes (qa-tester + dev-senior +
+   designer-ui) → ajustes (no máximo 3 rodadas; depois, ⛳ perguntar ao usuário) → revisor-pbi APROVADO → commit na main.
+   - **Esteira** (padrão): esta sessão desenvolve a próxima tarefa enquanto os agentes testam a anterior.
+   - **Sessão paralela**: tarefa grande e independente, em worktree e branch próprios; ⛳ merge na main com o OK do usuário.
+   - Duas tarefas só correm juntas se não tocam os mesmos arquivos e uma não depende da outra.
+3. **Integração da fase**: qa-tester com todos os critérios → validação no modelo real (⛳ gravações confirmadas pelo
+   usuário) → revisor-pbi APROVADO → commit → reinstalar (⛳ permissão de administrador é do usuário).
 
 ## Skills do projeto (`.claude/skills`)
 
@@ -74,7 +77,7 @@ Fluxo de uma fase (detalhes na skill `fluxo-de-fase`; registro em `docs/fases/fa
 - `dax-formatting`: estilo de formatação e garantias do formatador.
 - `quality-report-html`: estrutura do relatório e cálculo da nota.
 - `external-tool-packaging`: `.pbitool.json`, instalação e versões.
-- `fluxo-de-fase`: roteiro do orquestrador (etapas, agentes, portões e registro da fase).
+- `fluxo-de-fase`: roteiro do orquestrador (tarefas em paralelo, etapas, agentes, portões e registro da fase).
 
 ## Fases
 
