@@ -46,16 +46,25 @@ dotnet run --project src/PbiQuality.App -- localhost:PORTA   # como o Power BI c
 
 ## Agentes do projeto (`.claude/agents`)
 
-Todos só leem; quem edita é a sessão principal.
+Todos só leem; quem edita é a sessão principal, que também é o **orquestrador** (skill `fluxo-de-fase`):
+agentes não conseguem chamar outros agentes.
 
 | Agente | Quando usar |
 |---|---|
 | `analytics-engineer` | Ao planejar uma fase/tela: o que o usuário de Power BI precisa, o que adicionar ou cortar, riscos de falso positivo |
 | `designer-ui` | Antes de implementar uma tela (proposta) e depois (revisão do XAML e de capturas) |
 | `dev-senior` | Ao planejar a estrutura e depois de implementar: design, MVVM, async, testes |
+| `qa-tester` | Na etapa de testes e nos retestes: comportamento contra os critérios de aceite, casos de borda, capturas (`tools\capture.ps1`); nunca grava no modelo |
 | `revisor-pbi` | Por último, antes de cada commit: regras invioláveis, build e testes (regra 6) |
 
-Fluxo de uma funcionalidade: analytics-engineer + designer-ui (proposta) → implementar → dev-senior + designer-ui (revisão) → revisor-pbi → commit.
+Fluxo de uma fase (detalhes na skill `fluxo-de-fase`; registro em `docs/fases/fase-N.md`):
+
+1. **Planejamento**: analytics-engineer + designer-ui + dev-senior → plano com critérios de aceite. ⛳ usuário aprova o escopo.
+2. **Desenvolvimento**: sessão principal implementa, com testes.
+3. **Testes**: qa-tester + dev-senior + designer-ui.
+4. **Ajustes**: corrigir e retestar, no máximo 3 rodadas; depois disso, ⛳ perguntar ao usuário.
+5. **Validação no modelo real**: ⛳ gravações são confirmadas pelo usuário.
+6. **Implementação**: revisor-pbi APROVADO → commit → reinstalar (⛳ permissão de administrador é do usuário).
 
 ## Skills do projeto (`.claude/skills`)
 
@@ -65,6 +74,7 @@ Fluxo de uma funcionalidade: analytics-engineer + designer-ui (proposta) → imp
 - `dax-formatting`: estilo de formatação e garantias do formatador.
 - `quality-report-html`: estrutura do relatório e cálculo da nota.
 - `external-tool-packaging`: `.pbitool.json`, instalação e versões.
+- `fluxo-de-fase`: roteiro do orquestrador (etapas, agentes, portões e registro da fase).
 
 ## Fases
 
@@ -72,5 +82,5 @@ Fluxo de uma funcionalidade: analytics-engineer + designer-ui (proposta) → imp
 1. Conexão TOM e retrato do modelo; botão aparecendo no Desktop ← concluída (botão validado em Ferramentas externas)
 2. Leitura de visuais e detecção de não usados ← código pronto, validado com um .pbix legado real
 3. Regras de DAX e de modelo ← concluída (25 regras em duas levas, página Regras), validada com o modelo real
-4. Formatador com prévia e aplicação confirmada ← código pronto, gravação validada com o modelo real
+4. Formatador com prévia e aplicação confirmada ← concluída (gravar e Desfazer validados com o modelo real)
 5. Relatório HTML com nota
