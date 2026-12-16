@@ -45,7 +45,8 @@ public class OverviewTests
             DatabaseId = "id",
             AutoDateTimeEnabled = autoDate,
             Tables = tables,
-            Relationships = relationships ?? [],
+            // Every data table related by default, so the rules about isolated tables stay quiet.
+            Relationships = relationships ?? [Rel("vendas", "produto"), Rel("vendas", "Calendário")],
         };
     }
 
@@ -73,7 +74,7 @@ public class OverviewTests
     [Fact]
     public void Clean_model_has_no_observations()
     {
-        var model = Model(measures: [Measure("a")], relationships: [Rel("vendas", "produto")]);
+        var model = Model(measures: [Measure("a")]);
         Assert.Empty(Observations.From(model));
     }
 
@@ -110,7 +111,7 @@ public class OverviewTests
     [Fact]
     public void Auto_date_relationships_are_ignored()
     {
-        var model = Model(relationships: [Rel("vendas", "LocalDateTable_1", active: false)], autoDate: true);
+        var model = Model(relationships: [Rel("vendas", "produto"), Rel("vendas", "Calendário"), Rel("vendas", "LocalDateTable_1", active: false)], autoDate: true);
 
         var obs = Observations.From(model);
 

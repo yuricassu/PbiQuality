@@ -59,6 +59,10 @@ public abstract class Rule : IRule
     protected static ObjectRef Relationship(RelationshipSnapshot r) =>
         new(ObjectTypes.Relationship, null, $"{r.FromTable}[{r.FromColumn}] → {r.ToTable}[{r.ToColumn}]");
     protected static ObjectRef WholeModel => new(ObjectTypes.Model, null, "Modelo");
+
+    /// <summary>"a, b, c e mais 2" for the detail of a finding.</summary>
+    protected static string NameList(IReadOnlyList<string> names) =>
+        names.Count <= 3 ? string.Join(", ", names) : $"{string.Join(", ", names.Take(3))} e mais {names.Count - 3}";
 }
 
 /// <summary>Everything a rule may read. DAX is tokenized once per distinct text and cached.</summary>

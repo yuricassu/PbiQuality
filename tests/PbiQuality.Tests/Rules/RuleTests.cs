@@ -511,3 +511,209 @@ public class UsageRuleTests
         Assert.Single(M.Run(new InactiveRelationshipNotUsed(), model));
     }
 }
+
+public class SecondWaveRuleTests
+{
+    [Fact]
+    public void DAX002_division_by_measure_column_or_expression_but_not_by_literal()
+    {
+        var model = M.Model(
+        [
+            M.Measure("v", "SUM ( vendas[valor] )"),
+            M.Measure("medida", "[v] / [v]"),
+            M.Measure("coluna", "SUMX ( vendas, vendas[valor] / vendas[qtd] )"),
+            M.Measure("funcao", "[v] / COUNTROWS ( vendas )"),
+            M.Measure("literal", "[v] / 1000 + [v] / -2"),
+            M.Measure("divide", "DIVIDE ( [v], [v] )"),
+            M.Measure("texto", "\"a / b\" & [v] -- [v] / [v]"),
+        ]);
+
+        var findings = M.Run(new DivisionOperator(), model);
+
+        Assert.Equal(["medida", "coluna", "funcao"], M.Names(findings));
+        Assert.Equal("Divide por [v].", findings[0].Detail);
+        Assert.Equal("Divide por vendas[qtd].", findings[1].Detail);
+        Assert.Equal("Divide por COUNTROWS ( … ).", findings[2].Detail);
+        Assert.All(findings, f => Assert.Equal(FindingKind.Improvement, f.Kind));
+    }
+
+    [Fact]
+    public void DAX007_iterator_over_one_column_of_the_same_table()
+    {
+        var model = M.Model(
+        [
+            M.Measure("simples", "SUMX ( vendas, vendas[valor] )"),
+            M.Measure("conta", "SUMX ( vendas, vendas[valor] * vendas[qtd] )"),
+            M.Measure("outra", "SUMX ( produto, vendas[valor] )"),
+            M.Measure("filtro", "SUMX ( FILTER ( vendas, vendas[qtd] > 1 ), vendas[valor] )"),
+            M.Measure("comentario", "1 -- SUMX ( vendas, vendas[valor] )"),
+        ]);
+
+        var f = Assert.Single(M.Run(new IteratorOverSingleColumn(), model));
+        Assert.Equal("simples", f.Target!.Name);
+        Assert.Equal("SUMX ( vendas, … ) pode ser SUM ( vendas[valor] ).", f.Detail);
+    }
+
+    [Fact]
+    public void DAX009_calculate_around_a_measure_without_filters()
+    {
+        var model = M.Model(
+        [
+            M.Measure("v", "SUM ( vendas[valor] )"),
+            M.Measure("inutil", "CALCULATE ( [v] )"),
+            M.Measure("com filtro", "CALCULATE ( [v], vendas[qtd] > 1 )"),
+            M.Measure("transicao", "SUMX ( produto, CALCULATE ( SUM ( vendas[valor] ) ) )"),
+            M.Measure("texto", "\"CALCULATE ( [v] )\""),
+        ]);
+
+        var f = Assert.Single(M.Run(new CalculateWithoutFilter(), model));
+        Assert.Equal(("inutil", "CALCULATE ( [v] ) sem filtro."), (f.Target!.Name, f.Detail));
+    }
+
+    [Fact]
+    public void MOD006_isolated_data_table_but_not_legit_standalone_tables()
+    {
+        var model = M.Model(
+            [M.Measure("sel", "SELECTEDVALUE ( Cenario[Nome] )")],
+            extraTables:
+            [
+                new TableSnapshot { Name = "Metas", Columns = [M.Col("Metas", "valor")] },
+                new TableSnapshot { Name = "Calendario", Kind = TableKind.Calculated, Expression = "CALENDARAUTO ( )", Columns = [M.Col("Calendario", "Data", "DateTime")] },
+                new TableSnapshot { Name = "Desconto", Kind = TableKind.Calculated, Expression = "GENERATESERIES ( 0, 1, 0.05 )", Columns = [M.Col("Desconto", "Valor")] },
+                new TableSnapshot { Name = "Opcoes", Kind = TableKind.Calculated, Expression = "{ \"A\", \"B\" }", Columns = [M.Col("Opcoes", "Value", "String")] },
+                new TableSnapshot { Name = "Cenario", Columns = [M.Col("Cenario", "Nome", "String")] },
+                new TableSnapshot { Name = "Parametro", Kind = TableKind.FieldParameter, Columns = [M.Col("Parametro", "Parametro", "String")] },
+                new TableSnapshot { Name = "Auxiliar", Columns = [M.Col("Auxiliar", "x", hidden: true)] },
+            ]);
+
+        Assert.Equal(["Calendario", "Metas"], M.Names(M.Run(new TableWithoutRelationship(), model)).Order());
+    }
+
+    [Fact]
+    public void MOD006_single_data_table_has_nothing_to_relate_to()
+    {
+        var model = new ModelSnapshot
+        {
+            DatabaseName = "db", DatabaseId = "id",
+            Tables = [new TableSnapshot { Name = "vendas", Columns = [M.Col("vendas", "valor")] }, new TableSnapshot { Name = "medidas", Measures = [M.Measure("v", "1")] }],
+        };
+
+        Assert.Empty(M.Run(new TableWithoutRelationship(), model));
+    }
+
+    [Fact]
+    public void DOC003_many_loose_measures_in_one_table()
+    {
+        var many = Enumerable.Range(1, 21).Select(i => M.Measure($"m{i}", "1") with { DisplayFolder = i <= 5 ? null : "Vendas" }).ToList();
+        var f = Assert.Single(M.Run(new MeasuresWithoutFolder(), M.Model(many)));
+        Assert.Equal(("medidas", "5 de 21 medidas sem pasta."), (f.Target!.Name, f.Detail));
+        Assert.Equal(FindingKind.Improvement, f.Kind);
+
+        // 20 loose measures, or 21 all in folders, or loose ones hidden: no finding.
+        Assert.Empty(M.Run(new MeasuresWithoutFolder(), M.Model(many.Take(20).ToList())));
+        Assert.Empty(M.Run(new MeasuresWithoutFolder(), M.Model(many.Select(m => m with { DisplayFolder = "x" }).ToList())));
+        Assert.Empty(M.Run(new MeasuresWithoutFolder(), M.Model(many.Select(m => m.DisplayFolder is null ? m with { IsHidden = true } : m).ToList())));
+    }
+
+    [Fact]
+    public void DOC004_outer_spaces_in_names_only()
+    {
+        var model = M.Model(
+            [M.Measure("Vendas ", "1"), M.Measure(" Meta", "1"), M.Measure("Lucro bruto", "1")],
+            extraVendas: [M.Col("vendas", " preço ", hidden: true)]);
+
+        var findings = M.Run(new NameWithOuterSpaces(), model);
+
+        Assert.Equal([" preço ", "Vendas ", " Meta"], M.Names(findings));
+        Assert.Equal("Espaço no começo e no fim do nome.", findings[0].Detail);
+        Assert.Equal("Espaço no fim do nome.", findings[1].Detail);
+        Assert.Equal("Espaço no começo do nome.", findings[2].Detail);
+    }
+}
+
+public class SecondWaveReviewTests
+{
+    private static TableSnapshot Fato(string name, bool hidden = true) =>
+        new() { Name = name, Columns = [M.Col(name, "valor", hidden: hidden), M.Col(name, "Cliente", "String", hidden: hidden)] };
+
+    [Fact]
+    public void MOD006_isolated_fact_with_hidden_columns_still_fires_when_aggregated()
+    {
+        var model = M.Model([M.Measure("m", "SUM ( Metas[valor] )")], extraTables: [Fato("Metas")]);
+
+        Assert.Equal(["Metas"], M.Names(M.Run(new TableWithoutRelationship(), model)));
+    }
+
+    [Fact]
+    public void MOD006_fact_read_by_values_and_aggregated_is_not_a_slicer()
+    {
+        var model = M.Model(
+            [M.Measure("clientes", "COUNTROWS ( VALUES ( Metas[Cliente] ) )"), M.Measure("filtro", "ISFILTERED ( Metas[Cliente] )"), M.Measure("s", "SUMX ( Metas, Metas[valor] * 2 )")],
+            extraTables: [Fato("Metas", hidden: false)]);
+
+        Assert.Equal(["Metas"], M.Names(M.Run(new TableWithoutRelationship(), model)));
+    }
+
+    [Fact]
+    public void MOD006_counts_data_tables_after_the_exceptions()
+    {
+        var model = new ModelSnapshot
+        {
+            DatabaseName = "db", DatabaseId = "id",
+            Tables =
+            [
+                new TableSnapshot { Name = "vendas", Columns = [M.Col("vendas", "valor")] },
+                new TableSnapshot { Name = "Desconto", Kind = TableKind.Calculated, Expression = "GENERATESERIES ( 0, 1, 0.1 )", Columns = [M.Col("Desconto", "Valor")] },
+                new TableSnapshot { Name = "medidas", Measures = [M.Measure("v", "SUM ( vendas[valor] ) * SELECTEDVALUE ( Desconto[Valor] )")] },
+            ],
+        };
+
+        Assert.Empty(M.Run(new TableWithoutRelationship(), model));
+    }
+
+    [Fact]
+    public void MOD006_treatas_target_is_a_virtual_relationship()
+    {
+        var model = M.Model(
+            [M.Measure("meta", "CALCULATE ( SUM ( Metas[valor] ), TREATAS ( VALUES ( produto[nome] ), Metas[Cliente] ) )")],
+            extraTables: [Fato("Metas", hidden: false)]);
+
+        Assert.Empty(M.Run(new TableWithoutRelationship(), model));
+    }
+
+    [Fact]
+    public void DAX002_signed_denominator_and_constant_variable()
+    {
+        var model = M.Model(
+        [
+            M.Measure("v", "1"),
+            M.Measure("sinal", "[v] / -[v]"),
+            M.Measure("constante", "VAR meses = 12 RETURN [v] / meses"),
+            M.Measure("variavel", "VAR total = [v] RETURN [v] / total"),
+        ]);
+
+        var findings = M.Run(new DivisionOperator(), model);
+
+        Assert.Equal(["sinal", "variavel"], M.Names(findings));
+        Assert.Equal("Divide por -[v].", findings[0].Detail);
+        Assert.Equal("Divide por total.", findings[1].Detail);
+    }
+
+    [Fact]
+    public void DAX007_quoted_table_names_and_countx()
+    {
+        var model = M.Model(
+            [
+                M.Measure("aspas", "SUMX ( 'Itens venda', 'Itens venda'[valor] )"),
+                M.Measure("misto", "MAXX ( vendas, 'vendas'[valor] )"),
+                M.Measure("conta", "COUNTX ( vendas, vendas[qtd] )"),
+            ],
+            extraTables: [new TableSnapshot { Name = "Itens venda", Columns = [M.Col("Itens venda", "valor")] }]);
+
+        var findings = M.Run(new IteratorOverSingleColumn(), model);
+
+        Assert.Equal(["aspas", "misto", "conta"], M.Names(findings));
+        Assert.Equal("SUMX ( 'Itens venda', … ) pode ser SUM ( 'Itens venda'[valor] ).", findings[0].Detail);
+        Assert.Equal("COUNTX ( vendas, … ) pode ser COUNT ( vendas[qtd] ).", findings[2].Detail);
+    }
+}

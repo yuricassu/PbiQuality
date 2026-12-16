@@ -102,11 +102,8 @@ public sealed class TimeIntelligenceWithoutDateTable : Rule
             .Distinct()
             .ToList();
         if (users.Count == 0) yield break;
-        yield return Hit(WholeModel, $"Usada em {Names(users)}.");
+        yield return Hit(WholeModel, $"Usada em {NameList(users)}.");
     }
-
-    internal static string Names(IReadOnlyList<string> names) =>
-        names.Count <= 3 ? string.Join(", ", names) : $"{string.Join(", ", names.Take(3))} e mais {names.Count - 3}";
 }
 
 /// <summary>MOD009: inactive relationship that no DAX activates with USERELATIONSHIP.</summary>
@@ -222,6 +219,95 @@ public sealed class ColumnWithMeasureVisible : Rule
         return usedBy
             .Where(kv => Columns.SumsByItself(kv.Key) && !ctx.Index.IsRelationshipColumn(kv.Key) && !kv.Key.IsKey
                          && !KeyColumnSummarized.DateParts.Contains(kv.Key.Name.Trim())) // already MOD004
-            .Select(kv => Hit(Column(kv.Key), $"Usada em {TimeIntelligenceWithoutDateTable.Names(kv.Value)}."));
+            .Select(kv => Hit(Column(kv.Key), $"Usada em {NameList(kv.Value)}."));
+    }
+}
+
+/// <summary>MOD006: table with no relationship, apart from the tables that legitimately stand alone.</summary>
+public sealed class TableWithoutRelationship : Rule
+{
+    /// <summary>Calculated tables built from these are parameter tables (what-if, slicer options).</summary>
+    private static readonly string[] ParameterBuilders = ["GENERATESERIES", "DATATABLE"];
+
+    /// <summary>Reading a column with these marks a disconnected slicer table (unless the table is also aggregated).</summary>
+    private static readonly string[] SlicerReaders = ["SELECTEDVALUE", "HASONEVALUE", "ISFILTERED", "ISCROSSFILTERED"];
+
+    /// <summary>A column as first argument of these means the table holds data that measures aggregate.</summary>
+    private static readonly string[] ColumnAggregators = ["SUM", "AVERAGE", "MIN", "MAX", "COUNT", "COUNTA", "COUNTBLANK", "DISTINCTCOUNT"];
+
+    /// <summary>A table as first argument of these means the same.</summary>
+    private static readonly string[] TableAggregators = ["SUMX", "AVERAGEX", "MINX", "MAXX", "COUNTX", "COUNTROWS", "FILTER"];
+
+    public override RuleInfo Info { get; } = new(
+        "MOD006", Categories.Model, Severity.Info,
+        "tabela sem relacionamento", "tabelas sem relacionamento",
+        "Todas as tabelas de dados têm relacionamento",
+        "Sem relacionamento, os filtros de outras tabelas não chegam a ela: um visual que mistura os dados mostra o mesmo valor em todas as linhas.",
+        "Relacione a tabela às dimensões que a filtram. Se ela é ligada de propósito só por TREATAS ou é auxiliar (parâmetro, opções de segmentação), pode ficar como está.");
+
+    public override IEnumerable<Finding> Evaluate(RuleContext ctx)
+    {
+        var related = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var r in ctx.Model.UserRelationships())
+        {
+            related.Add(r.FromTable);
+            related.Add(r.ToTable);
+        }
+
+        var dax = Read(ctx);
+
+        // Exceptions first, then count: a single data table has nothing to relate to.
+        var data = ctx.Index.Tables
+            .Where(t => t.Kind is TableKind.Query or TableKind.Calculated)
+            // A table that some DAX aggregates is data; otherwise no visible column means a measure table
+            // and a column read with SELECTEDVALUE & co. means a disconnected slicer.
+            .Where(t => dax.Aggregated.Contains(t.Name) || (!t.Columns.All(c => c.IsHidden) && !dax.Slicers.Contains(t.Name)))
+            .Where(t => !(t.Kind == TableKind.Calculated && IsParameterTable(ctx.Dax(t.Expression))))
+            .Where(t => !dax.TreatAsTargets.Contains(t.Name))
+            .ToList();
+        if (data.Count <= 1) yield break;
+
+        foreach (var t in data.Where(t => !related.Contains(t.Name)))
+            yield return Hit(Table(t), "Nenhum relacionamento com outras tabelas.");
+    }
+
+    private static bool IsParameterTable(DaxExpression dax) =>
+        dax.CallsTo(ParameterBuilders).Any() || dax.Tokens is [{ Kind: DaxTokenKind.Symbol, Value: "{" }, ..];
+
+    private sealed record DaxUse(HashSet<string> Aggregated, HashSet<string> Slicers, HashSet<string> TreatAsTargets);
+
+    /// <summary>One pass over all DAX: which tables are aggregated, read as slicers or targeted by TREATAS.</summary>
+    private static DaxUse Read(RuleContext ctx)
+    {
+        var use = new DaxUse(
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+
+        foreach (var s in DaxSources.All(ctx))
+        {
+            var dax = ctx.Dax(s.Dax);
+            foreach (var call in dax.CallsTo(ColumnAggregators))
+                if (ColumnTable(ctx, dax, call, 0) is { } t) use.Aggregated.Add(t);
+            foreach (var call in dax.CallsTo(TableAggregators))
+            {
+                var arg = call.Args.Count > 0 ? dax.Arg(call, 0) : [];
+                if (arg.Count == 1 && ctx.Index.FindTable(arg[0].Value) is { } t) use.Aggregated.Add(t.Name);
+            }
+            foreach (var call in dax.CallsTo(SlicerReaders))
+                if (ColumnTable(ctx, dax, call, 0) is { } t) use.Slicers.Add(t);
+            foreach (var call in dax.CallsTo("TREATAS"))
+                for (var i = 1; i < call.Args.Count; i++)
+                    if (ColumnTable(ctx, dax, call, i) is { } t) use.TreatAsTargets.Add(t);
+        }
+        return use;
+    }
+
+    /// <summary>The table of argument i when it is exactly Table[Column] of the model.</summary>
+    private static string? ColumnTable(RuleContext ctx, DaxExpression dax, DaxCall call, int i)
+    {
+        if (i >= call.Args.Count) return null;
+        var arg = dax.Arg(call, i);
+        return arg.Count == 2 && arg[1].Kind == DaxTokenKind.BracketName ? ctx.Index.FindColumn(arg[0].Value, arg[1].Value)?.Table : null;
     }
 }

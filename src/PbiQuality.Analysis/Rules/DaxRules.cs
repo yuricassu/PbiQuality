@@ -231,3 +231,157 @@ public sealed class FilterWholeTable : Rule
         return tables;
     }
 }
+
+/// <summary>DAX002: division with "/" by something that is not a number literal. An improvement: it cannot be proven zero.</summary>
+public sealed class DivisionOperator : Rule
+{
+    public override RuleInfo Info { get; } = new(
+        "DAX002", Categories.Dax, Severity.Info,
+        "medida divide com / por valor que pode ser zero", "medidas dividem com / por valores que podem ser zero",
+        "Nenhuma divisão por medida ou coluna com /",
+        "Com /, uma divisão por zero ou vazio gera erro ou infinito no visual. DIVIDE devolve vazio (ou o valor que você escolher) nesses casos.",
+        "Use DIVIDE quando o denominador pode ser zero ou vazio. Se ele nunca é zero, / é um pouco mais rápido e pode ficar.",
+        "DIVIDE ( [Lucro], [Vendas] )   -- em vez de [Lucro] / [Vendas]",
+        Kind: FindingKind.Improvement);
+
+    public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
+        DaxSources.OncePerTarget(
+            from s in DaxSources.MeasureLike(ctx)
+            let divisors = Divisors(ctx.Dax(s.Dax))
+            where divisors.Count > 0
+            select (s.Target, Hit(s.Target, $"Divide por {NameList(divisors)}.")));
+
+    /// <summary>What follows each "/" when it is not a number literal: "[Meta]", "T[c]", "SUM ( … )" or "( … )".</summary>
+    internal static IReadOnlyList<string> Divisors(DaxExpression dax)
+    {
+        var tokens = dax.Tokens;
+        var constants = ConstantVariables(tokens);
+        var result = new List<string>();
+        for (var i = 0; i < tokens.Count - 1; i++)
+        {
+            if (tokens[i] is not { Kind: DaxTokenKind.Symbol, Value: "/" }) continue;
+
+            // Skip a sign: "/ -[x]" is reported as "-[x]", "/ -2" is a literal.
+            var at = i + 1;
+            var sign = "";
+            if (tokens[at] is { Kind: DaxTokenKind.Symbol, Value: "-" or "+" } && at + 1 < tokens.Count)
+            {
+                sign = tokens[at].Value == "-" ? "-" : "";
+                at++;
+            }
+            var next = tokens[at];
+            if (next.Kind == DaxTokenKind.Number) continue;
+            if (next.Kind == DaxTokenKind.Identifier && constants.Contains(next.Value) && !IsCall(tokens, at)) continue;
+
+            var text = next.Kind switch
+            {
+                DaxTokenKind.BracketName => next.Text,
+                DaxTokenKind.Identifier or DaxTokenKind.QuotedName when at + 1 < tokens.Count && tokens[at + 1].Kind == DaxTokenKind.BracketName
+                    => next.Text + tokens[at + 1].Text,
+                DaxTokenKind.Identifier when IsCall(tokens, at) => next.Value.ToUpperInvariant() + " ( … )",
+                DaxTokenKind.Identifier => next.Value,
+                _ => "( … )",
+            };
+            text = sign + text;
+            if (!result.Contains(text)) result.Add(text);
+        }
+        return result;
+    }
+
+    private static bool IsCall(IReadOnlyList<DaxToken> tokens, int at) => at + 1 < tokens.Count && tokens[at + 1].Value == "(";
+
+    /// <summary>Variables declared as a plain number: VAR meses = 12.</summary>
+    private static HashSet<string> ConstantVariables(IReadOnlyList<DaxToken> tokens)
+    {
+        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i + 3 < tokens.Count; i++)
+        {
+            if (tokens[i] is not { Kind: DaxTokenKind.Identifier } || !tokens[i].Value.Equals("VAR", StringComparison.OrdinalIgnoreCase)) continue;
+            if (tokens[i + 1].Kind != DaxTokenKind.Identifier || tokens[i + 2].Value != "=" || tokens[i + 3].Kind != DaxTokenKind.Number) continue;
+            var end = i + 4 == tokens.Count || tokens[i + 4].Kind == DaxTokenKind.Identifier
+                && tokens[i + 4].Value.ToUpperInvariant() is "VAR" or "RETURN";
+            if (end) result.Add(tokens[i + 1].Value);
+        }
+        return result;
+    }
+}
+
+/// <summary>DAX007: SUMX ( T, T[c] ) and friends: the iterator only aggregates one column, like SUM ( T[c] ).</summary>
+public sealed class IteratorOverSingleColumn : Rule
+{
+    private static readonly Dictionary<string, string> Simple = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["SUMX"] = "SUM", ["AVERAGEX"] = "AVERAGE", ["MINX"] = "MIN", ["MAXX"] = "MAX", ["COUNTX"] = "COUNT",
+    };
+
+    private static readonly string[] Iterators = [.. Simple.Keys];
+
+    public override RuleInfo Info { get; } = new(
+        "DAX007", Categories.Dax, Severity.Info,
+        "medida com iterador que equivale a agregação simples", "medidas com iterador que equivale a agregação simples",
+        "Nenhum iterador que só soma uma coluna",
+        "SUMX ( T, T[c] ) faz o mesmo que SUM ( T[c] ) e tem o mesmo desempenho, mas é mais longo de ler. Iteradores fazem sentido quando a expressão usa mais de uma coluna.",
+        "Troque pelo agregador simples.",
+        "SUM ( vendas[valor] )   -- em vez de SUMX ( vendas, vendas[valor] )");
+
+    public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
+        DaxSources.OncePerTarget(
+            from s in DaxSources.MeasureLike(ctx)
+            let found = Matches(ctx, ctx.Dax(s.Dax))
+            where found.Count > 0
+            select (s.Target, Hit(s.Target, string.Join(" ", found))));
+
+    private static List<string> Matches(RuleContext ctx, DaxExpression dax)
+    {
+        var result = new List<string>();
+        if (!dax.IsWellFormed) return result;
+        foreach (var call in dax.CallsTo(Iterators))
+        {
+            if (call.Args.Count != 2) continue;
+            var table = dax.Arg(call, 0);
+            var column = dax.Arg(call, 1);
+            if (table.Count != 1 || table[0].Kind is not (DaxTokenKind.Identifier or DaxTokenKind.QuotedName)) continue;
+            if (column.Count != 2 || column[0].Kind is not (DaxTokenKind.Identifier or DaxTokenKind.QuotedName) || column[1].Kind != DaxTokenKind.BracketName) continue;
+            if (!string.Equals(table[0].Value, column[0].Value, StringComparison.OrdinalIgnoreCase)) continue;
+            if (ctx.Index.FindColumn(table[0].Value, column[1].Value) is null) continue;
+
+            var text = $"{call.Name.ToUpperInvariant()} ( {table[0].Text}, … ) pode ser {Simple[call.Name]} ( {column[0].Text}{column[1].Text} ).";
+            if (!result.Contains(text)) result.Add(text);
+        }
+        return result;
+    }
+}
+
+/// <summary>DAX009: CALCULATE ( [Medida] ) with no filter: a measure reference already has an implicit CALCULATE.</summary>
+public sealed class CalculateWithoutFilter : Rule
+{
+    public override RuleInfo Info { get; } = new(
+        "DAX009", Categories.Dax, Severity.Info,
+        "medida com CALCULATE sem filtro", "medidas com CALCULATE sem filtro",
+        "Nenhum CALCULATE sem filtro em volta de medida",
+        "Chamar uma medida já faz a transição de contexto, como um CALCULATE. Envolver a medida em CALCULATE sem filtros não muda o resultado e só alonga o código.",
+        "Use a medida direto.",
+        "[Vendas]   -- em vez de CALCULATE ( [Vendas] )");
+
+    public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
+        DaxSources.OncePerTarget(
+            from s in DaxSources.MeasureLike(ctx)
+            let found = Matches(ctx, ctx.Dax(s.Dax))
+            where found.Count > 0
+            select (s.Target, Hit(s.Target, $"{string.Join(", ", found)} sem filtro.")));
+
+    private static List<string> Matches(RuleContext ctx, DaxExpression dax)
+    {
+        var result = new List<string>();
+        if (!dax.IsWellFormed) return result;
+        foreach (var call in dax.CallsTo("CALCULATE"))
+        {
+            if (call.Args.Count != 1) continue;
+            var arg = dax.Arg(call, 0);
+            if (arg.Count != 1 || arg[0].Kind != DaxTokenKind.BracketName || ctx.Index.FindMeasure(arg[0].Value) is null) continue;
+            var text = $"CALCULATE ( {arg[0].Text} )";
+            if (!result.Contains(text)) result.Add(text);
+        }
+        return result;
+    }
+}

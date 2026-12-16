@@ -31,12 +31,15 @@ description: Catálogo das regras de qualidade de DAX e de modelo do PbiQuality 
 | Id | Gravidade | Detecta |
 |---|---|---|
 | DAX001 | Warning | `FILTER(<tabela>, pred)` como filtro direto de `CALCULATE`/`CALCULATETABLE`, com `pred` citando só colunas dessa tabela. Não dispara se `pred` cita medida ou outra tabela |
+| DAX002 | Info (Improvement) | Divisão com `/` cujo denominador não é número literal (medida, coluna, variável, função ou expressão); sugere `DIVIDE`. Não dispara com número literal (também com sinal) nem com variável declarada como número (`VAR meses = 12`). Não conta como problema: não dá para provar que o denominador pode ser zero |
 | DAX003 | Warning | Chamada de `IFERROR` / `ISERROR` (medidas, colunas e tabelas calculadas, itens de cálculo) |
 | DAX004 | Info | Variável declarada com `VAR` e nunca usada. Nome repetido em escopos diferentes conta como usado |
 | DAX005 | Warning | Em medidas, itens de cálculo e KPI: `[X]` que é coluna real (não medida), ou `'T'[X]` que é medida. Nome que não resolve ou que aparece como texto na expressão (coluna virtual de ADDCOLUMNS, SELECTCOLUMNS, SUMMARIZE…) não dispara; nome presente em várias tabelas recebe dica genérica; colunas calculadas ficam fora |
+| DAX007 | Info | `SUMX`/`AVERAGEX`/`MINX`/`MAXX`/`COUNTX` com 2 argumentos: tabela do modelo e uma coluna dessa mesma tabela (`SUMX ( T, T[c] )`); equivale a `SUM ( T[c] )`. Só legibilidade |
 | DAX008 | Error | Medida com erro informado pelo motor |
+| DAX009 | Info | `CALCULATE ( [Medida] )` com um único argumento que é uma medida: a referência a medida já tem CALCULATE implícito. `CALCULATE ( SUM ( … ) )` não dispara (faz transição de contexto) |
 
-Cortadas ou adiadas: DAX002 (divisão por zero não se prova; `/` é melhor quando o denominador nunca é zero), DAX006 (expressão repetida: falso positivo alto), DAX007 (vira Info de legibilidade numa próxima leva), DAX009 (reformular como `CALCULATE([m])` sem filtros), DAX010 (`ALL(Fato)` como modificador equivale a REMOVEFILTERS).
+Cortadas: DAX006 (expressão repetida: falso positivo alto), DAX010 (`ALL(Fato)` como modificador equivale a REMOVEFILTERS).
 
 ### Modelo (MOD)
 
@@ -46,12 +49,13 @@ Cortadas ou adiadas: DAX002 (divisão por zero não se prova; `/` é melhor quan
 | MOD002 | Warning | Relacionamento muitos-para-muitos |
 | MOD003 | Warning | Data/hora automática ligada (um achado para o modelo) |
 | MOD004 | Info | Coluna numérica visível, somada por padrão, que é chave (IsKey ou lado "um" de relacionamento) ou parte de data pelo nome exato (ano, mês, dia, trimestre, semana) |
+| MOD006 | Info | Tabela de dados (consulta ou calculada) sem nenhum relacionamento. As exceções saem antes de contar, e com uma só tabela de dados restante não dispara. Exceções: parâmetro de campo, grupo de cálculo, data automática; tabela calculada com `GENERATESERIES`/`DATATABLE` ou construtor `{ }`; tabela alvo de `TREATAS` (relação virtual); e, se nenhum DAX a agrega (`SUM`, `COUNTROWS`, `SUMX`, `FILTER`…), tabela sem coluna visível (tabela de medidas) ou lida por `SELECTEDVALUE`, `HASONEVALUE`, `ISFILTERED`, `ISCROSSFILTERED` (segmentação desconectada). Fato solta com colunas ocultas e calendário solto disparam |
 | MOD007 | Info | Coluna numérica visível, somada por padrão, que é o argumento inteiro de `SUM`/`AVERAGE`/`MIN`/`MAX` numa medida (oculte e use a medida). Coluna usada só como filtro, chave ou parte de data não dispara |
 | MOD008 | Warning | Inteligência de tempo (TOTALYTD, SAMEPERIODLASTYEAR, DATEADD…) em medidas ou itens de cálculo sem tabela com `DataCategory = Time`. Não dispara se algum relacionamento usa coluna DateTime nem com data/hora automática ligada (MOD003) |
 | MOD009 | Info | Relacionamento inativo que nenhuma expressão ativa com `USERELATIONSHIP` |
 | MOD010 | Info | Chave visível no lado "muitos" de um relacionamento (antes USO004) |
 
-Adiadas: MOD005 (data com hora; precisa de cardinalidade), MOD006 (tabela sem relacionamento; muitas exceções legítimas).
+Adiadas: MOD005 (data com hora; precisa de cardinalidade).
 
 ### Documentação (DOC)
 
@@ -59,8 +63,8 @@ Adiadas: MOD005 (data com hora; precisa de cardinalidade), MOD006 (tabela sem re
 |---|---|---|
 | DOC001 | Info (Improvement) | Medida visível sem descrição. Não conta como problema |
 | DOC002 | Warning | Medida visível sem formato (nem `FormatString` nem formato dinâmico). Medidas de texto ou booleanas não disparam |
-
-Adiadas: DOC003 (pastas de exibição), DOC004 (espaços nas pontas do nome).
+| DOC003 | Info (Improvement) | Tabela com mais de 20 medidas visíveis em que alguma está fora de pasta de exibição (um achado por tabela) |
+| DOC004 | Info | Tabela, coluna ou medida com espaço no começo ou no fim do nome |
 
 ### Uso no relatório (USO) — precisam do arquivo do relatório
 

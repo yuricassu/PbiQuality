@@ -36,6 +36,63 @@ public sealed class MeasureWithoutDescription : Rule
         ctx.Measures.Where(m => !m.IsHidden && m.Description is null).Select(m => Hit(Measure(m), "Sem descrição."));
 }
 
+/// <summary>DOC003: table with many visible measures where some sit outside any display folder.</summary>
+public sealed class MeasuresWithoutFolder : Rule
+{
+    /// <summary>Below this, a flat list is still easy to scan.</summary>
+    internal const int MinMeasures = 20;
+
+    public override RuleInfo Info { get; } = new(
+        "DOC003", Categories.Documentation, Severity.Info,
+        "tabela com muitas medidas fora de pasta", "tabelas com muitas medidas fora de pasta",
+        "Tabelas com muitas medidas estão organizadas em pastas",
+        $"Em tabelas com mais de {MinMeasures} medidas, as que ficam fora de pasta se perdem no painel de campos.",
+        "Agrupe as medidas em pastas de exibição (painel Propriedades › Pasta de exibição), por assunto ou por tipo de cálculo.",
+        Kind: FindingKind.Improvement);
+
+    public override IEnumerable<Finding> Evaluate(RuleContext ctx)
+    {
+        foreach (var t in ctx.Index.Tables)
+        {
+            var visible = t.Measures.Where(m => !m.IsHidden).ToList();
+            if (visible.Count <= MinMeasures) continue;
+            var loose = visible.Count(m => string.IsNullOrWhiteSpace(m.DisplayFolder));
+            if (loose > 0) yield return Hit(Table(t), $"{loose} de {visible.Count} medidas sem pasta.");
+        }
+    }
+}
+
+/// <summary>DOC004: name with spaces at the start or the end, which look like typos and break typed references.</summary>
+public sealed class NameWithOuterSpaces : Rule
+{
+    public override RuleInfo Info { get; } = new(
+        "DOC004", Categories.Documentation, Severity.Info,
+        "nome com espaço sobrando", "nomes com espaço sobrando",
+        "Nenhum nome com espaço no começo ou no fim",
+        "Um espaço invisível no começo ou no fim do nome faz duas medidas parecerem iguais e quebra referências digitadas à mão ('Vendas ' não é 'Vendas').",
+        "Renomeie o objeto sem os espaços nas pontas. As referências no DAX são atualizadas pelo Power BI.");
+
+    public override IEnumerable<Finding> Evaluate(RuleContext ctx)
+    {
+        foreach (var t in ctx.Index.Tables)
+        {
+            if (HasOuterSpace(t.Name)) yield return Hit(Table(t), Where(t.Name));
+            foreach (var c in t.Columns.Where(c => HasOuterSpace(c.Name))) yield return Hit(Column(c), Where(c.Name));
+            foreach (var m in t.Measures.Where(m => HasOuterSpace(m.Name))) yield return Hit(Measure(m), Where(m.Name));
+        }
+    }
+
+    private static bool HasOuterSpace(string name) => name.Length > 0 && (char.IsWhiteSpace(name[0]) || char.IsWhiteSpace(name[^1]));
+
+    private static string Where(string name) =>
+        (char.IsWhiteSpace(name[0]), char.IsWhiteSpace(name[^1])) switch
+        {
+            (true, true) => "Espaço no começo e no fim do nome.",
+            (true, false) => "Espaço no começo do nome.",
+            _ => "Espaço no fim do nome.",
+        };
+}
+
 /// <summary>USO001–USO003: translation of the usage analysis; the page "Não usados" has the full detail.</summary>
 public sealed class NotUsedInReport(string id, string objectType, string singular, string plural, string ok) : Rule
 {
@@ -83,6 +140,9 @@ public static class RuleCatalog
         new AmbiguousReference(),
         new FilterWholeTable(),
         new UnusedVariable(),
+        new DivisionOperator(),
+        new IteratorOverSingleColumn(),
+        new CalculateWithoutFilter(),
         new AutoDateTime(),
         new TimeIntelligenceWithoutDateTable(),
         new BidirectionalRelationship(),
@@ -91,8 +151,11 @@ public static class RuleCatalog
         new VisibleForeignKey(),
         new KeyColumnSummarized(),
         new ColumnWithMeasureVisible(),
+        new TableWithoutRelationship(),
         new MeasureWithoutFormat(),
         new MeasureWithoutDescription(),
+        new MeasuresWithoutFolder(),
+        new NameWithOuterSpaces(),
         new NotUsedInReport("USO001", ObjectTypes.Column, "coluna não usada neste relatório", "colunas não usadas neste relatório", "Todas as colunas são usadas neste relatório"),
         new NotUsedInReport("USO002", ObjectTypes.Measure, "medida não usada neste relatório", "medidas não usadas neste relatório", "Todas as medidas são usadas neste relatório"),
         new NotUsedInReport("USO003", ObjectTypes.Table, "tabela não usada neste relatório", "tabelas não usadas neste relatório", "Todas as tabelas são usadas neste relatório"),

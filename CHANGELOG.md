@@ -6,6 +6,8 @@
 - Fase 3: motor de regras com 19 regras de DAX, modelo, documentação e uso no relatório (catálogo na skill
   `dax-quality-rules`). Página "Regras" com gravidade, busca, filtros, por que importa, como corrigir e objetos afetados;
   a visão geral ganha o card "Qualidade" com as regras mais graves e a página Medidas mostra as regras de cada medida.
+- Fase 3, segunda leva: mais 6 regras (DAX002 divisão com /, DAX007 iterador que equivale a agregação simples,
+  DAX009 CALCULATE sem filtro, MOD006 tabela sem relacionamento, DOC003 medidas fora de pasta, DOC004 espaço no nome).
 - Fase 2: leitura dos visuais do relatório (.pbix legado e PBIR, pasta PBIP) e página "Não usados" com tabelas,
   colunas e medidas sem uso neste relatório, motivo, cadeia "usado só por", busca, filtros, copiar lista e exportar CSV.
   Visão geral ganha o ponto de atenção de não usados; a página Medidas mostra onde cada medida aparece no relatório.
