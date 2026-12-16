@@ -29,7 +29,7 @@ public static partial class PowerBiInstanceFinder
             try
             {
                 var portFile = Path.Combine(dataDir, "msmdsrv.port.txt");
-                port = File.Exists(portFile) ? ParsePortFile(File.ReadAllBytes(portFile)) : null;
+                port = File.Exists(portFile) ? ParsePortFile(ReadShared(portFile)) : null;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -38,17 +38,31 @@ public static partial class PowerBiInstanceFinder
             if (port is null) continue;
 
             string? title = null, filePath = null;
-            if (byId.TryGetValue(engine.ParentId, out var desktop)
-                && desktop.Name.Equals("PBIDesktop.exe", StringComparison.OrdinalIgnoreCase))
+            var hasDesktop = byId.TryGetValue(engine.ParentId, out var desktop)
+                && desktop.Name.Equals("PBIDesktop.exe", StringComparison.OrdinalIgnoreCase);
+            if (hasDesktop)
             {
-                filePath = ParseOpenedFile(desktop.CommandLine);
+                filePath = ParseOpenedFile(desktop!.CommandLine);
                 title = ParseWindowTitle(GetMainWindowTitle(desktop.Id));
             }
 
-            result.Add(new PowerBiInstance(port.Value, title, filePath));
+            result.Add(new PowerBiInstance(port.Value, title, filePath, hasDesktop));
         }
 
-        return result.OrderBy(i => i.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToList();
+        // Orphan engines (Desktop crashed or closed) go last: they usually cannot be connected to.
+        return result
+            .OrderBy(i => i.HasDesktopWindow ? 0 : 1)
+            .ThenBy(i => i.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>msmdsrv may keep the port file open; read it without blocking the writer.</summary>
+    private static byte[] ReadShared(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        return buffer.ToArray();
     }
 
     private sealed record ProcessInfo(int Id, int ParentId, string Name, string? CommandLine);
@@ -76,7 +90,7 @@ public static partial class PowerBiInstanceFinder
             using var p = Process.GetProcessById(processId);
             return p.MainWindowTitle;
         }
-        catch (ArgumentException)
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
             return null; // exited meanwhile
         }
@@ -89,7 +103,9 @@ public static partial class PowerBiInstanceFinder
     {
         if (string.IsNullOrWhiteSpace(commandLine)) return null;
         var m = DataDirRegex().Match(commandLine);
-        return m.Success ? m.Groups["dir"].Value.TrimEnd('\\') : null;
+        if (!m.Success) return null;
+        var dir = m.Groups["dir"].Value.TrimEnd('\\');
+        return dir.EndsWith(@"\Data", StringComparison.OrdinalIgnoreCase) ? dir : null;
     }
 
     /// <summary>msmdsrv.port.txt holds the port, usually as UTF-16 LE text.</summary>
@@ -119,7 +135,7 @@ public static partial class PowerBiInstanceFinder
         return m.Success ? m.Groups["path"].Value : null;
     }
 
-    [GeneratedRegex("""-s\s+"?(?<dir>[^"]+?\\Data)\\?"?(\s|$)""", RegexOptions.IgnoreCase)]
+    [GeneratedRegex("""(?:^|\s)-s\s+(?:"(?<dir>[^"]+)"|(?<dir>[^\s"]+))""", RegexOptions.IgnoreCase)]
     private static partial Regex DataDirRegex();
 
     [GeneratedRegex("""(?:"(?<path>[^"]+\.(?:pbix|pbip))"|(?<path>[^\s"]+\.(?:pbix|pbip)))""", RegexOptions.IgnoreCase | RegexOptions.RightToLeft)]

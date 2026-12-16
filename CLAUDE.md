@@ -23,7 +23,7 @@ dotnet run --project src/PbiQuality.App -- localhost:PORTA
 | Projeto | Responsabilidade | Pode depender de |
 |---|---|---|
 | `PbiQuality.Core` | Tipos de domínio: retrato do modelo, `Finding`, argumentos | nada |
-| `PbiQuality.Tom` | Conectar no Desktop, gerar o retrato, aplicar alterações | Core, TOM |
+| `PbiQuality.Tom` | Encontrar o Desktop aberto (processos locais, `msmdsrv.port.txt`), conectar, gerar o retrato, aplicar alterações | Core, TOM, System.Management |
 | `PbiQuality.ReportLayout` | Ler visuais de .pbix e PBIP | Core |
 | `PbiQuality.Dax` | Tokenizador, referências e formatador de DAX | Core |
 | `PbiQuality.Analysis` | Detecção de não usados, regras (em `Rules/`), nota | Core, Dax, ReportLayout |
@@ -31,7 +31,7 @@ dotnet run --project src/PbiQuality.App -- localhost:PORTA
 | `PbiQuality.App` | Executável aberto pelo Power BI | todos |
 
 - A análise trabalha sobre o **retrato** (`Core`), nunca sobre objetos TOM. Assim tudo é testável sem Power BI aberto.
-- Só `PbiQuality.Tom` referencia TOM (e os testes, para montar modelos em memória e testar o mapeamento). Só `PbiQuality.App` faz E/S de console, arquivos, janelas ou abre o navegador.
+- Só `PbiQuality.Tom` referencia TOM (e os testes, para montar modelos em memória e testar o mapeamento). Só `PbiQuality.App` faz E/S de console, arquivos, janelas ou abre o navegador, exceto a descoberta local do Desktop no `PbiQuality.Tom` (consulta de processos, leitura de `msmdsrv.port.txt` e do título da janela, sempre somente leitura).
 
 ## Regras invioláveis
 

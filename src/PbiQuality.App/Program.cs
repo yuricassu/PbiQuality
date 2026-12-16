@@ -110,6 +110,10 @@ static PowerBiInstance? ChooseRunningInstance()
             Console.Error.WriteLine("Nenhum Power BI Desktop com arquivo aberto foi encontrado.");
             Console.Error.WriteLine("Abra um .pbix no Power BI Desktop, espere o modelo carregar e rode o PbiQuality de novo.");
             return null;
+        case 1 when !instances[0].HasDesktopWindow:
+            Console.Error.WriteLine("Só foi encontrado um modelo sem a janela do Power BI Desktop (o Desktop parece ter sido fechado ou travado).");
+            Console.Error.WriteLine("Abra o arquivo no Power BI Desktop de novo e rode o PbiQuality.");
+            return null;
         case 1:
             return instances[0];
     }
@@ -129,7 +133,11 @@ static PowerBiInstance? ChooseRunningInstance()
     {
         Console.Write($"Digite o número (1-{instances.Count}) ou Enter para cancelar: ");
         var answer = Console.ReadLine()?.Trim();
-        if (string.IsNullOrEmpty(answer)) return null;
+        if (string.IsNullOrEmpty(answer))
+        {
+            Console.WriteLine("Cancelado. Nada foi alterado.");
+            return null;
+        }
         if (int.TryParse(answer, out var n) && n >= 1 && n <= instances.Count) return instances[n - 1];
         Console.WriteLine("Número inválido.");
     }

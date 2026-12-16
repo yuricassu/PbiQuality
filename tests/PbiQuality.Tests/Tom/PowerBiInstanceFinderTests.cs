@@ -14,6 +14,9 @@ public class PowerBiInstanceFinderTests
         @"msmdsrv.exe -c -s ""C:\Users\u\Microsoft\Power BI Desktop Store App\AnalysisServicesWorkspaces\AnalysisServicesWorkspace_x\Data\""",
         @"C:\Users\u\Microsoft\Power BI Desktop Store App\AnalysisServicesWorkspaces\AnalysisServicesWorkspace_x\Data")]
     [InlineData(@"msmdsrv.exe -c -s C:\ws\Data -n x", @"C:\ws\Data")]
+    [InlineData(
+        @"msmdsrv.exe -c -s ""C:\Users\Data Analyst\Microsoft\Power BI Desktop Store App\AnalysisServicesWorkspaces\W_1\Data""",
+        @"C:\Users\Data Analyst\Microsoft\Power BI Desktop Store App\AnalysisServicesWorkspaces\W_1\Data")]
     public void Parses_workspace_data_dir(string commandLine, string expected) =>
         Assert.Equal(expected, PowerBiInstanceFinder.ParseWorkspaceDataDir(commandLine));
 
@@ -21,6 +24,8 @@ public class PowerBiInstanceFinderTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("msmdsrv.exe -c")]
+    [InlineData(@"msmdsrv.exe -c x-s C:\ws\Data")] // "-s" must be its own argument
+    [InlineData(@"msmdsrv.exe -c -s C:\ws\Config")] // not a workspace Data folder
     public void Workspace_data_dir_missing(string? commandLine) =>
         Assert.Null(PowerBiInstanceFinder.ParseWorkspaceDataDir(commandLine));
 
@@ -64,6 +69,7 @@ public class PowerBiInstanceFinderTests
         Assert.Equal("Vendas", new PowerBiInstance(1, "Vendas", @"C:\r\Outro.pbix").DisplayName);
         Assert.Equal("Outro", new PowerBiInstance(1, null, @"C:\r\Outro.pbix").DisplayName);
         Assert.Equal("(arquivo sem nome)", new PowerBiInstance(1, null, null).DisplayName);
+        Assert.Equal("(processo sem janela do Power BI)", new PowerBiInstance(1, null, null, HasDesktopWindow: false).DisplayName);
         Assert.Equal("localhost:52123", new PowerBiInstance(52123, null, null).Server);
     }
 }

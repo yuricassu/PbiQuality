@@ -15,6 +15,15 @@ Ao clicar na ferramenta, ele executa o caminho do `.pbitool.json` com `"%server%
 
 Validação dos argumentos: `PbiQuality.Core.ToolArguments`.
 
+## Sem argumentos: encontrar o Desktop aberto
+
+Quando o exe é aberto por duplo clique, `PbiQuality.Tom.PowerBiInstanceFinder.FindRunning()` procura as instâncias:
+WMI `Win32_Process` → `msmdsrv.exe` com `-s "<workspace>\Data"` → porta em `msmdsrv.port.txt` (UTF-16, ler com `FileShare.ReadWrite`)
+→ processo pai `PBIDesktop.exe` → caminho do arquivo (linha de comando) e nome (título da janela).
+Um `msmdsrv` sem `PBIDesktop` pai é órfão (`HasDesktopWindow = false`) e vai para o fim da lista.
+As funções de leitura (`Parse*`) são puras e testadas; a parte com processos só roda em Windows.
+É a única E/S fora do App permitida pelo CLAUDE.md, sempre somente leitura e local.
+
 ## Conectar e ler
 
 ```csharp
