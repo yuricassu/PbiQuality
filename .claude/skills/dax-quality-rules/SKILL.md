@@ -32,6 +32,16 @@ description: Catálogo das regras de qualidade de DAX e de modelo do PbiQuality 
 | USO003 | Warning | Tabela sem nenhum objeto usado e sem relacionamentos |
 | USO004 | Info | Coluna usada só como chave de relacionamento e visível (deveria estar oculta) |
 
+USO001 a USO003 já são calculados pelo `UsageAnalyzer` (`src/PbiQuality.Analysis/Usage`, fase 2) e exibidos na página "Não usados"; na fase 3 viram `Finding` com esses ids. Como o analisador decide:
+
+- Raízes do relatório: campos em visuais (inclui formatação condicional e dicas), filtros de visual/página/relatório e indicadores.
+- Raízes do modelo (estado "usado pelo modelo"): colunas de relacionamento (ativos ou não), referências em RLS, colunas-chave, grupos de cálculo inteiros e o que seus itens citam.
+- Arestas: DAX de medida, string de formato dinâmica, linhas de detalhe, KPI, coluna e tabela calculadas (cobre `NAMEOF` dos parâmetros de campo), ordenar por coluna, coluna de tabela calculada → tabela.
+- Referência sem tabela: medida pelo nome; senão coluna da própria tabela; senão qualquer coluna com esse nome (conservador: prefere marcar usado).
+- "Só por não usados" (UnusedChain): citado apenas por objetos também não usados.
+- Não entram: tabelas de data automática (MOD003) e tabela só de medidas (julgada pelas medidas).
+- Sem o arquivo do relatório, nada é listado. Texto sempre "não usado neste relatório", nunca "excluir".
+
 ### DAX (DAX)
 
 | Id | Gravidade | Detecta |

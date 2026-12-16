@@ -1,0 +1,153 @@
+using System.IO;
+using PbiQuality.Analysis.Overview;
+using PbiQuality.App.Services;
+using PbiQuality.App.ViewModels;
+using PbiQuality.Core;
+using PbiQuality.Core.Model;
+using PbiQuality.ReportLayout;
+
+namespace PbiQuality.Tests.App;
+
+public class UsageViewModelTests
+{
+    private static readonly ModelSnapshot Model = new()
+    {
+        DatabaseName = "db",
+        DatabaseId = "id",
+        Tables =
+        [
+            new() { Name = "vendas", Columns = [new() { Table = "vendas", Name = "valor", DataType = "Double" }, new() { Table = "vendas", Name = "obs; nota", DataType = "String", IsHidden = true }] },
+            new() { Name = "medidas", Measures = [new() { Table = "medidas", Name = "Total", Expression = "SUM ( vendas[valor] )" }, new() { Table = "medidas", Name = "Velha", Expression = "1" }] },
+        ],
+    };
+
+    private sealed class Throwing(Exception ex) : IReportService
+    {
+        public string? Locate(PowerBiInstance instance) => "x.pbix";
+        public Task<ReportUsage> ReadAsync(string path, CancellationToken ct = default) => Task.FromException<ReportUsage>(ex);
+    }
+
+    [Fact]
+    public async Task Unexpected_exception_becomes_an_error_state()
+    {
+        var vm = new UsageViewModel(Model, new Throwing(new ArgumentException("caminho")), new FakeFiles(), _ => { });
+
+        await vm.LoadAsync("x.pbix");
+
+        Assert.True(vm.IsError);
+        Assert.Equal("Não foi possível ler o relatório", vm.ProblemTitle);
+    }
+
+    [Fact]
+    public async Task Report_with_only_unreadable_parts_is_an_error_not_a_list_of_everything()
+    {
+        var broken = new ReportUsage("x.pbix", ReportFormat.PbixLegacy, DateTime.Now, []) { VisualCount = 3, UnreadableParts = 3 };
+        var vm = new UsageViewModel(Model, new FakeReports(broken), new FakeFiles(), _ => { });
+
+        await vm.LoadAsync("x.pbix");
+
+        Assert.True(vm.IsError);
+        Assert.Empty(vm.Items);
+    }
+
+    [Fact]
+    public async Task Partially_unreadable_report_shows_a_warning()
+    {
+        var partial = UsesTotal() with { };
+        var vm = new UsageViewModel(Model, new FakeReports(partial with { UnreadableParts = 1 }), new FakeFiles(), _ => { });
+
+        await vm.LoadAsync("x.pbix");
+
+        Assert.Contains("1 parte do relatório não pôde ser lida", vm.WarningText);
+    }
+
+    private sealed class FakeReports(ReportUsage? usage) : IReportService
+    {
+        public string? Locate(PowerBiInstance instance) => usage is null ? null : "x.pbix";
+        public Task<ReportUsage> ReadAsync(string path, CancellationToken ct = default) =>
+            usage is null ? Task.FromException<ReportUsage>(new FileNotFoundException("sumiu")) : Task.FromResult(usage);
+    }
+
+    private sealed class FakeFiles : IUserFiles
+    {
+        public string? Written { get; private set; }
+        public string? PickReport() => null;
+        public string? PickCsvDestination(string suggestedName) => "saida.csv";
+        public Task WriteTextAsync(string path, string content) { Written = content; return Task.CompletedTask; }
+    }
+
+    private static ReportUsage UsesTotal() => new("C:\\r\\projeto.pbix", ReportFormat.PbixLegacy, new DateTime(2026, 12, 15, 21, 40, 0),
+        [new FieldUse(new FieldRef("medidas", "Total", FieldKind.Measure), new UsageLocation(UsageSource.Visual, "Home", "card"))]) { PageCount = 1, VisualCount = 1 };
+
+    [Fact]
+    public async Task Unknown_report_lists_nothing()
+    {
+        var vm = new UsageViewModel(Model, new FakeReports(null), new FakeFiles(), _ => { });
+
+        await vm.LoadAsync(null);
+
+        Assert.True(vm.IsNotFound);
+        Assert.Empty(vm.Items);
+    }
+
+    [Fact]
+    public async Task Unreadable_report_is_an_error_state_not_a_crash()
+    {
+        var vm = new UsageViewModel(Model, new FakeReports(null), new FakeFiles(), _ => { });
+
+        await vm.LoadAsync("x.pbix");
+
+        Assert.True(vm.IsError);
+        Assert.Contains("sumiu", vm.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task Ready_lists_unused_and_filters_hidden_and_type()
+    {
+        var vm = new UsageViewModel(Model, new FakeReports(UsesTotal()), new FakeFiles(), _ => { });
+
+        await vm.LoadAsync("x.pbix");
+
+        Assert.Equal(["obs; nota", "Velha"], vm.Items.Select(i => i.Name));
+        Assert.Equal("1 coluna e 1 medida", vm.Summary);
+        Assert.StartsWith("Lido de projeto.pbix · salvo em 15/12/2026", vm.ReportInfo);
+
+        vm.IncludeHidden = false;
+        Assert.Equal(["Velha"], vm.Items.Select(i => i.Name));
+
+        vm.IncludeHidden = true;
+        vm.OnlyColumns = true;
+        Assert.Equal(["obs; nota"], vm.Items.Select(i => i.Name));
+    }
+
+    [Fact]
+    public async Task Csv_is_semicolon_separated_and_quotes_values_with_separators()
+    {
+        var files = new FakeFiles();
+        var vm = new UsageViewModel(Model, new FakeReports(UsesTotal()), files, _ => { });
+        await vm.LoadAsync("x.pbix");
+
+        await vm.ExportCsvCommand.ExecuteAsync(null);
+
+        var lines = files.Written!.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal("Tipo;Tabela;Nome;Oculto;Situação;Motivo;Usado por", lines[0]);
+        Assert.StartsWith("Coluna;vendas;\"obs; nota\";Sim;Sem uso;", lines[1]);
+        Assert.Equal("Exportado para saida.csv.", vm.ActionMessage);
+    }
+
+    [Fact]
+    public async Task Overview_gets_a_point_of_attention_and_measures_get_locations()
+    {
+        var instance = new PowerBiInstance(1, "projeto", null);
+        var model = new ModelViewModel(Model, instance, DateTime.Now, _ => { }, new FakeReports(UsesTotal()), new FakeFiles());
+
+        await model.Usage.LoadAsync("x.pbix");
+
+        var first = model.Observations[0];
+        Assert.Equal((ObservationArea.Usage, Severity.Warning), (first.Area, first.Severity));
+        Assert.Equal("2 objetos não usados neste relatório", first.Title);
+
+        model.Measures.SelectedMeasure = model.Measures.Measures.Single(m => m.Name == "Total");
+        Assert.Equal(["Home › card"], model.Measures.SelectedReportUse);
+    }
+}

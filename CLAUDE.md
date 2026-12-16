@@ -69,8 +69,8 @@ Fluxo de uma funcionalidade: analytics-engineer + designer-ui (proposta) → imp
 ## Fases
 
 0. Base (repositório, skills, agente, esqueleto) ← concluída
-1. Conexão TOM e retrato do modelo; botão aparecendo no Desktop ← código pronto, falta validar no Desktop
-2. Leitura de visuais e detecção de não usados
+1. Conexão TOM e retrato do modelo; botão aparecendo no Desktop ← conexão validada com o Desktop aberto; falta conferir o botão em Ferramentas externas
+2. Leitura de visuais e detecção de não usados ← código pronto, validado com um .pbix legado real
 3. Regras de DAX e de modelo
 4. Formatador com prévia e aplicação confirmada
 5. Relatório HTML com nota

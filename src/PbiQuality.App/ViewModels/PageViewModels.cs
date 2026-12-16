@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PbiQuality.Analysis.Usage;
 using PbiQuality.Core.Model;
 
 namespace PbiQuality.App.ViewModels;
@@ -90,6 +91,8 @@ public sealed partial class MeasuresViewModel : ObservableObject
     {
         CopiedMessage = null;
         OnPropertyChanged(nameof(SelectedUsedBy));
+        OnPropertyChanged(nameof(SelectedReportUse));
+        OnPropertyChanged(nameof(SelectedUsageReason));
     }
 
     [RelayCommand]
@@ -121,6 +124,30 @@ public sealed partial class MeasuresViewModel : ObservableObject
         _all.Where(m => m != measure && m.Expression.Contains(measure.Reference, StringComparison.OrdinalIgnoreCase)).ToList();
 
     public IReadOnlyList<MeasureItem> SelectedUsedBy => SelectedMeasure is null ? [] : UsedBy(SelectedMeasure);
+
+    private UsageAnalysis? _usage;
+
+    /// <summary>Receives the report analysis (null while unknown) to show where each measure is used.</summary>
+    public void ApplyUsage(UsageAnalysis? usage)
+    {
+        _usage = usage;
+        OnPropertyChanged(nameof(HasReportUsage));
+        OnPropertyChanged(nameof(SelectedReportUse));
+        OnPropertyChanged(nameof(SelectedUsageReason));
+    }
+
+    public bool HasReportUsage => _usage is not null;
+
+    private ObjectUsage? SelectedUsage =>
+        _usage is null || SelectedMeasure is null ? null : _usage.Find(ObjectTypes.Measure, SelectedMeasure.Table, SelectedMeasure.Name);
+
+    /// <summary>"Página › Visual" lines where the selected measure appears.</summary>
+    public IReadOnlyList<string> SelectedReportUse =>
+        SelectedUsage?.Locations.Select(l => l.Describe()).Distinct().ToList() ?? [];
+
+    /// <summary>Status in words when the measure is not in any visual (e.g. "Usado por [Total].").</summary>
+    public string? SelectedUsageReason =>
+        SelectedUsage is { } u && u.Status != UsageStatus.InReport ? u.Reason : null;
 
     private void Apply()
     {

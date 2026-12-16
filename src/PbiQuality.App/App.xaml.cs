@@ -21,7 +21,7 @@ public partial class App : Application
 
         ApplicationThemeManager.ApplySystemTheme();
 
-        var vm = new MainViewModel(new ModelService(), new SnapshotStore(), text => Clipboard.SetText(text));
+        var vm = new MainViewModel(new ModelService(), new SnapshotStore(), text => Clipboard.SetText(text), new ReportService(), new UserFiles());
         var window = new MainWindow(vm);
         MainWindow = window;
         window.Show();

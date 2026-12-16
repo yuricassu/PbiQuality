@@ -143,6 +143,8 @@
                 <ui:NavigationViewItem Content="Medidas" Icon="{ui:SymbolIcon Calculator24}" TargetPageType="{x:Type pages:MeasuresPage}" />
                 <ui:NavigationViewItem Content="Relacionamentos" Icon="{ui:SymbolIcon Link24}" TargetPageType="{x:Type pages:RelationshipsPage}" />
                 <ui:NavigationViewItem Content="Segurança" Icon="{ui:SymbolIcon ShieldLock24}" TargetPageType="{x:Type pages:SecurityPage}" />
+                <ui:NavigationViewItemHeader Text="QUALIDADE" Margin="12,16,0,4" />
+                <ui:NavigationViewItem Content="Não usados" Icon="{ui:SymbolIcon Broom24}" TargetPageType="{x:Type pages:UnusedPage}" />
             </ui:NavigationView.MenuItems>
             <ui:NavigationView.FooterMenuItems>
                 <ui:NavigationViewItem Content="Configurações" Icon="{ui:SymbolIcon Settings24}" TargetPageType="{x:Type pages:SettingsPage}" />

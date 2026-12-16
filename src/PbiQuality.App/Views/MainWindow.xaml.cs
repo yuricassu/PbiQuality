@@ -41,6 +41,7 @@ public partial class MainWindow : FluentWindow
         ObservationArea.Tables => typeof(TablesPage),
         ObservationArea.Measures => typeof(MeasuresPage),
         ObservationArea.Relationships => typeof(RelationshipsPage),
+        ObservationArea.Usage => typeof(UnusedPage),
         _ => typeof(OverviewPage),
     };
 }

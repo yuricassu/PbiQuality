@@ -63,7 +63,13 @@ Formas a reconhecer (em qualquer profundidade, recursivamente):
 - `Entity` é o nome da tabela; medidas podem estar "hospedadas" em qualquer tabela: resolva pelo nome da medida no retrato.
 - Use um caminhador genérico de JSON que procura essas chaves, em vez de mapear cada tipo de visual. Visuais personalizados seguem o mesmo padrão.
 
-## 4. Saída
+- `PropertyVariationSource` (hierarquia automática de data sobre uma coluna) conta como uso da coluna.
+- Alias desconhecido é ignorado (nunca adivinhar a tabela).
 
-`ReportUsage` com: conjunto de `ObjectRef` usados, e para cada um, onde (página, visual, tipo: visual/filtro/indicador/formatação condicional).
-Teste com layouts reais pequenos em `tests/PbiQuality.Tests/Fixtures/layouts/` (legado e PBIR), sem dados sensíveis.
+## 4. Implementação e saída
+
+- `FieldWalker`: caminhador genérico; abre strings JSON aninhadas (`config`, `query`, `filters`, `dataTransforms`), mantém a pilha de `From[]`.
+- `LegacyLayoutParser` e `PbirParser` devolvem usos com local; `ReportReader.ReadPbix(stream)` e `ReadPbipFolder(arquivos)` escolhem o formato. A E/S (abrir o .pbix com `FileShare.ReadWrite | Delete`, achar a pasta `.Report` do .pbip) fica no `ReportService` da App.
+- Saída: `ReportUsage(Path, Format, SavedAt, Uses)`, cada `FieldUse` com `FieldRef` e `UsageLocation` (visual, filtro do visual/página/relatório, indicador) e `Describe()` em pt-BR.
+- A decisão de "não usado" é do `UsageAnalyzer` (`PbiQuality.Analysis/Usage`), que cruza esses usos com o retrato do modelo.
+- Testes em `tests/PbiQuality.Tests/ReportLayout` com layouts montados no próprio teste (legado, PBIR, zip UTF-16, PBIP), sem dados reais.

@@ -10,6 +10,8 @@ public enum ObservationArea
     Tables,
     Measures,
     Relationships,
+    /// <summary>Objects not used by the report (phase 2).</summary>
+    Usage,
 }
 
 /// <summary>

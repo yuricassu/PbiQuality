@@ -3,6 +3,10 @@
 ## [Não lançado]
 
 ### Adicionado
+- Fase 2: leitura dos visuais do relatório (.pbix legado e PBIR, pasta PBIP) e página "Não usados" com tabelas,
+  colunas e medidas sem uso neste relatório, motivo, cadeia "usado só por", busca, filtros, copiar lista e exportar CSV.
+  Visão geral ganha o ponto de atenção de não usados; a página Medidas mostra onde cada medida aparece no relatório.
+- Tokenizador e extração de referências de DAX (`PbiQuality.Dax`).
 - Interface gráfica (WPF, visual Fluent do Windows 11) no lugar do console: visão geral com pontos de atenção,
   tabelas, medidas (busca no DAX, filtros, copiar DAX, `usada por`), relacionamentos, segurança e configurações de tema.
 - Agentes do projeto `designer-ui`, `analytics-engineer` e `dev-senior`.

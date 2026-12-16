@@ -23,13 +23,17 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IModelService _models;
     private readonly ISnapshotStore _store;
     private readonly Action<string> _copy;
+    private readonly IReportService _reports;
+    private readonly IUserFiles _files;
     private CancellationTokenSource? _loadCts;
 
-    public MainViewModel(IModelService models, ISnapshotStore store, Action<string> copyToClipboard)
+    public MainViewModel(IModelService models, ISnapshotStore store, Action<string> copyToClipboard, IReportService reports, IUserFiles files)
     {
         _models = models;
         _store = store;
         _copy = copyToClipboard;
+        _reports = reports;
+        _files = files;
     }
 
     public ObservableCollection<PowerBiInstance> Instances { get; } = [];
@@ -196,7 +200,7 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             var snapshot = await _models.ReadAsync(instance, cts.Token);
-            model = new ModelViewModel(snapshot, instance, DateTime.Now, _copy);
+            model = new ModelViewModel(snapshot, instance, DateTime.Now, _copy, _reports, _files);
             Model = model;
             State = ShellState.Ready;
         }
@@ -235,6 +239,9 @@ public sealed partial class MainViewModel : ObservableObject
         {
             SnapshotWarning = $"Não foi possível salvar o retrato do modelo ({ex.Message}). Você ainda pode explorar o modelo.";
         }
+
+        // Visuals come from the saved file; the model above came from the engine.
+        await model.Usage.LoadAsync(_reports.Locate(instance));
     }
 
     private void ShowError(string title, string message, Exception? detail)

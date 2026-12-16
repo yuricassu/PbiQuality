@@ -104,11 +104,26 @@ public class MainViewModelTests
 
     private static readonly ModelSnapshot Empty = new() { DatabaseName = "db", DatabaseId = "id" };
 
+    private sealed class NoReport : IReportService
+    {
+        public string? Locate(PowerBiInstance instance) => null;
+        public Task<PbiQuality.ReportLayout.ReportUsage> ReadAsync(string path, CancellationToken ct = default) => throw new FileNotFoundException();
+    }
+
+    private sealed class NoFiles : IUserFiles
+    {
+        public string? PickReport() => null;
+        public string? PickCsvDestination(string suggestedName) => null;
+        public Task WriteTextAsync(string path, string content) => Task.CompletedTask;
+    }
+
+    private static MainViewModel Vm(IModelService models) => new(models, new NoStore(), _ => { }, new NoReport(), new NoFiles());
+
     [Fact]
     public async Task Single_desktop_is_loaded_automatically()
     {
         var models = new FakeModels(_ => Task.FromResult(Empty), Desktop);
-        var vm = new MainViewModel(models, new NoStore(), _ => { });
+        var vm = Vm(models);
 
         await vm.StartAsync(null);
 
@@ -120,7 +135,7 @@ public class MainViewModelTests
     public async Task Cancel_on_first_load_shows_the_list_and_does_not_read_again()
     {
         var models = new FakeModels(async ct => { await Task.Delay(Timeout.Infinite, ct); return Empty; }, Desktop);
-        var vm = new MainViewModel(models, new NoStore(), _ => { });
+        var vm = Vm(models);
 
         var start = vm.StartAsync(null);
         Assert.Equal(ShellState.Loading, vm.State);
@@ -138,7 +153,7 @@ public class MainViewModelTests
         {
             Describe = _ => Task.FromException<PowerBiInstance>(new InvalidOperationException("wmi")),
         };
-        var vm = new MainViewModel(models, new NoStore(), _ => { });
+        var vm = Vm(models);
 
         await vm.StartAsync(new ToolArguments("localhost:51000", null));
 

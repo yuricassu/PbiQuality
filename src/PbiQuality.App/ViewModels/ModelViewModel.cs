@@ -1,35 +1,70 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using PbiQuality.Analysis.Overview;
+using PbiQuality.App.Services;
 using PbiQuality.Core;
 using PbiQuality.Core.Model;
 
 namespace PbiQuality.App.ViewModels;
 
-/// <summary>Everything shown about one loaded model. Immutable: reloading creates a new instance.</summary>
-public sealed class ModelViewModel
+/// <summary>Everything shown about one loaded model. Reloading creates a new instance.</summary>
+public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
 {
-    public ModelViewModel(ModelSnapshot snapshot, PowerBiInstance instance, DateTime readAt, Action<string> copyToClipboard)
+    private ObservationItem? _usageObservation;
+
+    public ModelViewModel(
+        ModelSnapshot snapshot, PowerBiInstance instance, DateTime readAt, Action<string> copyToClipboard,
+        IReportService reports, IUserFiles files)
     {
         Snapshot = snapshot;
         Instance = instance;
         ReadAt = readAt;
         Overview = ModelOverview.From(snapshot);
-        Observations = Analysis.Overview.Observations.From(snapshot).Select(o => new ObservationItem(o)).ToList();
+        Observations = new ObservableCollection<ObservationItem>(Analysis.Overview.Observations.From(snapshot).Select(o => new ObservationItem(o)));
         Tables = new TablesViewModel(snapshot);
         Measures = new MeasuresViewModel(snapshot, copyToClipboard);
         Relationships = new RelationshipsViewModel(snapshot);
         Security = new SecurityViewModel(snapshot);
+        Usage = new UsageViewModel(snapshot, reports, files, copyToClipboard);
+        Usage.AnalysisChanged += Measures.ApplyUsage;
+        Usage.PropertyChanged += OnUsageChanged;
+    }
+
+    /// <summary>Keeps one "unused objects" point of attention in sync with the report analysis.</summary>
+    private void OnUsageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(UsageViewModel.State)) return;
+
+        if (_usageObservation is not null) Observations.Remove(_usageObservation);
+        _usageObservation = Usage.State switch
+        {
+            UsageState.Ready when Usage.HasUnused => new ObservationItem(new Observation(
+                Core.Severity.Warning,
+                $"{TableItem.Plural(Usage.TotalUnused, "objeto não usado", "objetos não usados")} neste relatório",
+                Usage.Summary + ".",
+                ObservationArea.Usage)),
+            UsageState.NotFound or UsageState.Error => new ObservationItem(new Observation(
+                Core.Severity.Info,
+                "Uso nos visuais não verificado",
+                "Não foi possível ler o arquivo do relatório. Escolha o arquivo na página Não usados.",
+                ObservationArea.Usage)),
+            _ => null,
+        };
+        if (_usageObservation is not null) Observations.Insert(0, _usageObservation);
+        OnPropertyChanged(nameof(HasObservations));
     }
 
     public ModelSnapshot Snapshot { get; }
     public PowerBiInstance Instance { get; }
     public DateTime ReadAt { get; }
     public ModelOverview Overview { get; }
-    public IReadOnlyList<ObservationItem> Observations { get; }
+    public ObservableCollection<ObservationItem> Observations { get; }
     public TablesViewModel Tables { get; }
     public MeasuresViewModel Measures { get; }
     public RelationshipsViewModel Relationships { get; }
     public SecurityViewModel Security { get; }
+    public UsageViewModel Usage { get; }
 
     public string FileName => Instance.DisplayName;
     public string Server => Instance.Server;
