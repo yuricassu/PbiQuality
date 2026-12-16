@@ -1,0 +1,64 @@
+---
+name: pbi-report-layout
+description: Formatos do layout de relatório do Power BI (.pbix legado, PBIR e PBIP) e como extrair as tabelas, colunas e medidas usadas por visuais, filtros e indicadores. Use ao mexer em src/PbiQuality.ReportLayout, ao detectar objetos não usados em visuais ou ao descobrir qual arquivo está aberto no Desktop.
+---
+
+# Layout do relatório
+
+A conexão de ferramenta externa só enxerga o **modelo**. Os visuais vêm do arquivo do relatório.
+
+## 1. Descobrir o arquivo aberto
+
+Ordem de tentativa:
+
+1. Linha de comando do processo `PBIDesktop.exe` (WMI `Win32_Process.CommandLine`): contém o caminho quando o arquivo foi aberto por duplo clique.
+2. Processo pai do `msmdsrv.exe` que escuta na porta recebida → seu `PBIDesktop.exe` → linha de comando.
+3. Título da janela (`<nome> - Power BI Desktop`) só dá o nome; procurar nos arquivos recentes não é confiável.
+4. Se nada funcionar: pedir ao usuário para escolher o .pbix ou a pasta .pbip (diálogo de arquivo / argumento `--report`).
+
+Sempre mostre no relatório **qual arquivo foi lido** e avise se o Desktop tem alterações não salvas (o arquivo pode estar desatualizado).
+Abra o .pbix com `FileShare.ReadWrite`: o Desktop mantém o arquivo aberto.
+
+## 2. Formatos
+
+| Formato | Onde está |
+|---|---|
+| .pbix legado | zip, entrada `Report/Layout`, JSON em **UTF-16 LE** |
+| .pbix com PBIR | zip, pasta `Report/definition/...` (mesma estrutura do PBIP) |
+| PBIP + PBIR | `<Nome>.Report/definition/report.json`, `pages/<id>/page.json`, `pages/<id>/visuals/<id>/visual.json` |
+| PBIP legado | `<Nome>.Report/report.json` (mesmo conteúdo do `Layout`, em UTF-8) |
+
+### Layout legado
+
+- `sections[]` = páginas; `sections[].visualContainers[]` = visuais.
+- `config`, `filters`, `query`, `dataTransforms` são **strings JSON dentro do JSON**: faça parse duas vezes.
+- Campos usados: `config.singleVisual.prototypeQuery` (`From[]` mapeia alias → `Entity`; `Select[]` usa `SourceRef.Source` = alias),
+  `config.singleVisual.projections`, `objects` (formatação condicional pode referenciar medidas), `vcObjects`.
+- Filtros: `filters` no nível do relatório (raiz), da página (`sections[].filters`) e do visual.
+- Indicadores (`config.bookmarks`), `config.singleVisual.objects` de botões e drillthrough (`sections[].config` com `filters` de drillthrough).
+
+### PBIR
+
+- `visual.json`: `visual.query.queryState.<papel>.projections[].field`, `visual.objects`, `filterConfig.filters[].field`.
+- `page.json`: `filterConfig`; `report.json`: `filterConfig`.
+- `bookmarks/*.bookmark.json`.
+
+## 3. Referências de campo
+
+Formas a reconhecer (em qualquer profundidade, recursivamente):
+
+```json
+{"Column":  {"Expression": {"SourceRef": {"Entity": "Sales"}}, "Property": "Amount"}}
+{"Measure": {"Expression": {"SourceRef": {"Entity": "Sales"}}, "Property": "Total Sales"}}
+{"Aggregation": {"Expression": {"Column": {...}}, "Function": 0}}
+{"HierarchyLevel": {"Expression": {"Hierarchy": {"Expression": {"SourceRef": {"Entity": "Date"}}, "Hierarchy": "Calendar"}}, "Level": "Year"}}
+```
+
+- No legado, `SourceRef` pode ter `Source` (alias) em vez de `Entity`: resolva pelo `From[]`.
+- `Entity` é o nome da tabela; medidas podem estar "hospedadas" em qualquer tabela: resolva pelo nome da medida no retrato.
+- Use um caminhador genérico de JSON que procura essas chaves, em vez de mapear cada tipo de visual. Visuais personalizados seguem o mesmo padrão.
+
+## 4. Saída
+
+`ReportUsage` com: conjunto de `ObjectRef` usados, e para cada um, onde (página, visual, tipo: visual/filtro/indicador/formatação condicional).
+Teste com layouts reais pequenos em `tests/PbiQuality.Tests/Fixtures/layouts/` (legado e PBIR), sem dados sensíveis.

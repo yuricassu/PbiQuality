@@ -1,0 +1,8 @@
+{
+  "version": "1.0",
+  "name": "PbiQuality",
+  "description": "Avalia a qualidade do relatório e gera um relatório HTML",
+  "path": "{{PATH}}",
+  "arguments": "\"%server%\" \"%database%\"",
+  "iconData": "{{ICON}}"
+}
