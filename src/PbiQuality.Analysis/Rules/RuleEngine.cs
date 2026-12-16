@@ -1,0 +1,210 @@
+using System.Collections.Concurrent;
+using PbiQuality.Analysis.Overview;
+using PbiQuality.Analysis.Usage;
+using PbiQuality.Core;
+using PbiQuality.Core.Model;
+using PbiQuality.Dax;
+
+namespace PbiQuality.Analysis.Rules;
+
+public static class Categories
+{
+    public const string Dax = "DAX";
+    public const string Model = "MOD";
+    public const string Documentation = "DOC";
+    public const string Usage = "USO";
+}
+
+/// <summary>Static description of a rule. Titles are pt-BR: "<n> medidas sem formato".</summary>
+/// <param name="Singular">Title for one object, without the number: "medida sem formato".</param>
+/// <param name="Plural">Title for several objects: "medidas sem formato".</param>
+/// <param name="Ok">Shown when the rule finds nothing: "Todas as medidas têm formato".</param>
+/// <param name="Why">Why it matters (pt-BR, shown in the detail).</param>
+/// <param name="Fix">What to do (pt-BR).</param>
+/// <param name="Example">Optional DAX example of the fix.</param>
+/// <param name="NeedsReport">Evaluated only when the report usage is known.</param>
+public sealed record RuleInfo(
+    string Id,
+    string Category,
+    Severity Severity,
+    string Singular,
+    string Plural,
+    string Ok,
+    string Why,
+    string Fix,
+    string? Example = null,
+    FindingKind Kind = FindingKind.Problem,
+    bool NeedsReport = false);
+
+public interface IRule
+{
+    RuleInfo Info { get; }
+
+    /// <summary>One finding per affected object (or one for the whole model).</summary>
+    IEnumerable<Finding> Evaluate(RuleContext context);
+}
+
+/// <summary>Base class: rules build findings through <see cref="Hit"/>, so every finding carries the rule's data.</summary>
+public abstract class Rule : IRule
+{
+    public abstract RuleInfo Info { get; }
+    public abstract IEnumerable<Finding> Evaluate(RuleContext context);
+
+    protected Finding Hit(ObjectRef? target, string detail) =>
+        new(Info.Id, Info.Category, Info.Kind, Info.Severity, Info.Singular, detail, target, Info.Fix);
+
+    protected static ObjectRef Measure(MeasureSnapshot m) => new(ObjectTypes.Measure, m.Table, m.Name);
+    protected static ObjectRef Column(ColumnSnapshot c) => new(ObjectTypes.Column, c.Table, c.Name);
+    protected static ObjectRef Table(TableSnapshot t) => new(ObjectTypes.Table, null, t.Name);
+    protected static ObjectRef Relationship(RelationshipSnapshot r) =>
+        new(ObjectTypes.Relationship, null, $"{r.FromTable}[{r.FromColumn}] → {r.ToTable}[{r.ToColumn}]");
+    protected static ObjectRef WholeModel => new(ObjectTypes.Model, null, "Modelo");
+}
+
+/// <summary>Everything a rule may read. DAX is tokenized once per distinct text and cached.</summary>
+public sealed class RuleContext
+{
+    /// <summary>Shared by every context of one model: runs with and without usage may overlap on worker threads.</summary>
+    private sealed class DaxCache
+    {
+        public readonly ConcurrentDictionary<string, DaxExpression> Items = new(StringComparer.Ordinal);
+        public int Parses;
+    }
+
+    private readonly DaxCache _dax;
+
+    public RuleContext(ModelSnapshot model, UsageAnalysis? usage = null)
+        : this(model, usage, new ModelIndex(model), new DaxCache())
+    {
+    }
+
+    private RuleContext(ModelSnapshot model, UsageAnalysis? usage, ModelIndex index, DaxCache dax)
+    {
+        Model = model;
+        Usage = usage;
+        Index = index;
+        _dax = dax;
+    }
+
+    public ModelSnapshot Model { get; }
+
+    /// <summary>Report usage; null when the report was not read (yet) or not found.</summary>
+    public UsageAnalysis? Usage { get; }
+
+    public ModelIndex Index { get; }
+
+    /// <summary>How many times an expression was tokenized (for tests of the cache).</summary>
+    internal int ParseCount => Volatile.Read(ref _dax.Parses);
+
+    /// <summary>Same model, index and DAX cache, with the report usage.</summary>
+    public RuleContext WithUsage(UsageAnalysis? usage) => new(Model, usage, Index, _dax);
+
+    /// <summary>
+    /// Tokens and calls of an expression. Cached by text only: resolving names depends on where the
+    /// expression lives, so it is never cached here.
+    /// </summary>
+    public DaxExpression Dax(string? expression)
+    {
+        if (string.IsNullOrWhiteSpace(expression)) return DaxExpression.Empty;
+        return _dax.Items.GetOrAdd(expression, static (text, cache) =>
+        {
+            Interlocked.Increment(ref cache.Parses);
+            return DaxExpression.Parse(text);
+        }, _dax);
+    }
+
+    /// <summary>Visible and hidden measures of user tables (auto date tables excluded).</summary>
+    public IEnumerable<MeasureSnapshot> Measures => Model.UserTables().SelectMany(t => t.Measures);
+
+    /// <summary>Every DAX expression of the model that can call functions, with its owner table.</summary>
+    public IEnumerable<(string Table, string? Expression)> AllExpressions()
+    {
+        foreach (var t in Model.UserTables())
+        {
+            yield return (t.Name, t.Expression);
+            foreach (var c in t.Columns) yield return (t.Name, c.Expression);
+            foreach (var m in t.Measures)
+            {
+                yield return (t.Name, m.Expression);
+                yield return (t.Name, m.FormatStringExpression);
+                yield return (t.Name, m.DetailRowsExpression);
+                yield return (t.Name, m.KpiTargetExpression);
+                yield return (t.Name, m.KpiStatusExpression);
+                yield return (t.Name, m.KpiTrendExpression);
+            }
+            foreach (var i in t.CalculationItems)
+            {
+                yield return (t.Name, i.Expression);
+                yield return (t.Name, i.FormatStringExpression);
+            }
+        }
+        foreach (var p in Model.Roles.SelectMany(r => r.TablePermissions)) yield return (p.Table, p.FilterExpression);
+    }
+}
+
+/// <summary>A rule that threw: the other rules still run and the UI says which one was not evaluated.</summary>
+public sealed record RuleFailure(string RuleId, string Message);
+
+public sealed record RuleRun(IReadOnlyList<Finding> Findings, IReadOnlyList<RuleFailure> Failures, IReadOnlyList<RuleInfo> Evaluated);
+
+public static class RuleEngine
+{
+    private static readonly IComparer<Finding> Order = Comparer<Finding>.Create((a, b) =>
+    {
+        var c = b.Severity.CompareTo(a.Severity);
+        if (c != 0) return c;
+        c = string.CompareOrdinal(a.RuleId, b.RuleId);
+        if (c != 0) return c;
+        return string.Compare(a.Target?.ToString(), b.Target?.ToString(), StringComparison.CurrentCultureIgnoreCase);
+    });
+
+    /// <summary>Runs the rules; rules that need the report are skipped when the usage is unknown.</summary>
+    public static RuleRun Run(RuleContext context, IEnumerable<IRule>? rules = null)
+    {
+        var findings = new List<Finding>();
+        var failures = new List<RuleFailure>();
+        var evaluated = new List<RuleInfo>();
+
+        foreach (var rule in rules ?? RuleCatalog.All)
+        {
+            if (rule.Info.NeedsReport && context.Usage is null) continue;
+            try
+            {
+                findings.AddRange(rule.Evaluate(context));
+                evaluated.Add(rule.Info);
+            }
+            catch (Exception ex)
+            {
+                failures.Add(new RuleFailure(rule.Info.Id, ex.Message));
+            }
+        }
+
+        findings.Sort(Order);
+        return new RuleRun(findings, failures, evaluated);
+    }
+}
+
+/// <summary>Findings of one rule, as shown in the UI ("6 medidas sem formato").</summary>
+public sealed record RuleSummary(RuleInfo Rule, IReadOnlyList<Finding> Findings)
+{
+    public int Count => Findings.Count;
+
+    public string Title => Count == 1 && Findings[0].Target?.ObjectType == ObjectTypes.Model
+        ? Capitalize(Rule.Singular)
+        : $"{Count} {(Count == 1 ? Rule.Singular : Rule.Plural)}";
+
+    public static IReadOnlyList<RuleSummary> From(RuleRun run)
+    {
+        var byRule = run.Findings.GroupBy(f => f.RuleId).ToDictionary(g => g.Key, g => (IReadOnlyList<Finding>)g.ToList());
+        return run.Evaluated
+            .Where(r => byRule.ContainsKey(r.Id))
+            .Select(r => new RuleSummary(r, byRule[r.Id]))
+            .OrderByDescending(s => s.Rule.Kind == FindingKind.Problem)
+            .ThenByDescending(s => s.Rule.Severity)
+            .ThenByDescending(s => s.Count)
+            .ThenBy(s => s.Rule.Id, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    private static string Capitalize(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+}

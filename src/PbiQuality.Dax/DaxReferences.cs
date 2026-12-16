@@ -24,9 +24,12 @@ public static class DaxReferences
         "DEFINE", "EVALUATE", "MEASURE", "COLUMN", "TABLE", "ORDER", "BY", "START", "AT",
     };
 
-    public static IReadOnlyList<DaxReference> Extract(string? dax)
+    public static IReadOnlyList<DaxReference> Extract(string? dax) =>
+        Extract(DaxTokenizer.Tokenize(dax).Where(t => !t.IsTrivia).ToList());
+
+    /// <summary>Same as <see cref="Extract(string?)"/> for tokens already without trivia (no new tokenizing).</summary>
+    public static IReadOnlyList<DaxReference> Extract(IReadOnlyList<DaxToken> tokens)
     {
-        var tokens = DaxTokenizer.Tokenize(dax).Where(t => !t.IsTrivia).ToList();
         var variables = DeclaredVariables(tokens);
         var result = new List<DaxReference>();
 
@@ -66,7 +69,7 @@ public static class DaxReferences
         return result;
     }
 
-    private static HashSet<string> DeclaredVariables(List<DaxToken> tokens)
+    private static HashSet<string> DeclaredVariables(IReadOnlyList<DaxToken> tokens)
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i + 1 < tokens.Count; i++)
@@ -80,7 +83,7 @@ public static class DaxReferences
         return names;
     }
 
-    private static bool IsAfterVar(List<DaxToken> tokens, int i) =>
+    private static bool IsAfterVar(IReadOnlyList<DaxToken> tokens, int i) =>
         i > 0 && tokens[i - 1].Kind == DaxTokenKind.Identifier
               && tokens[i - 1].Value.Equals("VAR", StringComparison.OrdinalIgnoreCase);
 }

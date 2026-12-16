@@ -7,55 +7,36 @@ description: Catálogo das regras de qualidade de DAX e de modelo do PbiQuality 
 
 ## Como uma regra funciona
 
-- Cada regra é uma classe que implementa `IRule` com `Id`, `Category`, `Severity` padrão e `Evaluate(ModelSnapshot) -> IEnumerable<Finding>`.
-- Regras de DAX trabalham sobre **tokens** do tokenizador (`PbiQuality.Dax`), nunca com regex sobre texto cru:
-  regex quebra com comentários, strings e nomes entre colchetes.
-- Uma regra também pode emitir achados `FindingKind.Good` (ex.: "100% das medidas têm formato").
-- `Recommendation` diz **o que fazer**, com exemplo de DAX quando couber.
+- Motor em `src/PbiQuality.Analysis/Rules/RuleEngine.cs`. Cada regra herda `Rule` (implementa `IRule`), declara um `RuleInfo` (id, categoria, gravidade, título singular/plural, texto "OK", por que importa, como corrigir, exemplo de DAX, `Kind`, `NeedsReport`) e implementa `Evaluate(RuleContext) -> IEnumerable<Finding>`.
+- **Um `Finding` por objeto afetado**, sempre com `Target` (medida, coluna, tabela, relacionamento ou `Model` para achados do modelo inteiro). A UI agrupa por regra com `RuleSummary` ("6 medidas sem formato").
+- `RuleContext` tem o retrato, o `UsageAnalysis` (null quando o relatório não foi lido), o `ModelIndex` (busca por nome, sem diferenciar maiúsculas; lado "muitos" dos relacionamentos) e `Dax(texto)`, que tokeniza **uma vez por texto** e guarda em cache (`ConcurrentDictionary` compartilhado por `WithUsage`: rodadas com e sem relatório podem se sobrepor). O cache guarda só tokens e chamadas; a resolução de nomes depende de onde a expressão está e é feita pela regra.
+- DAX é lido por **tokens** (`PbiQuality.Dax`), nunca com regex: comentários, strings e nomes entre colchetes já vêm separados. `DaxExpression` dá as chamadas de função com pai e argumentos (`CallsTo`, `Parent`, `HasAncestor`, `Arg`). Não é um parser completo: sem precedência de operadores. Expressão com parênteses desbalanceados tem `IsWellFormed = false` e regras de padrão não disparam nela.
+- `RuleEngine.Run` captura exceção de cada regra (`RuleFailure`): uma regra com bug não derruba as outras. Regras `NeedsReport` só rodam com `Usage`.
+- `Kind = Improvement` para sugestões que não contam como problema (DOC001). Regra sem achados aparece no grupo "OK" com o texto `Ok`.
+- Na dúvida, **não dispara**: um achado falso ensina errado e faz o usuário desconfiar da ferramenta.
 
 ## Criar uma regra (checklist)
 
-1. Escolher id no padrão `CAT###` e adicionar à tabela abaixo.
-2. Implementar em `src/PbiQuality.Analysis/Rules/<Categoria>/<Id>_<Nome>.cs`.
-3. Testes em `tests/PbiQuality.Tests/Rules/`: pelo menos um caso que dispara, um que não dispara e um com comentário/string que poderia enganar.
-4. Registrar no catálogo de regras (registro único, sem reflexão mágica).
-5. Rodar o agente `revisor-pbi`.
+1. Escolher id no padrão `CAT###` e adicionar à tabela abaixo (um teste lê esta tabela e falha se faltar).
+2. Implementar no arquivo da categoria: `DaxRules.cs`, `ModelRules.cs` ou `DocUsageRules.cs` em `src/PbiQuality.Analysis/Rules`.
+3. Registrar em `RuleCatalog.All` (lista escrita à mão, sem reflexão).
+4. Testes em `tests/PbiQuality.Tests/Rules/RuleTests.cs`: um caso que dispara, um que não dispara e um que poderia enganar (comentário, string, variável, coluna virtual).
+5. Textos em pt-BR; título sem o número ("medida sem formato"); `Fix` diz o que fazer.
+6. Rodar o agente `revisor-pbi`.
 
 ## Catálogo
-
-### Uso (USO)
-
-| Id | Gravidade | Detecta |
-|---|---|---|
-| USO001 | Warning | Coluna não usada em modelo, relacionamentos nem visuais |
-| USO002 | Warning | Medida não usada em visuais nem em outras medidas |
-| USO003 | Warning | Tabela sem nenhum objeto usado e sem relacionamentos |
-| USO004 | Info | Coluna usada só como chave de relacionamento e visível (deveria estar oculta) |
-
-USO001 a USO003 já são calculados pelo `UsageAnalyzer` (`src/PbiQuality.Analysis/Usage`, fase 2) e exibidos na página "Não usados"; na fase 3 viram `Finding` com esses ids. Como o analisador decide:
-
-- Raízes do relatório: campos em visuais (inclui formatação condicional e dicas), filtros de visual/página/relatório e indicadores.
-- Raízes do modelo (estado "usado pelo modelo"): colunas de relacionamento (ativos ou não), referências em RLS, colunas-chave, grupos de cálculo inteiros e o que seus itens citam.
-- Arestas: DAX de medida, string de formato dinâmica, linhas de detalhe, KPI, coluna e tabela calculadas (cobre `NAMEOF` dos parâmetros de campo), ordenar por coluna, coluna de tabela calculada → tabela.
-- Referência sem tabela: medida pelo nome; senão coluna da própria tabela; senão qualquer coluna com esse nome (conservador: prefere marcar usado).
-- "Só por não usados" (UnusedChain): citado apenas por objetos também não usados.
-- Não entram: tabelas de data automática (MOD003) e tabela só de medidas (julgada pelas medidas).
-- Sem o arquivo do relatório, nada é listado. Texto sempre "não usado neste relatório", nunca "excluir".
 
 ### DAX (DAX)
 
 | Id | Gravidade | Detecta |
 |---|---|---|
-| DAX001 | Warning | `FILTER('Tabela', ...)` sobre tabela inteira dentro de `CALCULATE`/`CALCULATETABLE` quando uma condição de coluna resolveria |
-| DAX002 | Warning | Divisão com `/` onde o denominador pode ser zero; sugerir `DIVIDE` |
-| DAX003 | Warning | `IFERROR` / `ISERROR` |
-| DAX004 | Info | Variável declarada e não usada |
-| DAX005 | Warning | Referência a coluna sem o nome da tabela (`[Col]`) ou medida com nome de tabela (`'T'[Medida]`) |
-| DAX006 | Info | Expressão repetida que poderia virar variável |
-| DAX007 | Warning | `SUMX`/iterador sobre tabela inteira só para somar uma coluna (`SUMX(T, T[c])`) |
-| DAX008 | Error | Medida com erro de sintaxe ou semântico (estado de erro no modelo) |
-| DAX009 | Info | `CALCULATE` aninhado desnecessário |
-| DAX010 | Warning | Uso de `ALL` na tabela de fatos inteira onde `REMOVEFILTERS` de colunas basta |
+| DAX001 | Warning | `FILTER(<tabela>, pred)` como filtro direto de `CALCULATE`/`CALCULATETABLE`, com `pred` citando só colunas dessa tabela. Não dispara se `pred` cita medida ou outra tabela |
+| DAX003 | Warning | Chamada de `IFERROR` / `ISERROR` (medidas, colunas e tabelas calculadas, itens de cálculo) |
+| DAX004 | Info | Variável declarada com `VAR` e nunca usada. Nome repetido em escopos diferentes conta como usado |
+| DAX005 | Warning | Em medidas, itens de cálculo e KPI: `[X]` que é coluna real (não medida), ou `'T'[X]` que é medida. Nome que não resolve ou que aparece como texto na expressão (coluna virtual de ADDCOLUMNS, SELECTCOLUMNS, SUMMARIZE…) não dispara; nome presente em várias tabelas recebe dica genérica; colunas calculadas ficam fora |
+| DAX008 | Error | Medida com erro informado pelo motor |
+
+Cortadas ou adiadas: DAX002 (divisão por zero não se prova; `/` é melhor quando o denominador nunca é zero), DAX006 (expressão repetida: falso positivo alto), DAX007 (vira Info de legibilidade numa próxima leva), DAX009 (reformular como `CALCULATE([m])` sem filtros), DAX010 (`ALL(Fato)` como modificador equivale a REMOVEFILTERS).
 
 ### Modelo (MOD)
 
@@ -63,19 +44,42 @@ USO001 a USO003 já são calculados pelo `UsageAnalyzer` (`src/PbiQuality.Analys
 |---|---|---|
 | MOD001 | Warning | Relacionamento bidirecional |
 | MOD002 | Warning | Relacionamento muitos-para-muitos |
-| MOD003 | Warning | Data/hora automática ligada (tabelas `LocalDateTable_*`) |
-| MOD004 | Info | Coluna numérica visível com resumo padrão (`SummarizeBy`) em colunas de id/chave |
-| MOD005 | Warning | Coluna data/hora com hora em modelo de importação (cardinalidade alta) |
-| MOD006 | Info | Tabela sem relacionamentos (exceto tabelas de medidas e parâmetros) |
+| MOD003 | Warning | Data/hora automática ligada (um achado para o modelo) |
+| MOD004 | Info | Coluna numérica visível, somada por padrão, que é chave (IsKey ou lado "um" de relacionamento) ou parte de data pelo nome exato (ano, mês, dia, trimestre, semana) |
+| MOD007 | Info | Coluna numérica visível, somada por padrão, que é o argumento inteiro de `SUM`/`AVERAGE`/`MIN`/`MAX` numa medida (oculte e use a medida). Coluna usada só como filtro, chave ou parte de data não dispara |
+| MOD008 | Warning | Inteligência de tempo (TOTALYTD, SAMEPERIODLASTYEAR, DATEADD…) em medidas ou itens de cálculo sem tabela com `DataCategory = Time`. Não dispara se algum relacionamento usa coluna DateTime nem com data/hora automática ligada (MOD003) |
+| MOD009 | Info | Relacionamento inativo que nenhuma expressão ativa com `USERELATIONSHIP` |
+| MOD010 | Info | Chave visível no lado "muitos" de um relacionamento (antes USO004) |
 
-### Documentação e convenções (DOC)
+Adiadas: MOD005 (data com hora; precisa de cardinalidade), MOD006 (tabela sem relacionamento; muitas exceções legítimas).
+
+### Documentação (DOC)
 
 | Id | Gravidade | Detecta |
 |---|---|---|
-| DOC001 | Info | Medida sem descrição |
-| DOC002 | Warning | Medida sem formato (`FormatString` vazio) |
-| DOC003 | Info | Medidas fora de pasta de exibição quando há mais de 20 na tabela |
-| DOC004 | Info | Nome de objeto com espaços nas pontas ou caracteres especiais |
+| DOC001 | Info (Improvement) | Medida visível sem descrição. Não conta como problema |
+| DOC002 | Warning | Medida visível sem formato (nem `FormatString` nem formato dinâmico). Medidas de texto ou booleanas não disparam |
+
+Adiadas: DOC003 (pastas de exibição), DOC004 (espaços nas pontas do nome).
+
+### Uso no relatório (USO) — precisam do arquivo do relatório
+
+| Id | Gravidade | Detecta |
+|---|---|---|
+| USO001 | Warning | Coluna não usada neste relatório |
+| USO002 | Warning | Medida não usada neste relatório |
+| USO003 | Warning | Tabela não usada neste relatório |
+| USO005 | Error | Campo usado num visual que não existe mais no modelo (visual quebrado) |
+
+USO001 a USO003 são só a tradução do `UsageAnalyzer` (`src/PbiQuality.Analysis/Usage`, fase 2): a lista completa e os motivos ficam na página "Não usados". Como o analisador decide:
+
+- Raízes do relatório: campos em visuais (inclui formatação condicional e dicas), filtros de visual/página/relatório e indicadores.
+- Raízes do modelo (estado "usado pelo modelo"): colunas de relacionamento (ativos ou não), referências em RLS, colunas-chave, grupos de cálculo inteiros e o que seus itens citam.
+- Arestas: DAX de medida, string de formato dinâmica, linhas de detalhe, KPI, coluna e tabela calculadas (cobre `NAMEOF` dos parâmetros de campo), ordenar por coluna, todas as colunas de um parâmetro de campo juntas.
+- Referência sem tabela: medida pelo nome; senão coluna da própria tabela; senão qualquer coluna com esse nome (conservador: prefere marcar usado). Campo do relatório com tabela não resolvida conta para qualquer objeto com esse nome.
+- "Em cadeia" (UnusedChain): citado apenas por objetos também não usados.
+- Não entram: tabelas de data automática (MOD003) e tabela só de medidas (julgada pelas medidas).
+- Sem o arquivo do relatório, nada é listado. Texto sempre "não usado neste relatório", nunca "excluir".
 
 ## Gravidade e nota
 

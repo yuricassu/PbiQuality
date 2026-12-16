@@ -1,0 +1,513 @@
+using System.IO;
+using PbiQuality.Analysis.Rules;
+using PbiQuality.Analysis.Usage;
+using PbiQuality.Core;
+using PbiQuality.Core.Model;
+using PbiQuality.ReportLayout;
+
+namespace PbiQuality.Tests.Rules;
+
+/// <summary>Small model: vendas (fact) → produto (dimension), measures in "medidas". Keys hidden, clean by default.</summary>
+internal static class M
+{
+    public static ColumnSnapshot Col(string table, string name, string type = "Double", bool hidden = false, string summarize = "Default", bool key = false) =>
+        new() { Table = table, Name = name, DataType = type, IsHidden = hidden, SummarizeBy = summarize, IsKey = key };
+
+    public static MeasureSnapshot Measure(string name, string dax, string? format = "#,0", string? description = "d", bool hidden = false, string? type = "Double") =>
+        new() { Table = "medidas", Name = name, Expression = dax, FormatString = format, Description = description, IsHidden = hidden, DataType = type };
+
+    public static RelationshipSnapshot Rel(string fromTable = "vendas", string fromCol = "id produto", string toTable = "produto", string toCol = "id",
+        string filter = "OneDirection", bool active = true, string toCard = "One") => new()
+    {
+        Name = $"{fromTable}-{toTable}-{fromCol}",
+        FromTable = fromTable, FromColumn = fromCol, ToTable = toTable, ToColumn = toCol,
+        FromCardinality = "Many", ToCardinality = toCard, CrossFilteringBehavior = filter, IsActive = active,
+    };
+
+    public static ModelSnapshot Model(
+        IReadOnlyList<MeasureSnapshot>? measures = null,
+        IReadOnlyList<RelationshipSnapshot>? relationships = null,
+        IReadOnlyList<ColumnSnapshot>? extraVendas = null,
+        IReadOnlyList<TableSnapshot>? extraTables = null,
+        bool autoDate = false) => new()
+    {
+        DatabaseName = "db",
+        DatabaseId = "id",
+        AutoDateTimeEnabled = autoDate,
+        Tables =
+        [
+            new()
+            {
+                Name = "vendas",
+                Columns =
+                [
+                    Col("vendas", "valor", hidden: true), Col("vendas", "qtd", "Int64", hidden: true),
+                    Col("vendas", "id produto", "Int64", hidden: true, summarize: "None"),
+                    Col("vendas", "data", "DateTime", hidden: true, summarize: "None"),
+                    .. extraVendas ?? [],
+                ],
+            },
+            new() { Name = "produto", Columns = [Col("produto", "id", "Int64", hidden: true, summarize: "None"), Col("produto", "nome", "String", summarize: "None")] },
+            new() { Name = "medidas", Measures = measures ?? [] },
+            .. extraTables ?? [],
+        ],
+        Relationships = relationships ?? [Rel()],
+    };
+
+    public static IReadOnlyList<Finding> Run(IRule rule, ModelSnapshot model, UsageAnalysis? usage = null) =>
+        rule.Evaluate(new RuleContext(model, usage)).ToList();
+
+    public static IReadOnlyList<string> Names(IEnumerable<Finding> findings) => findings.Select(f => f.Target!.Name).ToList();
+}
+
+public class DaxRuleTests
+{
+    [Fact]
+    public void DAX008_measure_with_error()
+    {
+        var bad = M.Measure("quebrada", "SUM ( x[y] )") with { ErrorMessage = "Coluna x[y] não existe" };
+        var findings = M.Run(new MeasureWithError(), M.Model([M.Measure("ok", "1"), bad]));
+
+        var f = Assert.Single(findings);
+        Assert.Equal(("DAX008", Severity.Error, "quebrada"), (f.RuleId, f.Severity, f.Target!.Name));
+        Assert.Equal("Coluna x[y] não existe", f.Detail);
+    }
+
+    [Fact]
+    public void DAX003_iferror_fires_but_not_in_comments_or_strings()
+    {
+        var model = M.Model(
+        [
+            M.Measure("a", "IFERROR ( [b] / [c], 0 )"),
+            M.Measure("b", "1 -- IFERROR ( x )\n & \"ISERROR(\""),
+            M.Measure("c", "2"),
+        ]);
+
+        Assert.Equal(["a"], M.Names(M.Run(new IfErrorUsed(), model)));
+    }
+
+    [Fact]
+    public void DAX003_reports_a_measure_once_even_with_several_hits()
+    {
+        var model = M.Model([M.Measure("a", "IFERROR ( 1, 0 ) + ISERROR ( 2 )") with { FormatStringExpression = "IFERROR ( \"0\", \"0\" )" }]);
+
+        var f = Assert.Single(M.Run(new IfErrorUsed(), model));
+        Assert.Equal("Usa IFERROR e ISERROR.", f.Detail);
+    }
+
+    [Fact]
+    public void DAX004_unused_variable()
+    {
+        var model = M.Model(
+        [
+            M.Measure("a", "VAR _usada = 1 VAR _sobra = 2 RETURN _usada"),
+            M.Measure("b", "VAR _x = 1 RETURN _x + 1"),
+            M.Measure("c", "VAR _y = 1 RETURN \"_y\""), // only in a string: unused
+        ]);
+
+        var findings = M.Run(new UnusedVariable(), model);
+
+        Assert.Equal(["a", "c"], M.Names(findings));
+        Assert.Equal("Variável sem uso: _sobra.", findings[0].Detail);
+    }
+
+    [Fact]
+    public void DAX005_column_without_table_and_measure_with_table()
+    {
+        var model = M.Model(
+        [
+            M.Measure("total", "SUM ( vendas[valor] )"),
+            M.Measure("sem tabela", "SUMX ( vendas, [valor] )"),
+            M.Measure("com tabela", "'medidas'[total] * 2"),
+            M.Measure("virtual", "SUMX ( ADDCOLUMNS ( vendas, \"@x\", 1 ), [@x] )"), // virtual column: no finding
+            M.Measure("certa", "[total] + SUM ( vendas[qtd] )"),
+        ]);
+
+        var findings = M.Run(new AmbiguousReference(), model);
+
+        Assert.Equal(["sem tabela", "com tabela"], M.Names(findings));
+        Assert.Equal("[valor] é coluna: escreva vendas[valor].", findings[0].Detail);
+        Assert.Equal("medidas[total] é medida: escreva [total].", findings[1].Detail);
+    }
+
+    [Fact]
+    public void DAX005_ignores_calculated_columns()
+    {
+        var model = M.Model(extraVendas: [M.Col("vendas", "margem", hidden: true) with { Expression = "[valor] * 0.1", Kind = ColumnKind.Calculated }]);
+
+        Assert.Empty(M.Run(new AmbiguousReference(), model));
+    }
+
+    [Fact]
+    public void DAX001_filter_over_whole_table_inside_calculate()
+    {
+        var model = M.Model(
+        [
+            M.Measure("v", "SUM ( vendas[valor] )"),
+            M.Measure("ruim", "CALCULATE ( [v], FILTER ( vendas, vendas[qtd] > 1 ) )"),
+            M.Measure("coluna", "CALCULATE ( [v], FILTER ( ALL ( vendas[qtd] ), vendas[qtd] > 1 ) )"),
+            M.Measure("com medida", "CALCULATE ( [v], FILTER ( vendas, [v] > 1 ) )"),
+            M.Measure("outra tabela", "CALCULATE ( [v], FILTER ( vendas, RELATED ( produto[nome] ) = \"a\" ) )"),
+            M.Measure("fora", "SUMX ( FILTER ( vendas, vendas[qtd] > 1 ), vendas[valor] )"),
+            M.Measure("comentario", "[v] -- CALCULATE ( [v], FILTER ( vendas, vendas[qtd] > 1 ) )"),
+        ]);
+
+        var f = Assert.Single(M.Run(new FilterWholeTable(), model));
+        Assert.Equal("ruim", f.Target!.Name);
+        Assert.Equal("FILTER ( vendas, … ) dentro de CALCULATE.", f.Detail);
+    }
+
+    [Fact]
+    public void DAX001_ignores_unbalanced_expressions()
+    {
+        var model = M.Model([M.Measure("x", "CALCULATE ( [v], FILTER ( vendas, vendas[qtd] > 1 )")]);
+
+        Assert.Empty(M.Run(new FilterWholeTable(), model));
+    }
+}
+
+public class ModelRuleTests
+{
+    [Fact]
+    public void MOD001_and_MOD002_relationships()
+    {
+        var model = M.Model(relationships: [M.Rel(filter: "BothDirections"), M.Rel(fromCol: "qtd", toCard: "Many")]);
+
+        Assert.Single(M.Run(new BidirectionalRelationship(), model));
+        var m2m = Assert.Single(M.Run(new ManyToManyRelationship(), model));
+        Assert.Equal("vendas[qtd] → produto[id]", m2m.Target!.Name);
+        Assert.Empty(M.Run(new BidirectionalRelationship(), M.Model()));
+    }
+
+    [Fact]
+    public void MOD003_auto_date_is_one_model_finding()
+    {
+        var auto = new TableSnapshot { Name = "LocalDateTable_1", Kind = TableKind.AutoDate };
+        var f = Assert.Single(M.Run(new AutoDateTime(), M.Model(extraTables: [auto], autoDate: true)));
+
+        Assert.Equal(ObjectTypes.Model, f.Target!.ObjectType);
+        Assert.Contains("1 tabela de data oculta", f.Detail);
+        Assert.Empty(M.Run(new AutoDateTime(), M.Model()));
+    }
+
+    [Fact]
+    public void MOD008_time_intelligence_needs_a_marked_date_table()
+    {
+        var ytd = M.Measure("ytd", "TOTALYTD ( [v], vendas[data] )");
+        Assert.Single(M.Run(new TimeIntelligenceWithoutDateTable(), M.Model([ytd])));
+
+        // Marked date table, a relationship on a date column, or no time intelligence: no finding.
+        var datas = new TableSnapshot { Name = "Datas", DataCategory = "Time", Columns = [M.Col("Datas", "data", "DateTime")] };
+        Assert.Empty(M.Run(new TimeIntelligenceWithoutDateTable(), M.Model([ytd], extraTables: [datas])));
+
+        var unmarked = datas with { DataCategory = null };
+        var byDate = M.Model([ytd], relationships: [M.Rel(fromCol: "data", toTable: "Datas", toCol: "data")], extraTables: [unmarked]);
+        Assert.Empty(M.Run(new TimeIntelligenceWithoutDateTable(), byDate));
+
+        Assert.Empty(M.Run(new TimeIntelligenceWithoutDateTable(), M.Model([M.Measure("x", "-- TOTALYTD ( )\n1")])));
+    }
+
+    [Fact]
+    public void MOD009_inactive_relationship_without_userelationship()
+    {
+        var inactive = M.Rel(fromCol: "data", toTable: "produto", toCol: "id", active: false);
+
+        Assert.Single(M.Run(new InactiveRelationshipNotUsed(), M.Model(relationships: [M.Rel(), inactive])));
+
+        var activated = M.Model([M.Measure("x", "CALCULATE ( 1, USERELATIONSHIP ( vendas[data], produto[id] ) )")], [M.Rel(), inactive]);
+        Assert.Empty(M.Run(new InactiveRelationshipNotUsed(), activated));
+    }
+
+    [Fact]
+    public void MOD010_visible_foreign_key_only_on_many_side()
+    {
+        var model = M.Model() with
+        {
+            Tables = M.Model().Tables.Select(t => t with { Columns = t.Columns.Select(c => c with { IsHidden = false }).ToList() }).ToList(),
+        };
+
+        var f = Assert.Single(M.Run(new VisibleForeignKey(), model));
+        Assert.Equal(("vendas", "id produto"), (f.Target!.Table, f.Target.Name));
+    }
+
+    [Fact]
+    public void MOD004_keys_and_date_parts_summed_by_default()
+    {
+        var model = M.Model(
+            extraVendas: [M.Col("vendas", "Ano", "Int64"), M.Col("vendas", "preço", "Double"), M.Col("vendas", "mes", "Int64", summarize: "None")],
+            extraTables: [new TableSnapshot { Name = "cliente", Columns = [M.Col("cliente", "codigo", "Int64", key: true)] }]);
+
+        Assert.Equal(["Ano", "codigo"], M.Names(M.Run(new KeyColumnSummarized(), model)).Order());
+    }
+
+    [Fact]
+    public void MOD007_visible_numeric_column_already_aggregated_by_a_measure()
+    {
+        var model = M.Model(
+            [M.Measure("soma", "SUM ( vendas[preço] )")],
+            extraVendas: [M.Col("vendas", "preço"), M.Col("vendas", "custo")]);
+
+        var f = Assert.Single(M.Run(new ColumnWithMeasureVisible(), model));
+        Assert.Equal("preço", f.Target!.Name);
+        Assert.Equal("Usada em [soma].", f.Detail);
+    }
+}
+
+public class DocAndUsageRuleTests
+{
+    [Fact]
+    public void DOC002_visible_measure_without_format_except_text_and_dynamic()
+    {
+        var model = M.Model(
+        [
+            M.Measure("sem", "1", format: null),
+            M.Measure("texto", "\"a\"", format: null, type: "String"),
+            M.Measure("dinamico", "1", format: null) with { FormatStringExpression = "\"0%\"" },
+            M.Measure("oculta", "1", format: null, hidden: true),
+            M.Measure("com", "1"),
+        ]);
+
+        Assert.Equal(["sem"], M.Names(M.Run(new MeasureWithoutFormat(), model)));
+    }
+
+    [Fact]
+    public void DOC001_is_an_improvement()
+    {
+        var f = Assert.Single(M.Run(new MeasureWithoutDescription(), M.Model([M.Measure("a", "1", description: null), M.Measure("b", "1")])));
+
+        Assert.Equal(FindingKind.Improvement, f.Kind);
+    }
+
+    private static UsageAnalysis Usage(ModelSnapshot model, params FieldRef[] fields) =>
+        UsageAnalyzer.Analyze(model, new ReportUsage("x.pbix", ReportFormat.PbixLegacy, DateTime.Now,
+            fields.Select(f => new FieldUse(f, new UsageLocation(UsageSource.Visual, "Home", "card"))).ToList()));
+
+    [Fact]
+    public void USO_rules_translate_the_usage_analysis()
+    {
+        var model = M.Model([M.Measure("total", "SUM ( vendas[valor] )"), M.Measure("velha", "1")]);
+        var usage = Usage(model, new FieldRef("medidas", "total", FieldKind.Measure));
+
+        var measures = M.Run(RuleCatalog.All.Single(r => r.Info.Id == "USO002"), model, usage);
+
+        Assert.Equal(["velha"], M.Names(measures));
+    }
+
+    [Fact]
+    public void USO005_field_missing_from_the_model()
+    {
+        var model = M.Model();
+        var usage = Usage(model, new FieldRef("vendas", "apagada", FieldKind.Column));
+
+        var f = Assert.Single(M.Run(new MissingReportField(), model, usage));
+        Assert.Equal((Severity.Error, "apagada"), (f.Severity, f.Target!.Name));
+        Assert.Equal("Usado em Home › card.", f.Detail);
+    }
+
+    [Fact]
+    public void Report_rules_are_skipped_without_usage()
+    {
+        var run = RuleEngine.Run(new RuleContext(M.Model()));
+
+        Assert.DoesNotContain(run.Evaluated, r => r.NeedsReport);
+    }
+}
+
+public class RuleEngineTests
+{
+    private sealed class Boom : Rule
+    {
+        public override RuleInfo Info { get; } = new("TST001", "TST", Severity.Info, "x", "x", "ok", "w", "f");
+        public override IEnumerable<Finding> Evaluate(RuleContext context) => throw new InvalidOperationException("quebrou");
+    }
+
+    [Fact]
+    public void A_failing_rule_does_not_stop_the_others()
+    {
+        var model = M.Model([M.Measure("q", "1") with { ErrorMessage = "x" }]);
+
+        var run = RuleEngine.Run(new RuleContext(model), [new Boom(), new MeasureWithError()]);
+
+        Assert.Equal("TST001", Assert.Single(run.Failures).RuleId);
+        Assert.Single(run.Findings);
+    }
+
+    [Fact]
+    public void Same_expression_is_tokenized_once()
+    {
+        var model = M.Model([M.Measure("a", "SUM ( vendas[valor] )"), M.Measure("b", "SUM ( vendas[valor] )")]);
+        var ctx = new RuleContext(model);
+
+        RuleEngine.Run(ctx);
+
+        Assert.Equal(1, ctx.ParseCount);
+    }
+
+    [Fact]
+    public void Summaries_group_by_rule_with_problems_first()
+    {
+        var model = M.Model([M.Measure("a", "1", format: null, description: null), M.Measure("b", "1", format: null)]);
+
+        var summaries = RuleSummary.From(RuleEngine.Run(new RuleContext(model)));
+
+        Assert.Equal(["DOC002", "DOC001"], summaries.Select(s => s.Rule.Id));
+        Assert.Equal("2 medidas sem formato", summaries[0].Title);
+        Assert.Equal("1 medida sem descrição", summaries[1].Title);
+    }
+
+    [Fact]
+    public void Clean_model_has_no_findings()
+    {
+        var model = M.Model([M.Measure("total", "SUM ( vendas[valor] )")]);
+
+        Assert.Empty(RuleEngine.Run(new RuleContext(model)).Findings);
+    }
+
+    [Fact]
+    public void Catalog_ids_are_unique_and_documented_in_the_skill()
+    {
+        var ids = RuleCatalog.All.Select(r => r.Info.Id).ToList();
+        Assert.Equal(ids.Count, ids.Distinct().Count());
+        Assert.All(ids, id => Assert.Matches("^[A-Z]{3}[0-9]{3}$", id));
+
+        var skill = File.ReadAllText(Path.Combine(RepoRoot(), ".claude", "skills", "dax-quality-rules", "SKILL.md"));
+        Assert.All(ids, id => Assert.Contains($"| {id} |", skill));
+    }
+
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "CLAUDE.md"))) dir = dir.Parent;
+        return dir?.FullName ?? throw new InvalidOperationException("Raiz do repositório não encontrada.");
+    }
+}
+
+public class ReviewCaseTests
+{
+    [Fact]
+    public void MOD007_column_used_only_as_filter_or_date_part_does_not_fire()
+    {
+        var model = M.Model(
+            [
+                M.Measure("filtro", "CALCULATE ( [x], vendas[preço] > 10 )"),
+                M.Measure("selecionado", "SELECTEDVALUE ( vendas[custo] )"),
+                M.Measure("ano", "MAX ( vendas[Ano] )"),
+                M.Measure("x", "1"),
+            ],
+            extraVendas: [M.Col("vendas", "preço"), M.Col("vendas", "custo"), M.Col("vendas", "Ano", "Int64")]);
+
+        Assert.Empty(M.Run(new ColumnWithMeasureVisible(), model));
+    }
+
+    [Fact]
+    public void DAX005_virtual_column_with_the_name_of_a_real_column_does_not_fire()
+    {
+        var model = M.Model(
+        [
+            M.Measure("total", "SUM ( vendas[valor] )"),
+            M.Measure("virtual", "SUMX ( ADDCOLUMNS ( VALUES ( produto[nome] ), \"valor\", [total] ), [valor] )"),
+        ]);
+
+        Assert.Empty(M.Run(new AmbiguousReference(), model));
+    }
+
+    [Fact]
+    public void DAX005_column_name_in_several_tables_gets_a_generic_hint()
+    {
+        var model = M.Model(
+            [M.Measure("m", "SUMX ( vendas, [codigo] )")],
+            extraVendas: [M.Col("vendas", "codigo", hidden: true)],
+            extraTables: [new TableSnapshot { Name = "cliente", Columns = [M.Col("cliente", "codigo")] }]);
+
+        var f = Assert.Single(M.Run(new AmbiguousReference(), model));
+        Assert.Equal("[codigo] é coluna: escreva com o nome da tabela.", f.Detail);
+    }
+
+    [Fact]
+    public void MOD008_does_not_fire_with_automatic_date_time()
+    {
+        var auto = new TableSnapshot { Name = "LocalDateTable_1", Kind = TableKind.AutoDate };
+        var model = M.Model([M.Measure("ytd", "TOTALYTD ( [v], vendas[data].[Date] )")], extraTables: [auto], autoDate: true);
+
+        Assert.Empty(M.Run(new TimeIntelligenceWithoutDateTable(), model));
+    }
+
+    [Fact]
+    public void DAX001_calculatetable_fires_and_keepfilters_does_not()
+    {
+        var model = M.Model(
+        [
+            M.Measure("tabela", "COUNTROWS ( CALCULATETABLE ( vendas, FILTER ( vendas, vendas[qtd] > 1 ) ) )"),
+            M.Measure("keep", "CALCULATE ( [v], KEEPFILTERS ( FILTER ( vendas, vendas[qtd] > 1 ) ) )"),
+        ]);
+
+        Assert.Equal(["tabela"], M.Names(M.Run(new FilterWholeTable(), model)));
+    }
+
+    [Fact]
+    public void DAX004_table_variable_used_as_table_column_is_used()
+    {
+        var model = M.Model([M.Measure("t", "VAR _t = FILTER ( vendas, vendas[qtd] > 1 ) RETURN SUMX ( _t, _t[valor] )")]);
+
+        Assert.Empty(M.Run(new UnusedVariable(), model));
+    }
+
+    [Fact]
+    public async Task Overlapping_runs_share_the_cache_safely()
+    {
+        var measures = Enumerable.Range(0, 300).Select(i => M.Measure($"m{i}", $"SUM ( vendas[valor] ) + {i}")).ToList();
+        var ctx = new RuleContext(M.Model(measures));
+
+        var runs = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(() => RuleEngine.Run(ctx.WithUsage(null)))));
+
+        Assert.All(runs, r => Assert.Empty(r.Failures));
+        Assert.All(runs, r => Assert.Equal(runs[0].Findings.Count, r.Findings.Count));
+    }
+}
+
+public class UsageRuleTests
+{
+    private static UsageAnalysis Usage(ModelSnapshot model, params FieldRef[] fields) =>
+        UsageAnalyzer.Analyze(model, new ReportUsage("x.pbix", ReportFormat.PbixLegacy, DateTime.Now,
+            fields.Select(f => new FieldUse(f, new UsageLocation(UsageSource.Visual, "Home", "card"))).ToList()));
+
+    private static IRule Rule(string id) => RuleCatalog.All.Single(r => r.Info.Id == id);
+
+    private static readonly ModelSnapshot Model = M.Model(
+        [M.Measure("total", "SUM ( vendas[valor] )")],
+        extraTables: [new TableSnapshot { Name = "sobra", Columns = [M.Col("sobra", "x", "String")] }]);
+
+    [Fact]
+    public void USO001_and_USO003_unused_column_and_table()
+    {
+        var usage = Usage(Model, new FieldRef("medidas", "total", FieldKind.Measure), new FieldRef("produto", "nome", FieldKind.Column));
+
+        Assert.Contains("x", M.Names(M.Run(Rule("USO001"), Model, usage)));
+        Assert.Equal(["sobra"], M.Names(M.Run(Rule("USO003"), Model, usage)));
+    }
+
+    [Fact]
+    public void USO_rules_do_not_fire_when_everything_is_used()
+    {
+        var usage = Usage(Model,
+            new FieldRef("medidas", "total", FieldKind.Measure), new FieldRef("produto", "nome", FieldKind.Column),
+            new FieldRef("sobra", "x", FieldKind.Column));
+
+        Assert.DoesNotContain("x", M.Names(M.Run(Rule("USO001"), Model, usage)));
+        Assert.Empty(M.Run(Rule("USO002"), Model, usage));
+        Assert.Empty(M.Run(Rule("USO003"), Model, usage));
+        Assert.Empty(M.Run(new MissingReportField(), Model, usage));
+    }
+
+    [Fact]
+    public void MOD007_and_MOD009_ignore_comments_and_strings()
+    {
+        var model = M.Model(
+            [M.Measure("c", "1 -- SUM ( vendas[preço] )\n& \"CALCULATE ( 1, USERELATIONSHIP ( vendas[data], produto[id] ) )\"")],
+            relationships: [M.Rel(), M.Rel(fromCol: "data", active: false)],
+            extraVendas: [M.Col("vendas", "preço")]);
+
+        Assert.Empty(M.Run(new ColumnWithMeasureVisible(), model));
+        Assert.Single(M.Run(new InactiveRelationshipNotUsed(), model));
+    }
+}

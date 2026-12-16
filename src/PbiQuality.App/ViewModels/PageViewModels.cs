@@ -93,6 +93,8 @@ public sealed partial class MeasuresViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedUsedBy));
         OnPropertyChanged(nameof(SelectedReportUse));
         OnPropertyChanged(nameof(SelectedUsageReason));
+        OnPropertyChanged(nameof(SelectedFindings));
+        OnPropertyChanged(nameof(HasSelectedFindings));
     }
 
     [RelayCommand]
@@ -148,6 +150,33 @@ public sealed partial class MeasuresViewModel : ObservableObject
     /// <summary>Status in words when the measure is not in any visual (e.g. "Usado por [Total].").</summary>
     public string? SelectedUsageReason =>
         SelectedUsage is { } u && u.Status != UsageStatus.InReport ? u.Reason : null;
+
+    private Dictionary<string, List<MeasureRuleItem>> _findings = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Receives the rule results to show the rules each measure breaks.</summary>
+    public void ApplyFindings(IReadOnlyList<Analysis.Rules.RuleSummary> summaries)
+    {
+        _findings = new Dictionary<string, List<MeasureRuleItem>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var s in summaries)
+        {
+            // Same detail on every object ("Formato não definido.") only repeats the title: leave it out.
+            var shared = s.Findings.Count > 1 && s.Findings.Select(f => f.Detail).Distinct().Count() == 1;
+            foreach (var f in s.Findings.Where(f => f.Target?.ObjectType == ObjectTypes.Measure))
+            {
+                if (!_findings.TryGetValue(f.Target!.Name, out var list)) _findings[f.Target.Name] = list = [];
+                var group = RulesViewModel.GroupOf(s.Rule);
+                list.Add(new MeasureRuleItem(s.Rule.Id, s.Rule.Singular, shared ? "" : f.Detail, RulesViewModel.IconOf(group), RulesViewModel.SeverityOf(group), RulesViewModel.Label(group)));
+            }
+        }
+        OnPropertyChanged(nameof(SelectedFindings));
+        OnPropertyChanged(nameof(HasSelectedFindings));
+    }
+
+    /// <summary>Rules the selected measure breaks.</summary>
+    public bool HasSelectedFindings => SelectedFindings.Count > 0;
+
+    public IReadOnlyList<MeasureRuleItem> SelectedFindings =>
+        SelectedMeasure is not null && _findings.TryGetValue(SelectedMeasure.Name, out var list) ? list : [];
 
     private void Apply()
     {

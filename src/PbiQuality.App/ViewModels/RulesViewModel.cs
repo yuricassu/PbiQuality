@@ -1,0 +1,359 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using PbiQuality.Analysis.Overview;
+using PbiQuality.Analysis.Rules;
+using PbiQuality.Analysis.Usage;
+using PbiQuality.Core;
+using PbiQuality.Core.Model;
+using Wpf.Ui.Controls;
+
+namespace PbiQuality.App.ViewModels;
+
+/// <summary>One affected object of a rule.</summary>
+public sealed class FindingRow(Finding finding)
+{
+    public Finding Finding => finding;
+    public string Name => Observations.Display(finding.Target);
+    public string Type => finding.Target?.ObjectType switch
+    {
+        ObjectTypes.Measure => "Medida",
+        ObjectTypes.Column => "Coluna",
+        ObjectTypes.Table => "Tabela",
+        ObjectTypes.Relationship => "Relacionamento",
+        ObjectTypes.Model => "Modelo",
+        ObjectTypes.CalculationItem => "Item de cálculo",
+        _ => "",
+    };
+    public string Detail => finding.Detail;
+
+    public bool Matches(string term) =>
+        Name.Contains(term, StringComparison.OrdinalIgnoreCase) || Detail.Contains(term, StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>A rule with findings, as a row of the rules page.</summary>
+public sealed class RuleRow
+{
+    public RuleRow(RuleSummary summary)
+    {
+        Summary = summary;
+        Objects = summary.Findings.Select(f => new FindingRow(f)).ToList();
+        var details = Objects.Select(o => o.Detail).Distinct().ToList();
+        SharedDetail = Objects.Count > 1 && details.Count == 1 ? details[0] : null;
+    }
+
+    /// <summary>The detail when every object has the same one ("Formato não definido."): shown once, not per row.</summary>
+    public string? SharedDetail { get; }
+    public bool ShowRowDetail => SharedDetail is null;
+
+    public RuleSummary Summary { get; }
+    public RuleInfo Rule => Summary.Rule;
+    public IReadOnlyList<FindingRow> Objects { get; }
+
+    public string Id => Rule.Id;
+    public string Title => Summary.Title;
+    public int Count => Summary.Count;
+    public string Why => Rule.Why;
+    public string Fix => Rule.Fix;
+    public string Example => Rule.Example ?? "";
+    public bool HasExample => Rule.Example is not null;
+    public bool IsModelWide => Objects.Count == 1 && Objects[0].Finding.Target?.ObjectType == ObjectTypes.Model;
+    public RuleGroup Group => RulesViewModel.GroupOf(Rule);
+    public string GroupLabel => RulesViewModel.Label(Group);
+    public SymbolRegular Icon => RulesViewModel.IconOf(Group);
+    public Severity Severity => RulesViewModel.SeverityOf(Group);
+    public string CategoryLabel => RulesViewModel.CategoryLabel(Rule.Category);
+
+    /// <summary>"DAX003 · DAX" in the list, where the group header already says the severity.</summary>
+    public string Caption => $"{Id} · {CategoryLabel}";
+
+    /// <summary>"DAX003 · DAX · Atenção" in the detail.</summary>
+    public string DetailCaption => $"{Caption} · {GroupLabel}";
+
+    public bool Matches(string term) =>
+        Title.Contains(term, StringComparison.OrdinalIgnoreCase)
+        || Id.Contains(term, StringComparison.OrdinalIgnoreCase)
+        || Objects.Any(o => o.Matches(term));
+}
+
+public enum RuleGroup
+{
+    Critical,
+    Attention,
+    Suggestion,
+}
+
+/// <summary>Runs the rules (off the UI thread) and shows them grouped by severity.</summary>
+public sealed partial class RulesViewModel : ObservableObject
+{
+    private readonly RuleContext _baseContext;
+    private readonly Action<string> _copy;
+    private readonly IReadOnlyList<IRule>? _rules;
+    private IReadOnlyList<RuleRow> _all = [];
+    private int _version;
+
+    /// <param name="rules">Rules to run; null for the whole catalog (tests pass their own).</param>
+    public RulesViewModel(ModelSnapshot snapshot, Action<string> copyToClipboard, IReadOnlyList<IRule>? rules = null)
+    {
+        _baseContext = new RuleContext(snapshot);
+        _copy = copyToClipboard;
+        _rules = rules;
+    }
+
+    /// <summary>Raised after each run, on the UI thread, with the grouped results.</summary>
+    public event Action<IReadOnlyList<RuleSummary>>? Completed;
+
+    [ObservableProperty] private bool _isLoading = true;
+    [ObservableProperty] private bool _isRefreshing;
+    [ObservableProperty] private IReadOnlyList<RuleRow> _items = [];
+    [ObservableProperty] private IReadOnlyList<string> _okRules = [];
+    [ObservableProperty] private RuleRow? _selectedRule;
+    [ObservableProperty] private IReadOnlyList<FindingRow> _selectedObjects = [];
+    [ObservableProperty] private string _objectSearch = "";
+    [ObservableProperty] private string _searchText = "";
+    [ObservableProperty] private bool _onlyCritical;
+    [ObservableProperty] private bool _onlyAttention;
+    [ObservableProperty] private bool _onlySuggestion;
+    [ObservableProperty] private bool _onlyDax;
+    [ObservableProperty] private bool _onlyModel;
+    [ObservableProperty] private bool _onlyDoc;
+    [ObservableProperty] private bool _onlyUsage;
+    [ObservableProperty] private string? _failuresText;
+    [ObservableProperty] private string? _actionMessage;
+    [ObservableProperty] private bool _reportRulesPending = true;
+
+    public int CriticalCount => _all.Count(r => r.Group == RuleGroup.Critical);
+    public int AttentionCount => _all.Count(r => r.Group == RuleGroup.Attention);
+    public int SuggestionCount => _all.Count(r => r.Group == RuleGroup.Suggestion);
+    public int OkCount => OkRules.Count;
+    public int EvaluatedCount => _all.Count + OkRules.Count;
+
+    /// <summary>Rules with a problem (critical + attention): the number on the menu badge.</summary>
+    public int ProblemCount => CriticalCount + AttentionCount;
+    public bool HasProblems => ProblemCount > 0;
+
+    public IReadOnlyList<RuleRow> All => _all;
+    public bool HasFindings => _all.Count > 0;
+    public bool NoFindings => !IsLoading && _all.Count == 0;
+    public bool NoResults => HasFindings && Items.Count == 0;
+    public bool HasOk => OkRules.Count > 0;
+    public bool ShowObjectSearch => SelectedRule is { Objects.Count: > 20 };
+
+    public bool HasCritical => CriticalCount > 0;
+    public bool HasAttention => AttentionCount > 0;
+    public bool HasSuggestion => SuggestionCount > 0;
+    public string CriticalChip => TableItem.Plural(CriticalCount, "crítico", "críticos");
+    public string AttentionChip => $"{AttentionCount} atenção";
+    public string SuggestionChip => TableItem.Plural(SuggestionCount, "sugestão", "sugestões");
+
+    /// <summary>Menu badge color: red with a critical rule, yellow otherwise.</summary>
+    public InfoBadgeSeverity BadgeSeverity => HasCritical ? InfoBadgeSeverity.Critical : InfoBadgeSeverity.Caution;
+
+    /// <summary>"19 regras avaliadas · 2 problemas e 3 sugestões" (the numbers add up with the OK group).</summary>
+    public string Subtitle => IsLoading ? "Avaliando as regras…" : IsRefreshing ? "Atualizando as regras…"
+        : $"{TableItem.Plural(EvaluatedCount, "regra avaliada", "regras avaliadas")} · "
+          + $"{TableItem.Plural(ProblemCount, "problema", "problemas")} e {TableItem.Plural(SuggestionCount, "sugestão", "sugestões")}"
+          + (ReportRulesPending ? " · regras do relatório não avaliadas" : "");
+
+    public string OkHeader => TableItem.Plural(OkCount, "regra sem problema", "regras sem problema");
+
+    /// <summary>Runs every rule; with usage, also the report rules. A newer call wins over an older one.</summary>
+    public Task RunAsync(UsageAnalysis? usage)
+    {
+        // Same input as the last run (e.g. report not found right after the first run): reuse it.
+        if (_current is not null && ReferenceEquals(usage, _lastUsage)) return _current;
+        _lastUsage = usage;
+        return _current = RunCoreAsync(usage);
+    }
+
+    private const string EngineFailure = "*";
+
+    private Task? _current;
+    private UsageAnalysis? _lastUsage;
+
+    private async Task RunCoreAsync(UsageAnalysis? usage)
+    {
+        var version = ++_version;
+        if (!IsLoading) IsRefreshing = true;
+        var context = _baseContext.WithUsage(usage);
+        RuleRun run;
+        try
+        {
+            run = await Task.Run(() => RuleEngine.Run(context, _rules));
+        }
+        catch (Exception ex)
+        {
+            run = new RuleRun([], [new RuleFailure(EngineFailure, ex.Message)], []);
+        }
+        if (version != _version) return;
+
+        try
+        {
+            Show(run, usage);
+        }
+        catch (Exception ex)
+        {
+            // Never leave the page loading forever, nor block the report reading that follows.
+            FailuresText = $"Não foi possível mostrar o resultado das regras ({ex.Message}).";
+            IsLoading = false;
+        }
+        finally
+        {
+            IsRefreshing = false;
+        }
+    }
+
+    private void Show(RuleRun run, UsageAnalysis? usage)
+    {
+        var summaries = RuleSummary.From(run);
+        var withFindings = summaries.Select(s => s.Rule.Id).ToHashSet();
+        _all = summaries.Select(s => new RuleRow(s))
+            .OrderBy(r => r.Group)
+            .ThenByDescending(r => r.Count)
+            .ThenBy(r => r.Id, StringComparer.Ordinal)
+            .ToList();
+        OkRules = run.Evaluated.Where(r => !withFindings.Contains(r.Id)).Select(r => r.Ok).ToList();
+        FailuresText = run.Failures.Count == 0 ? null
+            : run.Failures.Any(f => f.RuleId == EngineFailure) ? "Não foi possível avaliar as regras. Use Ler de novo para tentar outra vez."
+            : "Não foi possível avaliar: " + string.Join(", ", run.Failures.Select(f => f.RuleId)) + ". As demais regras aparecem normalmente.";
+        ReportRulesPending = usage is null;
+        IsLoading = false;
+
+        var keep = SelectedRule?.Id;
+        Apply();
+        if (keep is not null) Select(keep);
+        foreach (var name in new[] { nameof(CriticalCount), nameof(AttentionCount), nameof(SuggestionCount), nameof(OkCount), nameof(EvaluatedCount),
+                     nameof(ProblemCount), nameof(HasProblems), nameof(All), nameof(HasFindings), nameof(NoFindings), nameof(HasOk), nameof(Subtitle), nameof(OkHeader),
+                     nameof(HasCritical), nameof(HasAttention), nameof(HasSuggestion), nameof(CriticalChip), nameof(AttentionChip), nameof(SuggestionChip), nameof(BadgeSeverity) })
+            OnPropertyChanged(name);
+
+        Completed?.Invoke(summaries);
+    }
+
+    /// <summary>Selects a rule by id (e.g. from the overview), clearing filters that would hide it.</summary>
+    public void Select(string ruleId)
+    {
+        var row = _all.FirstOrDefault(r => r.Id == ruleId);
+        if (row is null) return;
+        if (!Items.Contains(row)) ClearFilters();
+        SelectedRule = row;
+    }
+
+    [RelayCommand]
+    private void ClearFilters()
+    {
+        SearchText = "";
+        OnlyCritical = OnlyAttention = OnlySuggestion = OnlyDax = OnlyModel = OnlyDoc = OnlyUsage = false;
+    }
+
+    [RelayCommand]
+    private void CopyReferences() =>
+        Copy(string.Join(Environment.NewLine, SelectedObjects.Select(o => o.Name)), $"{TableItem.Plural(SelectedObjects.Count, "referência copiada", "referências copiadas")}.");
+
+    [RelayCommand]
+    private void CopyExample()
+    {
+        if (SelectedRule?.HasExample == true) Copy(SelectedRule.Example, "Exemplo copiado.");
+    }
+
+    [RelayCommand]
+    private void CopyList() =>
+        Copy(string.Join(Environment.NewLine, Items.Select(r => $"{r.Id}\t{r.GroupLabel}\t{r.Title}")), $"Lista copiada ({TableItem.Plural(Items.Count, "regra", "regras")}).");
+
+    private void Copy(string text, string done)
+    {
+        try
+        {
+            _copy(text);
+            ActionMessage = done;
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            ActionMessage = "Não foi possível copiar. Tente de novo.";
+        }
+    }
+
+    partial void OnSearchTextChanged(string value) => Apply();
+    partial void OnOnlyCriticalChanged(bool value) => Apply();
+    partial void OnOnlyAttentionChanged(bool value) => Apply();
+    partial void OnOnlySuggestionChanged(bool value) => Apply();
+    partial void OnOnlyDaxChanged(bool value) => Apply();
+    partial void OnOnlyModelChanged(bool value) => Apply();
+    partial void OnOnlyDocChanged(bool value) => Apply();
+    partial void OnOnlyUsageChanged(bool value) => Apply();
+    partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(NoFindings));
+    partial void OnReportRulesPendingChanged(bool value) => OnPropertyChanged(nameof(Subtitle));
+    partial void OnIsRefreshingChanged(bool value) => OnPropertyChanged(nameof(Subtitle));
+    partial void OnOkRulesChanged(IReadOnlyList<string> value) => OnPropertyChanged(nameof(HasOk));
+
+    partial void OnSelectedRuleChanged(RuleRow? value)
+    {
+        ObjectSearch = "";
+        ActionMessage = null;
+        ApplyObjectSearch();
+        OnPropertyChanged(nameof(ShowObjectSearch));
+    }
+
+    partial void OnObjectSearchChanged(string value) => ApplyObjectSearch();
+
+    private void ApplyObjectSearch()
+    {
+        var term = ObjectSearch.Trim();
+        SelectedObjects = SelectedRule is null ? []
+            : term.Length == 0 ? SelectedRule.Objects
+            : SelectedRule.Objects.Where(o => o.Matches(term)).ToList();
+    }
+
+    private void Apply()
+    {
+        var term = SearchText.Trim();
+        var anyGroup = OnlyCritical || OnlyAttention || OnlySuggestion;
+        var anyCategory = OnlyDax || OnlyModel || OnlyDoc || OnlyUsage;
+        Items = _all.Where(r =>
+                (term.Length == 0 || r.Matches(term))
+                && (!anyGroup || (OnlyCritical && r.Group == RuleGroup.Critical) || (OnlyAttention && r.Group == RuleGroup.Attention)
+                    || (OnlySuggestion && r.Group == RuleGroup.Suggestion))
+                && (!anyCategory || (OnlyDax && r.Rule.Category == Categories.Dax) || (OnlyModel && r.Rule.Category == Categories.Model)
+                    || (OnlyDoc && r.Rule.Category == Categories.Documentation) || (OnlyUsage && r.Rule.Category == Categories.Usage)))
+            .ToList();
+
+        if (SelectedRule is null || !Items.Contains(SelectedRule)) SelectedRule = Items.FirstOrDefault();
+        OnPropertyChanged(nameof(NoResults));
+    }
+
+    internal static RuleGroup GroupOf(RuleInfo rule) => rule.Kind != FindingKind.Problem ? RuleGroup.Suggestion : rule.Severity switch
+    {
+        Severity.Error => RuleGroup.Critical,
+        Severity.Warning => RuleGroup.Attention,
+        _ => RuleGroup.Suggestion,
+    };
+
+    internal static Severity SeverityOf(RuleGroup group) => group switch
+    {
+        RuleGroup.Critical => Severity.Error,
+        RuleGroup.Attention => Severity.Warning,
+        _ => Severity.Info,
+    };
+
+    internal static string Label(RuleGroup group) => group switch
+    {
+        RuleGroup.Critical => "Crítico",
+        RuleGroup.Attention => "Atenção",
+        _ => "Sugestão",
+    };
+
+    internal static SymbolRegular IconOf(RuleGroup group) => group switch
+    {
+        RuleGroup.Critical => SymbolRegular.ErrorCircle24,
+        RuleGroup.Attention => SymbolRegular.Warning24,
+        _ => SymbolRegular.Lightbulb24,
+    };
+
+    internal static string CategoryLabel(string category) => category switch
+    {
+        Categories.Dax => "DAX",
+        Categories.Model => "Modelo",
+        Categories.Documentation => "Documentação",
+        Categories.Usage => "Uso no relatório",
+        _ => category,
+    };
+}

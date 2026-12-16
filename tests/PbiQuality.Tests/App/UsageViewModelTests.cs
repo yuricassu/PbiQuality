@@ -147,18 +147,40 @@ public class UsageViewModelTests
     }
 
     [Fact]
-    public async Task Overview_gets_a_point_of_attention_and_measures_get_locations()
+    public async Task Report_usage_reruns_the_rules_and_measures_get_locations()
     {
         var instance = new PowerBiInstance(1, "projeto", null);
         var model = new ModelViewModel(Model, instance, DateTime.Now, _ => { }, new FakeReports(UsesTotal()), new FakeFiles());
 
-        await model.Usage.LoadAsync("x.pbix");
+        await model.AnalyzeAsync();
+        Assert.True(model.Rules.ReportRulesPending);
+        Assert.DoesNotContain(model.Rules.All, r => r.Id.StartsWith("USO", StringComparison.Ordinal));
 
-        var first = model.Observations[0];
-        Assert.Equal((ObservationArea.Usage, Severity.Warning), (first.Area, first.Severity));
-        Assert.Equal("2 objetos não usados neste relatório", first.Title);
+        await model.Usage.LoadAsync("x.pbix");
+        await model.AnalyzeAsync(); // the run started by the report is not awaited by LoadAsync
+
+        Assert.False(model.Rules.ReportRulesPending);
+        var unused = model.Rules.All.Single(r => r.Id == "USO002");
+        Assert.Equal("1 medida não usada neste relatório", unused.Title);
+        Assert.Contains(model.Observations, o => o.RuleId is not null);
+
+        model.Measures.SelectedMeasure = model.Measures.Measures.Single(m => m.Name == "Velha");
+        Assert.Contains(model.Measures.SelectedFindings, f => f.RuleId == "USO002");
 
         model.Measures.SelectedMeasure = model.Measures.Measures.Single(m => m.Name == "Total");
         Assert.Equal(["Home › card"], model.Measures.SelectedReportUse);
+    }
+
+    [Fact]
+    public async Task Unreadable_report_adds_a_note_to_the_overview()
+    {
+        var model = new ModelViewModel(Model, new PowerBiInstance(1, "projeto", null), DateTime.Now, _ => { },
+            new Throwing(new IOException("bloqueado")), new FakeFiles());
+
+        await model.AnalyzeAsync();
+        await model.Usage.LoadAsync("x.pbix");
+
+        var note = model.Observations.Last();
+        Assert.Equal((ObservationArea.Usage, "Uso nos visuais não verificado"), (note.Area, note.Title));
     }
 }

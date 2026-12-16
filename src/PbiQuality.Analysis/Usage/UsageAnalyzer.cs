@@ -24,6 +24,9 @@ public static class ObjectTypes
     public const string Table = "Table";
     public const string Column = "Column";
     public const string Measure = "Measure";
+    public const string Relationship = "Relationship";
+    public const string Model = "Model";
+    public const string CalculationItem = "CalculationItem";
 }
 
 /// <param name="ReferencedBy">Objects whose DAX (or sort by / hierarchy) refers to this one.</param>

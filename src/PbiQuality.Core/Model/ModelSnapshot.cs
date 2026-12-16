@@ -51,6 +51,9 @@ public sealed record TableSnapshot
     public bool IsHidden { get; init; }
     public string? Description { get; init; }
 
+    /// <summary>Table data category; "Time" when marked as date table.</summary>
+    public string? DataCategory { get; init; }
+
     /// <summary>DAX expression for calculated tables.</summary>
     public string? Expression { get; init; }
 
@@ -100,6 +103,9 @@ public sealed record MeasureSnapshot
     public required string Name { get; init; }
     public required string Expression { get; init; }
     public string? FormatString { get; init; }
+
+    /// <summary>Result type inferred by the engine: Int64, Double, Decimal, String, Boolean, DateTime, Variant…</summary>
+    public string? DataType { get; init; }
 
     /// <summary>Dynamic format string (DAX), when used.</summary>
     public string? FormatStringExpression { get; init; }

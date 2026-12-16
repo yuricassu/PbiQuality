@@ -144,6 +144,13 @@
                 <ui:NavigationViewItem Content="Relacionamentos" Icon="{ui:SymbolIcon Link24}" TargetPageType="{x:Type pages:RelationshipsPage}" />
                 <ui:NavigationViewItem Content="Segurança" Icon="{ui:SymbolIcon ShieldLock24}" TargetPageType="{x:Type pages:SecurityPage}" />
                 <ui:NavigationViewItemHeader Text="QUALIDADE" Margin="12,16,0,4" />
+                <ui:NavigationViewItem Content="Regras" Icon="{ui:SymbolIcon ClipboardTaskListLtr24}" TargetPageType="{x:Type pages:RulesPage}">
+                    <ui:NavigationViewItem.InfoBadge>
+                        <ui:InfoBadge Severity="{Binding Model.Rules.BadgeSeverity, FallbackValue=Caution}" Value="{Binding Model.Rules.ProblemCount}"
+                                      Visibility="{Binding Model.Rules.HasProblems, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"
+                                      AutomationProperties.Name="Regras com problema (críticos e atenção)" />
+                    </ui:NavigationViewItem.InfoBadge>
+                </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="Não usados" Icon="{ui:SymbolIcon Broom24}" TargetPageType="{x:Type pages:UnusedPage}" />
             </ui:NavigationView.MenuItems>
             <ui:NavigationView.FooterMenuItems>

@@ -10,24 +10,40 @@ public sealed class ObservationItem(Observation observation)
 {
     public string Title => observation.Title;
     public string Detail => observation.Detail;
+
+    /// <summary>Rule to open on the rules page; null for notes that are not rules.</summary>
+    public string? RuleId => observation.RuleId;
     public ObservationArea Area => observation.Area;
     public Severity Severity => observation.Severity;
     public bool IsInfo => Severity == Severity.Info;
+
+    /// <summary>Rules always say their group in words; plain notes only when not informational.</summary>
+    public bool ShowSeverityLabel => RuleId is not null || !IsInfo;
 
     public SymbolRegular Icon => Severity switch
     {
         Severity.Error => SymbolRegular.ErrorCircle24,
         Severity.Warning => SymbolRegular.Warning24,
-        _ => SymbolRegular.Info24,
+        _ => RuleId is null ? SymbolRegular.Info24 : SymbolRegular.Lightbulb24,
     };
 
     /// <summary>Text equivalent of the icon color, so meaning never depends on color alone.</summary>
     public string SeverityLabel => Severity switch
     {
-        Severity.Error => "Erro",
+        Severity.Error => "Crítico",
         Severity.Warning => "Atenção",
-        _ => "Informação",
+        _ => RuleId is null ? "Informação" : "Sugestão",
     };
+}
+
+/// <summary>A rule a measure breaks, for the measure detail.</summary>
+public sealed record MeasureRuleItem(string RuleId, string Title, string Detail, SymbolRegular Icon, Severity Severity, string GroupLabel)
+{
+    /// <summary>"Medida sem formato" from the rule's singular title.</summary>
+    public string Heading => Title.Length == 0 ? Title : char.ToUpperInvariant(Title[0]) + Title[1..];
+
+    /// <summary>"DOC002 · Atenção".</summary>
+    public string Caption => $"{RuleId} · {GroupLabel}";
 }
 
 public sealed class ColumnItem(ColumnSnapshot c)

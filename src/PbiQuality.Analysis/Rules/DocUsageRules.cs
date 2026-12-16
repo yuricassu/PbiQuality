@@ -1,0 +1,100 @@
+using PbiQuality.Analysis.Usage;
+using PbiQuality.Core;
+using PbiQuality.ReportLayout;
+
+namespace PbiQuality.Analysis.Rules;
+
+/// <summary>DOC002: visible measure without format (text measures need none).</summary>
+public sealed class MeasureWithoutFormat : Rule
+{
+    public override RuleInfo Info { get; } = new(
+        "DOC002", Categories.Documentation, Severity.Warning,
+        "medida sem formato", "medidas sem formato",
+        "Todas as medidas têm formato",
+        "Sem formato, cada visual mostra o número de um jeito (casas decimais, sem separador de milhar ou de moeda).",
+        "Selecione a medida e defina o formato em Ferramentas de medida › Formatação (moeda, porcentagem, número inteiro…).");
+
+    public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
+        ctx.Measures
+            .Where(m => !m.IsHidden && m.FormatString is null && m.FormatStringExpression is null)
+            .Where(m => m.DataType is not ("String" or "Boolean"))
+            .Select(m => Hit(Measure(m), "Formato não definido."));
+}
+
+/// <summary>DOC001: visible measure without description. An improvement, not a problem.</summary>
+public sealed class MeasureWithoutDescription : Rule
+{
+    public override RuleInfo Info { get; } = new(
+        "DOC001", Categories.Documentation, Severity.Info,
+        "medida sem descrição", "medidas sem descrição",
+        "Todas as medidas têm descrição",
+        "A descrição aparece como dica no painel de campos e ajuda quem usa o modelo a escolher a medida certa.",
+        "No painel Propriedades da medida, escreva em Descrição o que ela calcula e quando usar.",
+        Kind: FindingKind.Improvement);
+
+    public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
+        ctx.Measures.Where(m => !m.IsHidden && m.Description is null).Select(m => Hit(Measure(m), "Sem descrição."));
+}
+
+/// <summary>USO001–USO003: translation of the usage analysis; the page "Não usados" has the full detail.</summary>
+public sealed class NotUsedInReport(string id, string objectType, string singular, string plural, string ok) : Rule
+{
+    public override RuleInfo Info { get; } = new(
+        id, Categories.Usage, Severity.Warning,
+        singular, plural, ok,
+        "Objetos sem uso deixam o modelo maior e mais difícil de entender. Atenção: outros relatórios ligados ao mesmo modelo não são lidos.",
+        "Confira na página Não usados e remova no Power BI Desktop o que de fato não for necessário.",
+        NeedsReport: true);
+
+    public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
+        ctx.Usage!.Unused.Where(u => u.Object.ObjectType == objectType).Select(u => Hit(u.Object, u.Reason));
+}
+
+/// <summary>USO005: a visual uses a field the model no longer has: the visual is broken.</summary>
+public sealed class MissingReportField : Rule
+{
+    public override RuleInfo Info { get; } = new(
+        "USO005", Categories.Usage, Severity.Error,
+        "campo do relatório que não existe no modelo", "campos do relatório que não existem no modelo",
+        "Todos os campos usados no relatório existem no modelo",
+        "O visual aponta para um campo renomeado ou removido e aparece quebrado. Se o arquivo não foi salvo depois da mudança, salve e leia de novo.",
+        "Renomeie o campo de volta ou troque o campo nos visuais indicados.",
+        NeedsReport: true);
+
+    public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
+        ctx.Usage!.MissingFields
+            .GroupBy(f => f.Field)
+            .Select(g => Hit(Target(g.Key), "Usado em " + string.Join("; ", g.Select(f => f.Location.Describe()).Distinct().Take(3)) + "."));
+
+    private static ObjectRef Target(FieldRef f) => new(
+        f.Kind == FieldKind.Measure ? ObjectTypes.Measure : ObjectTypes.Column,
+        f.IsUnresolved ? null : f.Table,
+        f.Kind == FieldKind.HierarchyLevel && f.Level is not null ? $"{f.Name} › {f.Level}" : f.Name);
+}
+
+/// <summary>The single, hand-written list of rules (no reflection).</summary>
+public static class RuleCatalog
+{
+    public static IReadOnlyList<IRule> All { get; } =
+    [
+        new MeasureWithError(),
+        new MissingReportField(),
+        new IfErrorUsed(),
+        new AmbiguousReference(),
+        new FilterWholeTable(),
+        new UnusedVariable(),
+        new AutoDateTime(),
+        new TimeIntelligenceWithoutDateTable(),
+        new BidirectionalRelationship(),
+        new ManyToManyRelationship(),
+        new InactiveRelationshipNotUsed(),
+        new VisibleForeignKey(),
+        new KeyColumnSummarized(),
+        new ColumnWithMeasureVisible(),
+        new MeasureWithoutFormat(),
+        new MeasureWithoutDescription(),
+        new NotUsedInReport("USO001", ObjectTypes.Column, "coluna não usada neste relatório", "colunas não usadas neste relatório", "Todas as colunas são usadas neste relatório"),
+        new NotUsedInReport("USO002", ObjectTypes.Measure, "medida não usada neste relatório", "medidas não usadas neste relatório", "Todas as medidas são usadas neste relatório"),
+        new NotUsedInReport("USO003", ObjectTypes.Table, "tabela não usada neste relatório", "tabelas não usadas neste relatório", "Todas as tabelas são usadas neste relatório"),
+    ];
+}

@@ -26,7 +26,7 @@ public class OverviewTests
         bool autoDate = false)
     {
         var col = (string table, string name, ColumnKind kind) =>
-            new ColumnSnapshot { Table = table, Name = name, DataType = "Int64", Kind = kind };
+            new ColumnSnapshot { Table = table, Name = name, DataType = "Int64", Kind = kind, IsHidden = name == "id", SummarizeBy = "None" };
 
         var tables = new List<TableSnapshot>
         {
@@ -103,7 +103,7 @@ public class OverviewTests
         var titles = Observations.From(model).Select(o => o.Title).ToList();
 
         Assert.Contains("1 relacionamento bidirecional", titles);
-        Assert.Contains("1 relacionamento inativo", titles);
+        Assert.Contains("1 relacionamento inativo sem USERELATIONSHIP", titles);
         Assert.Contains("1 relacionamento muitos-para-muitos", titles);
     }
 
@@ -132,8 +132,8 @@ public class OverviewTests
 
         var titles = Observations.From(model).Select(o => o.Title).ToList();
 
-        Assert.Contains("2 de 3 medidas sem formato", titles);
-        Assert.Contains("1 de 3 medidas sem descrição", titles);
+        Assert.Contains("2 medidas sem formato", titles);
+        Assert.Contains("1 medida sem descrição", titles);
     }
 
     [Fact]

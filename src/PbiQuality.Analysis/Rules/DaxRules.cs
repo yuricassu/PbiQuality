@@ -1,0 +1,233 @@
+using PbiQuality.Analysis.Overview;
+using PbiQuality.Core;
+using PbiQuality.Core.Model;
+using PbiQuality.Dax;
+
+namespace PbiQuality.Analysis.Rules;
+
+/// <summary>Where DAX that a person wrote lives, with the object to point at.</summary>
+internal static class DaxSources
+{
+    /// <summary>Measures (and their KPI / format / detail rows) and calculation items.</summary>
+    public static IEnumerable<(ObjectRef Target, string Table, string? Dax)> MeasureLike(RuleContext ctx)
+    {
+        foreach (var t in ctx.Model.UserTables())
+        {
+            foreach (var m in t.Measures)
+            {
+                var target = new ObjectRef(Usage.ObjectTypes.Measure, t.Name, m.Name);
+                yield return (target, t.Name, m.Expression);
+                yield return (target, t.Name, m.FormatStringExpression);
+                yield return (target, t.Name, m.DetailRowsExpression);
+                yield return (target, t.Name, m.KpiTargetExpression);
+                yield return (target, t.Name, m.KpiStatusExpression);
+                yield return (target, t.Name, m.KpiTrendExpression);
+            }
+            foreach (var i in t.CalculationItems)
+            {
+                var target = new ObjectRef(Usage.ObjectTypes.CalculationItem, t.Name, i.Name);
+                yield return (target, t.Name, i.Expression);
+                yield return (target, t.Name, i.FormatStringExpression);
+            }
+        }
+    }
+
+    /// <summary>Everything above plus calculated columns and calculated tables.</summary>
+    public static IEnumerable<(ObjectRef Target, string Table, string? Dax)> All(RuleContext ctx)
+    {
+        foreach (var x in MeasureLike(ctx)) yield return x;
+        foreach (var t in ctx.Model.UserTables())
+        {
+            if (t.Expression is not null) yield return (new ObjectRef(Usage.ObjectTypes.Table, null, t.Name), t.Name, t.Expression);
+            foreach (var c in t.Columns.Where(c => c.Expression is not null))
+                yield return (new ObjectRef(Usage.ObjectTypes.Column, t.Name, c.Name), t.Name, c.Expression);
+        }
+    }
+
+    /// <summary>Reports each object at most once per rule, even when several of its expressions match.</summary>
+    public static IEnumerable<T> OncePerTarget<T>(IEnumerable<(ObjectRef Target, T Value)> hits)
+    {
+        var seen = new HashSet<ObjectRef>();
+        foreach (var (target, value) in hits)
+            if (seen.Add(target)) yield return value;
+    }
+}
+
+/// <summary>DAX008: the engine reports an error for the measure.</summary>
+public sealed class MeasureWithError : Rule
+{
+    public override RuleInfo Info { get; } = new(
+        "DAX008", Categories.Dax, Severity.Error,
+        "medida com erro", "medidas com erro",
+        "Nenhuma medida com erro",
+        "O Power BI não consegue calcular a medida: todo visual que a usa mostra erro.",
+        "Abra a medida no Power BI Desktop e corrija o erro indicado.");
+
+    public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
+        ctx.Measures.Where(m => m.ErrorMessage is not null).Select(m => Hit(Measure(m), m.ErrorMessage!));
+}
+
+/// <summary>DAX003: IFERROR / ISERROR hide errors and are slow.</summary>
+public sealed class IfErrorUsed : Rule
+{
+    public override RuleInfo Info { get; } = new(
+        "DAX003", Categories.Dax, Severity.Warning,
+        "objeto usa IFERROR ou ISERROR", "objetos usam IFERROR ou ISERROR",
+        "Nenhum uso de IFERROR ou ISERROR",
+        "IFERROR e ISERROR escondem erros reais e impedem otimizações do motor, deixando a medida mais lenta.",
+        "Trate o caso esperado explicitamente: DIVIDE para divisão, IF para testar a condição antes.",
+        "DIVIDE ( [Vendas], [Meta] )   -- em vez de IFERROR ( [Vendas] / [Meta], 0 )");
+
+    public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
+        DaxSources.OncePerTarget(
+            from s in DaxSources.All(ctx)
+            let calls = ctx.Dax(s.Dax).CallsTo("IFERROR", "ISERROR").Select(c => c.Name.ToUpperInvariant()).Distinct().ToList()
+            where calls.Count > 0
+            select (s.Target, Hit(s.Target, $"Usa {string.Join(" e ", calls)}.")));
+}
+
+/// <summary>DAX004: a variable is declared and never used.</summary>
+public sealed class UnusedVariable : Rule
+{
+    public override RuleInfo Info { get; } = new(
+        "DAX004", Categories.Dax, Severity.Info,
+        "objeto com variável não usada", "objetos com variável não usada",
+        "Nenhuma variável declarada sem uso",
+        "Variável sem uso deixa o código mais difícil de ler e pode indicar um cálculo esquecido.",
+        "Remova a variável ou use-a no RETURN.");
+
+    public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
+        DaxSources.OncePerTarget(
+            from s in DaxSources.All(ctx)
+            let unused = Unused(ctx.Dax(s.Dax))
+            where unused.Count > 0
+            select (s.Target, Hit(s.Target, $"Variável sem uso: {string.Join(", ", unused)}.")));
+
+    /// <summary>
+    /// A name declared with VAR that never appears again as an identifier. Shadowed names count as used
+    /// when any declaration is used (a missed finding is better than a false one).
+    /// </summary>
+    internal static IReadOnlyList<string> Unused(DaxExpression dax)
+    {
+        var tokens = dax.Tokens;
+        var declared = new List<string>();
+        var uses = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+        for (var i = 0; i < tokens.Count; i++)
+        {
+            if (tokens[i].Kind != DaxTokenKind.Identifier) continue;
+            var afterVar = i > 0 && tokens[i - 1].Kind == DaxTokenKind.Identifier
+                                 && tokens[i - 1].Value.Equals("VAR", StringComparison.OrdinalIgnoreCase);
+            if (afterVar) declared.Add(tokens[i].Value);
+            else uses[tokens[i].Value] = uses.GetValueOrDefault(tokens[i].Value) + 1;
+        }
+
+        return declared.Distinct(StringComparer.OrdinalIgnoreCase).Where(v => uses.GetValueOrDefault(v) == 0).ToList();
+    }
+}
+
+/// <summary>DAX005: column without table name, or measure with table name, in measure-like DAX.</summary>
+public sealed class AmbiguousReference : Rule
+{
+    public override RuleInfo Info { get; } = new(
+        "DAX005", Categories.Dax, Severity.Warning,
+        "medida com referência ambígua", "medidas com referências ambíguas",
+        "Colunas sempre com tabela e medidas sem tabela",
+        "Na convenção do DAX, coluna leva o nome da tabela e medida não. Assim quem lê sabe na hora o que é cálculo e o que é dado, e renomear uma medida não confunde com uma coluna.",
+        "Escreva colunas como Tabela[Coluna] e medidas como [Medida].",
+        "SUM ( vendas[valor] )   -- coluna com tabela\n[soma_venda]           -- medida sem tabela");
+
+    public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
+        DaxSources.OncePerTarget(
+            from s in DaxSources.MeasureLike(ctx)
+            let problems = Problems(ctx, ctx.Dax(s.Dax))
+            where problems.Count > 0
+            select (s.Target, Hit(s.Target, string.Join(" ", problems))));
+
+    private static List<string> Problems(RuleContext ctx, DaxExpression dax)
+    {
+        var problems = new List<string>();
+
+        // Names created as text (ADDCOLUMNS, SELECTCOLUMNS, SUMMARIZE, GROUPBY, ROW) are virtual columns,
+        // even when a real column has the same name.
+        var created = dax.Tokens.Where(t => t.Kind == DaxTokenKind.String).Select(t => t.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var r in dax.References)
+        {
+            switch (r.Kind)
+            {
+                // [x] that is no measure but is a real column (virtual columns match nothing or were created above).
+                case DaxReferenceKind.Unqualified when ctx.Index.FindMeasure(r.Name) is null && !created.Contains(r.Name!):
+                    var columns = ctx.Index.Tables.Select(t => ctx.Index.FindColumn(t.Name, r.Name)).OfType<ColumnSnapshot>().ToList();
+                    if (columns.Count == 1) Add(problems, $"[{r.Name}] é coluna: escreva {Quote(columns[0].Table)}[{columns[0].Name}].");
+                    else if (columns.Count > 1) Add(problems, $"[{r.Name}] é coluna: escreva com o nome da tabela.");
+                    break;
+
+                // 'T'[x] where x is a measure and not a column of T.
+                case DaxReferenceKind.Qualified when ctx.Index.FindTable(r.Table) is not null
+                                                     && ctx.Index.FindColumn(r.Table, r.Name) is null
+                                                     && ctx.Index.FindMeasure(r.Name) is not null:
+                    Add(problems, $"{Quote(r.Table!)}[{r.Name}] é medida: escreva [{r.Name}].");
+                    break;
+            }
+        }
+        return problems;
+    }
+
+    private static void Add(List<string> list, string text)
+    {
+        if (!list.Contains(text)) list.Add(text);
+    }
+
+    internal static string Quote(string table) =>
+        table.All(ch => char.IsLetterOrDigit(ch) || ch == '_') && !char.IsDigit(table[0]) ? table : $"'{table.Replace("'", "''")}'";
+}
+
+/// <summary>DAX001: FILTER over a whole table as a CALCULATE filter, when a column condition would do.</summary>
+public sealed class FilterWholeTable : Rule
+{
+    public override RuleInfo Info { get; } = new(
+        "DAX001", Categories.Dax, Severity.Warning,
+        "medida com FILTER sobre tabela inteira", "medidas com FILTER sobre tabela inteira",
+        "Nenhum FILTER sobre tabela inteira dentro de CALCULATE",
+        "FILTER na tabela inteira faz o motor percorrer todas as linhas e filtra todas as colunas da tabela expandida, o que é mais lento e pode mudar o resultado.",
+        "Filtre só a coluna: use a condição direto no CALCULATE (com KEEPFILTERS se quiser manter os filtros atuais).",
+        "CALCULATE ( [Vendas], KEEPFILTERS ( Vendas[Qtd] > 1 ) )\n-- em vez de CALCULATE ( [Vendas], FILTER ( Vendas, Vendas[Qtd] > 1 ) )");
+
+    public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
+        DaxSources.OncePerTarget(
+            from s in DaxSources.MeasureLike(ctx)
+            let tables = Matches(ctx, ctx.Dax(s.Dax))
+            where tables.Count > 0
+            select (s.Target, Hit(s.Target, $"FILTER ( {string.Join(", ", tables)}, … ) dentro de CALCULATE.")));
+
+    internal static List<string> Matches(RuleContext ctx, DaxExpression dax)
+    {
+        var tables = new List<string>();
+        if (!dax.IsWellFormed) return tables;
+
+        foreach (var filter in dax.CallsTo("FILTER"))
+        {
+            // Direct filter argument (position 2+) of CALCULATE / CALCULATETABLE.
+            if (filter.Parent is not { } parent || !parent.Is("CALCULATE", "CALCULATETABLE")) continue;
+            var position = parent.Args.ToList().FindIndex(a => a.Start == filter.NameIndex);
+            if (position < 1 || parent.Args[position].End != filter.Close + 1) continue;
+
+            // First argument: a bare table name of the model.
+            var source = dax.Arg(filter, 0);
+            if (source.Count != 1) continue;
+            var table = ctx.Index.FindTable(source[0].Value);
+            if (table is null || source[0].Kind is not (DaxTokenKind.QuotedName or DaxTokenKind.Identifier)) continue;
+
+            // Predicate: only columns of that same table (a measure or another table needs a different fix).
+            if (filter.Args.Count != 2) continue;
+            var predicate = DaxReferences.Extract(dax.Arg(filter, 1));
+            var onlyOwnColumns = predicate.Count > 0 && predicate.All(r =>
+                r.Kind == DaxReferenceKind.Qualified
+                && string.Equals(r.Table, table.Name, StringComparison.OrdinalIgnoreCase)
+                && ctx.Index.FindColumn(table.Name, r.Name) is not null);
+            if (onlyOwnColumns && !tables.Contains(source[0].Text)) tables.Add(source[0].Text);
+        }
+        return tables;
+    }
+}

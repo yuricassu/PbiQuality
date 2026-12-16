@@ -62,6 +62,7 @@ public static class TomSnapshotMapper
             StorageMode = storageMode,
             IsHidden = table.IsHidden,
             Description = Blank(table.Description),
+            DataCategory = Blank(table.DataCategory),
             Expression = Blank(calculatedSource?.Expression),
             Columns = table.Columns
                 .Where(c => c.Type != ColumnType.RowNumber)
@@ -114,6 +115,7 @@ public static class TomSnapshotMapper
         Name = measure.Name,
         Expression = measure.Expression ?? "",
         FormatString = Blank(measure.FormatString),
+        DataType = measure.DataType.ToString(),
         FormatStringExpression = Blank(measure.FormatStringDefinition?.Expression),
         DetailRowsExpression = Blank(measure.DetailRowsDefinition?.Expression),
         DisplayFolder = Blank(measure.DisplayFolder),

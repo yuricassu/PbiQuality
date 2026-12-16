@@ -6,6 +6,10 @@
     <ProjectReference Include="..\PbiQuality.ReportLayout\PbiQuality.ReportLayout.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="PbiQuality.Tests" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
   </PropertyGroup>

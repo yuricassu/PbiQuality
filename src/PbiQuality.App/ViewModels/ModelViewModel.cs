@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Globalization;
 using PbiQuality.Analysis.Overview;
+using PbiQuality.Analysis.Rules;
 using PbiQuality.App.Services;
 using PbiQuality.Core;
 using PbiQuality.Core.Model;
@@ -11,7 +11,10 @@ namespace PbiQuality.App.ViewModels;
 /// <summary>Everything shown about one loaded model. Reloading creates a new instance.</summary>
 public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
 {
-    private ObservationItem? _usageObservation;
+    /// <summary>How many rules the overview shows; the rest are on the rules page.</summary>
+    private const int OverviewRules = 3;
+
+    private IReadOnlyList<RuleSummary> _summaries = [];
 
     public ModelViewModel(
         ModelSnapshot snapshot, PowerBiInstance instance, DateTime readAt, Action<string> copyToClipboard,
@@ -21,39 +24,52 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         Instance = instance;
         ReadAt = readAt;
         Overview = ModelOverview.From(snapshot);
-        Observations = new ObservableCollection<ObservationItem>(Analysis.Overview.Observations.From(snapshot).Select(o => new ObservationItem(o)));
+        Observations = [];
         Tables = new TablesViewModel(snapshot);
         Measures = new MeasuresViewModel(snapshot, copyToClipboard);
         Relationships = new RelationshipsViewModel(snapshot);
         Security = new SecurityViewModel(snapshot);
         Usage = new UsageViewModel(snapshot, reports, files, copyToClipboard);
+        Rules = new RulesViewModel(snapshot, copyToClipboard);
+
         Usage.AnalysisChanged += Measures.ApplyUsage;
-        Usage.PropertyChanged += OnUsageChanged;
+        // The report changes the usage rules: run again (the newest run wins).
+        Usage.AnalysisChanged += usage => _ = Rules.RunAsync(usage);
+        Usage.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(UsageViewModel.State)) RebuildObservations();
+        };
+        Rules.Completed += summaries =>
+        {
+            _summaries = summaries;
+            Measures.ApplyFindings(summaries);
+            RebuildObservations();
+        };
     }
 
-    /// <summary>Keeps one "unused objects" point of attention in sync with the report analysis.</summary>
-    private void OnUsageChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName != nameof(UsageViewModel.State)) return;
+    /// <summary>Runs the model rules; the report rules run again when the report usage arrives.</summary>
+    public Task AnalyzeAsync() => Rules.RunAsync(Usage.Analysis);
 
-        if (_usageObservation is not null) Observations.Remove(_usageObservation);
-        _usageObservation = Usage.State switch
-        {
-            UsageState.Ready when Usage.HasUnused => new ObservationItem(new Observation(
-                Core.Severity.Warning,
-                $"{TableItem.Plural(Usage.TotalUnused, "objeto não usado", "objetos não usados")} neste relatório",
-                Usage.Summary + ".",
-                ObservationArea.Usage)),
-            UsageState.NotFound or UsageState.Error => new ObservationItem(new Observation(
-                Core.Severity.Info,
+    /// <summary>The most serious rules, plus a note when the report could not be read.</summary>
+    private void RebuildObservations()
+    {
+        Observations.Clear();
+        foreach (var o in Analysis.Overview.Observations.From(_summaries.Where(s => s.Rule.Kind == FindingKind.Problem).Take(OverviewRules)))
+            Observations.Add(new ObservationItem(o));
+
+        if (Usage.State is UsageState.NotFound or UsageState.Error)
+            Observations.Add(new ObservationItem(new Observation(
+                Severity.Info,
                 "Uso nos visuais não verificado",
                 "Não foi possível ler o arquivo do relatório. Escolha o arquivo na página Não usados.",
-                ObservationArea.Usage)),
-            _ => null,
-        };
-        if (_usageObservation is not null) Observations.Insert(0, _usageObservation);
+                ObservationArea.Usage)));
+
         OnPropertyChanged(nameof(HasObservations));
+        OnPropertyChanged(nameof(MoreRulesText));
     }
+
+    /// <summary>"Ver as 5 regras com achados": the link promises what the rules page opens with.</summary>
+    public string MoreRulesText => Rules.All.Count == 0 ? $"Ver as {Rules.EvaluatedCount} regras" : $"Ver as {TableItem.Plural(Rules.All.Count, "regra com achados", "regras com achados")}";
 
     public ModelSnapshot Snapshot { get; }
     public PowerBiInstance Instance { get; }
@@ -65,6 +81,7 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     public RelationshipsViewModel Relationships { get; }
     public SecurityViewModel Security { get; }
     public UsageViewModel Usage { get; }
+    public RulesViewModel Rules { get; }
 
     public string FileName => Instance.DisplayName;
     public string Server => Instance.Server;

@@ -176,6 +176,22 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void Navigate(Analysis.Overview.ObservationArea area) => NavigateRequested?.Invoke(area);
 
+    /// <summary>Overview line: opens its rule on the rules page, or the page of its area.</summary>
+    [RelayCommand]
+    private void OpenObservation(ObservationItem? item)
+    {
+        if (item is null) return;
+        if (item.RuleId is { } ruleId && Model is not null)
+        {
+            Model.Rules.Select(ruleId);
+            NavigateRequested?.Invoke(Analysis.Overview.ObservationArea.Rules);
+        }
+        else
+        {
+            NavigateRequested?.Invoke(item.Area);
+        }
+    }
+
     [RelayCommand]
     private void OpenSnapshotFolder()
     {
@@ -240,8 +256,11 @@ public sealed partial class MainViewModel : ObservableObject
             SnapshotWarning = $"Não foi possível salvar o retrato do modelo ({ex.Message}). Você ainda pode explorar o modelo.";
         }
 
-        // Visuals come from the saved file; the model above came from the engine.
+        // Model rules and report reading together; the report then re-runs the rules with its usage.
+        // RunAsync never throws: failures show on the rules page.
+        var rules = model.AnalyzeAsync();
         await model.Usage.LoadAsync(_reports.Locate(instance));
+        await rules;
     }
 
     private void ShowError(string title, string message, Exception? detail)
