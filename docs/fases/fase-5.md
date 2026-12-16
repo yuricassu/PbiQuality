@@ -1,0 +1,120 @@
+# Fase 5: relatório HTML com nota
+
+## Status
+
+- **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 2026-12-16)
+- **Em andamento agora:** T1 (esteira), T2 (sessão paralela)
+- **Próximo passo:** T1 nesta sessão; T2 na sessão paralela; depois T3.
+
+## Objetivo
+
+Um arquivo HTML que pode ser repassado e responde, em segundos, "este modelo está bom e o que corrijo primeiro?":
+nota de 0 a 100 com o motivo ao lado, problemas agrupados por regra, melhorias e pontos bons. A mesma nota aparece
+na Visão geral do app, com o botão "Gerar relatório".
+
+Leitores, em ordem: revisor (pode publicar?), dono do modelo (o que corrigir primeiro?), gestor (só a nota e a faixa,
+por isso a nota nunca aparece sem o motivo).
+
+## Escopo
+
+**Dentro:**
+- Cálculo da nota em `PbiQuality.Analysis` (fonte única para o app e o HTML), com testes.
+- Gerador HTML autocontido em `PbiQuality.Html` (sem E/S), com CSS/JS embutidos, CSP que bloqueia rede, escape garantido por tipo.
+- Seções: cabeçalho; nota + "Por que esta nota" + notas por categoria; resumo do modelo (uma linha de números);
+  Corrigir primeiro (problemas por regra); Melhorias sugeridas; O que já está bom (recolhido); Todos os achados
+  (tabela com busca e filtros, funciona sem JS e impressa); rodapé "Gerado localmente".
+- Tema claro e escuro, impressão, acessibilidade (teclado, contraste, cor nunca sozinha).
+- App: nota e botão "Gerar relatório" no cartão Qualidade da Visão geral; salvar em
+  `%LOCALAPPDATA%\PbiQuality\reports\<arquivo>_<aaaa-MM-dd_HHmm>.html` e abrir no navegador; estados gerando/pronto/erro.
+
+**Fora (e por quê):**
+- **Antes/depois das medidas formatadas** no HTML: o formatador do app já faz isso com verificação de tokens; no HTML
+  incharia o arquivo e espalharia DAX sem essa garantia. Fica uma linha: "N medidas mudariam com o formatador (Formatar DAX no app)".
+- Desconto proporcional à população (7 de 7 medidas vs 7 de 300): exige a população por regra; fase futura.
+- Gráficos além do anel e das barras, realce de sintaxe, logotipo, prévia do HTML dentro do app, personalização do relatório.
+- Política de retenção da pasta `reports`: mantém tudo, como os backups (o usuário apaga quando quiser).
+
+## Decisões
+
+| Decisão | Por quê | Quem sugeriu |
+|---|---|---|
+| Teto por gravidade: Error 10/achado até 40; Warning 3 até 20; Info 1 até 5 | Com teto único de 30, três regras Info cosméticas zeravam Modelo num modelo grande | analytics-engineer |
+| Achado do modelo inteiro (ex.: data/hora automática) desconta o teto da gravidade de uma vez | Um achado único que custa caro valia só 3 pontos | analytics-engineer |
+| Pesos DAX 30, Modelo 30, Uso 25, Documentação 15 | Os problemas mais caros em produção estão no Modelo | analytics-engineer |
+| Categoria **não avaliada** (Uso sem layout ou com 0 visuais; DAX sem medidas/cálculos; Documentação sem objetos) sai da média e os pesos se redistribuem; o HTML avisa | Mostrar 100 (ou 0) onde nada foi avaliado engana | os três |
+| Categoria **parcial** quando uma regra dela falhou | Regra que quebrou não pode contar como "sem problemas" | analytics-engineer, dev-senior |
+| Qualquer achado Error limita a nota geral a 74 | Medida com erro ou visual quebrado é falha visível para quem consome | analytics-engineer |
+| USO002 (medida não usada) passa de Warning para Info | Medida não ocupa memória e costuma servir a relatórios finos | analytics-engineer |
+| "Por que esta nota": os grupos que mais tiraram pontos, com o desconto de cada um | É o item de maior valor: explica a nota e diz por onde começar | analytics-engineer |
+| Ordem: Corrigir primeiro → Melhorias → Pontos bons (recolhidos) | O foco é o que corrigir | designer-ui |
+| Pontos bons = texto "Ok" das regras avaliadas sem achado, só em categorias avaliadas | Nenhuma regra emite `Good`; "todas as medidas têm formato" sem medidas engana | analytics-engineer, dev-senior |
+| Tabela "Todos os achados" entra, simples (busca + 3 filtros, linhas geradas no C#, JS só esconde/mostra) | Necessária em modelos grandes; legível sem JS e impressa | designer-ui, dev-senior |
+| Vocabulário igual ao do app (Crítico/Atenção/Sugestão; Uso no relatório/DAX/Modelo/Documentação) | Consistência entre tela e arquivo | designer-ui |
+| Linha fixa "o que esta nota não avalia" e aviso de que o arquivo contém nomes e DAX do modelo | Nota não é certificado; privacidade ao repassar | analytics-engineer |
+| O relatório usa o mesmo `RuleRun` que a tela mostra (`RulesViewModel.LastRun`) e só pode ser gerado com as regras e a leitura do layout concluídas | Tela e arquivo nunca divergem | dev-senior |
+| Novo serviço `QualityReportStore` (o `ReportService` atual lê o .pbix) | Evita conflito de nomes | dev-senior |
+
+## Critérios de aceite da fase
+
+| Id | Critério | Como verificar | Resultado |
+|---|---|---|---|
+| CA1 | A nota segue a regra das Decisões; os exemplos A (modelo real sem layout ≈ 96 Excelente), B (modelo grande ≈ 63 Precisa de atenção) e C (limpo com 1 erro → 74) dão os valores exatos | testes de `ScoreCalculator` | pendente |
+| CA2 | Categoria não avaliada aparece como "não avaliada" (nunca 100), sai da média, e o cabeçalho avisa | testes + captura | pendente |
+| CA3 | "Por que esta nota" lista os grupos em ordem decrescente de pontos, e a soma de cada categoria bate com 100 − nota | teste do builder | pendente |
+| CA4 | HTML é um arquivo único: nenhuma referência externa (`http`, `src=`, `<link`, `@import`, `url(` remoto, `fetch`); CSP `default-src 'none'` presente | teste com regex na saída e nos assets | pendente |
+| CA5 | Nomes e DAX hostis (`<script>`, `&`, aspas, `</script>`) aparecem como texto; o JS nunca usa `innerHTML` | teste de escape + leitura do JS | pendente |
+| CA6 | Mesma nota no cartão da Visão geral e no HTML para o mesmo modelo | teste de ViewModel | pendente |
+| CA7 | Clique em "Gerar relatório": salva em `reports`, abre no navegador, janela continua respondendo; estados pronto / sem navegador / erro com textos em pt-BR | testes com serviços falsos + captura | pendente |
+| CA8 | Claro e escuro legíveis; impressão sem filtros, com seções expandidas e cabeçalho da tabela repetido; sem JS tudo visível | usuário/orquestrador no navegador | pendente |
+| CA9 | Teclado: pular para o detalhe, `<summary>`, busca, filtros e ordenação com foco visível | navegador | pendente |
+| CA10 | 5.000 achados geram o HTML em menos de 2 s e o filtro responde sem travar | teste de desempenho + navegador | pendente |
+| CA11 | Modelo real do usuário: relatório gerado pelo botão do Power BI abre sem rede e a nota faz sentido para ele | usuário no modelo real | pendente |
+
+## Riscos
+
+- "Não usado neste relatório" em modelo semântico compartilhado: o texto deixa claro o escopo; layout com 0 visuais = Uso não avaliada.
+- Nota lida como certificado: linha "o que esta nota não avalia" e versão + "regras avaliadas X/Y" no cabeçalho.
+- Tamanho do HTML em modelos enormes: objetos afetados dentro de `<details>`; teste de desempenho.
+- Golden de HTML frágil: um só, pequeno e sem CSS/JS; o resto são testes de estrutura.
+- Line endings: o gerador usa `\n` fixo (repositório é `eol=lf`).
+
+## Quadro de tarefas
+
+Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Integrada. Modo: esteira (nesta sessão) ou sessão (worktree próprio).
+
+| Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Commit |
+|---|---|---|---|---|---|---|---|
+| T0 | Contratos: tipos da nota e do relatório, assinatura do gerador (stub), interface do serviço | `Analysis/Scoring/QualityScore.cs`, `Analysis/Report/QualityReport.cs`, `Html/HtmlReportWriter.cs` (stub), `App/Services/IQualityReportStore.cs` | — | esteira | — | Integrada | (este commit) |
+| T1 | Cálculo da nota e montagem do relatório; USO002 → Info | `Analysis/Scoring/ScoreCalculator.cs`, `Analysis/Report/QualityReportBuilder.cs`, `Analysis/Rules/DocUsageRules.cs` (só USO002), testes em `tests/.../Analysis/` | T0 | esteira | — | Pendente | |
+| T2 | Gerador HTML completo: seções, CSS/JS embutidos, CSP, escape, testes | `src/PbiQuality.Html/**`, `tests/.../Html/**`, `tests/.../Fixtures/html/**` | T0 | sessão | (a definir) | Pendente | |
+| T3 | Serviço de arquivo: salvar com nome único, abrir no navegador, abrir pasta | `App/Services/QualityReportStore.cs`, `tests/.../App/QualityReportStoreTests.cs` | T0 | esteira | — | Pendente | |
+| T4 | Integração na App: nota e botão no cartão Qualidade, ViewModel, estados | `App/ViewModels/QualityReportViewModel.cs`, `ModelViewModel.cs`, `RulesViewModel.cs`, `FormatViewModel.cs`, `MainViewModel.cs`, `App.xaml.cs`, `Views/Pages/OverviewPage.xaml`, testes da App | T1, T2, T3 | esteira | — | Pendente | |
+
+Depois da T0, **T1, T2 e T3 correm ao mesmo tempo**: a T2 numa sessão paralela, e T1 e T3 em sequência na esteira.
+A T4 começa com as três integradas. Skills (`quality-report-html`, `dax-quality-rules`), CHANGELOG e CLAUDE.md
+são atualizados na integração da fase.
+
+### Critérios de aceite por tarefa
+
+- **T0**: build `-warnaserror` verde; só records, enum, interface e stub, sem lógica; nada novo no Core; Html não referencia Dax nem Tom.
+- **T1**: descontos e tetos por gravidade; achado do modelo = teto; Improvement não desconta; pesos e redistribuição;
+  parcial com falha de regra; trava 74 com Error; fronteiras 90/89, 75/74, 50/49; exemplos A, B e C exatos;
+  builder ordena por gravidade e categoria, gera "Por que esta nota" e pontos bons só de categorias avaliadas;
+  USO002 Info com o catálogo atualizado.
+- **T2**: escape com fixture hostil; regex "nada externo" na saída e nos assets; CSP com hash do script;
+  `meta charset` primeiro em `<head>`; seções com `id` fixo; aviso sem layout; categoria não avaliada; saída sem `\r`
+  e determinística; golden pequeno estável; 5.000 achados em menos de 2 s; testes de JS: só `hidden`, nenhum `innerHTML`.
+- **T3**: grava UTF-8 e cria a pasta; dois relatórios no mesmo minuto geram `_2`; nome sanitizado;
+  `.tmp` não fica para trás; abrir sem navegador associado vira erro tratado, não exceção.
+- **T4**: nota e categorias no cartão; botão desabilitado enquanto regras ou layout carregam ou enquanto gera;
+  usa `LastRun` sem rodar as regras de novo; erros em pt-BR sem exceção escapando; texto de privacidade;
+  aviso quando o modelo mudou desde a leitura; revisão do designer-ui.
+
+## Defeitos e ajustes
+
+| Id | Tarefa | Origem | Gravidade | Descrição | Situação |
+|---|---|---|---|---|---|
+
+## Validação no modelo real
+
+(pendente)
