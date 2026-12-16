@@ -1,0 +1,1 @@
+CALCULATE ( VAR m = MAX ( vendas[data] ) RETURN [v], vendas[data] = m )

@@ -10,6 +10,9 @@ public interface IModelService
     Task<IReadOnlyList<PowerBiInstance>> FindInstancesAsync();
     Task<PowerBiInstance> DescribeAsync(ToolArguments args);
     Task<ModelSnapshot> ReadAsync(PowerBiInstance instance, CancellationToken cancellationToken);
+
+    /// <summary>Writes measure expressions (only after preview, confirmation and backup). Not cancellable: TOM saves are atomic.</summary>
+    Task<ApplyResult> ApplyAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<MeasureChange> changes);
 }
 
 public sealed class ModelService : IModelService
@@ -27,4 +30,7 @@ public sealed class ModelService : IModelService
         await read.WaitAsync(cancellationToken).ConfigureAwait(false);
         return await read.ConfigureAwait(false);
     }
+
+    public Task<ApplyResult> ApplyAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<MeasureChange> changes) =>
+        Task.Run(() => ModelWriter.Apply(instance.Server, databaseId, changes));
 }

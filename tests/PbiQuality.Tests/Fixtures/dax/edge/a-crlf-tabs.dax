@@ -1,0 +1,3 @@
+VAR x =	1
+RETURN
+	x + 1

@@ -80,6 +80,47 @@ public class MainViewModelTests
 {
     private static readonly PowerBiInstance Desktop = new(50000, "vendas", @"C:\x\vendas.pbix");
 
+    [Fact]
+    public async Task Last_write_survives_a_reread_of_the_same_model_but_not_another_model_or_a_manual_reload()
+    {
+        var models = new FakeModels(_ => Task.FromResult(Empty), Desktop);
+        var vm = Vm(models);
+        await vm.StartAsync(null);
+        var batch = new WriteBatch("id", [new MeasureChange("t", "m", "a", "b")], [], "b.json", IsUndo: false);
+
+        vm.LastWrite = batch;
+        await vm.RetryCommand.ExecuteAsync(null);
+        Assert.Same(batch, vm.LastWrite);
+
+        vm.LastWrite = batch with { DatabaseId = "outro" };
+        await vm.RetryCommand.ExecuteAsync(null);
+        Assert.Null(vm.LastWrite);
+
+        vm.LastWrite = batch;
+        await vm.ReloadCommand.ExecuteAsync(null);
+        Assert.Null(vm.LastWrite);
+    }
+
+    [Fact]
+    public async Task Reload_is_blocked_while_writing_and_errors_after_a_write_say_it_was_written()
+    {
+        var fail = false;
+        var models = new FakeModels(_ => fail ? throw new InvalidOperationException("caiu") : Task.FromResult(Empty), Desktop);
+        var vm = Vm(models);
+        await vm.StartAsync(null);
+
+        vm.IsWriting = true;
+        Assert.False(vm.ReloadCommand.CanExecute(null));
+        vm.IsWriting = false;
+
+        vm.ErrorAfterWrite = true;
+        fail = true;
+        await vm.RetryCommand.ExecuteAsync(null);
+
+        Assert.Equal(ShellState.Error, vm.State);
+        Assert.StartsWith("As medidas foram gravadas", vm.ErrorMessage);
+    }
+
     private sealed class FakeModels(Func<CancellationToken, Task<ModelSnapshot>> read, params PowerBiInstance[] instances) : IModelService
     {
         public int Reads { get; private set; }
@@ -93,6 +134,9 @@ public class MainViewModelTests
             Reads++;
             return read(cancellationToken);
         }
+
+        public Task<ApplyResult> ApplyAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<MeasureChange> changes) =>
+            Task.FromResult(new ApplyResult(changes, []));
     }
 
     private sealed class NoStore : ISnapshotStore

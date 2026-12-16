@@ -1,0 +1,1 @@
+var receita=[Total Vendas] var custo=sumx(Vendas,Vendas[Qtd]*Vendas[Custo Unitário]) return divide(receita-custo,receita)

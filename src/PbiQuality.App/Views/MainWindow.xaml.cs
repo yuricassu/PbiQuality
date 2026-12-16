@@ -24,6 +24,8 @@ public partial class MainWindow : FluentWindow
 
         vm.PropertyChanged += OnViewModelPropertyChanged;
         vm.NavigateRequested += area => RootNavigation.Navigate(PageFor(area));
+        vm.FormatPageRequested += () => RootNavigation.Navigate(typeof(FormatPage));
+        Closing += OnClosing;
         Closed += (_, _) => vm.PropertyChanged -= OnViewModelPropertyChanged;
     }
 
@@ -34,6 +36,17 @@ public partial class MainWindow : FluentWindow
         // The navigation view was collapsed until now; navigate once it has been laid out.
         _navigated = true;
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => RootNavigation.Navigate(typeof(OverviewPage)));
+    }
+
+    public Wpf.Ui.Controls.ContentDialogHost DialogHost => DialogHostControl;
+
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (!_vm.IsWriting) return;
+        // Closing mid-write would leave the user unsure of what was saved; the write takes seconds.
+        e.Cancel = true;
+        System.Windows.MessageBox.Show(this, "Espere a gravação no Power BI terminar.", "PbiQuality",
+            System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
     }
 
     private static Type PageFor(ObservationArea area) => area switch

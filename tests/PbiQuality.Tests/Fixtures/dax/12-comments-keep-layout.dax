@@ -1,0 +1,2 @@
+/* margem */ var r=sum(vendas[valor]) -- bruto
+return r

@@ -1,0 +1,7 @@
+
+SUMX (
+    VALUES ( produto[nome] ),
+    VAR p = [v]
+    RETURN
+        IF ( p > 0, p )
+)

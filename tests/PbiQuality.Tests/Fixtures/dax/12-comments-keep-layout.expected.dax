@@ -1,0 +1,5 @@
+
+/* margem */
+VAR r = SUM ( vendas[valor] ) -- bruto
+RETURN
+    r

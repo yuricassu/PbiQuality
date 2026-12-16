@@ -76,6 +76,11 @@ public sealed class MeasureItem(MeasureSnapshot m)
     public string KpiTarget => Display.Dax(m.KpiTargetExpression);
     public bool IsHidden => m.IsHidden;
     public bool HasError => m.ErrorMessage is not null;
+
+    private bool? _canFormat;
+
+    /// <summary>The format page would change this measure (computed on first use: formatting is not free).</summary>
+    public bool CanFormat => _canFormat ??= new FormatItem(m, PbiQuality.Dax.DaxFormatter.Format(m.Expression)).IsFormatted; // same rule as the page
     public bool HasDescription => m.Description is not null;
     public bool HasFormatExpression => m.FormatStringExpression is not null;
     public bool HasDetailRows => m.DetailRowsExpression is not null;

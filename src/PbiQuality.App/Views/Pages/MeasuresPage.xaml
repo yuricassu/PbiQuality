@@ -101,6 +101,10 @@
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,8,0"
                                           Text="{Binding DataContext.CopiedMessage, ElementName=Root}" />
+                            <ui:Button Appearance="Transparent" Content="Ver formatada" Icon="{ui:SymbolIcon Code24}" Margin="0,0,8,0"
+                                       Command="{Binding DataContext.OpenFormattedCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                       CommandParameter="{Binding}"
+                                       Visibility="{Binding CanFormat, Converter={StaticResource BoolToVisibility}}" />
                             <ui:Button Content="Copiar DAX" Icon="{ui:SymbolIcon Copy24}"
                                        Command="{Binding DataContext.CopyDaxCommand, ElementName=Root}"
                                        CommandParameter="{Binding}" />

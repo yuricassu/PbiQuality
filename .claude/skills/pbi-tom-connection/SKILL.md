@@ -88,6 +88,21 @@ Fluxo obrigatório (regra 2 do CLAUDE.md):
 4. Aplicar e chamar `model.SaveChanges()` **uma vez**, dentro de try/catch. Em erro, `model.UndoLocalChanges()` e informar.
 5. Avisar que o arquivo .pbix só muda quando o usuário salvar no Desktop.
 
+Como está implementado (`ModelWriter.Apply` em `PbiQuality.Tom`, chamado por `FormatViewModel`):
+
+- **Conexão nova** só para a gravação, só em `localhost`, e banco achado pelo `DatabaseId` exato do retrato
+  (`Databases.Find`), nunca "o primeiro banco".
+- **Concorrência:** cada medida só é gravada se `Expression` ainda for igual (ordinal) ao `Before` lido no retrato.
+  Se não for, vira `ChangedSinceRead`; se a medida sumiu, `NotFound`. Nada aplicado → nenhum `SaveChanges`.
+- **Ordem:** backup gravado e fechado no disco (`.tmp` + flush + move) → `SaveChanges`. Se o backup falhar, nada é gravado.
+- **Desfazer:** monta as alterações a partir do retrato relido depois da gravação (`Before` = texto atual,
+  `After` = original), só para medidas que ainda têm o texto formatado (comparação com `DaxFormatter.Normalize`).
+  Passa pela mesma confirmação, backup e `ModelWriter`. Só vale para o mesmo `DatabaseId`.
+- O Ctrl+Z do Power BI não desfaz gravações feitas por ferramentas externas; por isso o Desfazer existe na tela.
+- Validado no modelo real: o Desktop guarda a expressão exatamente como foi gravada (LF, `\n` inicial).
+- Ao testar abrindo o exe a partir de outro app empacotado (MSIX), `%LOCALAPPDATA%` é redirecionado para a pasta do
+  pacote e o Explorer não acha a pasta de backup. Aberto pelo botão do Power BI, isso não acontece.
+
 Operações que o Desktop suporta de ferramentas externas incluem editar medidas, formatos, descrições, pastas de exibição,
 grupos de cálculo, perspectivas, traduções e RLS. **Nesta versão só gravamos `Measure.Expression`.**
 Nunca crie/remova tabelas ou colunas, nem altere partições ou consultas Power Query.

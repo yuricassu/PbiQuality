@@ -1,0 +1,5 @@
+
+VAR receita = [Total Vendas]
+VAR custo = SUMX ( Vendas, Vendas[Qtd] * Vendas[Custo Unitário] )
+RETURN
+    DIVIDE ( receita - custo, receita )

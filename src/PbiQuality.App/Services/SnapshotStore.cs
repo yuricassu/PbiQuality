@@ -1,9 +1,7 @@
 using System.Diagnostics;
 using System.IO;
-using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Text.Json.Serialization;
+using System.Text;
 using PbiQuality.Core.Model;
 
 namespace PbiQuality.App.Services;
@@ -21,14 +19,6 @@ public sealed class SnapshotStore : ISnapshotStore
     // Snapshots may contain RLS expressions; keep only the most recent ones.
     private const int MaxSnapshots = 20;
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        Converters = { new JsonStringEnumConverter() },
-    };
-
     public SnapshotStore(string? folder = null)
     {
         Folder = folder ?? Path.Combine(
@@ -43,7 +33,7 @@ public sealed class SnapshotStore : ISnapshotStore
 
         var baseName = SafeFileName(fileName ?? snapshot.DatabaseName);
         var path = Path.Combine(Folder, $"{baseName}_{DateTime.Now:yyyy-MM-dd_HHmmss}.json");
-        File.WriteAllText(path, JsonSerializer.Serialize(snapshot, JsonOptions), new UTF8Encoding(false));
+        File.WriteAllText(path, JsonSerializer.Serialize(snapshot, JsonFiles.Options), new UTF8Encoding(false));
 
         foreach (var old in new DirectoryInfo(Folder).GetFiles("*.json").OrderByDescending(f => f.LastWriteTimeUtc).Skip(MaxSnapshots))
         {
@@ -60,10 +50,5 @@ public sealed class SnapshotStore : ISnapshotStore
         Process.Start(new ProcessStartInfo("explorer.exe", $"\"{Folder}\"") { UseShellExecute = true });
     }
 
-    public static string SafeFileName(string name)
-    {
-        var invalid = Path.GetInvalidFileNameChars();
-        var safe = string.Concat(name.Select(c => invalid.Contains(c) ? '_' : c)).Trim();
-        return safe.Length == 0 ? "modelo" : safe;
-    }
+    public static string SafeFileName(string name) => JsonFiles.SafeFileName(name);
 }

@@ -1,0 +1,3 @@
+
+-- total sem filtro
+CALCULATE ( [v], REMOVEFILTERS () )

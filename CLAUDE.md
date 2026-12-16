@@ -72,5 +72,5 @@ Fluxo de uma funcionalidade: analytics-engineer + designer-ui (proposta) → imp
 1. Conexão TOM e retrato do modelo; botão aparecendo no Desktop ← concluída (botão validado em Ferramentas externas)
 2. Leitura de visuais e detecção de não usados ← código pronto, validado com um .pbix legado real
 3. Regras de DAX e de modelo ← concluída (25 regras em duas levas, página Regras), validada com o modelo real
-4. Formatador com prévia e aplicação confirmada
+4. Formatador com prévia e aplicação confirmada ← código pronto, gravação validada com o modelo real
 5. Relatório HTML com nota

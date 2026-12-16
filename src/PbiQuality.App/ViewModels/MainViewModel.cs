@@ -25,10 +25,16 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly Action<string> _copy;
     private readonly IReportService _reports;
     private readonly IUserFiles _files;
+    private readonly IBackupStore? _backups;
+    private readonly IConfirmationService? _confirm;
     private CancellationTokenSource? _loadCts;
 
-    public MainViewModel(IModelService models, ISnapshotStore store, Action<string> copyToClipboard, IReportService reports, IUserFiles files)
+    public MainViewModel(
+        IModelService models, ISnapshotStore store, Action<string> copyToClipboard, IReportService reports, IUserFiles files,
+        IBackupStore? backups = null, IConfirmationService? confirm = null)
     {
+        _backups = backups;
+        _confirm = confirm;
         _models = models;
         _store = store;
         _copy = copyToClipboard;
@@ -52,6 +58,22 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private ModelViewModel? _model;
     [ObservableProperty] private string? _snapshotWarning;
     [ObservableProperty] private bool _snapshotSaved;
+
+    /// <summary>The last write to the model; survives the reload that follows it, cleared by a manual reload.</summary>
+    [ObservableProperty] private WriteBatch? _lastWrite;
+
+    /// <summary>True once anything was written to the model in this session: the footer stops saying "somente leitura".</summary>
+    [ObservableProperty] private bool _modelChanged;
+
+    /// <summary>The model was just written and not yet read again: an error screen must not say "nada foi alterado".</summary>
+    [ObservableProperty] private bool _errorAfterWrite;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ReloadCommand))]
+    private bool _isWriting;
+
+    /// <summary>Raised to show the format page (from the Medidas page).</summary>
+    public event Action? FormatPageRequested;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WindowTitle))]
@@ -155,10 +177,41 @@ public sealed partial class MainViewModel : ObservableObject
         else await LoadAsync(CurrentInstance);
     }
 
-    [RelayCommand]
+    private bool NotWriting() => !IsWriting;
+
+    [RelayCommand(CanExecute = nameof(NotWriting))]
     private async Task ReloadAsync()
     {
+        LastWrite = null;
         if (CurrentInstance is not null) await LoadAsync(CurrentInstance);
+    }
+
+    [RelayCommand]
+    private void OpenFormatted(MeasureItem? measure)
+    {
+        if (measure is null || Model?.Format is not { } format) return;
+        format.Select(measure.Table, measure.Name);
+        FormatPageRequested?.Invoke();
+    }
+
+    private async void OnWritten(WriteBatch batch)
+    {
+        LastWrite = batch;
+        if (batch.Changes.Count > 0)
+        {
+            ModelChanged = true;
+            ErrorAfterWrite = true;
+        }
+
+        // async void (event handler): nothing may escape, or the dispatcher would take the app down.
+        try
+        {
+            if (CurrentInstance is not null) await LoadAsync(CurrentInstance);
+        }
+        catch (Exception ex)
+        {
+            ShowError("Não foi possível ler o modelo de novo", "", ex);
+        }
     }
 
     [RelayCommand]
@@ -216,9 +269,18 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             var snapshot = await _models.ReadAsync(instance, cts.Token);
-            model = new ModelViewModel(snapshot, instance, DateTime.Now, _copy, _reports, _files);
+            if (LastWrite is not null && LastWrite.DatabaseId != snapshot.DatabaseId) LastWrite = null; // another model
+            FormatViewModel? format = null;
+            if (_backups is not null && _confirm is not null)
+            {
+                format = new FormatViewModel(snapshot, instance, _models, _backups, _confirm, LastWrite);
+                format.Written += OnWritten;
+                format.WritingChanged += writing => IsWriting = writing;
+            }
+            model = new ModelViewModel(snapshot, instance, DateTime.Now, _copy, _reports, _files, format);
             Model = model;
             State = ShellState.Ready;
+            ErrorAfterWrite = false;
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
@@ -259,14 +321,18 @@ public sealed partial class MainViewModel : ObservableObject
         // Model rules and report reading together; the report then re-runs the rules with its usage.
         // RunAsync never throws: failures show on the rules page.
         var rules = model.AnalyzeAsync();
+        var formatting = model.Format?.LoadAsync() ?? Task.CompletedTask;
         await model.Usage.LoadAsync(_reports.Locate(instance));
         await rules;
+        await formatting;
     }
 
     private void ShowError(string title, string message, Exception? detail)
     {
         ErrorTitle = title;
-        ErrorMessage = message;
+        ErrorMessage = ErrorAfterWrite
+            ? "As medidas foram gravadas, mas não foi possível ler o modelo de novo. Salve o arquivo no Power BI Desktop (Ctrl+S) e tente de novo."
+            : message;
         ErrorDetail = detail?.ToString();
         State = ShellState.Error;
     }

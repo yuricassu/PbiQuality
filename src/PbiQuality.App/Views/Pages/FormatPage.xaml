@@ -1,0 +1,215 @@
+<Page
+    x:Class="PbiQuality.App.Views.Pages.FormatPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:PbiQuality.App.ViewModels"
+    mc:Ignorable="d"
+    d:DataContext="{d:DesignInstance vm:MainViewModel}"
+    Title="Formatar DAX"
+    Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+    <!-- The navigation view scrolls pages with unbounded height; taking the viewport height keeps the action bar
+         and the preview on screen while the list scrolls (and virtualizes) on its own. -->
+
+    <Grid x:Name="Root" Margin="{StaticResource PageMargin}" MinHeight="480" DataContext="{Binding Model.Format}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Header, result of the last write, errors -->
+        <StackPanel Grid.Row="0">
+            <ui:TextBlock Style="{StaticResource PageTitle}" Text="Formatar DAX" />
+            <ui:TextBlock Style="{StaticResource PageSubtitle}" Text="{Binding Subtitle}"
+                          Visibility="{Binding Subtitle, Converter={StaticResource EmptyToCollapsed}}" />
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,12" Visibility="{Binding HasList, Converter={StaticResource BoolToVisibility}}">
+                <ui:SymbolIcon Symbol="ShieldCheckmark16" Margin="0,0,6,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" TextWrapping="Wrap"
+                              Text="Só muda espaços, quebras de linha e maiúsculas das funções; o cálculo não muda. Antes de gravar, as expressões originais vão para um backup." />
+            </StackPanel>
+
+            <ui:InfoBar Severity="{Binding LastWriteSeverity}" IsOpen="{Binding HasLastWrite, Mode=OneWay}" IsClosable="False" Margin="0,0,0,12"
+                        Title="{Binding LastWriteTitle}" Message="{Binding LastWriteMessage}" />
+            <!-- Actions of the last write: outside the InfoBar, which does not show custom content in this WPF-UI version -->
+            <StackPanel Orientation="Horizontal" Margin="0,-4,0,12" Visibility="{Binding HasLastWrite, Converter={StaticResource BoolToVisibility}}">
+                        <ui:Button Content="Abrir pasta do backup" Icon="{ui:SymbolIcon FolderOpen24}" Margin="0,0,8,0"
+                                   Command="{Binding OpenBackupFolderCommand}" />
+                        <ui:Button Content="Desfazer" Icon="{ui:SymbolIcon ArrowUndo24}" Command="{Binding UndoCommand}"
+                                   Visibility="{Binding CanUndoLastWrite, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
+
+            <StackPanel Margin="0,0,0,12" Visibility="{Binding ErrorTitle, Converter={StaticResource EmptyToCollapsed}}">
+                <ui:InfoBar Severity="Error" IsOpen="True" IsClosable="False" Title="{Binding ErrorTitle}" Message="{Binding ErrorMessage}" />
+                <Expander Header="Detalhe técnico" Margin="0,4,0,0" Visibility="{Binding ErrorDetail, Converter={StaticResource EmptyToCollapsed}}">
+                    <TextBox Style="{StaticResource DaxBox}" TextWrapping="Wrap" Text="{Binding ErrorDetail, Mode=OneWay}" MaxHeight="160" />
+                </Expander>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Loading -->
+        <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}">
+            <ui:ProgressRing IsIndeterminate="True" />
+            <ui:TextBlock FontTypography="Body" Margin="0,12,0,0" Text="Formatando as medidas para a prévia…" />
+        </StackPanel>
+
+        <!-- No measures -->
+        <StackPanel Grid.Row="1" VerticalAlignment="Top" Visibility="{Binding NoMeasures, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel Orientation="Horizontal">
+                <ui:SymbolIcon Symbol="Calculator24" FontSize="20" Margin="0,0,8,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <ui:TextBlock FontTypography="Body" VerticalAlignment="Center" Text="Este modelo não tem medidas." />
+            </StackPanel>
+            <ui:TextBlock Style="{StaticResource Caption}" Margin="28,4,0,0" Text="Crie medidas no Power BI Desktop e clique em Ler de novo." />
+        </StackPanel>
+
+        <Grid Grid.Row="1" Visibility="{Binding HasList, Converter={StaticResource BoolToVisibility}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="300" />
+                <ColumnDefinition Width="24" />
+                <ColumnDefinition Width="*" MaxWidth="680" />
+            </Grid.ColumnDefinitions>
+
+            <DockPanel Grid.Column="0">
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" Visibility="{Binding AllFormatted, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="20" Margin="0,0,8,0" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
+                        <ui:TextBlock FontTypography="Body" VerticalAlignment="Center" Text="{Binding AllFormattedText}" />
+                    </StackPanel>
+                    <ui:TextBlock Style="{StaticResource Caption}" Margin="28,4,0,0" Text="Nada a gravar." />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" Visibility="{Binding NoneFormattable, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="Info24" FontSize="20" Margin="0,0,8,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <ui:TextBlock FontTypography="Body" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding NothingToFormatText}" />
+                    </StackPanel>
+                    <ui:TextBlock Style="{StaticResource Caption}" Margin="28,4,0,0" Text="Veja o motivo no filtro Não formatáveis." />
+                </StackPanel>
+
+                <!-- Action bar: the focal point of the page -->
+                <ui:Card DockPanel.Dock="Top" Padding="16,12" Margin="0,0,0,12" Visibility="{Binding HasToFormat, Converter={StaticResource BoolToVisibility}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Visibility="{Binding IsWriting, Converter={StaticResource InverseBoolToVisibility}}">
+                            <ui:TextBlock FontTypography="BodyStrong" Typography.NumeralAlignment="Tabular">
+                                <Run Text="{Binding SelectedCount, Mode=OneWay}" /> <Run Text="de" /> <Run Text="{Binding ToFormatCount, Mode=OneWay}" /> <Run Text="marcadas" />
+                            </ui:TextBlock>
+                            <ui:TextBlock Style="{StaticResource Caption}" Text="Marque as medidas que quer gravar."
+                                          Visibility="{Binding NothingSelected, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding IsWriting, Converter={StaticResource BoolToVisibility}}">
+                            <ui:ProgressRing IsIndeterminate="True" Width="20" Height="20" Margin="0,0,12,0" />
+                            <ui:TextBlock FontTypography="Body" VerticalAlignment="Center" Text="{Binding ProgressText}" />
+                        </StackPanel>
+                        <ui:Button Grid.Column="1" Appearance="Primary" Icon="{ui:SymbolIcon Save24}" Content="{Binding ApplyText}"
+                                   Command="{Binding ApplyCommand}" AutomationProperties.Name="{Binding ApplyText}" />
+                    </Grid>
+                </ui:Card>
+
+                <ui:TextBox DockPanel.Dock="Top" PlaceholderText="Buscar medida ou tabela" Icon="{ui:SymbolIcon Search24}" ClearButtonEnabled="True" Margin="0,0,0,8"
+                            Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}"
+                            AutomationProperties.Name="Buscar medidas" />
+
+                <!-- Status filter: one at a time (radio buttons styled as chips) -->
+                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                    <WrapPanel.Resources>
+                        <Style TargetType="RadioButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+                            <Setter Property="Margin" Value="0,0,8,4" />
+                            <Setter Property="Padding" Value="12,4" />
+                            <Setter Property="GroupName" Value="FormatFilter" />
+                        </Style>
+                    </WrapPanel.Resources>
+                    <RadioButton IsChecked="{Binding IsToFormatFilter}" IsEnabled="{Binding HasToFormat}" AutomationProperties.Name="{Binding ToFormatChip, StringFormat=Filtrar: {0}}">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Edit16" Margin="0,0,6,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                            <TextBlock Text="{Binding ToFormatChip}" />
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton IsChecked="{Binding IsUnchangedFilter}" IsEnabled="{Binding HasUnchanged}" AutomationProperties.Name="{Binding UnchangedChip, StringFormat=Filtrar: {0}}">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Checkmark16" Margin="0,0,6,0" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
+                            <TextBlock Text="{Binding UnchangedChip}" />
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton IsChecked="{Binding IsRejectedFilter}" IsEnabled="{Binding HasRejected}" AutomationProperties.Name="{Binding RejectedChip, StringFormat=Filtrar: {0}}">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Info16" Margin="0,0,6,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="{Binding RejectedChip}" />
+                        </StackPanel>
+                    </RadioButton>
+                </WrapPanel>
+
+                <CheckBox DockPanel.Dock="Top" Margin="12,4,0,4" Content="Marcar todas as visíveis" IsThreeState="False"
+                          IsChecked="{Binding AllVisibleSelected}" IsEnabled="{Binding CanEdit}"
+                          Visibility="{Binding CanSelectVisible, Converter={StaticResource BoolToVisibility}}" />
+
+                <StackPanel DockPanel.Dock="Top" Margin="0,8" Visibility="{Binding NoResults, Converter={StaticResource BoolToVisibility}}">
+                    <ui:TextBlock FontTypography="Body" Text="Nenhuma medida encontrada com essa busca e esses filtros." />
+                    <ui:HyperlinkButton Content="Limpar busca e filtros" Command="{Binding ClearFiltersCommand}" Padding="0,4" />
+                </StackPanel>
+
+                <ui:ListView ItemsSource="{Binding Visible}" SelectedItem="{Binding SelectedItem}" SelectionMode="Single"
+                             AutomationProperties.Name="Medidas. Espaço marca ou desmarca a medida." IsEnabled="{Binding CanEdit}"
+                             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto">
+                    <ui:ListView.InputBindings>
+                        <KeyBinding Key="Space" Command="{Binding ToggleSelectedCommand}" />
+                    </ui:ListView.InputBindings>
+                    <ui:ListView.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:FormatItem}">
+                            <Grid Margin="0,4" AutomationProperties.Name="{Binding AutomationName}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox IsChecked="{Binding IsSelected}" Focusable="False" MinWidth="0" Margin="0,0,8,0" VerticalAlignment="Center"
+                                          AutomationProperties.Name="{Binding Name, StringFormat=Formatar {0}}"
+                                          Visibility="{Binding CanSelect, Converter={StaticResource BoolToVisibility}}" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <ui:TextBlock FontTypography="BodyStrong" Text="{Binding Reference}" TextTrimming="CharacterEllipsis" />
+                                    <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding Table}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <ui:TextBlock Grid.Column="2" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0,0,0"
+                                              Text="{Binding Reason}" Visibility="{Binding IsRejected, Converter={StaticResource BoolToVisibility}}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ui:ListView.ItemTemplate>
+                </ui:ListView>
+            </DockPanel>
+
+            <!-- Preview: "Depois" takes the remaining height -->
+            <ui:Card Grid.Column="2" Padding="{StaticResource CardPadding}" VerticalAlignment="Stretch" VerticalContentAlignment="Stretch"
+                     DataContext="{Binding SelectedItem}" Visibility="{Binding Converter={StaticResource EmptyToCollapsed}}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top">
+                        <ui:TextBlock FontTypography="Subtitle" TextWrapping="Wrap" Text="{Binding Name}" />
+                        <ui:TextBlock Style="{StaticResource Caption}" Margin="0,2,0,4" Text="{Binding Table, StringFormat=Tabela {0}}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <ui:SymbolIcon Symbol="{Binding Icon}" Margin="0,0,6,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding StateText}" />
+                        </StackPanel>
+                        <ui:InfoBar Severity="Warning" IsOpen="True" IsClosable="False" Margin="0,0,0,12" Title="Esta medida fica como está"
+                                    Message="{Binding Reason}" Visibility="{Binding IsRejected, Converter={StaticResource BoolToVisibility}}" />
+                        <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Depois" Visibility="{Binding IsFormatted, Converter={StaticResource BoolToVisibility}}" />
+                        <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Expressão" Visibility="{Binding IsFormatted, Converter={StaticResource InverseBoolToVisibility}}" />
+                    </StackPanel>
+
+                    <StackPanel DockPanel.Dock="Bottom" Visibility="{Binding IsFormatted, Converter={StaticResource BoolToVisibility}}">
+                        <ui:TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="Verificado: o cálculo é igual ao original." />
+                        <Expander Header="Antes (original)" Margin="0,12,0,0" IsExpanded="False">
+                            <TextBox Style="{StaticResource DaxBox}" Text="{Binding Before, Mode=OneWay}" MaxHeight="240" AutomationProperties.Name="Expressão original" />
+                        </Expander>
+                    </StackPanel>
+
+                    <TextBox Style="{StaticResource DaxBox}" Text="{Binding Preview, Mode=OneWay}" VerticalAlignment="Stretch" VerticalContentAlignment="Top"
+                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Expressão formatada" />
+                </DockPanel>
+            </ui:Card>
+        </Grid>
+    </Grid>
+</Page>

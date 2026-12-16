@@ -1,0 +1,1 @@
+CALCULATE(SUM(vendas[valor]),FILTER(ALL(produto),produto[categoria]="Bicicletas"&&produto[cor]="Vermelho"),REMOVEFILTERS(local))

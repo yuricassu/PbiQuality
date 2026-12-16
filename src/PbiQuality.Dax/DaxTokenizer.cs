@@ -79,13 +79,27 @@ public static class DaxTokenizer
             }
             else if (char.IsDigit(c) || (c == '.' && char.IsDigit(Peek(dax, i + 1))))
             {
-                while (i < dax.Length && (char.IsLetterOrDigit(dax[i]) || dax[i] == '.')) i++;
+                // Digits, decimal point, exponent letters and an exponent sign (1E+3, 2.5e-4).
+                while (i < dax.Length && (char.IsLetterOrDigit(dax[i]) || dax[i] == '.'
+                    || (dax[i] is '+' or '-' && dax[i - 1] is 'e' or 'E' && char.IsDigit(Peek(dax, i + 1)))))
+                    i++;
                 tokens.Add(Simple(DaxTokenKind.Number, dax, start, i));
             }
             else if (char.IsLetter(c) || c == '_')
             {
                 // Unquoted names: letters, digits, underscore; function names may contain dots (e.g. PERCENTILE.INC).
                 while (i < dax.Length && (char.IsLetterOrDigit(dax[i]) || dax[i] == '_' || dax[i] == '.')) i++;
+
+                // Date literal dt"2024-01-01": one token, since a space after dt would change its meaning.
+                if (i - start == 2 && dax.AsSpan(start, 2).Equals("dt", StringComparison.OrdinalIgnoreCase) && Peek(dax, i) == '"')
+                {
+                    var literal = Delimited(DaxTokenKind.String, dax, ref i, '"', '"');
+                    tokens.Add(literal.Kind == DaxTokenKind.Unknown
+                        ? new DaxToken(DaxTokenKind.Unknown, dax[start..], dax[start..], start)
+                        : new DaxToken(DaxTokenKind.String, dax[start..i], literal.Value, start));
+                    continue;
+                }
+
                 tokens.Add(Simple(DaxTokenKind.Identifier, dax, start, i));
             }
             else

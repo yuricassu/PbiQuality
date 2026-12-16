@@ -3,6 +3,10 @@
 ## [Não lançado]
 
 ### Adicionado
+- Fase 4: formatador de DAX local (estilo SQLBI, 80 colunas) com verificação de segurança: mesmos tokens e comentários,
+  resultado idempotente; o que não passa fica como está. Página "Formatar DAX" com filtros, busca, prévia antes/depois e
+  gravação só das medidas marcadas, após confirmação e backup em `%LOCALAPPDATA%\PbiQuality\backups`. Desfazer da
+  última gravação, aviso no rodapé para salvar no Desktop e botão "Ver formatada" na página Medidas.
 - Fase 3: motor de regras com 19 regras de DAX, modelo, documentação e uso no relatório (catálogo na skill
   `dax-quality-rules`). Página "Regras" com gravidade, busca, filtros, por que importa, como corrigir e objetos afetados;
   a visão geral ganha o card "Qualidade" com as regras mais graves e a página Medidas mostra as regras de cada medida.

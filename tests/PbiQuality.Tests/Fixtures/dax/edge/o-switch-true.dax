@@ -1,0 +1,1 @@
+SWITCH(TRUE(),[m]<0,"neg",[m]=0,"zero","pos")

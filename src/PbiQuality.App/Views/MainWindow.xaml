@@ -114,7 +114,8 @@
             <ui:TextBlock FontTypography="Body" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"
                           Text="{Binding ErrorMessage}" />
             <ui:TextBlock Style="{StaticResource Caption}" HorizontalAlignment="Center" Margin="0,8,0,16"
-                          Text="Nada foi alterado no Power BI." />
+                          Text="Nada foi alterado no Power BI."
+                          Visibility="{Binding ErrorAfterWrite, Converter={StaticResource InverseBoolToVisibility}}" />
             <Expander Header="Detalhe técnico" Margin="0,0,0,24"
                       Visibility="{Binding ErrorDetail, Converter={StaticResource EmptyToCollapsed}}">
                 <TextBox Style="{StaticResource DaxBox}" TextWrapping="Wrap" Text="{Binding ErrorDetail, Mode=OneWay}" MaxHeight="160" />
@@ -152,6 +153,15 @@
                     </ui:NavigationViewItem.InfoBadge>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="Não usados" Icon="{ui:SymbolIcon Broom24}" TargetPageType="{x:Type pages:UnusedPage}" />
+
+                <ui:NavigationViewItemHeader Text="AÇÕES" Margin="12,16,0,4" />
+                <ui:NavigationViewItem Content="Formatar DAX" Icon="{ui:SymbolIcon Code24}" TargetPageType="{x:Type pages:FormatPage}">
+                    <ui:NavigationViewItem.InfoBadge>
+                        <ui:InfoBadge Severity="Informational" Value="{Binding Model.Format.ToFormatCount}"
+                                      Visibility="{Binding Model.Format.HasToFormat, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"
+                                      AutomationProperties.Name="{Binding Model.Format.ToFormatCount, StringFormat={}{0} medidas a formatar}" />
+                    </ui:NavigationViewItem.InfoBadge>
+                </ui:NavigationViewItem>
             </ui:NavigationView.MenuItems>
             <ui:NavigationView.FooterMenuItems>
                 <ui:NavigationViewItem Content="Configurações" Icon="{ui:SymbolIcon Settings24}" TargetPageType="{x:Type pages:SettingsPage}" />
@@ -166,9 +176,16 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <ui:SymbolIcon Symbol="LockClosed16" Margin="0,0,6,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                    <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Text="Somente leitura — nada é alterado no Power BI." />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                            Visibility="{Binding ModelChanged, Converter={StaticResource InverseBoolToVisibility}}">
+                    <ui:SymbolIcon Symbol="ShieldCheckmark16" Margin="0,0,6,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Text="Nada é gravado no modelo sem a sua confirmação." />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                            Visibility="{Binding ModelChanged, Converter={StaticResource BoolToVisibility}}">
+                    <ui:SymbolIcon Symbol="Warning16" Margin="0,0,6,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                    <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center"
+                                  Text="Modelo alterado nesta sessão. Salve no Power BI Desktop para manter; fechar sem salvar descarta." />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
                     <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,4,0" Text="Retrato do modelo salvo."
@@ -179,5 +196,7 @@
                 </StackPanel>
             </Grid>
         </Border>
+        <!-- Confirmation dialogs (ContentDialog) are shown here, over the whole window -->
+        <ui:ContentDialogHost x:Name="DialogHostControl" Grid.Row="0" Grid.RowSpan="3" />
     </Grid>
 </ui:FluentWindow>
