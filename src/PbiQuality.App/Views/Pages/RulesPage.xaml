@@ -51,11 +51,10 @@
                 <StackPanel Margin="0,0,0,12" Visibility="{Binding NoFindings, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel Orientation="Horizontal">
                         <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="20" Margin="0,0,8,0" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
-                        <ui:TextBlock FontTypography="Body" VerticalAlignment="Center">
-                            <Run Text="Nenhum problema encontrado nas" /> <Run Text="{Binding EvaluatedCount, Mode=OneWay}" /> <Run Text="regras." />
-                        </ui:TextBlock>
+                        <ui:TextBlock FontTypography="Body" VerticalAlignment="Center" Text="{Binding NoFindingsText}" />
                     </StackPanel>
-                    <ui:TextBlock Style="{StaticResource Caption}" Margin="28,4,0,0" Text="Veja o que está bom no grupo OK abaixo." />
+                    <ui:TextBlock Style="{StaticResource Caption}" Margin="28,4,0,0" Text="Veja abaixo as regras sem problema."
+                                  Visibility="{Binding HasOk, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
 
                 <!-- Severity chips, search and category filters -->
@@ -152,12 +151,17 @@
                     </ui:ListView.ItemTemplate>
                 </ui:ListView>
 
-                <!-- Rules that passed -->
+                <!-- Rules that passed; below the header, the rules with nothing to evaluate in this model (no list) -->
                 <ui:CardExpander Margin="0,16,0,0" IsExpanded="False"
                                  Icon="{ui:SymbolIcon CheckmarkCircle24}"
+                                 AutomationProperties.Name="{Binding OkGroupAccessibleName}"
                                  Visibility="{Binding HasOk, Converter={StaticResource BoolToVisibility}}">
                     <ui:CardExpander.Header>
-                        <ui:TextBlock FontTypography="BodyStrong" Text="{Binding OkHeader}" />
+                        <StackPanel>
+                            <ui:TextBlock FontTypography="BodyStrong" Text="{Binding OkHeader}" />
+                            <ui:TextBlock Style="{StaticResource Caption}" Margin="0,2,0,0" Text="{Binding NotApplicableText}"
+                                          Visibility="{Binding HasNotApplicable, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
                     </ui:CardExpander.Header>
                     <ItemsControl ItemsSource="{Binding OkRules}">
                         <ItemsControl.ItemTemplate>
@@ -170,6 +174,13 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ui:CardExpander>
+
+                <!-- No rule without problem: only the line about the rules that do not apply, nothing to expand -->
+                <StackPanel Orientation="Horizontal" Margin="0,16,0,0"
+                            Visibility="{Binding ShowNotApplicableOnly, Converter={StaticResource BoolToVisibility}}">
+                    <ui:SymbolIcon Symbol="Info16" Margin="0,0,8,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Text="{Binding NotApplicableText}" />
+                </StackPanel>
             </StackPanel>
 
             <!-- Detail -->

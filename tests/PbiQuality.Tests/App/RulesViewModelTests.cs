@@ -75,9 +75,69 @@ public class RulesViewModelTests
     {
         var vm = await Loaded();
 
-        Assert.Contains(vm.OkRules, ok => ok.Contains("relacionamento", StringComparison.OrdinalIgnoreCase));
-        Assert.Equal(vm.Items.Count + vm.OkCount, vm.EvaluatedCount);
+        Assert.Contains("Todos os relacionamentos filtram em uma direção", vm.OkRules);
+        Assert.Equal(vm.Items.Count + vm.OkCount + vm.NotApplicableCount, vm.EvaluatedCount);
+        Assert.Equal(vm.LastRun!.Evaluated.Count, vm.EvaluatedCount);
         Assert.True(vm.ReportRulesPending);
+    }
+
+    [Fact]
+    public async Task Rules_with_nothing_to_evaluate_are_not_praised_and_are_counted_in_one_line()
+    {
+        // Measures "IFERROR ( 1, 0 )" and "1": no time intelligence, no CALCULATE, no inactive relationship, no big table.
+        var vm = await Loaded();
+
+        Assert.DoesNotContain("A inteligência de tempo usa uma tabela de datas válida", vm.OkRules);
+        Assert.DoesNotContain("Todo relacionamento inativo é usado por alguma medida", vm.OkRules);
+        Assert.DoesNotContain("Tabelas com muitas medidas estão organizadas em pastas", vm.OkRules);
+        Assert.True(vm.HasNotApplicable);
+        Assert.False(vm.ShowNotApplicableOnly); // the line goes in the header of the group
+        Assert.Equal($"{vm.NotApplicableCount} regras não se aplicam a este modelo", vm.NotApplicableText);
+        Assert.Equal($"{vm.OkHeader}. {vm.NotApplicableText}", vm.OkGroupAccessibleName);
+    }
+
+    [Fact]
+    public async Task The_page_shows_the_same_good_points_as_the_html_report()
+    {
+        var vm = await Loaded();
+
+        var report = PbiQuality.Analysis.Report.QualityReportBuilder.Build(Model, vm.LastRunUsage, vm.LastRun!, 0,
+            new PbiQuality.Analysis.Report.ReportMetadata("x", DateTime.Now, "1.0.0"));
+
+        Assert.Equal(report.GoodPoints, vm.OkRules);
+    }
+
+    [Fact]
+    public async Task Without_any_rule_to_praise_only_the_not_applicable_line_shows()
+    {
+        var empty = new PbiQuality.Core.Model.ModelSnapshot { DatabaseName = "db", DatabaseId = "id" };
+        var vm = new RulesViewModel(empty, _ => { });
+        await vm.RunAsync(null);
+
+        Assert.False(vm.HasOk);              // no empty group with a check icon
+        Assert.True(vm.ShowNotApplicableOnly);
+        Assert.Equal(vm.EvaluatedCount, vm.NotApplicableCount);
+    }
+
+    [Fact]
+    public void One_rule_that_does_not_apply_reads_in_the_singular()
+    {
+        Assert.Equal("1 regra não se aplica a este modelo", RulesViewModel.NotApplicableLabel(1));
+        Assert.Equal("2 regras não se aplicam a este modelo", RulesViewModel.NotApplicableLabel(2));
+    }
+
+    [Fact]
+    public async Task Without_findings_the_page_does_not_praise_a_model_where_no_rule_applies()
+    {
+        var empty = new PbiQuality.Core.Model.ModelSnapshot { DatabaseName = "db", DatabaseId = "id" };
+        var vm = new RulesViewModel(empty, _ => { });
+        await vm.RunAsync(null);
+        Assert.Equal("Nenhuma regra se aplica a este modelo.", vm.NoFindingsText);
+
+        var clean = new RulesViewModel(M.Model([M.Measure("total", "SUM ( vendas[valor] )")]), _ => { });
+        await clean.RunAsync(null);
+        Assert.True(clean.NoFindings);
+        Assert.Equal($"Nenhum problema encontrado nas {clean.EvaluatedCount} regras.", clean.NoFindingsText);
     }
 
     [Fact]

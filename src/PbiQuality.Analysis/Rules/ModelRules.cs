@@ -12,6 +12,9 @@ internal static class Columns
 
     /// <summary>Visible numeric column that a visual would sum on its own (implicit measure).</summary>
     public static bool SumsByItself(ColumnSnapshot c) => !c.IsHidden && IsNumeric(c) && c.SummarizeBy != "None";
+
+    /// <summary>A date (or date/time) column: what automatic date/time creates a hidden table for.</summary>
+    public static bool IsDate(ColumnSnapshot c) => c.DataType == "DateTime";
 }
 
 /// <summary>MOD001: relationship filtering in both directions.</summary>
@@ -24,7 +27,7 @@ public sealed class BidirectionalRelationship : Rule
         "Filtro nos dois sentidos cria caminhos ambíguos, deixa o modelo mais lento e pode dar totais inesperados.",
         "Deixe a direção única e ligue o filtro nos dois sentidos só na medida que precisa, com CROSSFILTER.",
         "CALCULATE ( [Clientes], CROSSFILTER ( Vendas[id cliente], Clientes[id], BOTH ) )",
-        Subject: ObjectTypes.Relationship);
+        Population: RulePopulation.Relationships);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         ctx.Model.UserRelationships().Where(r => r.IsBidirectional)
@@ -40,7 +43,7 @@ public sealed class ManyToManyRelationship : Rule
         "Nenhum relacionamento muitos-para-muitos",
         "Com muitos dos dois lados, totais podem repetir valores e o resultado fica difícil de explicar.",
         "Confirme que a granularidade é intencional ou use uma tabela ponte com valores únicos.",
-        Subject: ObjectTypes.Relationship);
+        Population: RulePopulation.Relationships);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         ctx.Model.UserRelationships().Where(r => r.IsManyToMany)
@@ -55,11 +58,14 @@ public sealed class AutoDateTime : Rule
         "data/hora automática ligada", "data/hora automática ligada",
         "Data/hora automática desligada",
         "O Power BI cria uma tabela de datas oculta para cada coluna de data, o que aumenta o arquivo e não serve para comparar períodos entre tabelas.",
-        "Desligue em Arquivo › Opções › Arquivo atual › Carregamento de dados e use uma tabela de datas própria.");
+        "Desligue em Arquivo › Opções › Arquivo atual › Carregamento de dados e use uma tabela de datas própria.",
+        Population: RulePopulation.DateColumns);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx)
     {
         if (!ctx.Model.AutoDateTimeEnabled) yield break;
+        // Without a date column the option creates nothing: no cost to report (and nothing to praise).
+        if (!ctx.Index.Tables.SelectMany(t => t.Columns).Any(Columns.IsDate)) yield break;
         var count = ctx.Model.Tables.Count(t => t.Kind == TableKind.AutoDate);
         yield return Hit(WholeModel, count > 0
             ? $"{Observations.Plural(count, "tabela de data oculta criada", "tabelas de data ocultas criadas")} pelo Power BI."
@@ -70,7 +76,8 @@ public sealed class AutoDateTime : Rule
 /// <summary>MOD008: time intelligence without a table marked as date table.</summary>
 public sealed class TimeIntelligenceWithoutDateTable : Rule
 {
-    private static readonly string[] TimeIntelligence =
+    /// <summary>Time intelligence functions: what the rule looks for and what its population counts.</summary>
+    internal static readonly string[] Functions =
     [
         "DATESYTD", "DATESQTD", "DATESMTD", "TOTALYTD", "TOTALQTD", "TOTALMTD", "SAMEPERIODLASTYEAR", "DATEADD",
         "PARALLELPERIOD", "DATESINPERIOD", "DATESBETWEEN", "PREVIOUSYEAR", "PREVIOUSQUARTER", "PREVIOUSMONTH", "PREVIOUSDAY",
@@ -81,26 +88,32 @@ public sealed class TimeIntelligenceWithoutDateTable : Rule
     public override RuleInfo Info { get; } = new(
         "MOD008", Categories.Model, Severity.Warning,
         "inteligência de tempo sem tabela de datas marcada", "inteligência de tempo sem tabela de datas marcada",
-        "Nenhum problema de tabela de datas para inteligência de tempo",
+        "A inteligência de tempo usa uma tabela de datas válida",
         "Funções como TOTALYTD e SAMEPERIODLASTYEAR precisam de uma tabela de datas contínua e marcada; sem isso podem dar resultados errados quando há filtros de mês ou ano.",
-        "Crie ou escolha a tabela de datas e use Ferramentas de tabela › Marcar como tabela de datas.");
+        "Crie ou escolha a tabela de datas e use Ferramentas de tabela › Marcar como tabela de datas.",
+        Population: RulePopulation.MeasureLikeWithTimeIntelligence);
+
+    /// <summary>A table marked as date table, or a relationship on a date/time column, makes time intelligence work.</summary>
+    private static bool HasDateTable(RuleContext ctx) =>
+        ctx.Model.UserTables().Any(t => string.Equals(t.DataCategory, "Time", StringComparison.OrdinalIgnoreCase))
+        || ctx.Model.UserRelationships().Any(r =>
+            ctx.Index.FindColumn(r.ToTable, r.ToColumn)?.DataType == "DateTime"
+            || ctx.Index.FindColumn(r.FromTable, r.FromColumn)?.DataType == "DateTime");
+
+    /// <summary>
+    /// No date table of the model, but automatic date/time gives every date column its own hidden one: the rule does not fire
+    /// (MOD003 judges the option) and there is nothing to praise either.
+    /// </summary>
+    internal static bool CoveredByAutoDate(RuleContext ctx) =>
+        ctx.Model.AutoDateTimeEnabled && ctx.Model.Tables.Any(t => t.Kind == TableKind.AutoDate) && !HasDateTable(ctx);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx)
     {
-        if (ctx.Model.UserTables().Any(t => string.Equals(t.DataCategory, "Time", StringComparison.OrdinalIgnoreCase))) yield break;
-
-        // A relationship on a date/time column on the one side also makes time intelligence work.
-        var joinedOnDate = ctx.Model.UserRelationships().Any(r =>
-            ctx.Index.FindColumn(r.ToTable, r.ToColumn)?.DataType == "DateTime"
-            || ctx.Index.FindColumn(r.FromTable, r.FromColumn)?.DataType == "DateTime");
-        if (joinedOnDate) yield break;
-
-        // Automatic date/time gives every date column its own hidden date table (MOD003 covers it).
-        if (ctx.Model.AutoDateTimeEnabled && ctx.Model.Tables.Any(t => t.Kind == TableKind.AutoDate)) yield break;
+        if (HasDateTable(ctx) || CoveredByAutoDate(ctx)) yield break;
 
         // Measures and calculation items (time intelligence calculation groups are the usual case).
         var users = DaxSources.MeasureLike(ctx)
-            .Where(s => ctx.Dax(s.Dax).CallsTo(TimeIntelligence).Any())
+            .Where(s => ctx.Dax(s.Dax).CallsTo(Functions).Any())
             .Select(s => Observations.Display(s.Target))
             .Distinct()
             .ToList();
@@ -119,7 +132,7 @@ public sealed class InactiveRelationshipNotUsed : Rule
         "Relacionamento inativo só tem efeito quando uma medida o ativa com USERELATIONSHIP; sem isso ele só confunde quem lê o modelo.",
         "Ative-o numa medida com USERELATIONSHIP ou remova o relacionamento.",
         "CALCULATE ( [Vendas], USERELATIONSHIP ( Vendas[data entrega], Datas[data] ) )",
-        Subject: ObjectTypes.Relationship);
+        Population: RulePopulation.InactiveRelationships);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx)
     {
@@ -158,7 +171,7 @@ public sealed class VisibleForeignKey : Rule
         "Chaves de relacionamento ocultas",
         "A coluna do lado \"muitos\" só serve para ligar tabelas. Visível, ela convida a filtrar pela tabela de fatos em vez da dimensão, o que dá resultados diferentes.",
         "Oculte a coluna e use os campos da tabela de dimensão nos visuais.",
-        Subject: ObjectTypes.Relationship);
+        Population: RulePopulation.Relationships);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         ctx.Index.Tables.SelectMany(t => t.Columns)
@@ -179,13 +192,19 @@ public sealed class KeyColumnSummarized : Rule
         "coluna de código somada por padrão", "colunas de código somadas por padrão",
         "Nenhuma coluna de código é somada por padrão",
         "Ao arrastar a coluna para um visual o Power BI soma os valores, e somar códigos ou anos não faz sentido.",
-        "Em Ferramentas de coluna, mude Resumo para Não resumir.");
+        "Em Ferramentas de coluna, mude Resumo para Não resumir.",
+        Population: RulePopulation.KeyOrDatePartNumericColumns);
+
+    internal static bool IsDatePart(ColumnSnapshot c) => DateParts.Contains(c.Name.Trim());
+
+    /// <summary>A numeric column this rule judges: a key or a date part, except foreign keys (MOD010).</summary>
+    internal static bool IsCandidate(RuleContext ctx, ColumnSnapshot c) =>
+        Columns.IsNumeric(c) && !ctx.Index.IsManySideKey(c) && (c.IsKey || ctx.Index.IsRelationshipColumn(c) || IsDatePart(c));
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         ctx.Index.Tables.SelectMany(t => t.Columns)
             .Where(Columns.SumsByItself)
-            .Where(c => !ctx.Index.IsManySideKey(c)) // already MOD010
-            .Where(c => c.IsKey || ctx.Index.IsRelationshipColumn(c) || DateParts.Contains(c.Name.Trim()))
+            .Where(c => IsCandidate(ctx, c))
             .Select(c => Hit(Column(c), c.IsKey || ctx.Index.IsRelationshipColumn(c) ? "Chave somada por padrão." : "Parte de data somada por padrão."));
 }
 
@@ -200,13 +219,15 @@ public sealed class ColumnWithMeasureVisible : Rule
         "Colunas com medida estão ocultas",
         "Com a coluna visível, quem monta o relatório pode arrastá-la e o Power BI soma por conta própria, ignorando a regra de negócio da medida.",
         "Oculte a coluna e use a medida nos visuais.",
-        Subject: ObjectTypes.Measure);
+        Population: RulePopulation.MeasuresAggregatingAColumn);
 
-    public override IEnumerable<Finding> Evaluate(RuleContext ctx)
+    /// <summary>
+    /// Each measure with each column of the model it aggregates on its own. Only a column that is the whole argument
+    /// of an aggregation counts: a column used as a filter (CALCULATE ( [V], T[Ano] = 2024 ), SELECTEDVALUE,
+    /// DISTINCTCOUNT) is a legitimate visible field.
+    /// </summary>
+    internal static IEnumerable<(MeasureSnapshot Measure, ColumnSnapshot Column)> AggregatedColumns(RuleContext ctx)
     {
-        // Only a column that is the whole argument of an aggregation counts: a column used as a filter
-        // (CALCULATE ( [V], T[Ano] = 2024 ), SELECTEDVALUE, DISTINCTCOUNT) is a legitimate visible field.
-        var usedBy = new Dictionary<ColumnSnapshot, List<string>>();
         foreach (var m in ctx.Measures)
         {
             var dax = ctx.Dax(m.Expression);
@@ -216,15 +237,26 @@ public sealed class ColumnWithMeasureVisible : Rule
                 if (call.Args.Count != 1) continue;
                 var arg = dax.Arg(call, 0);
                 if (arg.Count != 2 || arg[0].Kind is not (DaxTokenKind.Identifier or DaxTokenKind.QuotedName) || arg[1].Kind != DaxTokenKind.BracketName) continue;
-                if (ctx.Index.FindColumn(arg[0].Value, arg[1].Value) is not { } c) continue;
-                if (!usedBy.TryGetValue(c, out var list)) usedBy[c] = list = [];
-                if (!list.Contains($"[{m.Name}]")) list.Add($"[{m.Name}]");
+                if (ctx.Index.FindColumn(arg[0].Value, arg[1].Value) is { } c) yield return (m, c);
             }
+        }
+    }
+
+    /// <summary>A column this rule judges: keys, relationship columns and date parts belong to MOD004 / MOD010.</summary>
+    internal static bool IsCandidate(RuleContext ctx, ColumnSnapshot c) =>
+        !ctx.Index.IsRelationshipColumn(c) && !c.IsKey && !KeyColumnSummarized.IsDatePart(c);
+
+    public override IEnumerable<Finding> Evaluate(RuleContext ctx)
+    {
+        var usedBy = new Dictionary<ColumnSnapshot, List<string>>();
+        foreach (var (m, c) in AggregatedColumns(ctx))
+        {
+            if (!usedBy.TryGetValue(c, out var list)) usedBy[c] = list = [];
+            if (!list.Contains($"[{m.Name}]")) list.Add($"[{m.Name}]");
         }
 
         return usedBy
-            .Where(kv => Columns.SumsByItself(kv.Key) && !ctx.Index.IsRelationshipColumn(kv.Key) && !kv.Key.IsKey
-                         && !KeyColumnSummarized.DateParts.Contains(kv.Key.Name.Trim())) // already MOD004
+            .Where(kv => Columns.SumsByItself(kv.Key) && IsCandidate(ctx, kv.Key))
             .Select(kv => Hit(Column(kv.Key), $"Usada em {NameList(kv.Value)}."));
     }
 }
@@ -250,7 +282,7 @@ public sealed class TableWithoutRelationship : Rule
         "Todas as tabelas de dados têm relacionamento",
         "Sem relacionamento, os filtros de outras tabelas não chegam a ela: um visual que mistura os dados mostra o mesmo valor em todas as linhas.",
         "Relacione a tabela às dimensões que a filtram. Se ela é ligada de propósito só por TREATAS ou é auxiliar (parâmetro, opções de segmentação), pode ficar como está.",
-        Subject: ObjectTypes.Relationship);
+        Population: RulePopulation.DataTablesToRelate);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx)
     {
@@ -261,10 +293,19 @@ public sealed class TableWithoutRelationship : Rule
             related.Add(r.ToTable);
         }
 
-        var dax = Read(ctx);
+        // A single data table has nothing to relate to.
+        var data = DataTables(ctx);
+        if (data.Count <= 1) yield break;
 
-        // Exceptions first, then count: a single data table has nothing to relate to.
-        var data = ctx.Index.Tables
+        foreach (var t in data.Where(t => !related.Contains(t.Name)))
+            yield return Hit(Table(t), "Nenhum relacionamento com outras tabelas.");
+    }
+
+    /// <summary>Tables that hold data, after the exceptions (parameter, measure, slicer and TREATAS tables).</summary>
+    internal static List<TableSnapshot> DataTables(RuleContext ctx)
+    {
+        var dax = Read(ctx);
+        return ctx.Index.Tables
             .Where(t => t.Kind is TableKind.Query or TableKind.Calculated)
             // A table that some DAX aggregates is data; otherwise no visible column means a measure table
             // and a column read with SELECTEDVALUE & co. means a disconnected slicer.
@@ -272,10 +313,6 @@ public sealed class TableWithoutRelationship : Rule
             .Where(t => !(t.Kind == TableKind.Calculated && IsParameterTable(ctx.Dax(t.Expression))))
             .Where(t => !dax.TreatAsTargets.Contains(t.Name))
             .ToList();
-        if (data.Count <= 1) yield break;
-
-        foreach (var t in data.Where(t => !related.Contains(t.Name)))
-            yield return Hit(Table(t), "Nenhum relacionamento com outras tabelas.");
     }
 
     private static bool IsParameterTable(DaxExpression dax) =>

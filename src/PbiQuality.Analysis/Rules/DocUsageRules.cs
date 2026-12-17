@@ -1,5 +1,6 @@
 using PbiQuality.Analysis.Usage;
 using PbiQuality.Core;
+using PbiQuality.Core.Model;
 using PbiQuality.ReportLayout;
 
 namespace PbiQuality.Analysis.Rules;
@@ -13,12 +14,15 @@ public sealed class MeasureWithoutFormat : Rule
         "Todas as medidas têm formato",
         "Sem formato, cada visual mostra o número de um jeito (casas decimais, sem separador de milhar ou de moeda).",
         "Selecione a medida e defina o formato em Ferramentas de medida › Formatação (moeda, porcentagem, número inteiro…).",
-        Subject: ObjectTypes.Measure);
+        Population: RulePopulation.VisibleNumericMeasures);
+
+    /// <summary>Text and true/false measures need no format.</summary>
+    internal static bool IsTextOrBoolean(MeasureSnapshot m) => m.DataType is "String" or "Boolean";
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         ctx.Measures
             .Where(m => !m.IsHidden && m.FormatString is null && m.FormatStringExpression is null)
-            .Where(m => m.DataType is not ("String" or "Boolean"))
+            .Where(m => !IsTextOrBoolean(m))
             .Select(m => Hit(Measure(m), "Formato não definido."));
 }
 
@@ -32,7 +36,7 @@ public sealed class MeasureWithoutDescription : Rule
         "A descrição aparece como dica no painel de campos e ajuda quem usa o modelo a escolher a medida certa.",
         "No painel Propriedades da medida, escreva em Descrição o que ela calcula e quando usar.",
         Kind: FindingKind.Improvement,
-        Subject: ObjectTypes.Measure);
+        Population: RulePopulation.VisibleMeasures);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         ctx.Measures.Where(m => !m.IsHidden && m.Description is null).Select(m => Hit(Measure(m), "Sem descrição."));
@@ -51,7 +55,7 @@ public sealed class MeasuresWithoutFolder : Rule
         $"Em tabelas com mais de {MinMeasures} medidas, as que ficam fora de pasta se perdem no painel de campos.",
         "Agrupe as medidas em pastas de exibição (painel Propriedades › Pasta de exibição), por assunto ou por tipo de cálculo.",
         Kind: FindingKind.Improvement,
-        Subject: ObjectTypes.Measure);
+        Population: RulePopulation.TablesWithManyMeasures);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx)
     {
@@ -73,7 +77,8 @@ public sealed class NameWithOuterSpaces : Rule
         "nome com espaço sobrando", "nomes com espaço sobrando",
         "Nenhum nome com espaço no começo ou no fim",
         "Um espaço invisível no começo ou no fim do nome faz duas medidas parecerem iguais e quebra referências digitadas à mão ('Vendas ' não é 'Vendas').",
-        "Renomeie o objeto sem os espaços nas pontas. As referências no DAX são atualizadas pelo Power BI.");
+        "Renomeie o objeto sem os espaços nas pontas. As referências no DAX são atualizadas pelo Power BI.",
+        Population: RulePopulation.Tables);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx)
     {
@@ -105,7 +110,13 @@ public sealed class NotUsedInReport(string id, string objectType, string singula
         "Objetos sem uso deixam o modelo maior e mais difícil de entender. Atenção: outros relatórios ligados ao mesmo modelo não são lidos.",
         "Confira na página Não usados e remova no Power BI Desktop o que de fato não for necessário.",
         NeedsReport: true,
-        Subject: objectType);
+        Population: objectType switch
+        {
+            ObjectTypes.Column => RulePopulation.Columns,
+            ObjectTypes.Measure => RulePopulation.Measures,
+            ObjectTypes.Table => RulePopulation.Tables,
+            _ => throw new ArgumentOutOfRangeException(nameof(objectType), objectType, "Object type without a population."),
+        });
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         ctx.Usage!.Unused.Where(u => u.Object.ObjectType == objectType).Select(u => Hit(u.Object, u.Reason));
@@ -120,7 +131,8 @@ public sealed class MissingReportField : Rule
         "Todos os campos usados no relatório existem no modelo",
         "O visual aponta para um campo renomeado ou removido e aparece quebrado. Se o arquivo não foi salvo depois da mudança, salve e leia de novo.",
         "Renomeie o campo de volta ou troque o campo nos visuais indicados.",
-        NeedsReport: true);
+        NeedsReport: true,
+        Population: RulePopulation.ReportFields);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         ctx.Usage!.MissingFields

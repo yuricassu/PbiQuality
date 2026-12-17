@@ -32,7 +32,8 @@ public class OverviewTests
         {
             new() { Name = "vendas", Kind = TableKind.Query, Columns = [col("vendas", "id", ColumnKind.Data), col("vendas", "margem", ColumnKind.Calculated)] },
             new() { Name = "produto", Kind = TableKind.Query, Columns = [col("produto", "id", ColumnKind.Data)] },
-            new() { Name = "Calendário", Kind = TableKind.Calculated, Columns = [col("Calendário", "Data", ColumnKind.CalculatedTableColumn)] },
+            // A date column: what automatic date/time creates its hidden tables for.
+            new() { Name = "Calendário", Kind = TableKind.Calculated, Columns = [col("Calendário", "Data", ColumnKind.CalculatedTableColumn) with { DataType = "DateTime" }] },
             new() { Name = "Parâmetro", Kind = TableKind.FieldParameter },
             new() { Name = "Medidas", Kind = TableKind.Query, Measures = measures ?? [] },
         };

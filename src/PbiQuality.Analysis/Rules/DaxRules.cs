@@ -63,7 +63,7 @@ public sealed class MeasureWithError : Rule
         "Nenhuma medida com erro",
         "O Power BI não consegue calcular a medida: todo visual que a usa mostra erro.",
         "Abra a medida no Power BI Desktop e corrija o erro indicado.",
-        Subject: ObjectTypes.Measure);
+        Population: RulePopulation.Measures);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         ctx.Measures.Where(m => m.ErrorMessage is not null).Select(m => Hit(Measure(m), m.ErrorMessage!));
@@ -78,7 +78,8 @@ public sealed class IfErrorUsed : Rule
         "Nenhum uso de IFERROR ou ISERROR",
         "IFERROR e ISERROR escondem erros reais e impedem otimizações do motor, deixando a medida mais lenta.",
         "Trate o caso esperado explicitamente: DIVIDE para divisão, IF para testar a condição antes.",
-        "DIVIDE ( [Vendas], [Meta] )   -- em vez de IFERROR ( [Vendas] / [Meta], 0 )");
+        "DIVIDE ( [Vendas], [Meta] )   -- em vez de IFERROR ( [Vendas] / [Meta], 0 )",
+        Population: RulePopulation.DaxObjects);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         DaxSources.OncePerTarget(
@@ -96,7 +97,8 @@ public sealed class UnusedVariable : Rule
         "objeto com variável não usada", "objetos com variável não usada",
         "Nenhuma variável declarada sem uso",
         "Variável sem uso deixa o código mais difícil de ler e pode indicar um cálculo esquecido.",
-        "Remova a variável ou use-a no RETURN.");
+        "Remova a variável ou use-a no RETURN.",
+        Population: RulePopulation.DaxObjectsWithVariables);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         DaxSources.OncePerTarget(
@@ -138,7 +140,7 @@ public sealed class AmbiguousReference : Rule
         "Na convenção do DAX, coluna leva o nome da tabela e medida não. Assim quem lê sabe na hora o que é cálculo e o que é dado, e renomear uma medida não confunde com uma coluna.",
         "Escreva colunas como Tabela[Coluna] e medidas como [Medida].",
         "SUM ( vendas[valor] )   -- coluna com tabela\n[soma_venda]           -- medida sem tabela",
-        Subject: ObjectTypes.Measure);
+        Population: RulePopulation.MeasureLike);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         DaxSources.OncePerTarget(
@@ -195,7 +197,8 @@ public sealed class FilterWholeTable : Rule
         "Nenhum FILTER sobre tabela inteira dentro de CALCULATE",
         "FILTER na tabela inteira faz o motor percorrer todas as linhas e filtra todas as colunas da tabela expandida, o que é mais lento e pode mudar o resultado.",
         "Filtre só a coluna: use a condição direto no CALCULATE (com KEEPFILTERS se quiser manter os filtros atuais).",
-        "CALCULATE ( [Vendas], KEEPFILTERS ( Vendas[Qtd] > 1 ) )\n-- em vez de CALCULATE ( [Vendas], FILTER ( Vendas, Vendas[Qtd] > 1 ) )");
+        "CALCULATE ( [Vendas], KEEPFILTERS ( Vendas[Qtd] > 1 ) )\n-- em vez de CALCULATE ( [Vendas], FILTER ( Vendas, Vendas[Qtd] > 1 ) )",
+        Population: RulePopulation.MeasureLikeWithCalculateFilters);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         DaxSources.OncePerTarget(
@@ -203,6 +206,9 @@ public sealed class FilterWholeTable : Rule
             let tables = Matches(ctx, ctx.Dax(s.Dax))
             where tables.Count > 0
             select (s.Target, Hit(s.Target, $"FILTER ( {string.Join(", ", tables)}, … ) dentro de CALCULATE.")));
+
+    /// <summary>The functions whose filter arguments this rule reads (and its population counts).</summary>
+    internal static readonly string[] CalculateFunctions = ["CALCULATE", "CALCULATETABLE"];
 
     internal static List<string> Matches(RuleContext ctx, DaxExpression dax)
     {
@@ -212,7 +218,7 @@ public sealed class FilterWholeTable : Rule
         foreach (var filter in dax.CallsTo("FILTER"))
         {
             // Direct filter argument (position 2+) of CALCULATE / CALCULATETABLE.
-            if (filter.Parent is not { } parent || !parent.Is("CALCULATE", "CALCULATETABLE")) continue;
+            if (filter.Parent is not { } parent || !parent.Is(CalculateFunctions)) continue;
             var position = parent.Args.ToList().FindIndex(a => a.Start == filter.NameIndex);
             if (position < 1 || parent.Args[position].End != filter.Close + 1) continue;
 
@@ -241,11 +247,12 @@ public sealed class DivisionOperator : Rule
     public override RuleInfo Info { get; } = new(
         "DAX002", Categories.Dax, Severity.Info,
         "medida divide com / por valor que pode ser zero", "medidas dividem com / por valores que podem ser zero",
-        "Nenhuma divisão por medida ou coluna com /",
+        "Divisões por medida ou coluna usam DIVIDE",
         "Com /, uma divisão por zero ou vazio gera erro ou infinito no visual. DIVIDE devolve vazio (ou o valor que você escolher) nesses casos.",
         "Use DIVIDE quando o denominador pode ser zero ou vazio. Se ele nunca é zero, / é um pouco mais rápido e pode ficar.",
         "DIVIDE ( [Lucro], [Vendas] )   -- em vez de [Lucro] / [Vendas]",
-        Kind: FindingKind.Improvement);
+        Kind: FindingKind.Improvement,
+        Population: RulePopulation.MeasureLikeWithDivision);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         DaxSources.OncePerTarget(
@@ -322,13 +329,17 @@ public sealed class IteratorOverSingleColumn : Rule
 
     private static readonly string[] Iterators = [.. Simple.Keys];
 
+    /// <summary>The iterators and their simple aggregators: where this rule could ever apply (its population).</summary>
+    internal static readonly string[] Aggregations = [.. Simple.Keys, .. Simple.Values];
+
     public override RuleInfo Info { get; } = new(
         "DAX007", Categories.Dax, Severity.Info,
         "medida com iterador que equivale a agregação simples", "medidas com iterador que equivale a agregação simples",
         "Nenhum iterador que só soma uma coluna",
         "SUMX ( T, T[c] ) faz o mesmo que SUM ( T[c] ) e tem o mesmo desempenho, mas é mais longo de ler. Iteradores fazem sentido quando a expressão usa mais de uma coluna.",
         "Troque pelo agregador simples.",
-        "SUM ( vendas[valor] )   -- em vez de SUMX ( vendas, vendas[valor] )");
+        "SUM ( vendas[valor] )   -- em vez de SUMX ( vendas, vendas[valor] )",
+        Population: RulePopulation.MeasureLikeWithAggregation);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         DaxSources.OncePerTarget(
@@ -370,7 +381,7 @@ public sealed class CalculateWithoutFilter : Rule
         "Chamar uma medida já faz a transição de contexto, como um CALCULATE. Envolver a medida em CALCULATE sem filtros não muda o resultado e só alonga o código.",
         "Use a medida direto.",
         "[Vendas]   -- em vez de CALCULATE ( [Vendas] )",
-        Subject: ObjectTypes.Measure);
+        Population: RulePopulation.MeasureLikeWithCalculate);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         DaxSources.OncePerTarget(
