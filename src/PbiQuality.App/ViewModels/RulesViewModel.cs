@@ -123,6 +123,15 @@ public sealed partial class RulesViewModel : ObservableObject
     [ObservableProperty] private bool _onlyDoc;
     [ObservableProperty] private bool _onlyUsage;
     [ObservableProperty] private string? _failuresText;
+
+    /// <summary>Title of the warning: "não avaliadas" only when a rule really failed to run.</summary>
+    [ObservableProperty] private string _failuresTitle = NotEvaluatedTitle;
+
+    /// <summary>Warning when a rule failed; information when only a rule's population could not be counted.</summary>
+    [ObservableProperty] private InfoBarSeverity _failuresSeverity = InfoBarSeverity.Warning;
+
+    private const string NotEvaluatedTitle = "Algumas regras não foram avaliadas";
+    private const string PartialTitle = "Resultado parcial de algumas regras";
     [ObservableProperty] private string? _actionMessage;
     [ObservableProperty] private bool _reportRulesPending = true;
 
@@ -231,6 +240,8 @@ public sealed partial class RulesViewModel : ObservableObject
         catch (Exception ex)
         {
             // Never leave the page loading forever, nor block the report reading that follows.
+            FailuresTitle = NotEvaluatedTitle;
+            FailuresSeverity = InfoBarSeverity.Warning;
             FailuresText = $"Não foi possível mostrar o resultado das regras ({ex.Message}).";
             IsLoading = false;
         }
@@ -251,11 +262,8 @@ public sealed partial class RulesViewModel : ObservableObject
         LastRun = run;
         LastRunUsage = usage;
         var summaries = RuleSummary.From(run);
-        _all = summaries.Select(s => new RuleRow(s))
-            .OrderBy(r => r.Group)
-            .ThenByDescending(r => r.Count)
-            .ThenBy(r => r.Id, StringComparer.Ordinal)
-            .ToList();
+        // Same order as the HTML report: most serious group first, then what takes more off the score.
+        _all = QualityReportBuilder.InDisplayOrder(summaries).Select(s => new RuleRow(s)).ToList();
         // Same split as the HTML report: a rule with nothing to examine in this model is not a good point.
         var ok = QualityReportBuilder.SplitOk(run, _baseContext.Model, usage);
         OkRules = ok.Good.Select(r => r.Ok).ToList();
@@ -263,6 +271,15 @@ public sealed partial class RulesViewModel : ObservableObject
         FailuresText = run.Failures.Count == 0 ? null
             : run.Failures.Any(f => f.RuleId == EngineFailure) ? "Não foi possível avaliar as regras. Use Ler de novo para tentar outra vez."
             : "Não foi possível avaliar: " + string.Join(", ", run.Failures.Select(f => f.RuleId)) + ". As demais regras aparecem normalmente.";
+        var onlyPartial = run.Failures.Count == 0 && run.Uncounted.Count > 0;
+        FailuresTitle = onlyPartial ? PartialTitle : NotEvaluatedTitle;
+        FailuresSeverity = onlyPartial ? InfoBarSeverity.Informational : InfoBarSeverity.Warning;
+        if (run.Uncounted.Count > 0)
+        {
+            var partial = UncountedText(run.Uncounted);
+            FailuresText = FailuresText is null ? partial : FailuresText + Environment.NewLine + partial;
+        }
+
         ReportRulesPending = usage is null;
         IsLoading = false;
 
@@ -274,7 +291,7 @@ public sealed partial class RulesViewModel : ObservableObject
                      nameof(HasCritical), nameof(HasAttention), nameof(HasLight), nameof(HasImprovement), nameof(CriticalChip), nameof(AttentionChip), nameof(LightChip), nameof(ImprovementChip), nameof(BadgeSeverity) })
             OnPropertyChanged(name);
 
-        Completed?.Invoke(summaries);
+        Completed?.Invoke(QualityReportBuilder.InDisplayOrder(summaries).ToList()); // the overview card lists them in the same order
     }
 
     /// <summary>Selects a rule by id (e.g. from the overview), clearing filters that would hide it.</summary>
@@ -387,6 +404,16 @@ public sealed partial class RulesViewModel : ObservableObject
         RuleGroup.Attention => Severity.Warning,
         _ => Severity.Info,
     };
+
+    /// <summary>"DAX001 (medidas sem formato) não encontrou nada, mas…": the rules that cannot be listed as without problems.</summary>
+    internal static string UncountedText(IReadOnlyList<RuleFailure> uncounted)
+    {
+        var names = string.Join(", ", uncounted.Select(f =>
+            RuleCatalog.All.FirstOrDefault(r => r.Info.Id == f.RuleId)?.Info is { } info ? $"{f.RuleId} ({info.Plural})" : f.RuleId));
+        return uncounted.Count == 1
+            ? $"{names} não encontrou nada, mas não foi possível saber se havia o que examinar neste modelo. Por isso ela não aparece entre as regras sem problema."
+            : $"{names} não encontraram nada, mas não foi possível saber se havia o que examinar neste modelo. Por isso elas não aparecem entre as regras sem problema.";
+    }
 
     /// <summary>Same word as the HTML report (<see cref="Labels.Group"/>).</summary>
     internal static string Label(RuleGroup group) =>

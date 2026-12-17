@@ -260,4 +260,70 @@ public class RulesViewModelTests
         Assert.Equal(1, completed);
         Assert.False(vm.ReportRulesPending);
     }
+
+    [Fact]
+    public async Task The_page_lists_rules_in_the_same_order_as_the_html_report()
+    {
+        var vm = await Loaded();
+        var report = PbiQuality.Analysis.Report.QualityReportBuilder.Build(Model, null, vm.LastRun!, 0,
+            new PbiQuality.Analysis.Report.ReportMetadata("m", new DateTime(2026, 12, 17), "1.0.0"));
+
+        Assert.NotEmpty(vm.Items);
+        Assert.Equal(report.Problems.Concat(report.Improvements).Select(s => s.Rule.Id), vm.Items.Select(r => r.Id));
+    }
+
+    [Fact]
+    public async Task A_count_that_failed_is_explained_without_saying_the_rule_did_not_run()
+    {
+        var info = RuleFakes.CountedOnReportFields();
+        var vm = new RulesViewModel(Model, _ => { }, [new RuleFakes.Silent(info)]);
+
+        await vm.RunAsync(RuleFakes.BrokenUsage());
+
+        Assert.Equal("Resultado parcial de algumas regras", vm.FailuresTitle);
+        Assert.Equal(Wpf.Ui.Controls.InfoBarSeverity.Informational, vm.FailuresSeverity);
+        Assert.Equal($"{info.Id} ({info.Plural}) não encontrou nada, mas não foi possível saber se havia o que examinar neste modelo. "
+            + "Por isso ela não aparece entre as regras sem problema.", vm.FailuresText);
+        Assert.Equal(1, vm.NotApplicableCount);
+    }
+
+    [Fact]
+    public void Several_uncounted_rules_use_the_plural()
+    {
+        var text = RulesViewModel.UncountedText([new RuleFailure("DAX001", "a"), new RuleFailure("ZZZ", "b")]);
+
+        Assert.StartsWith("DAX001 (", text);
+        Assert.Contains(", ZZZ não encontraram nada", text);
+        Assert.EndsWith("Por isso elas não aparecem entre as regras sem problema.", text);
+    }
+
+    [Fact]
+    public async Task A_failed_rule_keeps_the_warning_and_the_partial_result_goes_on_its_own_line()
+    {
+        var info = RuleFakes.CountedOnReportFields();
+        var vm = new RulesViewModel(Model, _ => { }, [new RuleFakes.Silent(info), new Broken()]);
+
+        await vm.RunAsync(RuleFakes.BrokenUsage());
+
+        Assert.Equal("Algumas regras não foram avaliadas", vm.FailuresTitle);
+        Assert.Equal(Wpf.Ui.Controls.InfoBarSeverity.Warning, vm.FailuresSeverity);
+        var lines = vm.FailuresText!.Split(Environment.NewLine);
+        Assert.Equal(2, lines.Length);
+        Assert.StartsWith("Não foi possível avaliar: BRK.", lines[0]);
+        Assert.StartsWith($"{info.Id} (", lines[1]);
+    }
+
+    [Fact]
+    public async Task Without_failures_the_warning_is_hidden()
+    {
+        var vm = await Loaded();
+        Assert.Null(vm.FailuresText);
+        Assert.Equal(Wpf.Ui.Controls.InfoBarSeverity.Warning, vm.FailuresSeverity);
+    }
+
+    private sealed class Broken : PbiQuality.Analysis.Rules.Rule
+    {
+        public override RuleInfo Info { get; } = RuleCatalog.All[0].Info with { Id = "BRK" };
+        public override IEnumerable<Finding> Evaluate(RuleContext context) => throw new InvalidOperationException("x");
+    }
 }

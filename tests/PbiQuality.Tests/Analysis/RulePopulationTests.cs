@@ -448,4 +448,37 @@ public class RulePopulationTests
 
         Assert.Equal(2, ctx.ParseCount); // "1" and "SUM ( vendas[valor] )"
     }
+
+    [Fact]
+    public void A_count_that_fails_is_recorded_and_the_rule_is_not_praised()
+    {
+        var info = RuleFakes.CountedOnReportFields();
+        var model = M.Model([M.Measure("a", "1")]);
+        var usage = RuleFakes.BrokenUsage();
+
+        var run = RuleEngine.Run(new RuleContext(model, usage), [new RuleFakes.Silent(info)]);
+
+        Assert.Equal([info.Id], run.Uncounted.Select(f => f.RuleId));
+        Assert.Empty(run.Failures);
+        Assert.Contains(run.Evaluated, r => r.Id == info.Id);
+        Assert.False(run.HasSomethingToEvaluate(info.Id));
+        Assert.Contains(QualityReportBuilder.SplitOk(run, model, usage).NothingToEvaluate, r => r.Id == info.Id);
+    }
+
+    [Fact]
+    public void A_rule_with_findings_is_not_listed_when_its_count_fails()
+    {
+        var info = RuleFakes.CountedOnReportFields();
+        var run = RuleEngine.Run(new RuleContext(M.Model([M.Measure("a", "1")]), RuleFakes.BrokenUsage()), [new RuleFakes.Hits(info)]);
+
+        Assert.Empty(run.Uncounted);
+        Assert.Single(run.Findings);
+    }
+
+    [Fact]
+    public void A_count_that_works_records_nothing()
+    {
+        var run = RuleEngine.Run(new RuleContext(M.Model([M.Measure("a", "1")]), null));
+        Assert.Empty(run.Uncounted);
+    }
 }

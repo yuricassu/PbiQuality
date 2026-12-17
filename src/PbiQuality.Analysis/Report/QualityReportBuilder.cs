@@ -24,17 +24,8 @@ public static class QualityReportBuilder
             .Select(c => c.Category).ToHashSet(StringComparer.Ordinal);
         var summaries = RuleSummary.From(run).Where(s => evaluatedCategories.Contains(s.Rule.Category)).ToList();
 
-        var problems = summaries.Where(s => s.Rule.Kind == FindingKind.Problem)
-            .OrderByDescending(s => s.Rule.Severity)
-            .ThenBy(s => Rank(s.Rule.Category))
-            .ThenByDescending(s => s.Count)
-            .ThenBy(s => s.Rule.Id, StringComparer.Ordinal)
-            .ToList();
-        var improvements = summaries.Where(s => s.Rule.Kind == FindingKind.Improvement)
-            .OrderBy(s => Rank(s.Rule.Category))
-            .ThenByDescending(s => s.Count)
-            .ThenBy(s => s.Rule.Id, StringComparer.Ordinal)
-            .ToList();
+        var problems = InDisplayOrder(summaries.Where(s => s.Rule.Kind == FindingKind.Problem)).ToList();
+        var improvements = InDisplayOrder(summaries.Where(s => s.Rule.Kind == FindingKind.Improvement)).ToList();
 
         var ok = SplitOk(run, model, usage);
         var goodPoints = ok.Good.Select(r => r.Ok).ToList();
@@ -50,7 +41,7 @@ public static class QualityReportBuilder
             run.Failures,
             run.Evaluated.Count,
             RuleCatalog.All.Count,
-            measuresToFormat) { RulesNotApplicable = ok.NothingToEvaluate.Count };
+            measuresToFormat) { RulesNotApplicable = ok.NothingToEvaluate.Count, Uncounted = run.Uncounted };
     }
 
     private static LayoutSummary? Layout(UsageAnalysis? usage) => usage is null
@@ -81,6 +72,17 @@ public static class QualityReportBuilder
         var split = clean.ToLookup(r => run.HasSomethingToEvaluate(r.Id) && CanEvaluate(r.Category));
         return new OkRules(split[true].ToList(), split[false].ToList());
     }
+
+    /// <summary>
+    /// The one order of rules with findings, on the Rules page and in the HTML: most serious group first (Crítico,
+    /// Atenção, Leve, Melhoria), then the rule that takes more off the score, then more objects, category and id.
+    /// </summary>
+    public static IEnumerable<RuleSummary> InDisplayOrder(IEnumerable<RuleSummary> rules) => rules
+        .OrderByDescending(s => Labels.GroupRank(s.Rule.Kind, s.Rule.Severity))
+        .ThenByDescending(ScoreCalculator.Points)
+        .ThenByDescending(s => s.Count)
+        .ThenBy(s => Rank(s.Rule.Category))
+        .ThenBy(s => s.Rule.Id, StringComparer.Ordinal);
 
     /// <summary>Position of a category in the score (DAX, model, usage, documentation), for every list of the report.</summary>
     private static int Rank(string category) =>

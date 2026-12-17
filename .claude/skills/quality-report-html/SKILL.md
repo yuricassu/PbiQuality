@@ -29,7 +29,9 @@ description: Estrutura, texto e cálculo da nota do relatório HTML de qualidade
    "Por que esta nota".
 3. `resumo`: tabelas, colunas, medidas, relacionamentos, páginas e visuais.
 4. `ruins` "Corrigir primeiro": regras com achados `Problem`, por gravidade, cada uma com objetos, por que importa e
-   como corrigir.
+   como corrigir. Ordem única para o app e o HTML (`QualityReportBuilder.InDisplayOrder`): grupo (Crítico,
+   Atenção, Leve, Melhoria), depois os pontos que a regra desconta, objetos, categoria e id.
+   Regras cuja contagem da população falhou (`RuleRun.Uncounted`) vão para Observações e nunca são ponto bom.
 5. `melhorias`: achados `Improvement` (não descontam).
 6. `bons` "O que já está bom": texto `Ok` das regras avaliadas sem achado.
 7. `detalhe` "Todos os achados": tabela com busca, filtros (categoria, gravidade, tabela) e ordenação.

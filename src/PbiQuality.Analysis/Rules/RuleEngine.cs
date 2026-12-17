@@ -161,6 +161,12 @@ public sealed record RuleRun(
     IReadOnlyDictionary<string, int>? Populations = null)
 {
     /// <summary>
+    /// Rules that ran, found nothing and whose population count threw: not praised, and the report says why.
+    /// A rule with findings is not listed: it would not be praised anyway.
+    /// </summary>
+    public IReadOnlyList<RuleFailure> Uncounted { get; init; } = [];
+
+    /// <summary>
     /// The rule examined at least one object. Unknown (count failed or population not declared) counts as no:
     /// a rule that found nothing is praised only when it had something to look at.
     /// </summary>
@@ -186,14 +192,16 @@ public static class RuleEngine
         var failures = new List<RuleFailure>();
         var evaluated = new List<RuleInfo>();
         var populations = new Dictionary<string, int>(StringComparer.Ordinal);
+        var uncounted = new List<RuleFailure>();
 
         foreach (var rule in rules ?? RuleCatalog.All)
         {
             if (rule.Info.NeedsReport && context.Usage is null) continue;
+            List<Finding> hits;
             try
             {
                 // Materialized first: a rule that throws halfway through must not leave half of its findings behind.
-                var hits = rule.Evaluate(context).ToList();
+                hits = rule.Evaluate(context).ToList();
                 findings.AddRange(hits);
                 evaluated.Add(rule.Info);
             }
@@ -208,14 +216,15 @@ public static class RuleEngine
             {
                 if (PopulationCounter.Count(rule.Info.Population, context) is { } count) populations[rule.Info.Id] = count;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                // Unknown population: no good point for this rule.
+                // Unknown population: no good point for this rule; worth saying only when it found nothing.
+                if (hits.Count == 0) uncounted.Add(new RuleFailure(rule.Info.Id, ex.Message));
             }
         }
 
         findings.Sort(Order);
-        return new RuleRun(findings, failures, evaluated, populations);
+        return new RuleRun(findings, failures, evaluated, populations) { Uncounted = uncounted };
     }
 }
 

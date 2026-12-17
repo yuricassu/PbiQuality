@@ -141,4 +141,68 @@ public class QualityReportBuilderTests
 
         Assert.Equal(QualityReportBuilder.SplitOk(run, model, null).Good.Select(r => r.Ok), report.GoodPoints);
     }
+
+    [Fact]
+    public void Within_a_group_the_rule_that_takes_more_off_the_score_comes_first()
+    {
+        // Two warnings of different categories: the one of the later category in the score takes more points off.
+        var categories = ScoreRules.Weights.Select(w => w.Category).ToList();
+        var warnings = RuleCatalog.All.Select(r => r.Info)
+            .Where(r => r is { Kind: FindingKind.Problem, Severity: Severity.Warning, NeedsReport: false })
+            .GroupBy(r => r.Category).Select(g => g.First())
+            .OrderBy(r => categories.IndexOf(r.Category)).ToList();
+        var early = warnings[0];
+        var late = warnings[^1];
+        Assert.True(categories.IndexOf(early.Category) < categories.IndexOf(late.Category)); // the old order put early first
+        var run = Run(false, [.. F(early.Id, 1, ObjectTypes.Measure), .. F(late.Id, 6, ObjectTypes.Measure)]);
+
+        var report = QualityReportBuilder.Build(WithMeasures, null, run, 0, Meta);
+        var order = report.Problems.Select(p => p.Rule.Id).ToList();
+
+        Assert.True(ScoreCalculator.Points(report.Problems.Single(p => p.Rule.Id == late.Id))
+            > ScoreCalculator.Points(report.Problems.Single(p => p.Rule.Id == early.Id)));
+        Assert.True(order.IndexOf(late.Id) < order.IndexOf(early.Id), string.Join(", ", order));
+        Assert.Equal(order, QualityReportBuilder.InDisplayOrder(report.Problems.Reverse()).Select(p => p.Rule.Id));
+    }
+
+    [Fact]
+    public void Points_decide_before_the_number_of_objects()
+    {
+        // A whole-model warning (1 object, takes the whole cap) against a warning with 3 objects (3 points each).
+        var warnings = RuleCatalog.All.Select(r => r.Info)
+            .Where(r => r is { Kind: FindingKind.Problem, Severity: Severity.Warning, NeedsReport: false }).Take(2).ToList();
+        var whole = warnings[0];
+        var three = warnings[1];
+        var run = Run(false, [.. F(whole.Id, 1, ObjectTypes.Model), .. F(three.Id, 3, ObjectTypes.Measure)]);
+
+        var report = QualityReportBuilder.Build(WithMeasures, null, run, 0, Meta);
+
+        Assert.Equal([whole.Id, three.Id], report.Problems.Select(p => p.Rule.Id).Where(id => id == whole.Id || id == three.Id));
+    }
+
+    [Fact]
+    public void Groups_come_critical_attention_light_then_improvement_whatever_the_count()
+    {
+        var infos = RuleCatalog.All.Select(r => r.Info).Where(r => !r.NeedsReport).ToList();
+        var critical = infos.First(r => r is { Kind: FindingKind.Problem, Severity: Severity.Error });
+        var attention = infos.First(r => r is { Kind: FindingKind.Problem, Severity: Severity.Warning });
+        var light = infos.First(r => r is { Kind: FindingKind.Problem, Severity: Severity.Info });
+        var improvement = infos.First(r => r.Kind == FindingKind.Improvement);
+        var run = Run(false, [.. F(improvement.Id, 9, ObjectTypes.Measure), .. F(light.Id, 8, ObjectTypes.Measure),
+            .. F(attention.Id, 1, ObjectTypes.Measure), .. F(critical.Id, 1, ObjectTypes.Measure)]);
+
+        var ordered = QualityReportBuilder.InDisplayOrder(RuleSummary.From(run)).Select(s => s.Rule.Id);
+
+        Assert.Equal([critical.Id, attention.Id, light.Id, improvement.Id], ordered);
+    }
+
+    [Fact]
+    public void Rules_whose_count_failed_reach_the_report()
+    {
+        var withUncounted = Run(false, []) with { Uncounted = [new RuleFailure("USO005", "boom")] };
+
+        var report = QualityReportBuilder.Build(WithMeasures, null, withUncounted, 0, Meta);
+
+        Assert.Equal(["USO005"], report.Uncounted.Select(f => f.RuleId));
+    }
 }

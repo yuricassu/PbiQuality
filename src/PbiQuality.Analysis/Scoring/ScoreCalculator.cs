@@ -108,13 +108,26 @@ public static class ScoreCalculator
             .Where(s => s.Rule.Kind == FindingKind.Problem)
             .Select(s =>
             {
-                var (perFinding, cap) = ScoreRules.Deduction(s.Rule.Severity);
-                var wholeModel = s.Findings.Any(f => f.Target?.ObjectType == ObjectTypes.Model);
-                var raw = wholeModel ? cap : perFinding * s.Count;
+                var (raw, cap) = RawPoints(s);
                 return new RuleDeduction(s.Rule.Id, s.Rule.Category, s.Rule.Severity, s.Title, s.Count, Math.Min(cap, raw), raw >= cap);
             })
             .OrderBy(d => d, ReasonOrder)
             .ToList();
+
+    /// <summary>Points a rule takes off its category (0 for improvements): what "most serious first" sorts by.</summary>
+    public static int Points(RuleSummary s)
+    {
+        if (s.Rule.Kind != FindingKind.Problem) return 0;
+        var (raw, cap) = RawPoints(s);
+        return Math.Min(cap, raw);
+    }
+
+    private static (int Raw, int Cap) RawPoints(RuleSummary s)
+    {
+        var (perFinding, cap) = ScoreRules.Deduction(s.Rule.Severity);
+        var wholeModel = s.Findings.Any(f => f.Target?.ObjectType == ObjectTypes.Model);
+        return (wholeModel ? cap : perFinding * s.Count, cap);
+    }
 
     private static readonly IComparer<RuleDeduction> ReasonOrder = Comparer<RuleDeduction>.Create((a, b) =>
     {

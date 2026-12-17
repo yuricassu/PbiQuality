@@ -225,7 +225,7 @@ public class HtmlReportWriterTests
         Assert.Contains("<span class=\"tag\">parcial</span>", html);
         Assert.Contains("Parcial: uma regra desta categoria não pôde ser avaliada", html);
         Assert.Contains("1 regra não foi avaliada porque deu erro ao rodar", html);
-        Assert.Matches("<li><strong>DAX005</strong> \\([^)]+\\): boom</li>", html);
+        Assert.Matches("<li><strong>DAX005</strong> \\([^)]+\\): <span class=\"muted\">detalhe técnico: boom</span></li>", html);
     }
 
     [Fact]
@@ -308,6 +308,20 @@ public class HtmlReportWriterTests
         Assert.Equal(5, Occurrences(detail, "<button type=\"button\" disabled>"));
         Assert.Contains("id=\"f-limpar\"", detail);
         Assert.Contains("id=\"f-busca\"", detail);
+    }
+
+    [Fact]
+    public void Rules_whose_count_failed_are_listed_in_observations()
+    {
+        var obs = Section(HtmlReportWriter.Write(Typical() with { Uncounted = [new RuleFailure("DOC003", "<x>")] }), "observacoes");
+        Assert.Contains("1 regra não encontrou nada, mas não foi possível saber se havia o que examinar neste modelo; por isso ela não aparece em O que já está bom:", obs);
+        Assert.Contains("<strong>DOC003</strong>", obs);
+        Assert.Contains("<span class=\"muted\">detalhe técnico: &lt;x&gt;</span>", obs);
+        var two = Section(HtmlReportWriter.Write(Typical(failures: [new RuleFailure("MOD002", "x")]) with { Uncounted = [new RuleFailure("DOC003", "a"), new RuleFailure("DAX001", "b")] }), "observacoes");
+        Assert.Contains("1 regra não foi avaliada", two);
+        Assert.Contains("2 regras não encontraram nada, mas não foi possível saber se havia o que examinar neste modelo; por isso elas não aparecem em O que já está bom:", two);
+        Assert.Equal(2, Occurrences(two, "<ul>"));
+        Assert.DoesNotContain("não foi possível saber", Section(HtmlReportWriter.Write(Typical(measuresToFormat: 1)), "observacoes"));
     }
 
     [Fact]
@@ -542,7 +556,7 @@ public class HtmlReportWriterTests
         var info = RuleCatalog.All[0].Info;
         var html = HtmlReportWriter.Write(Typical(failures: [new RuleFailure(info.Id, "boom"), new RuleFailure("XYZ999", "falhou")]));
         Assert.Contains($"<li><strong>{info.Id}</strong> (", html);
-        Assert.Contains("<li><strong>XYZ999</strong>: falhou</li>", html);
+        Assert.Contains("<li><strong>XYZ999</strong>: <span class=\"muted\">detalhe técnico: falhou</span></li>", html);
     }
 
     // ---- Phase 6: light adjustments and band name ----

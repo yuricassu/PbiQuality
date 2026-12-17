@@ -27,7 +27,7 @@
         <StackPanel Grid.Row="0">
             <ui:TextBlock Style="{StaticResource PageTitle}" Text="Regras" />
             <ui:TextBlock Style="{StaticResource PageSubtitle}" Text="{Binding Subtitle}" />
-            <ui:InfoBar Severity="Warning" IsOpen="True" IsClosable="False" Margin="0,0,0,12" Title="Algumas regras não foram avaliadas"
+            <ui:InfoBar Severity="{Binding FailuresSeverity}" IsOpen="True" IsClosable="False" Margin="0,0,0,12" Title="{Binding FailuresTitle}"
                         Message="{Binding FailuresText}"
                         Visibility="{Binding FailuresText, Converter={StaticResource EmptyToCollapsed}}" />
         </StackPanel>

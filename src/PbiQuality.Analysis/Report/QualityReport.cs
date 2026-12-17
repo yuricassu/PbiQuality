@@ -40,7 +40,11 @@ public sealed record QualityReport(
 {
     /// <summary>Rules without findings that had nothing to examine in this model: neither good points nor problems.</summary>
     public int RulesNotApplicable { get; init; }
+
+    /// <summary>Rules whose population count failed: not praised, listed in the observations.</summary>
+    public IReadOnlyList<RuleFailure> Uncounted { get; init; } = [];
 }
+
 
 /// <summary>pt-BR names shared by the app and the HTML report.</summary>
 public static class Labels
@@ -95,4 +99,3 @@ public static class Labels
         _ => "Insuficiente",
     };
 }
-

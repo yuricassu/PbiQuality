@@ -530,7 +530,7 @@ public static class HtmlReportWriter
 
     private static void WriteObservations(HtmlBuilder h, QualityReport report)
     {
-        if (report.MeasuresToFormat <= 0 && report.Failures.Count == 0) return;
+        if (report.MeasuresToFormat <= 0 && report.Failures.Count == 0 && report.Uncounted.Count == 0) return;
         OpenSection(h, "observacoes", "Observações");
         if (report.MeasuresToFormat > 0)
             h.Element("p", $"{Count(report.MeasuresToFormat, "medida mudaria", "medidas mudariam")} com o formatador (Formatar DAX no app).").Line();
@@ -539,17 +539,30 @@ public static class HtmlReportWriter
             h.Element("p", report.Failures.Count == 1
                 ? "1 regra não foi avaliada porque deu erro ao rodar; ela não conta na nota:"
                 : $"{N(report.Failures.Count)} regras não foram avaliadas porque deram erro ao rodar; elas não contam na nota:").Line();
-            h.Open("ul").Line();
-            foreach (var f in report.Failures)
-            {
-                var rule = RuleCatalog.All.FirstOrDefault(r => r.Info.Id == f.RuleId)?.Info;
-                h.Open("li").Element("strong", f.RuleId);
-                if (rule is not null) h.Text($" ({Capitalize(rule.Plural)})");
-                h.Text($": {f.Message}").Close("li").Line();
-            }
-            h.Close("ul").Line();
+            WriteRuleErrors(h, report.Failures);
+        }
+        if (report.Uncounted.Count > 0)
+        {
+            h.Element("p", report.Uncounted.Count == 1
+                ? "1 regra não encontrou nada, mas não foi possível saber se havia o que examinar neste modelo; por isso ela não aparece em O que já está bom:"
+                : $"{N(report.Uncounted.Count)} regras não encontraram nada, mas não foi possível saber se havia o que examinar neste modelo; por isso elas não aparecem em O que já está bom:").Line();
+            WriteRuleErrors(h, report.Uncounted);
         }
         h.Close("section").Line();
+    }
+
+    private static void WriteRuleErrors(HtmlBuilder h, IReadOnlyList<RuleFailure> errors)
+    {
+        h.Open("ul").Line();
+        foreach (var f in errors)
+        {
+            var rule = RuleCatalog.All.FirstOrDefault(r => r.Info.Id == f.RuleId)?.Info;
+            h.Open("li").Element("strong", f.RuleId);
+            if (rule is not null) h.Text($" ({Capitalize(rule.Plural)})");
+            // The .NET message may be in English: kept for diagnosis, set apart from the pt-BR text.
+            h.Text(": ").Element("span", $"detalhe técnico: {f.Message}", new Attr("class", "muted")).Close("li").Line();
+        }
+        h.Close("ul").Line();
     }
 
     // ---- Helpers ----

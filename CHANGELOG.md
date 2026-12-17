@@ -2,6 +2,13 @@
 
 ## [Não lançado]
 
+### Corrigido
+- A página Regras, o cartão Qualidade e o relatório HTML mostram as regras na mesma ordem: do grupo mais grave ao
+  mais leve e, dentro dele, primeiro a regra que mais desconta da nota (D15 da fase 6).
+- Quando uma regra não achou nada mas não deu para saber se havia o que examinar, a página Regras mostra o aviso
+  "Resultado parcial de algumas regras" e as Observações do HTML listam a regra com o detalhe técnico, em vez de só
+  contá-la como "não se aplica" (D14 da fase 6).
+
 ## [1.0.0] - 2026-12-17
 
 Primeira versão estável: leitura do modelo e dos visuais, objetos não usados, 25 regras, formatador de DAX com

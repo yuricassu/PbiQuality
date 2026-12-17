@@ -111,8 +111,8 @@ T6 na integração. No máximo 3 em andamento.
 | D11 | T5 | dev-senior | IMPORTANTE | App repetia as palavras (Crítico, Atenção, Leve, Melhoria) em vez de usar `Labels` | corrigido (rodada 1): `RulesViewModel.Label` e `ObservationItem` usam `Labels.Group`; teste de equivalência com o catálogo |
 | D12 | T5 | designer-ui + qa-tester | IMPORTANTE | No HTML, Leve e Melhoria iguais e na cor de link | corrigido (rodada 1): classes `s-light`/`s-improve` em cinza, ícones chave e lâmpada como no app |
 | D13 | T5 | qa-tester + designer-ui + dev-senior | MENOR | "1 regra … não contam"; subtítulo "1 leve" vago; ToolTip sem HelpText; `GroupRank` pela ordem do enum | corrigido (rodada 1) |
-| D14 | T1 | dev-senior + revisor-pbi | MENOR | Falha na contagem da população vira "não se aplica" sem registro do erro | limitação conhecida (CHANGELOG 1.0.0); conservador, nunca gera elogio falso |
-| D15 | Fase | qa-tester | MENOR | Ordem dentro da mesma gravidade difere: app por objetos, HTML por categoria (USO001 −3 antes de DOC002 −18) | pendência para depois da 1.0.0 (decisão de design) |
+| D14 | T1 | dev-senior + revisor-pbi | MENOR | Falha na contagem da população vira "não se aplica" sem registro do erro | resolvido após a 1.0.0 (aviso na página Regras e nas Observações do HTML) |
+| D15 | Fase | qa-tester | MENOR | Ordem dentro da mesma gravidade difere: app por objetos, HTML por categoria (USO001 −3 antes de DOC002 −18) | resolvido após a 1.0.0 (ordem única em `QualityReportBuilder.InDisplayOrder`) |
 
 ## Validação no modelo real
 
