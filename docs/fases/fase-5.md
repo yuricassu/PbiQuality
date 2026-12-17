@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Integração da fase
-- **Em andamento agora:** QA do conjunto e ajustes de tela feitos; HTML conferido no navegador embutido (busca, filtros, teclado, nomes hostis, sem erros de CSP)
-- **Próximo passo:** commit de fechamento; reinstalar (⛳ administrador); usuário gera o relatório pelo botão do Power BI e confere tema escuro e impressão no navegador dele (CA8, CA11).
+- **Etapa da fase:** Concluída (2026-12-16)
+- **Em andamento agora:** nada; versão instalada e validada pelo usuário pelo botão do Power BI
+- **Próximo passo:** pendências registradas (D8, D15, D16, D22, D23) ficam para uma fase futura.
 
 ## Objetivo
 
@@ -65,10 +65,10 @@ por isso a nota nunca aparece sem o motivo).
 | CA5 | Nomes e DAX hostis (`<script>`, `&`, aspas, `</script>`) aparecem como texto; o JS nunca usa `innerHTML` | teste de escape + leitura do JS | passou |
 | CA6 | Mesma nota no cartão da Visão geral e no HTML para o mesmo modelo | teste de ViewModel | passou |
 | CA7 | Clique em "Gerar relatório": salva em `reports`, abre no navegador, janela continua respondendo; estados pronto / sem navegador / erro com textos em pt-BR | testes com serviços falsos + captura | passou |
-| CA8 | Claro e escuro legíveis; impressão sem filtros, com seções expandidas e cabeçalho da tabela repetido; sem JS tudo visível | usuário/orquestrador no navegador | passou no CSS e no navegador embutido (claro); escuro e impressão com o usuário |
+| CA8 | Claro e escuro legíveis; impressão sem filtros, com seções expandidas e cabeçalho da tabela repetido; sem JS tudo visível | usuário/orquestrador no navegador | passou (usuário: tema escuro e impressão no navegador) |
 | CA9 | Teclado: pular para o detalhe, `<summary>`, busca, filtros e ordenação com foco visível | navegador | passou |
 | CA10 | 5.000 achados geram o HTML em menos de 2 s e o filtro responde sem travar | teste de desempenho + navegador | passou |
-| CA11 | Modelo real do usuário: relatório gerado pelo botão do Power BI abre sem rede e a nota faz sentido para ele | usuário no modelo real | pendente |
+| CA11 | Modelo real do usuário: relatório gerado pelo botão do Power BI abre sem rede e a nota faz sentido para ele | usuário no modelo real | passou (usuário, pelo botão do Power BI) |
 
 ## Riscos
 
@@ -128,7 +128,7 @@ são atualizados na integração da fase.
 | D12 | T4 | designer-ui | MENOR | Nome para leitor de tela no StackPanel (ignorado); aviso de 74 sem ícone; legendas fixas longas; "Abrir de novo" sem navegador; textos em minúscula; sem "Calculando" e "Sem nota" | corrigido (rodada 1) |
 | D13 | T4 | dev-senior | MENOR | Abrir relatório e Abrir pasta habilitados durante a geração; 74 escrito à mão | corrigido (rodada 1): CanExecute notificado; `ScoreRules.ErrorCap` |
 | D14 | T4 | qa-tester | MENOR | Motivo "sem medidas" quando as regras de DAX falharam; mensagens de erro com texto técnico do .NET; erro no cálculo da nota derrubava as observações | corrigido (rodada 1) |
-| D16 | T4 | revisor-pbi | MENOR | Falha no próprio cálculo da nota aparece como "nenhuma categoria pôde ser avaliada" | pendência (improvável; registrar na integração) |
+| D16 | T4 | revisor-pbi | MENOR | Falha no próprio cálculo da nota aparece como "nenhuma categoria pôde ser avaliada" | pendência (improvável; fase futura) |
 | D15 | T4 | qa-tester | MENOR | Relatório lido durante a geração: o HTML sai com o uso anterior e o cartão muda depois | pendência aceita (janela curta; o HTML traz a hora da leitura) |
 | D17 | Fase | qa-tester + designer-ui | IMPORTANTE | Com o modelo real, o cartão Qualidade (observações) ainda empurrava "Gerar relatório" para baixo da dobra | corrigido (integração): cartão "Relatório HTML" na coluna esquerda, abaixo da Composição |
 | D18 | Fase | qa-tester + designer-ui | IMPORTANTE | Barras das categorias na cor de destaque do Windows (vermelha nesta máquina): 97 parecia ruim | corrigido (integração): cor pela faixa, como no HTML (`CategoryLine.Band`) |
@@ -137,9 +137,9 @@ são atualizados na integração da fase.
 | D21 | Fase | qa-tester | MENOR | Teste do CA6 procurava só o número da nota em qualquer lugar do HTML | corrigido (integração): procura "Nota geral N de 100" |
 | D22 | Fase | qa-tester | MENOR | Impressão com JS desligado deixa os `<details>` fechados; desempenho medido só no gerador, não no builder | pendência (raro; sem teste automático possível para o primeiro) |
 | D23 | Fase | orquestrador | MENOR | "Crítico" nomeia a faixa da nota e a gravidade; ícone da faixa no cartão (sugestão do designer) | pendência (fase futura) |
-| D24 | Fase | usuário | MENOR | Cabeçalho do HTML mostrava o caminho completo do layout (com o usuário do Windows) | corrigido (integração): só o nome do arquivo ou da pasta |
+| D24 | Fase | usuário | MENOR | Cabeçalho do HTML mostrava o caminho completo do layout (com o usuário do Windows) | corrigido (integração, `fc56ded`): só o nome do arquivo ou da pasta |
 
 ## Validação no modelo real
 
 - 2026-12-16: modelo do usuário ("projeto", 6 tabelas, 6 medidas, layout lido) aberto no Desktop; versão de desenvolvimento só leitura: nota 96 Excelente (Uso 97, DAX 100, Modelo 98, Documentação 82), conferida à mão pelo QA. Capturas em `artifacts/qa/fase5-ajustes`.
-- Pendente (⛳ usuário): gerar pelo botão do Power BI após reinstalar (CA11).
+- 2026-12-16: reinstalado; o usuário gerou o relatório pelo botão do Power BI e confirmou nota, cabeçalho só com o nome do arquivo, tema escuro e impressão (CA8, CA11).
