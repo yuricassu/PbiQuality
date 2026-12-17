@@ -5,7 +5,9 @@ using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PbiQuality.Analysis.Report;
+using PbiQuality.Analysis.Rules;
 using PbiQuality.Analysis.Scoring;
+using PbiQuality.Analysis.Usage;
 using PbiQuality.App.Services;
 using PbiQuality.Core.Model;
 using PbiQuality.Html;
@@ -47,10 +49,12 @@ public sealed partial class QualityReportViewModel : ObservableObject
     private readonly IQualityReportStore? _store;
     private readonly Func<DateTime> _clock;
     private readonly string _toolVersion;
+    private readonly Func<RuleRun, ModelSnapshot, UsageAnalysis?, QualityScore> _calculate;
 
     public QualityReportViewModel(
         ModelSnapshot snapshot, string fileName, DateTime readAt, RulesViewModel rules, UsageViewModel usage,
-        FormatViewModel? format, IQualityReportStore? store, Func<DateTime>? clock = null, string? toolVersion = null)
+        FormatViewModel? format, IQualityReportStore? store, Func<DateTime>? clock = null, string? toolVersion = null,
+        Func<RuleRun, ModelSnapshot, UsageAnalysis?, QualityScore>? calculate = null)
     {
         _snapshot = snapshot;
         _fileName = fileName;
@@ -61,6 +65,7 @@ public sealed partial class QualityReportViewModel : ObservableObject
         _store = store;
         _clock = clock ?? (() => DateTime.Now);
         _toolVersion = toolVersion ?? ToolVersion();
+        _calculate = calculate ?? ScoreCalculator.Calculate;
 
         _rules.Completed += _ => Recalculate();
         _rules.PropertyChanged += OnBusyChanged;
@@ -69,10 +74,18 @@ public sealed partial class QualityReportViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasScore), nameof(ScoreText), nameof(BandText), nameof(CappedText), nameof(PartialText), nameof(ScoreName))]
+    [NotifyPropertyChangedFor(nameof(HasScore), nameof(ScoreText), nameof(BandText), nameof(CappedText), nameof(PartialText), nameof(ScoreName), nameof(Band))]
     private QualityScore? _score;
 
     [ObservableProperty] private IReadOnlyList<CategoryLine> _categories = [];
+
+    /// <summary>The score calculation itself threw: no score, and no report with a score nobody saw.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NoScoreTitle), nameof(NoScoreText), nameof(CanGenerate), nameof(WaitingText))]
+    private bool _scoreFailed;
+
+    /// <summary>The technical message of the failed calculation, for the tooltip: lets a bug be reported.</summary>
+    [ObservableProperty] private string? _scoreError;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsGenerating), nameof(ShowStatus), nameof(StatusSeverity), nameof(CanOpenReport), nameof(ShowOpenReport))]
@@ -90,6 +103,7 @@ public sealed partial class QualityReportViewModel : ObservableObject
     public bool HasScore => Score?.Overall is not null;
     public string ScoreText => Score?.Overall?.ToString(CultureInfo.CurrentCulture) ?? "—";
     public string BandText => Score?.Band is { } band ? Labels.Band(band) : "Sem nota";
+    public ScoreBand? Band => Score?.Band;
 
     /// <summary>For screen readers: "Nota 96 de 100, Excelente".</summary>
     public string ScoreName => HasScore ? $"Nota {ScoreText} de 100, {BandText}" : "Sem nota";
@@ -103,8 +117,42 @@ public sealed partial class QualityReportViewModel : ObservableObject
     /// <summary>The rules are running for the first time: the card shows "Calculando a nota…" instead of jumping later.</summary>
     public bool IsCalculating => _rules.LastRun is null && _rules.IsLoading;
 
-    /// <summary>The rules ran but no category could be evaluated (e.g. an empty model).</summary>
-    public bool NoScore => (_rules.LastRun is not null && !HasScore) || (_rules.LastRun is null && !_rules.IsLoading);
+    /// <summary>Nothing is running and there is no score: see <see cref="NoScoreTitle"/> and <see cref="NoScoreText"/>.</summary>
+    public bool NoScore => !HasScore && !IsCalculating;
+
+    public string NoScoreTitle => ScoreFailed ? "Não foi possível calcular a nota" : "Sem nota";
+
+    /// <summary>Why there is no score; only an empty model is blamed on the model ("neste modelo").</summary>
+    public string NoScoreText =>
+        ScoreFailed ? "Ocorreu um erro inesperado no cálculo. As regras e os não usados continuam valendo; use Ler de novo."
+        : _rules.LastRun is null ? "As regras não rodaram. Use Ler de novo."
+        : NothingInTheModel() ? "Nenhuma categoria pôde ser avaliada neste modelo."
+        : "Nenhuma regra pôde ser avaliada. Use Ler de novo.";
+
+    private static readonly string[] ScoredCategories =
+        [Analysis.Rules.Categories.Dax, Analysis.Rules.Categories.Model, Analysis.Rules.Categories.Documentation, Analysis.Rules.Categories.Usage];
+
+    /// <summary>No category has anything to evaluate: the model, not a failure, explains the missing score.</summary>
+    private bool NothingInTheModel() =>
+        !ScoredCategories.Any(c => ScoreCalculator.CanEvaluate(c, _snapshot, _rules.LastRunUsage));
+
+    /// <summary>
+    /// "Regras avaliadas: 23 de 25 · relatório não lido": how much of the catalog the score stands on. Null before the
+    /// first run, when the card body already says it is calculating or that the rules did not run.
+    /// </summary>
+    public string? CoverageText
+    {
+        get
+        {
+            if (_rules.LastRun is not { } run) return null;
+            var text = $"Regras avaliadas: {run.Evaluated.Count} de {RuleCatalog.All.Count}";
+            if (_rules.IsRefreshing) return text + " · atualizando…";
+            if (_rules.LastRunUsage is null) text += " · relatório não lido";
+            if (run.Failures.Any(f => f.RuleId == RulesViewModel.EngineFailure)) return text + " · não foi possível avaliar as regras";
+            if (run.Failures.Count > 0) text += $" · {run.Failures.Count} com erro";
+            return text;
+        }
+    }
 
     public bool IsGenerating => State == ReportState.Generating;
     /// <summary>The result of the last action (ready, no browser, error); the progress line covers "generating".</summary>
@@ -130,7 +178,7 @@ public sealed partial class QualityReportViewModel : ObservableObject
 
     /// <summary>Rules, report reading and formatting are done, and nothing is being generated.</summary>
     public bool CanGenerate =>
-        _store is not null && _rules.LastRun is not null
+        _store is not null && _rules.LastRun is not null && !ScoreFailed
         && !_rules.IsLoading && !_rules.IsRefreshing && !_usage.IsLoading && _format?.IsLoading != true
         && State != ReportState.Generating;
 
@@ -138,6 +186,7 @@ public sealed partial class QualityReportViewModel : ObservableObject
     public string? WaitingText =>
         CanGenerate || State == ReportState.Generating ? null
         : _store is null ? "Relatório indisponível nesta instalação."
+        : ScoreFailed ? "Não dá para gerar: a nota não pôde ser calculada. Use Ler de novo."
         : _rules.LastRun is null && !_rules.IsLoading ? "Não dá para gerar: as regras não rodaram. Use Ler de novo."
         : "Aguardando a análise terminar…";
 
@@ -155,6 +204,9 @@ public sealed partial class QualityReportViewModel : ObservableObject
         OnPropertyChanged(nameof(WaitingText));
         OnPropertyChanged(nameof(IsCalculating));
         OnPropertyChanged(nameof(NoScore));
+        OnPropertyChanged(nameof(NoScoreTitle));
+        OnPropertyChanged(nameof(NoScoreText));
+        OnPropertyChanged(nameof(CoverageText));
         GenerateCommand.NotifyCanExecuteChanged();
     }
 
@@ -162,18 +214,22 @@ public sealed partial class QualityReportViewModel : ObservableObject
     private void Recalculate()
     {
         if (_rules.LastRun is not { } run) return;
-        QualityScore score;
         try
         {
-            score = ScoreCalculator.Calculate(run, _snapshot, _rules.LastRunUsage);
+            var score = _calculate(run, _snapshot, _rules.LastRunUsage);
+            Categories = score.Categories.Select(Line).ToList();
+            Score = score;
+            ScoreError = null;
+            ScoreFailed = false;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // Other subscribers of Rules.Completed (overview, measures) must still run; the card simply has no score.
-            score = new QualityScore(null, null, false, [], []);
+            // Other subscribers of Rules.Completed (overview, measures) must still run; the card says the score failed.
+            Score = null;
+            Categories = [];
+            ScoreError = $"{ex.GetType().Name}: {ex.Message}";
+            ScoreFailed = true;
         }
-        Score = score;
-        Categories = score.Categories.Select(Line).ToList();
         RefreshAvailability();
     }
 

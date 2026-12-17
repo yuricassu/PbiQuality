@@ -173,6 +173,80 @@ public class QualityReportViewModelTests
         Assert.False(model.Report.IsCalculating);
         Assert.True(model.Report.NoScore);
         Assert.False(model.Report.HasScore);
+        Assert.Equal("Nenhuma categoria pôde ser avaliada neste modelo.", model.Report.NoScoreText);
+        Assert.False(model.Report.ScoreFailed);
+    }
+
+    [Fact]
+    public async Task A_failed_score_calculation_says_so_and_blocks_the_report()
+    {
+        var model = new ModelViewModel(Model, new PowerBiInstance(1, "projeto", null), Now, _ => { }, new NoReport(), new NoFiles());
+        var report = new QualityReportViewModel(Model, "projeto", Now, model.Rules, model.Usage, null, new FakeStore(), () => Now, "1",
+            calculate: (_, _, _) => throw new InvalidOperationException("quebrou"));
+        await model.AnalyzeAsync();
+        await model.Usage.LoadAsync(null);
+
+        Assert.True(report.ScoreFailed);
+        Assert.True(report.NoScore);
+        Assert.Equal("Não foi possível calcular a nota", report.NoScoreTitle);
+        Assert.DoesNotContain("neste modelo", report.NoScoreText);
+        Assert.False(report.GenerateCommand.CanExecute(null));
+        Assert.Equal("Não dá para gerar: a nota não pôde ser calculada. Use Ler de novo.", report.WaitingText);
+    }
+
+    [Fact]
+    public async Task The_score_comes_back_when_a_later_calculation_works()
+    {
+        var calls = 0;
+        var model = new ModelViewModel(Model, new PowerBiInstance(1, "projeto", null), Now, _ => { }, new NoReport(), new NoFiles());
+        var report = new QualityReportViewModel(Model, "projeto", Now, model.Rules, model.Usage, null, new FakeStore(), () => Now, "1",
+            calculate: (run, snapshot, usage) => ++calls == 1
+                ? throw new InvalidOperationException("quebrou")
+                : PbiQuality.Analysis.Scoring.ScoreCalculator.Calculate(run, snapshot, usage));
+        Assert.Null(report.CoverageText); // nothing ran yet: the body says "Calculando a nota…"
+
+        await model.AnalyzeAsync();
+        await model.Usage.LoadAsync(null);
+        Assert.True(report.ScoreFailed);
+        Assert.Equal("InvalidOperationException: quebrou", report.ScoreError);
+
+        var changed = new List<string?>();
+        report.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        await model.Rules.RunAsync(PbiQuality.Tests.Analysis.ScoreFixtures.Usage(visuals: 3)); // new input: the rules run again
+
+        Assert.False(report.ScoreFailed);
+        Assert.Null(report.ScoreError);
+        Assert.True(report.HasScore);
+        Assert.False(report.NoScore);
+        Assert.True(report.GenerateCommand.CanExecute(null));
+        Assert.Contains(nameof(QualityReportViewModel.NoScoreTitle), changed);
+        Assert.Contains(nameof(QualityReportViewModel.CoverageText), changed);
+    }
+
+    [Fact]
+    public async Task When_no_rule_could_run_the_model_is_not_blamed()
+    {
+        var rules = new RulesViewModel(Model, _ => { }, [new BrokenDaxRule()]);
+        var usage = new UsageViewModel(Model, new NoReport(), new NoFiles(), _ => { });
+        var report = new QualityReportViewModel(Model, "projeto", Now, rules, usage, null, new FakeStore(), () => Now, "1");
+
+        await rules.RunAsync(null);
+
+        Assert.True(report.NoScore);
+        Assert.Equal("Sem nota", report.NoScoreTitle);
+        Assert.Equal("Nenhuma regra pôde ser avaliada. Use Ler de novo.", report.NoScoreText);
+        Assert.Contains("1 com erro", report.CoverageText);
+    }
+
+    [Fact]
+    public async Task The_card_shows_rule_coverage_and_the_band_not_the_counters()
+    {
+        var (model, report) = await Loaded(new FakeStore());
+
+        var evaluated = model.Rules.LastRun!.Evaluated.Count;
+        Assert.Equal($"Regras avaliadas: {evaluated} de {RuleCatalog.All.Count} · relatório não lido", report.CoverageText);
+        Assert.DoesNotContain("problema", report.CoverageText);
+        Assert.Equal(PbiQuality.Analysis.Scoring.ScoreRules.BandOf(report.Score!.Overall!.Value), report.Band);
     }
 
     [Fact]

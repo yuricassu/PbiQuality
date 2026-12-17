@@ -77,8 +77,8 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 |---|---|---|---|---|---|---|---|
 | T1 | População por regra (D8, MOD003), Ok filtrado no builder e na página Regras | `Analysis/Rules/**` (+ `RulePopulation.cs`), `Analysis/Report/QualityReportBuilder.cs`, `App/ViewModels/RulesViewModel.cs`, `Views/Pages/RulesPage.xaml`, testes de regras, builder e RulesViewModel | — | sessão | | Pendente | |
 | T2 | HTML: faixa "Insuficiente" e subgrupo "Ajustes leves" | `Analysis/Report/QualityReport.cs` (`Labels.Band`), `Analysis/Scoring/QualityScore.cs` (enum), `App/Views/Pages/OverviewPage.xaml` (só o DataTrigger do enum), `Html/HtmlReportWriter.cs`, `Html/Assets/report.css`, testes de nota e HTML, golden | — | esteira | — | Integrada | `df4ec6d` |
-| T3 | Cartão Qualidade: subtítulo de cobertura, ícone da faixa, estados de falha (D16) | `App/ViewModels/QualityReportViewModel.cs`, `Views/Pages/OverviewPage.xaml`, `Views/Converters/Converters.cs`, testes do QualityReportViewModel | T2 (enum renomeado) | esteira | — | Pendente | |
-| T4 | PBIP/PBIR: correções preventivas + validação com projeto real | `App/Services/ReportService.cs`, `ReportLayout/**`, `Analysis/Usage/**` (visuais com campos), fixtures novas | — (⛳ projeto PBIP do usuário) | esteira | — | Preventiva integrada; validação real pendente | (este commit) |
+| T3 | Cartão Qualidade: subtítulo de cobertura, ícone da faixa, estados de falha (D16) | `App/ViewModels/QualityReportViewModel.cs`, `Views/Pages/OverviewPage.xaml`, `Views/Converters/Converters.cs`, testes do QualityReportViewModel | T2 (enum renomeado) | esteira | — | Integrada | (este commit) |
+| T4 | PBIP/PBIR: correções preventivas + validação com projeto real | `App/Services/ReportService.cs`, `ReportLayout/**`, `Analysis/Usage/**` (visuais com campos), fixtures novas | — (⛳ projeto PBIP do usuário) | esteira | — | Preventiva integrada; validação real pendente | `c6e504c` |
 | T5 | Vocabulário Leve/Melhoria no app e no HTML; contadores separados; nota "N regras sem nada a avaliar" | `Labels.Severity`, `App/ViewModels/Items.cs`, `RulesViewModel.cs`, `RulesPage.xaml`, `OverviewPage.xaml` (contadores), `HtmlReportWriter.cs` (chips, filtros, seção bons), testes, golden | T1, T2, T3 | esteira | — | Pendente | |
 | T6 | Versão 1.0.0 | `Directory.Build.props`, `CHANGELOG.md`, `README.md`, `CLAUDE.md`, skills, este arquivo; tag ⛳ | T1–T5 | integração | — | Pendente | |
 
@@ -104,6 +104,10 @@ T6 na integração. No máximo 3 em andamento.
 | D4 | T4 | dev-senior | IMPORTANTE | App e HTML davam motivos diferentes para "Uso não avaliada" (HTML olhava falhas de regra; app, a falta de campos) | corrigido (rodada 1): `LayoutSummary.FieldUses` e o mesmo teste dos dois lados |
 | D5 | T4 | dev-senior | MENOR | Caminho declarado sem unidade ou inválido no .pbip lançava exceção ou resolvia na unidade errada | corrigido (rodada 1): `Path.GetFullPath(declared, pasta)` com alternativa |
 | D6 | T4 | qa-tester | MENOR | Critério dizia "salvo em" só de `definition/**`; implementado como "tudo menos `.pbi`" | critério ajustado ao implementado |
+| D7 | T3 | qa-tester | MENOR | "neste modelo" aparecia também quando regras falharam; motor inteiro falhando dizia "1 com erro"; subtítulo sem "atualizando" | corrigido (rodada 1): decide por `CanEvaluate` de cada categoria; texto próprio para o motor |
+| D8 | T3 | dev-senior | IMPORTANTE | Falha do cálculo sem detalhe técnico; sem teste da volta da nota | corrigido (rodada 1): `ScoreError` no ToolTip; teste de recuperação com notificações |
+| D9 | T3 | designer-ui | MENOR | Subtítulo repetia o estado do corpo antes da primeira rodada; margem de 6 px | corrigido (rodada 1) |
+| D10 | T3 | qa-tester | MENOR | Sem teste dos contadores "1 crítico"/"2 críticos" | fica para a T5 (contadores separados) |
 
 ## Validação no modelo real
 

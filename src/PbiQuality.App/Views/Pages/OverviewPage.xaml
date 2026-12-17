@@ -151,7 +151,8 @@
                     <ui:Card Padding="{StaticResource CardPadding}" VerticalAlignment="Top">
                         <StackPanel>
                             <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Qualidade" />
-                            <ui:TextBlock Style="{StaticResource Caption}" Margin="0,0,0,8" Text="{Binding Model.Rules.Subtitle}" />
+                            <ui:TextBlock Style="{StaticResource Caption}" Margin="0,0,0,8" Text="{Binding Model.Report.CoverageText}"
+                                          Visibility="{Binding Model.Report.CoverageText, Converter={StaticResource EmptyToCollapsed}}" />
 
                             <!-- Score: same calculation as the HTML report -->
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,12"
@@ -160,8 +161,9 @@
                                 <ui:TextBlock FontTypography="Body" VerticalAlignment="Center" Text="Calculando a nota…" />
                             </StackPanel>
                             <StackPanel Margin="0,0,0,12" Visibility="{Binding Model.Report.NoScore, Converter={StaticResource BoolToVisibility}}">
-                                <ui:TextBlock FontTypography="BodyStrong" Text="Sem nota" />
-                                <ui:TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Text="Nenhuma categoria pôde ser avaliada neste modelo." />
+                                <ui:TextBlock FontTypography="BodyStrong" Text="{Binding Model.Report.NoScoreTitle}" />
+                                <ui:TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Text="{Binding Model.Report.NoScoreText}"
+                                              ToolTip="{Binding Model.Report.ScoreError}" ToolTipService.IsEnabled="{Binding Model.Report.ScoreFailed}" />
                             </StackPanel>
                             <StackPanel Margin="0,0,0,12" Visibility="{Binding Model.Report.HasScore, Converter={StaticResource BoolToVisibility}}">
                                 <StackPanel Orientation="Horizontal">
@@ -170,7 +172,28 @@
                                     <ui:TextBlock FontTypography="Body" VerticalAlignment="Bottom" Margin="8,0,0,8"
                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="de 100" />
                                 </StackPanel>
-                                <ui:TextBlock FontTypography="BodyStrong" Text="{Binding Model.Report.BandText}" />
+                                <StackPanel Orientation="Horizontal">
+                                    <!-- Band icon and color, as in the bars; the text carries the meaning, the icon only repeats it -->
+                                    <ui:SymbolIcon FontSize="16" Margin="0,0,4,0" VerticalAlignment="Center">
+                                        <ui:SymbolIcon.Style>
+                                            <Style TargetType="ui:SymbolIcon">
+                                                <Setter Property="Symbol" Value="CheckmarkCircle24" />
+                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Model.Report.Band}" Value="{x:Static sc:ScoreBand.NeedsAttention}">
+                                                        <Setter Property="Symbol" Value="Warning24" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Model.Report.Band}" Value="{x:Static sc:ScoreBand.Insufficient}">
+                                                        <Setter Property="Symbol" Value="ErrorCircle24" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ui:SymbolIcon.Style>
+                                    </ui:SymbolIcon>
+                                    <ui:TextBlock FontTypography="BodyStrong" VerticalAlignment="Center" Text="{Binding Model.Report.BandText}" />
+                                </StackPanel>
                                 <Grid Margin="0,4,0,0" Visibility="{Binding Model.Report.CappedText, Converter={StaticResource EmptyToCollapsed}}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
@@ -237,15 +260,15 @@
                                 <StackPanel Orientation="Horizontal" Margin="0,0,12,0"
                                             Visibility="{Binding Model.Rules.HasCritical, Converter={StaticResource BoolToVisibility}}">
                                     <ui:SymbolIcon Symbol="ErrorCircle24" FontSize="16" Margin="0,0,4,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
-                                    <ui:TextBlock FontTypography="Body"><Run Text="{Binding Model.Rules.CriticalCount, Mode=OneWay}" /> <Run Text="críticos" /></ui:TextBlock>
+                                    <ui:TextBlock FontTypography="Body" Text="{Binding Model.Rules.CriticalChip}" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,12,0">
                                     <ui:SymbolIcon Symbol="Warning24" FontSize="16" Margin="0,0,4,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
-                                    <ui:TextBlock FontTypography="Body"><Run Text="{Binding Model.Rules.AttentionCount, Mode=OneWay}" /> <Run Text="atenção" /></ui:TextBlock>
+                                    <ui:TextBlock FontTypography="Body" Text="{Binding Model.Rules.AttentionChip}" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal">
                                     <ui:SymbolIcon Symbol="Lightbulb24" FontSize="16" Margin="0,0,4,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                    <ui:TextBlock FontTypography="Body"><Run Text="{Binding Model.Rules.SuggestionCount, Mode=OneWay}" /> <Run Text="sugestões" /></ui:TextBlock>
+                                    <ui:TextBlock FontTypography="Body" Text="{Binding Model.Rules.SuggestionChip}" />
                                 </StackPanel>
                             </WrapPanel>
 

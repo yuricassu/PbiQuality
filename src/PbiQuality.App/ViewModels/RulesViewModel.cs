@@ -165,7 +165,8 @@ public sealed partial class RulesViewModel : ObservableObject
         return _current = RunCoreAsync(usage);
     }
 
-    private const string EngineFailure = "*";
+    /// <summary>Rule id of the single failure recorded when the whole rule engine threw.</summary>
+    internal const string EngineFailure = "*";
 
     private Task? _current;
     private UsageAnalysis? _lastUsage;
