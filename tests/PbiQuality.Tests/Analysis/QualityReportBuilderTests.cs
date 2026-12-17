@@ -95,7 +95,7 @@ public class QualityReportBuilderTests
     {
         var report = Build(WithMeasures, Usage(visuals: 12));
 
-        Assert.Equal(new LayoutSummary("x.pbix", "PbixLegacy", new DateTime(2026, 12, 1), 2, 12, 0, 0), report.Layout);
+        Assert.Equal(new LayoutSummary("x.pbix", "PbixLegacy", new DateTime(2026, 12, 1), 2, 12, 1, 0, 0), report.Layout);
         Assert.Equal(RuleCatalog.All.Count, report.RulesEvaluated);
         Assert.Equal(CategoryStatus.Evaluated, report.Score.Cat(Categories.Usage).Status);
     }

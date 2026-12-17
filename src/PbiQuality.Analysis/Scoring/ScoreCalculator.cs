@@ -61,7 +61,8 @@ public static class ScoreCalculator
         var tables = model.UserTables().ToList();
         return category switch
         {
-            Categories.Usage => usage is not null && usage.Report.VisualCount > 0,
+            // A report made only of text boxes and images has visuals but no fields: everything would read as unused.
+            Categories.Usage => usage is not null && usage.Report.VisualCount > 0 && usage.Report.Uses.Count > 0,
             Categories.Dax => tables.Any(t => t.Measures.Count > 0
                 || t.Kind is TableKind.Calculated or TableKind.CalculationGroup
                 || t.CalculationItems.Count > 0

@@ -58,7 +58,8 @@ Por categoria: começa em 100 e cada regra com achados `Problem` desconta `min(t
 - Achado do modelo inteiro (`ObjectType` Model, ex.: data/hora automática) desconta o teto da gravidade de uma vez.
 - `Improvement` e `Good` não mudam a nota. Mínimo 0.
 - Pesos: DAX 30%, Modelo 30%, Uso 25%, Documentação 15%.
-- **Não avaliada** (sem nota, fora da média, pesos redistribuídos): Uso sem layout lido ou com 0 visuais; DAX sem medidas
+- **Não avaliada** (sem nota, fora da média, pesos redistribuídos): Uso sem layout lido ou sem visuais com campos (só caixas
+  de texto e imagens marcariam tudo como não usado); DAX sem medidas
   nem objetos calculados; Modelo e Documentação sem tabelas. Nunca mostrar 100 onde nada foi avaliado.
 - **Parcial**: alguma regra da categoria falhou (a nota pode estar alta demais); mostrar o aviso.
 - Qualquer achado Error numa categoria avaliada limita a nota geral a **74**.

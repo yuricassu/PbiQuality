@@ -177,10 +177,10 @@ public class HtmlReportWriterTests
             },
         };
         var html = HtmlReportWriter.Write(report);
-        Assert.Contains("O relatório lido não tem visuais: a categoria Uso no relatório não entra na nota.", html);
+        Assert.Contains("O relatório lido não tem visuais com campos: a categoria Uso no relatório não entra na nota.", html);
         Assert.Contains("2 partes do layout não puderam ser lidas", html);
         Assert.Contains("1 campo usado nos visuais não existe mais no modelo", html);
-        Assert.Contains("O relatório lido não tem visuais; fica fora da média.", html);
+        Assert.Contains("O relatório lido não tem visuais com campos; fica fora da média.", html);
     }
 
     [Fact]
@@ -548,6 +548,23 @@ public class HtmlReportWriterTests
     // ---- Phase 6: light adjustments and band name ----
 
     private static RuleSummary Light(string id = "MOD010") => Summary(Rule(id, Categories.Model, Severity.Info), 2);
+
+    [Fact]
+    public void Visuals_without_fields_give_the_same_reason_as_the_app_even_if_a_usage_rule_failed()
+    {
+        var report = Typical(Layout with { FieldUses = 0 }, failures: [new RuleFailure("USO001", "x")]);
+        report = report with
+        {
+            Score = report.Score with
+            {
+                Categories = [.. report.Score.Categories.Select(c => c.Category == Categories.Usage
+                    ? Category(Categories.Usage, null, CategoryStatus.NotEvaluated) : c)],
+            },
+        };
+        var html = HtmlReportWriter.Write(report);
+        Assert.Contains("O relatório lido não tem visuais com campos: a categoria Uso no relatório não entra na nota.", html);
+        Assert.Contains("O relatório lido não tem visuais com campos; fica fora da média.", html);
+    }
 
     [Fact]
     public void Light_rules_get_their_own_subgroup_after_the_serious_ones()

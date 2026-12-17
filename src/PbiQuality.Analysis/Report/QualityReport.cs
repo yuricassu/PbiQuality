@@ -12,7 +12,8 @@ namespace PbiQuality.Analysis.Report;
 public sealed record ReportMetadata(string FileName, DateTime GeneratedAt, string ToolVersion);
 
 /// <summary>The report layout that was read; null in <see cref="QualityReport.Layout"/> when visuals were not analysed.</summary>
-public sealed record LayoutSummary(string Path, string Format, DateTime SavedAt, int Pages, int Visuals, int UnreadableParts, int MissingFields);
+/// <param name="FieldUses">Fields the visuals, filters and bookmarks use; 0 means nothing could show a column or measure as used.</param>
+public sealed record LayoutSummary(string Path, string Format, DateTime SavedAt, int Pages, int Visuals, int FieldUses, int UnreadableParts, int MissingFields);
 
 /// <summary>
 /// Everything the HTML report shows, already decided and ordered. The HTML writer gets only this (never the model

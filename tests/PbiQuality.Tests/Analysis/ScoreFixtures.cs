@@ -37,8 +37,11 @@ internal static class ScoreFixtures
             .Where(r => failures is null || failures.All(f => f.RuleId != r.Id))
             .ToList());
 
+    /// <summary>A read report with this many visuals; with visuals, one of them uses a field (Usage needs fields to be evaluated).</summary>
     public static UsageAnalysis Usage(int visuals) =>
-        new(new ReportUsage("x.pbix", ReportFormat.PbixLegacy, new DateTime(2026, 12, 1), []) { PageCount = 2, VisualCount = visuals }, [], []);
+        new(new ReportUsage("x.pbix", ReportFormat.PbixLegacy, new DateTime(2026, 12, 1), visuals == 0 ? [] :
+            [new FieldUse(new FieldRef("medidas", "a", FieldKind.Measure), new UsageLocation(UsageSource.Visual, "Home", "card"))])
+        { PageCount = 2, VisualCount = visuals }, [], []);
 
     public static readonly ModelSnapshot WithMeasures = M.Model([M.Measure("a", "1")]);
 

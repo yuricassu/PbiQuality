@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json;
 using PbiQuality.Core;
 using PbiQuality.ReportLayout;
 
@@ -38,18 +39,25 @@ public sealed class ReportService : IReportService
             ?? throw new FileNotFoundException("Não encontramos a pasta .Report do projeto. Escolha o arquivo .pbix ou .pbip.", path);
 
         var files = Directory.EnumerateFiles(folder, "*.json", SearchOption.AllDirectories)
-            .Select(f => new FileInfo(f))
+            .Select(f => (Relative: Path.GetRelativePath(folder, f), Info: new FileInfo(f)))
+            .Where(f => !IsLocalState(f.Relative))
             .ToList();
-        var savedAt = files.Count == 0 ? Directory.GetLastWriteTime(folder) : files.Max(f => f.LastWriteTime);
-        var contents = files.Select(f => (Path.GetRelativePath(folder, f.FullName), File.ReadAllText(f.FullName)));
+        var savedAt = files.Count == 0 ? Directory.GetLastWriteTime(folder) : files.Max(f => f.Info.LastWriteTime);
+        var contents = files.Select(f => (f.Relative, File.ReadAllText(f.Info.FullName)));
         return ReportReader.ReadPbipFolder(contents, folder, savedAt);
     }
 
-    /// <summary>The "&lt;Name&gt;.Report" folder for a .pbip file, a .Report folder, or a folder that contains one.</summary>
-    private static string? ReportFolder(string path)
+    /// <summary>
+    /// The report folder of a project: the one a .pbip names in <c>artifacts[].report.path</c>, else the
+    /// "&lt;Name&gt;.Report" folder next to it; a .Report folder itself; or a folder that contains one.
+    /// </summary>
+    internal static string? ReportFolder(string path)
     {
         if (File.Exists(path) && path.EndsWith(".pbip", StringComparison.OrdinalIgnoreCase))
         {
+            var dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
+            if (DeclaredReportPath(path) is { } declared && Resolve(declared, dir) is { } full && Directory.Exists(full))
+                return full;
             var sibling = Path.ChangeExtension(path, null) + ".Report";
             return Directory.Exists(sibling) ? sibling : null;
         }
@@ -58,4 +66,41 @@ public sealed class ReportService : IReportService
         if (path.TrimEnd('\\', '/').EndsWith(".Report", StringComparison.OrdinalIgnoreCase)) return path;
         return Directory.EnumerateDirectories(path, "*.Report").FirstOrDefault();
     }
+
+    /// <summary>A declared path, relative to the .pbip folder (also "\x" without a drive); null when it is not a valid path.</summary>
+    private static string? Resolve(string declared, string baseFolder)
+    {
+        try { return Path.GetFullPath(declared, baseFolder); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
+    }
+
+    /// <summary>The first <c>artifacts[].report.path</c> of a .pbip file, or null when it is missing or unreadable.</summary>
+    internal static string? DeclaredReportPath(string pbipFile)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(pbipFile), new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            if (!doc.RootElement.TryGetProperty("artifacts", out var artifacts) || artifacts.ValueKind != JsonValueKind.Array) return null;
+            foreach (var artifact in artifacts.EnumerateArray())
+            {
+                if (artifact.ValueKind == JsonValueKind.Object
+                    && artifact.TryGetProperty("report", out var report) && report.ValueKind == JsonValueKind.Object
+                    && report.TryGetProperty("path", out var p) && p.ValueKind == JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(p.GetString()))
+                    return p.GetString();
+            }
+            return null;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Files Power BI Desktop rewrites just by opening the project (".pbi" folder: local settings, cache): they are not
+    /// part of the report and would make "salvo em" show when the project was opened, not saved.
+    /// </summary>
+    internal static bool IsLocalState(string relativePath) =>
+        relativePath.Split('\\', '/').Any(part => part.Equals(".pbi", StringComparison.OrdinalIgnoreCase));
 }

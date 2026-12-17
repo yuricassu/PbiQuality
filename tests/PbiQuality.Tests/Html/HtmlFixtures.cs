@@ -14,7 +14,7 @@ internal static class HtmlFixtures
 
     public static readonly ModelOverview Overview = new() { Tables = 4, Columns = 37, Measures = 12, Relationships = 3 };
 
-    public static readonly LayoutSummary Layout = new(@"C:\Relatórios\Vendas.pbix", "PbixLegacy", new DateTime(2026, 12, 1, 9, 5, 0), 3, 42, 0, 0);
+    public static readonly LayoutSummary Layout = new(@"C:\Relatórios\Vendas.pbix", "PbixLegacy", new DateTime(2026, 12, 1, 9, 5, 0), 3, 42, 120, 0, 0);
 
     public static RuleInfo Rule(
         string id, string category, Severity severity, FindingKind kind = FindingKind.Problem,

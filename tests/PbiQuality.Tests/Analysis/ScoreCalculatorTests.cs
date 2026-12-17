@@ -3,6 +3,7 @@ using PbiQuality.Analysis.Scoring;
 using PbiQuality.Analysis.Usage;
 using PbiQuality.Core;
 using PbiQuality.Core.Model;
+using PbiQuality.ReportLayout;
 using PbiQuality.Tests.Rules;
 using static PbiQuality.Tests.Analysis.ScoreFixtures;
 
@@ -146,6 +147,18 @@ public class ScoreCalculatorTests
 
         Assert.Equal(100, score.Cat(Categories.Dax).Score);
         Assert.Equal(CategoryStatus.Partial, score.Cat(Categories.Dax).Status);
+    }
+
+    [Fact]
+    public void Usage_is_not_evaluated_when_no_visual_uses_a_field()
+    {
+        // Text boxes and images only: visuals, but nothing that could show a column or measure as used.
+        var textOnly = new UsageAnalysis(new ReportUsage("x.pbix", ReportFormat.PbixLegacy, new DateTime(2026, 12, 1), []) { PageCount = 1, VisualCount = 5 }, [], []);
+        var score = ScoreCalculator.Calculate(Run(true, F("USO001", 80)), WithMeasures, textOnly);
+
+        Assert.Equal(CategoryStatus.NotEvaluated, score.Cat(Categories.Usage).Status);
+        Assert.False(ScoreCalculator.CanEvaluate(Categories.Usage, WithMeasures, textOnly));
+        Assert.True(ScoreCalculator.CanEvaluate(Categories.Usage, WithMeasures, Usage(visuals: 5)));
     }
 
     [Fact]

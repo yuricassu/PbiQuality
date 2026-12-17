@@ -65,7 +65,7 @@ public static class QualityReportBuilder
     private static LayoutSummary? Layout(UsageAnalysis? usage) => usage is null
         ? null
         : new LayoutSummary(usage.Report.Path, usage.Report.Format.ToString(), usage.Report.SavedAt,
-            usage.Report.PageCount, usage.Report.VisualCount, usage.Report.UnreadableParts, usage.MissingFields.Count);
+            usage.Report.PageCount, usage.Report.VisualCount, usage.Report.Uses.Count, usage.Report.UnreadableParts, usage.MissingFields.Count);
 
     /// <summary>A rule about measures (or relationships) says nothing good in a model without them.</summary>
     private static bool HasSubject(RuleInfo rule, ModelSnapshot model) => rule.Subject switch

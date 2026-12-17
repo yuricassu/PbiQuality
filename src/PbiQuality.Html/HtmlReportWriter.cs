@@ -101,8 +101,8 @@ public static class HtmlReportWriter
                 + Count(layout.Visuals, "visual", "visuais"), new Attr("class", "meta")).Line();
             if (usage?.Status == CategoryStatus.NotEvaluated)
             {
-                Notice(h, "warn", layout.Visuals == 0
-                    ? $"O relatório lido não tem visuais: a categoria {usageName} não entra na nota."
+                Notice(h, "warn", NothingToRead(layout)
+                    ? $"O relatório lido não tem visuais com campos: a categoria {usageName} não entra na nota."
                     : $"As regras de {usageName} não puderam rodar (veja Observações): a categoria não entra na nota.");
             }
             if (layout.UnreadableParts > 0)
@@ -256,10 +256,13 @@ public static class HtmlReportWriter
         h.Close("li").Line();
     }
 
+    /// <summary>Same test as <c>ScoreCalculator.CanEvaluate</c>: a layout with no visuals or no fields has nothing to evaluate.</summary>
+    private static bool NothingToRead(LayoutSummary layout) => layout.Visuals == 0 || layout.FieldUses == 0;
+
     private static string NotEvaluatedReason(CategoryScore c, QualityReport report) => c.Category switch
     {
         Categories.Usage when report.Layout is null => "Os visuais do relatório não foram analisados; fica fora da média.",
-        Categories.Usage when report.Layout.Visuals == 0 => "O relatório lido não tem visuais; fica fora da média.",
+        Categories.Usage when NothingToRead(report.Layout) => "O relatório lido não tem visuais com campos; fica fora da média.",
         _ => "Nada a avaliar nesta categoria neste modelo, ou nenhuma das suas regras pôde rodar; fica fora da média.",
     };
 
