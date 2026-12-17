@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 2026-12-17; faixa 50–74 continua "Precisa de atenção")
-- **Em andamento agora:** T1 (sessão paralela proposta, aguardando o usuário iniciar), T2 (integração), T4 (desenvolvimento)
-- **Próximo passo:** commit da T2; T3 em seguida; T4 com o projeto PBIP do usuário.
+- **Em andamento agora:** T5 (vocabulário Leve/Melhoria); T4 aguarda o projeto PBIP do usuário para a validação real
+- **Próximo passo:** T5, depois T6 (1.0.0) e integração da fase.
 
 ## Objetivo
 
@@ -77,7 +77,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 |---|---|---|---|---|---|---|---|
 | T1 | População por regra (D8, MOD003), Ok filtrado no builder e na página Regras | `Analysis/Rules/**` (+ `RulePopulation.cs`), `Analysis/Report/QualityReportBuilder.cs`, `App/ViewModels/RulesViewModel.cs`, `Views/Pages/RulesPage.xaml`, testes de regras, builder e RulesViewModel | — | sessão | | Pendente | |
 | T2 | HTML: faixa "Insuficiente" e subgrupo "Ajustes leves" | `Analysis/Report/QualityReport.cs` (`Labels.Band`), `Analysis/Scoring/QualityScore.cs` (enum), `App/Views/Pages/OverviewPage.xaml` (só o DataTrigger do enum), `Html/HtmlReportWriter.cs`, `Html/Assets/report.css`, testes de nota e HTML, golden | — | esteira | — | Integrada | `df4ec6d` |
-| T3 | Cartão Qualidade: subtítulo de cobertura, ícone da faixa, estados de falha (D16) | `App/ViewModels/QualityReportViewModel.cs`, `Views/Pages/OverviewPage.xaml`, `Views/Converters/Converters.cs`, testes do QualityReportViewModel | T2 (enum renomeado) | esteira | — | Integrada | (este commit) |
+| T3 | Cartão Qualidade: subtítulo de cobertura, ícone da faixa, estados de falha (D16) | `App/ViewModels/QualityReportViewModel.cs`, `Views/Pages/OverviewPage.xaml`, `Views/Converters/Converters.cs`, testes do QualityReportViewModel | T2 (enum renomeado) | esteira | — | Integrada | `fad71f7` |
 | T4 | PBIP/PBIR: correções preventivas + validação com projeto real | `App/Services/ReportService.cs`, `ReportLayout/**`, `Analysis/Usage/**` (visuais com campos), fixtures novas | — (⛳ projeto PBIP do usuário) | esteira | — | Preventiva integrada; validação real pendente | `c6e504c` |
 | T5 | Vocabulário Leve/Melhoria no app e no HTML; contadores separados; nota "N regras sem nada a avaliar" | `Labels.Severity`, `App/ViewModels/Items.cs`, `RulesViewModel.cs`, `RulesPage.xaml`, `OverviewPage.xaml` (contadores), `HtmlReportWriter.cs` (chips, filtros, seção bons), testes, golden | T1, T2, T3 | esteira | — | Pendente | |
 | T6 | Versão 1.0.0 | `Directory.Build.props`, `CHANGELOG.md`, `README.md`, `CLAUDE.md`, skills, este arquivo; tag ⛳ | T1–T5 | integração | — | Pendente | |
