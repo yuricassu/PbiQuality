@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Fechamento (integração concluída; CA1–CA8 aprovados)
-- **Em andamento agora:** fechamento da fase: CA1–CA8 passaram; falta reinstalar e a tag `v1.0.0` (⛳ usuário)
-- **Próximo passo:** reinstalar pelo `install.ps1` (⛳ administrador) e criar a tag `v1.0.0` com o OK do usuário (sem push).
+- **Etapa da fase:** Concluída (CA1–CA9 aprovados; 1.0.0 instalada; tag `v1.0.0`)
+- **Em andamento agora:** nada
+- **Próximo passo:** pendências após a 1.0.0 (D15 da fase 6: ordem app × HTML; D14: registro de falha da contagem).
 
 ## Objetivo
 
@@ -58,7 +58,7 @@ e a primeira versão oficial, 1.0.0.
 | CA6 | Subtítulo do cartão não repete números dos contadores; "1 crítico"/"2 críticos" certos; ícone da faixa com a cor da faixa | testes de ViewModel + captura | passou (integração: QA no modelo real e testes) |
 | CA7 | Cálculo da nota falhando: "Não foi possível calcular a nota…", botão de gerar desabilitado; regras falhando: mensagem própria; só modelo vazio diz "neste modelo" | 3 testes de ViewModel | passou (integração: QA no modelo real e testes) |
 | CA8 | Projeto PBIP real aberto pelo `.pbip`: layout achado sozinho, formato certo, páginas e visuais iguais ao Desktop, "salvo em" certo, nenhum USO005 num projeto saudável; um objeto só em filtro de página, um só em indicador e um só em parâmetro de campo não aparecem como não usados | usuário + qa-tester no projeto real | passou: projeto do usuário salvo como PBIP (PBIR) e aberto pelo `.pbip`; pasta achada pelo `.pbip`, "salvo em" 20:42 (hora do salvamento), 2 páginas e 14 visuais iguais ao .pbix, mesmo não usado, sem USO005, nota 96 (capturas em `artifacts/qa/fase6-pbip`) |
-| CA9 | Exe, Configurações e HTML mostram 1.0.0 (sem `+hash`); README atual; tag `v1.0.0` no commit aprovado; instala por cima da 0.1.0 | captura + usuário | versão 1.0.0 no exe, Configurações e HTML: passou; tag e reinstalação pendentes |
+| CA9 | Exe, Configurações e HTML mostram 1.0.0 (sem `+hash`); README atual; tag `v1.0.0` no commit aprovado; instala por cima da 0.1.0 | captura + usuário | passou: 1.0.0 no exe, Configurações e HTML; tag `v1.0.0` em `bdd67c5`; reinstalado por cima da 0.1.0 |
 
 ## Riscos
 
