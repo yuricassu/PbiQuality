@@ -262,13 +262,20 @@
                                     <ui:SymbolIcon Symbol="ErrorCircle24" FontSize="16" Margin="0,0,4,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
                                     <ui:TextBlock FontTypography="Body" Text="{Binding Model.Rules.CriticalChip}" />
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,12,0">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,12,0"
+                                            Visibility="{Binding Model.Rules.HasAttention, Converter={StaticResource BoolToVisibility}}">
                                     <ui:SymbolIcon Symbol="Warning24" FontSize="16" Margin="0,0,4,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
                                     <ui:TextBlock FontTypography="Body" Text="{Binding Model.Rules.AttentionChip}" />
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,12,0" ToolTip="Ajuste leve: desconta pouco da nota"
+                                            Visibility="{Binding Model.Rules.HasLight, Converter={StaticResource BoolToVisibility}}">
+                                    <ui:SymbolIcon Symbol="Wrench24" FontSize="16" Margin="0,0,4,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    <ui:TextBlock FontTypography="Body" Text="{Binding Model.Rules.LightChip}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" ToolTip="Melhoria: não desconta da nota"
+                                            Visibility="{Binding Model.Rules.HasImprovement, Converter={StaticResource BoolToVisibility}}">
                                     <ui:SymbolIcon Symbol="Lightbulb24" FontSize="16" Margin="0,0,4,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                    <ui:TextBlock FontTypography="Body" Text="{Binding Model.Rules.SuggestionChip}" />
+                                    <ui:TextBlock FontTypography="Body" Text="{Binding Model.Rules.ImprovementChip}" />
                                 </StackPanel>
                             </WrapPanel>
 

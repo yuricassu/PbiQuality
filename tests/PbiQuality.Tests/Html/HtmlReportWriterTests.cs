@@ -298,10 +298,10 @@ public class HtmlReportWriterTests
         var html = HtmlReportWriter.Write(Typical());
         var detail = Section(html, "detalhe");
         Assert.Equal(10, Occurrences(detail, "<tr data-sev="));
-        Assert.Contains("<tr data-sev=\"2\" data-cat=\"DAX\" data-table=\"Vendas\">", detail);
+        Assert.Contains("<tr data-sev=\"3\" data-cat=\"DAX\" data-table=\"Vendas\">", detail);
         Assert.Contains("<tr data-sev=\"0\" data-cat=\"DAX\" data-table=\"Vendas\">", detail);
-        Assert.Contains("<span class=\"tag\">melhoria</span>", detail);
-        Assert.Contains("<option value=\"2\">Crítico</option><option value=\"1\">Atenção</option><option value=\"0\">Sugestão</option>", detail);
+        Assert.Contains("<span class=\"sev s-improve\">Melhoria</span>", detail);
+        Assert.Contains("<option value=\"3\">Crítico</option><option value=\"2\">Atenção</option><option value=\"0\">Melhoria</option>", detail);
         Assert.Contains("<option value=\"Clientes\">Clientes</option><option value=\"Vendas\">Vendas</option>", detail);
         Assert.Contains("<p id=\"f-count\" aria-live=\"polite\" class=\"muted\">Mostrando todos os 10 achados</p>", detail);
         Assert.DoesNotContain("aria-sort=", detail);
@@ -564,6 +564,58 @@ public class HtmlReportWriterTests
         var html = HtmlReportWriter.Write(report);
         Assert.Contains("O relatório lido não tem visuais com campos: a categoria Uso no relatório não entra na nota.", html);
         Assert.Contains("O relatório lido não tem visuais com campos; fica fora da média.", html);
+    }
+
+    [Fact]
+    public void Without_good_points_the_not_applicable_line_still_shows()
+    {
+        var html = HtmlReportWriter.Write(Typical() with { GoodPoints = [], RulesNotApplicable = 2 });
+        Assert.Contains("2 regras não se aplicam a este modelo", Section(html, "bons"));
+    }
+
+    [Fact]
+    public void Leve_and_melhoria_are_gray_with_their_own_icons_never_the_link_color()
+    {
+        var html = HtmlReportWriter.Write(Typical() with { Problems = [.. Typical().Problems, Light()] });
+
+        Assert.Contains("<span class=\"sev s-light\">Leve</span>", html);
+        Assert.Contains("<span class=\"sev s-improve\">Melhoria</span>", html);
+        Assert.DoesNotContain("s-info", html);
+        Assert.Matches(@"\.s-light, \.s-improve \{ color: var\(--text-2\); \}", Assets.Css);
+    }
+
+    [Theory]
+    [InlineData(FindingKind.Problem, Severity.Error, "Crítico", 3)]
+    [InlineData(FindingKind.Problem, Severity.Warning, "Atenção", 2)]
+    [InlineData(FindingKind.Problem, Severity.Info, "Leve", 1)]
+    [InlineData(FindingKind.Improvement, Severity.Info, "Melhoria", 0)]
+    [InlineData(FindingKind.Improvement, Severity.Warning, "Melhoria", 0)]
+    public void Each_kind_and_severity_has_one_word_and_rank(FindingKind kind, Severity severity, string word, int rank)
+    {
+        Assert.Equal(word, Labels.Group(kind, severity));
+        Assert.Equal(rank, Labels.GroupRank(kind, severity));
+    }
+
+    [Fact]
+    public void The_report_says_leve_and_melhoria_never_sugestao()
+    {
+        var html = HtmlReportWriter.Write(Typical() with { Problems = [.. Typical().Problems, Light()] });
+
+        Assert.DoesNotContain("Sugestão", html);
+        Assert.Contains("<option value=\"1\">Leve</option><option value=\"0\">Melhoria</option>", html);
+    }
+
+    [Theory]
+    [InlineData(0, null)]
+    [InlineData(1, "1 regra não se aplica a este modelo: não havia o que examinar, então não conta como ponto bom.")]
+    [InlineData(3, "3 regras não se aplicam a este modelo: não havia o que examinar, então não contam como ponto bom.")]
+    public void Good_points_say_how_many_rules_did_not_apply(int count, string? expected)
+    {
+        var html = HtmlReportWriter.Write(Typical() with { RulesNotApplicable = count });
+        var good = Section(html, "bons");
+
+        if (expected is null) Assert.DoesNotContain("não se aplica", good);
+        else Assert.Contains(expected, good);
     }
 
     [Fact]

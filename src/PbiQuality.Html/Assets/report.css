@@ -110,7 +110,7 @@ section {
 .b-insufficient { color: var(--crit); }
 .s-error { color: var(--crit); }
 .s-warning { color: var(--warn); }
-.s-info { color: var(--accent); }
+.s-light, .s-improve { color: var(--text-2); }
 
 .reasons { margin: 0; padding-left: 0; list-style: none; }
 .reasons li { padding: 4px 0; border-bottom: 1px solid var(--border); }

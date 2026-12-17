@@ -53,7 +53,7 @@ Por categoria: começa em 100 e cada regra com achados `Problem` desconta `min(t
 |---|---|---|
 | Error (Crítico) | 10 | 40 |
 | Warning (Atenção) | 3 | 20 |
-| Info (Sugestão) | 1 | 5 |
+| Info (Leve) | 1 | 5 |
 
 - Achado do modelo inteiro (`ObjectType` Model, ex.: data/hora automática) desconta o teto da gravidade de uma vez.
 - `Improvement` e `Good` não mudam a nota. Mínimo 0.

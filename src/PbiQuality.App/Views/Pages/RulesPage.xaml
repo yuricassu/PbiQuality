@@ -78,10 +78,18 @@
                                 <TextBlock Text="{Binding AttentionChip}" />
                             </StackPanel>
                         </ToggleButton>
-                        <ToggleButton IsChecked="{Binding OnlySuggestion}" IsEnabled="{Binding HasSuggestion}" AutomationProperties.Name="{Binding SuggestionChip, StringFormat=Filtrar: {0}}">
+                        <ToggleButton IsChecked="{Binding OnlyLight}" IsEnabled="{Binding HasLight}" AutomationProperties.Name="{Binding LightChip, StringFormat=Filtrar: {0}}"
+                                      ToolTip="Ajuste leve: desconta pouco da nota" AutomationProperties.HelpText="Desconta pouco da nota">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Wrench24" FontSize="16" Margin="0,0,6,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Text="{Binding LightChip}" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ToggleButton IsChecked="{Binding OnlyImprovement}" IsEnabled="{Binding HasImprovement}" AutomationProperties.Name="{Binding ImprovementChip, StringFormat=Filtrar: {0}}"
+                                      ToolTip="Melhoria: não desconta da nota" AutomationProperties.HelpText="Não desconta da nota">
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="Lightbulb24" FontSize="16" Margin="0,0,6,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                <TextBlock Text="{Binding SuggestionChip}" />
+                                <TextBlock Text="{Binding ImprovementChip}" />
                             </StackPanel>
                         </ToggleButton>
                     </WrapPanel>

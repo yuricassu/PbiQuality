@@ -36,7 +36,11 @@ public sealed record QualityReport(
     IReadOnlyList<RuleFailure> Failures,
     int RulesEvaluated,
     int RulesTotal,
-    int MeasuresToFormat);
+    int MeasuresToFormat)
+{
+    /// <summary>Rules without findings that had nothing to examine in this model: neither good points nor problems.</summary>
+    public int RulesNotApplicable { get; init; }
+}
 
 /// <summary>pt-BR names shared by the app and the HTML report.</summary>
 public static class Labels
@@ -54,8 +58,24 @@ public static class Labels
     {
         Core.Severity.Error => "Crítico",
         Core.Severity.Warning => "Atenção",
-        _ => "Sugestão",
+        _ => "Leve",
     };
+
+    /// <summary>What a rule is called everywhere: Crítico, Atenção, Leve (takes a little off) or Melhoria (never does).</summary>
+    public static string Group(FindingKind kind, Core.Severity severity) => kind == FindingKind.Improvement ? "Melhoria" : Severity(severity);
+
+    /// <summary>Order of <see cref="Group"/>, most serious highest: Crítico 3, Atenção 2, Leve 1, Melhoria 0.</summary>
+    public static int GroupRank(FindingKind kind, Core.Severity severity) => kind == FindingKind.Improvement ? 0 : severity switch
+    {
+        Core.Severity.Error => 3,
+        Core.Severity.Warning => 2,
+        _ => 1,
+    };
+
+    /// <summary>"3 regras não se aplicam a este modelo": rules without findings that had nothing to examine.</summary>
+    public static string NotApplicable(int count) => count == 1
+        ? "1 regra não se aplica a este modelo"
+        : $"{count} regras não se aplicam a este modelo";
 
     /// <summary>Layout format as read by ReportLayout (<see cref="LayoutSummary.Format"/>) in words.</summary>
     public static string LayoutFormat(string format) => format switch

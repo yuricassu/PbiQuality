@@ -57,7 +57,7 @@
 <span class="val b-good"><strong>80</strong> · Bom</span>
 </li>
 </ul>
-<p class="muted">Como a nota é calculada: cada categoria começa em 100 e cada regra desconta por objeto afetado (Crítico 10, Atenção 3, Sugestão 1) até um teto por regra (40, 20 e 5); um achado sobre o modelo inteiro desconta o teto de uma vez. A nota geral é a média ponderada das categorias avaliadas (Uso no relatório 25%, DAX 30%, Modelo 30%, Documentação 15%). Qualquer achado crítico limita a nota a 74. Melhorias sugeridas não descontam. Faixas: 90 a 100 Excelente, 75 a 89 Bom, 50 a 74 Precisa de atenção, abaixo de 50 Insuficiente.</p>
+<p class="muted">Como a nota é calculada: cada categoria começa em 100 e cada regra desconta por objeto afetado (Crítico 10, Atenção 3, Leve 1) até um teto por regra (40, 20 e 5); um achado sobre o modelo inteiro desconta o teto de uma vez. A nota geral é a média ponderada das categorias avaliadas (Uso no relatório 25%, DAX 30%, Modelo 30%, Documentação 15%). Qualquer achado crítico limita a nota a 74. Melhorias sugeridas não descontam. Faixas: 90 a 100 Excelente, 75 a 89 Bom, 50 a 74 Precisa de atenção, abaixo de 50 Insuficiente.</p>
 </section>
 <section id="resumo" aria-labelledby="resumo-titulo">
 <h2 id="resumo-titulo">Resumo do modelo</h2>
@@ -114,7 +114,7 @@
 <h3 id="ruins-leves">Ajustes leves <span class="count">1 regra</span></h3>
 <p class="muted">Descontam pouco: 1 ponto por objeto, até 5 por regra. Resolva depois dos itens acima.</p>
 <details class="rule" id="r-MOD010">
-<summary><span class="sev s-info"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.2v4M8 4.8v.1"/></svg>Sugestão</span><span class="cat">Modelo</span><span class="title">2 medidas sem formato</span><span class="id">MOD010</span></summary>
+<summary><span class="sev s-light"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M10.6 1.8a3.4 3.4 0 0 0-3.3 4.4L2.2 11.3a1.6 1.6 0 0 0 2.3 2.3l5.1-5.1a3.4 3.4 0 0 0 4.4-3.3l-2 2-2-.6-.6-2z"/></svg>Leve</span><span class="cat">Modelo</span><span class="title">2 medidas sem formato</span><span class="id">MOD010</span></summary>
 <div class="body">
 <dl class="facts">
 <dt>Por que importa</dt><dd>Porque sim.</dd>
@@ -135,7 +135,7 @@
 <h2 id="melhorias-titulo">Melhorias sugeridas</h2>
 <p class="muted">Não descontam da nota, mas deixam o modelo mais fácil de manter.</p>
 <details class="rule" id="r-DAX010">
-<summary><span class="sev s-info"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.2v4M8 4.8v.1"/></svg>Sugestão</span><span class="cat">DAX</span><span class="title">2 medidas sem formato</span><span class="id">DAX010</span></summary>
+<summary><span class="sev s-improve"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.6 10.4a4.4 4.4 0 1 1 4.8 0v1.6H5.6zM6.4 14.4h3.2"/></svg>Melhoria</span><span class="cat">DAX</span><span class="title">2 medidas sem formato</span><span class="id">DAX010</span></summary>
 <div class="body">
 <dl class="facts">
 <dt>Por que importa</dt><dd>Porque sim.</dd>
@@ -166,7 +166,7 @@
 <div class="filters" role="search">
 <label class="grow">Buscar<input type="search" id="f-busca" autocomplete="off" placeholder="Nome, tabela ou achado"></label>
 <label>Gravidade<select id="f-gravidade">
-<option value="">Todas</option><option value="2">Crítico</option><option value="1">Atenção</option><option value="0">Sugestão</option>
+<option value="">Todas</option><option value="3">Crítico</option><option value="2">Atenção</option><option value="1">Leve</option><option value="0">Melhoria</option>
 </select></label>
 <label>Categoria<select id="f-categoria">
 <option value="">Todas</option><option value="DAX">DAX</option><option value="MOD">Modelo</option><option value="DOC">Documentação</option>
@@ -187,18 +187,18 @@
 <th scope="col" data-sort="text"><button type="button" disabled>Achado</button></th>
 </tr></thead>
 <tbody>
-<tr data-sev="2" data-cat="DAX" data-table="Vendas"><td data-label="Gravidade"><span class="sev s-error">Crítico</span></td><td data-label="Categoria">DAX</td><td data-label="Tabela">Vendas</td><td data-label="Objeto">Medida 1 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
-<tr data-sev="1" data-cat="DOC" data-table="Clientes"><td data-label="Gravidade"><span class="sev s-warning">Atenção</span></td><td data-label="Categoria">Documentação</td><td data-label="Tabela">Clientes</td><td data-label="Objeto">Medida 1 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
-<tr data-sev="1" data-cat="DOC" data-table="Clientes"><td data-label="Gravidade"><span class="sev s-warning">Atenção</span></td><td data-label="Categoria">Documentação</td><td data-label="Tabela">Clientes</td><td data-label="Objeto">Medida 2 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
-<tr data-sev="1" data-cat="DOC" data-table="Clientes"><td data-label="Gravidade"><span class="sev s-warning">Atenção</span></td><td data-label="Categoria">Documentação</td><td data-label="Tabela">Clientes</td><td data-label="Objeto">Medida 3 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
-<tr data-sev="1" data-cat="DOC" data-table="Clientes"><td data-label="Gravidade"><span class="sev s-warning">Atenção</span></td><td data-label="Categoria">Documentação</td><td data-label="Tabela">Clientes</td><td data-label="Objeto">Medida 4 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
-<tr data-sev="1" data-cat="DOC" data-table="Clientes"><td data-label="Gravidade"><span class="sev s-warning">Atenção</span></td><td data-label="Categoria">Documentação</td><td data-label="Tabela">Clientes</td><td data-label="Objeto">Medida 5 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
-<tr data-sev="1" data-cat="DOC" data-table="Clientes"><td data-label="Gravidade"><span class="sev s-warning">Atenção</span></td><td data-label="Categoria">Documentação</td><td data-label="Tabela">Clientes</td><td data-label="Objeto">Medida 6 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
-<tr data-sev="1" data-cat="DOC" data-table="Clientes"><td data-label="Gravidade"><span class="sev s-warning">Atenção</span></td><td data-label="Categoria">Documentação</td><td data-label="Tabela">Clientes</td><td data-label="Objeto">Medida 7 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
-<tr data-sev="0" data-cat="MOD" data-table="Vendas"><td data-label="Gravidade"><span class="sev s-info">Sugestão</span></td><td data-label="Categoria">Modelo</td><td data-label="Tabela">Vendas</td><td data-label="Objeto">Medida 1 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
-<tr data-sev="0" data-cat="MOD" data-table="Vendas"><td data-label="Gravidade"><span class="sev s-info">Sugestão</span></td><td data-label="Categoria">Modelo</td><td data-label="Tabela">Vendas</td><td data-label="Objeto">Medida 2 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
-<tr data-sev="0" data-cat="DAX" data-table="Vendas"><td data-label="Gravidade"><span class="sev s-info">Sugestão</span></td><td data-label="Categoria">DAX</td><td data-label="Tabela">Vendas</td><td data-label="Objeto">Medida 1 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="tag">melhoria</span> <span class="detail">— detalhe</span></td></tr>
-<tr data-sev="0" data-cat="DAX" data-table="Vendas"><td data-label="Gravidade"><span class="sev s-info">Sugestão</span></td><td data-label="Categoria">DAX</td><td data-label="Tabela">Vendas</td><td data-label="Objeto">Medida 2 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="tag">melhoria</span> <span class="detail">— detalhe</span></td></tr>
+<tr data-sev="3" data-cat="DAX" data-table="Vendas"><td data-label="Gravidade"><span class="sev s-error">Crítico</span></td><td data-label="Categoria">DAX</td><td data-label="Tabela">Vendas</td><td data-label="Objeto">Medida 1 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
+<tr data-sev="2" data-cat="DOC" data-table="Clientes"><td data-label="Gravidade"><span class="sev s-warning">Atenção</span></td><td data-label="Categoria">Documentação</td><td data-label="Tabela">Clientes</td><td data-label="Objeto">Medida 1 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
+<tr data-sev="2" data-cat="DOC" data-table="Clientes"><td data-label="Gravidade"><span class="sev s-warning">Atenção</span></td><td data-label="Categoria">Documentação</td><td data-label="Tabela">Clientes</td><td data-label="Objeto">Medida 2 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
+<tr data-sev="2" data-cat="DOC" data-table="Clientes"><td data-label="Gravidade"><span class="sev s-warning">Atenção</span></td><td data-label="Categoria">Documentação</td><td data-label="Tabela">Clientes</td><td data-label="Objeto">Medida 3 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
+<tr data-sev="2" data-cat="DOC" data-table="Clientes"><td data-label="Gravidade"><span class="sev s-warning">Atenção</span></td><td data-label="Categoria">Documentação</td><td data-label="Tabela">Clientes</td><td data-label="Objeto">Medida 4 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
+<tr data-sev="2" data-cat="DOC" data-table="Clientes"><td data-label="Gravidade"><span class="sev s-warning">Atenção</span></td><td data-label="Categoria">Documentação</td><td data-label="Tabela">Clientes</td><td data-label="Objeto">Medida 5 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
+<tr data-sev="2" data-cat="DOC" data-table="Clientes"><td data-label="Gravidade"><span class="sev s-warning">Atenção</span></td><td data-label="Categoria">Documentação</td><td data-label="Tabela">Clientes</td><td data-label="Objeto">Medida 6 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
+<tr data-sev="2" data-cat="DOC" data-table="Clientes"><td data-label="Gravidade"><span class="sev s-warning">Atenção</span></td><td data-label="Categoria">Documentação</td><td data-label="Tabela">Clientes</td><td data-label="Objeto">Medida 7 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
+<tr data-sev="1" data-cat="MOD" data-table="Vendas"><td data-label="Gravidade"><span class="sev s-light">Leve</span></td><td data-label="Categoria">Modelo</td><td data-label="Tabela">Vendas</td><td data-label="Objeto">Medida 1 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
+<tr data-sev="1" data-cat="MOD" data-table="Vendas"><td data-label="Gravidade"><span class="sev s-light">Leve</span></td><td data-label="Categoria">Modelo</td><td data-label="Tabela">Vendas</td><td data-label="Objeto">Medida 2 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
+<tr data-sev="0" data-cat="DAX" data-table="Vendas"><td data-label="Gravidade"><span class="sev s-improve">Melhoria</span></td><td data-label="Categoria">DAX</td><td data-label="Tabela">Vendas</td><td data-label="Objeto">Medida 1 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
+<tr data-sev="0" data-cat="DAX" data-table="Vendas"><td data-label="Gravidade"><span class="sev s-improve">Melhoria</span></td><td data-label="Categoria">DAX</td><td data-label="Tabela">Vendas</td><td data-label="Objeto">Medida 2 <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— detalhe</span></td></tr>
 </tbody>
 </table>
 <p id="f-vazio" hidden>Nenhum achado com esses filtros.</p>

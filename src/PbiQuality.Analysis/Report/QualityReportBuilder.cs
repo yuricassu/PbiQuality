@@ -36,7 +36,8 @@ public static class QualityReportBuilder
             .ThenBy(s => s.Rule.Id, StringComparer.Ordinal)
             .ToList();
 
-        var goodPoints = SplitOk(run, model, usage).Good.Select(r => r.Ok).ToList();
+        var ok = SplitOk(run, model, usage);
+        var goodPoints = ok.Good.Select(r => r.Ok).ToList();
 
         return new QualityReport(
             meta,
@@ -49,7 +50,7 @@ public static class QualityReportBuilder
             run.Failures,
             run.Evaluated.Count,
             RuleCatalog.All.Count,
-            measuresToFormat);
+            measuresToFormat) { RulesNotApplicable = ok.NothingToEvaluate.Count };
     }
 
     private static LayoutSummary? Layout(UsageAnalysis? usage) => usage is null

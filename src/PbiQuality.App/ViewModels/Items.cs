@@ -24,16 +24,12 @@ public sealed class ObservationItem(Observation observation)
     {
         Severity.Error => SymbolRegular.ErrorCircle24,
         Severity.Warning => SymbolRegular.Warning24,
-        _ => RuleId is null ? SymbolRegular.Info24 : SymbolRegular.Lightbulb24,
+        _ => RuleId is null ? SymbolRegular.Info24 : SymbolRegular.Wrench24,
     };
 
     /// <summary>Text equivalent of the icon color, so meaning never depends on color alone.</summary>
-    public string SeverityLabel => Severity switch
-    {
-        Severity.Error => "Crítico",
-        Severity.Warning => "Atenção",
-        _ => RuleId is null ? "Informação" : "Sugestão",
-    };
+    /// Rules use the report's words (<see cref="Analysis.Report.Labels.Group"/>); plain notes are "Informação".
+    public string SeverityLabel => RuleId is null && IsInfo ? "Informação" : Analysis.Report.Labels.Group(observation.Kind, Severity);
 }
 
 /// <summary>A rule a measure breaks, for the measure detail.</summary>

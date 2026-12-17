@@ -1,11 +1,13 @@
+using PbiQuality.Analysis.Rules;
 using PbiQuality.App.ViewModels;
+using PbiQuality.Core;
 using PbiQuality.Tests.Rules;
 
 namespace PbiQuality.Tests.App;
 
 public class RulesViewModelTests
 {
-    // DOC002 (Atenção, 2 medidas), DOC001 (Sugestão), DAX003 (Atenção, 1 medida).
+    // DOC002 (Atenção, 2 medidas), DOC001 (Melhoria), DAX003 (Atenção, 1 medida).
     private static readonly PbiQuality.Core.Model.ModelSnapshot Model = M.Model(
     [
         M.Measure("a", "IFERROR ( 1, 0 )", format: null, description: null),
@@ -20,13 +22,22 @@ public class RulesViewModelTests
     }
 
     [Fact]
+    public void Each_group_has_its_own_word_and_never_sugestao()
+    {
+        var words = Enum.GetValues<RuleGroup>().Select(RulesViewModel.Label).ToList();
+        Assert.Equal(["Crítico", "Atenção", "Leve", "Melhoria"], words);
+    }
+
+    [Fact]
     public async Task Rules_are_grouped_by_severity_then_count()
     {
         var vm = await Loaded();
 
         Assert.False(vm.IsLoading);
         Assert.Equal(["DOC002", "DAX003", "DOC001"], vm.Items.Select(r => r.Id));
-        Assert.Equal((0, 2, 1), (vm.CriticalCount, vm.AttentionCount, vm.SuggestionCount));
+        Assert.Equal((0, 2, 0, 1), (vm.CriticalCount, vm.AttentionCount, vm.LightCount, vm.ImprovementCount));
+        Assert.Equal(("2 atenção", "0 leves", "1 melhoria"), (vm.AttentionChip, vm.LightChip, vm.ImprovementChip));
+        Assert.Equal("Melhoria", vm.Items.Single(r => r.Id == "DOC001").GroupLabel);
         Assert.Equal(2, vm.ProblemCount);
         Assert.Equal("DOC002", vm.SelectedRule!.Id);
         Assert.Equal(["a", "b"], vm.SelectedObjects.Select(o => o.Name.Trim('[', ']')));
@@ -105,6 +116,8 @@ public class RulesViewModelTests
             new PbiQuality.Analysis.Report.ReportMetadata("x", DateTime.Now, "1.0.0"));
 
         Assert.Equal(report.GoodPoints, vm.OkRules);
+        Assert.Equal(report.RulesNotApplicable, vm.NotApplicableCount);
+        Assert.Equal(vm.EvaluatedCount, report.GoodPoints.Count + report.Problems.Count + report.Improvements.Count + report.RulesNotApplicable);
     }
 
     [Fact]
@@ -122,8 +135,61 @@ public class RulesViewModelTests
     [Fact]
     public void One_rule_that_does_not_apply_reads_in_the_singular()
     {
-        Assert.Equal("1 regra não se aplica a este modelo", RulesViewModel.NotApplicableLabel(1));
-        Assert.Equal("2 regras não se aplicam a este modelo", RulesViewModel.NotApplicableLabel(2));
+        Assert.Equal("1 regra não se aplica a este modelo", PbiQuality.Analysis.Report.Labels.NotApplicable(1));
+        Assert.Equal("2 regras não se aplicam a este modelo", PbiQuality.Analysis.Report.Labels.NotApplicable(2));
+    }
+
+    [Fact]
+    public void The_app_names_every_rule_with_the_same_word_as_the_html_report()
+    {
+        foreach (var r in RuleCatalog.All.Select(r => r.Info))
+            Assert.Equal(PbiQuality.Analysis.Report.Labels.Group(r.Kind, r.Severity), RulesViewModel.Label(RulesViewModel.GroupOf(r)));
+    }
+
+    /// <summary>Finds one object, whatever the model: lets a test choose how many rules of each group have findings.</summary>
+    private sealed class AlwaysHits(RuleInfo info) : Rule
+    {
+        public override RuleInfo Info { get; } = info;
+        public override IEnumerable<Finding> Evaluate(RuleContext context) => [Hit(null, "x")];
+    }
+
+    private static async Task<RulesViewModel> WithHits(int each)
+    {
+        // The catalog may have a single rule of a group: copies with another id stand for more.
+        IEnumerable<RuleInfo> Take(string prefix, Func<RuleInfo, bool> where) =>
+            Enumerable.Range(0, each).Select(i => RuleCatalog.All.Select(r => r.Info).First(where) with { Id = $"{prefix}{i}" });
+        var rules = Take("E", r => r is { Kind: FindingKind.Problem, Severity: Severity.Error })
+            .Concat(Take("W", r => r is { Kind: FindingKind.Problem, Severity: Severity.Warning }))
+            .Concat(Take("I", r => r is { Kind: FindingKind.Problem, Severity: Severity.Info }))
+            .Concat(Take("M", r => r.Kind == FindingKind.Improvement))
+            .Select(i => (IRule)new AlwaysHits(i)).ToList();
+        var vm = new RulesViewModel(Model, _ => { }, rules);
+        await vm.RunAsync(null);
+        return vm;
+    }
+
+    [Theory]
+    [InlineData(1, "1 crítico", "1 atenção", "1 leve", "1 melhoria", "2 problemas", "1 ajuste leve")]
+    [InlineData(2, "2 críticos", "2 atenção", "2 leves", "2 melhorias", "4 problemas", "2 ajustes leves")]
+    public async Task Counters_and_subtitle_use_singular_and_plural(int each, string critical, string attention, string light, string improvement, string problems, string lightPhrase)
+    {
+        var vm = await WithHits(each);
+
+        Assert.Equal((critical, attention, light, improvement), (vm.CriticalChip, vm.AttentionChip, vm.LightChip, vm.ImprovementChip));
+        Assert.Contains($"{problems}, {lightPhrase} e {improvement}", vm.Subtitle); // problems = critical + attention
+    }
+
+    [Fact]
+    public async Task Leve_and_melhoria_filter_on_their_own_and_together()
+    {
+        var vm = await WithHits(1);
+
+        vm.OnlyLight = true;
+        Assert.Equal([RuleGroup.Light], vm.Items.Select(r => r.Group).Distinct());
+        vm.OnlyImprovement = true;
+        Assert.Equal([RuleGroup.Light, RuleGroup.Improvement], vm.Items.Select(r => r.Group).Distinct());
+        vm.ClearFiltersCommand.Execute(null);
+        Assert.Equal(4, vm.Items.Count);
     }
 
     [Fact]

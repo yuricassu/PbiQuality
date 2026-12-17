@@ -365,8 +365,8 @@ public static class HtmlReportWriter
         var info = s.Rule;
         h.Open("details", new Attr("class", "rule"), new Attr("id", $"r-{info.Id}")).Line();
         h.Open("summary")
-            .Open("span", new Attr("class", $"sev {SeverityClass(info.Severity)}")).Append(SeverityIcon(info.Severity))
-            .Text(Labels.Severity(info.Severity)).Close("span")
+            .Open("span", new Attr("class", $"sev {GroupClass(info.Kind, info.Severity)}")).Append(GroupIcon(info.Kind, info.Severity))
+            .Text(Labels.Group(info.Kind, info.Severity)).Close("span")
             .Element("span", Labels.Category(info.Category), new Attr("class", "cat"))
             .Element("span", s.Title, new Attr("class", "title"))
             .Element("span", info.Id, new Attr("class", "id"))
@@ -403,6 +403,7 @@ public static class HtmlReportWriter
         if (report.GoodPoints.Count == 0)
         {
             h.Element("p", "Nenhum ponto bom para mostrar: toda regra avaliada encontrou algo, ou não havia o que avaliar.").Line();
+            NotApplicableNote(h, report);
             h.Close("section").Line();
             return;
         }
@@ -415,7 +416,17 @@ public static class HtmlReportWriter
             h.Open("li").Append(Icons.Check).Element("span", g).Close("li").Line();
         h.Close("ul").Line();
         h.Close("details").Line();
+        NotApplicableNote(h, report);
         h.Close("section").Line();
+    }
+
+    /// <summary>Same line as the rules page, so good + with findings + not applicable add up to the rules evaluated.</summary>
+    private static void NotApplicableNote(HtmlBuilder h, QualityReport report)
+    {
+        if (report.RulesNotApplicable > 0)
+            h.Element("p", $"{Labels.NotApplicable(report.RulesNotApplicable)}: não havia o que examinar, então "
+                + (report.RulesNotApplicable == 1 ? "não conta como ponto bom." : "não contam como ponto bom."),
+                new Attr("class", "muted")).Line();
     }
 
     // ---- All findings ----
@@ -433,7 +444,7 @@ public static class HtmlReportWriter
             return;
         }
 
-        WriteFilters(h, rows.Select(r => r.Finding).ToList());
+        WriteFilters(h, rows);
         h.Element("p", ShowingAll(rows.Count), new Attr("id", "f-count"), new Attr("aria-live", "polite"), new Attr("class", "muted")).Line();
 
         h.Open("table", new Attr("id", "achados")).Line();
@@ -456,7 +467,7 @@ public static class HtmlReportWriter
     /// <summary>Same text the script writes when nothing is filtered, so the live region does not speak on load.</summary>
     private static string ShowingAll(int total) => total == 1 ? "Mostrando 1 achado" : $"Mostrando todos os {N(total)} achados";
 
-    private static void WriteFilters(HtmlBuilder h, IReadOnlyList<Finding> findings)
+    private static void WriteFilters(HtmlBuilder h, IReadOnlyList<(RuleInfo Rule, Finding Finding)> rows)
     {
         var categoryOrder = ScoreRules.Weights.Select(w => w.Category).ToList();
         var comparer = StringComparer.Create(PtBr, CompareOptions.IgnoreCase);
@@ -465,9 +476,11 @@ public static class HtmlReportWriter
         h.Open("label", new Attr("class", "grow")).Text("Buscar")
             .Open("input", new Attr("type", "search"), new Attr("id", "f-busca"), new Attr("autocomplete", "off"),
                 new Attr("placeholder", "Nome, tabela ou achado")).Close("label").Line();
+        var findings = rows.Select(r => r.Finding).ToList();
         Select(h, "f-gravidade", "Gravidade",
-            findings.Select(f => f.Severity).Distinct().OrderByDescending(s => s)
-                .Select(s => (((int)s).ToString(CultureInfo.InvariantCulture), Labels.Severity(s))));
+            rows.Select(r => (Rank: Labels.GroupRank(r.Rule.Kind, r.Finding.Severity), Text: Labels.Group(r.Rule.Kind, r.Finding.Severity)))
+                .Distinct().OrderByDescending(g => g.Rank)
+                .Select(g => (g.Rank.ToString(CultureInfo.InvariantCulture), g.Text)));
         Select(h, "f-categoria", "Categoria",
             findings.Select(f => f.Category).Distinct()
                 .OrderBy(c => categoryOrder.IndexOf(c) is var i and >= 0 ? i : int.MaxValue).ThenBy(c => c, StringComparer.Ordinal)
@@ -483,11 +496,11 @@ public static class HtmlReportWriter
     private static void WriteFindingRow(HtmlBuilder h, RuleInfo rule, Finding f)
     {
         h.Open("tr",
-            new Attr("data-sev", ((int)f.Severity).ToString(CultureInfo.InvariantCulture)),
+            new Attr("data-sev", Labels.GroupRank(rule.Kind, f.Severity).ToString(CultureInfo.InvariantCulture)),
             new Attr("data-cat", f.Category),
             new Attr("data-table", TableOf(f.Target)));
         h.Open("td", new Attr("data-label", "Gravidade"))
-            .Element("span", Labels.Severity(f.Severity), new Attr("class", $"sev {SeverityClass(f.Severity)}")).Close("td");
+            .Element("span", Labels.Group(rule.Kind, f.Severity), new Attr("class", $"sev {GroupClass(rule.Kind, f.Severity)}")).Close("td");
         h.Element("td", Labels.Category(f.Category), new Attr("data-label", "Categoria"));
         h.Element("td", TableOf(f.Target), new Attr("data-label", "Tabela"));
         h.Open("td", new Attr("data-label", "Objeto")).Text(f.Target?.Name ?? "(sem objeto)");
@@ -495,7 +508,6 @@ public static class HtmlReportWriter
         if (type.Length > 0) h.Text(" ").Element("span", type, new Attr("class", "kind"));
         h.Close("td");
         h.Open("td", new Attr("data-label", "Achado")).Text(Capitalize(f.Title));
-        if (rule.Kind == FindingKind.Improvement) h.Text(" ").Element("span", "melhoria", new Attr("class", "tag"));
         if (!string.IsNullOrWhiteSpace(f.Detail)) h.Text(" ").Element("span", $"— {f.Detail}", new Attr("class", "detail"));
         h.Close("td");
         h.Close("tr").Line();
@@ -601,18 +613,20 @@ public static class HtmlReportWriter
         _ => Icons.Error,
     };
 
-    private static string SeverityClass(Severity severity) => severity switch
+    /// <summary>Class of a rule's group: Leve and Melhoria are secondary gray, never the link color.</summary>
+    private static string GroupClass(FindingKind kind, Severity severity) => kind == FindingKind.Improvement ? "s-improve" : severity switch
     {
         Severity.Error => "s-error",
         Severity.Warning => "s-warning",
-        _ => "s-info",
+        _ => "s-light",
     };
 
-    private static SafeHtml SeverityIcon(Severity severity) => severity switch
+    /// <summary>Same icons as the app: wrench for Leve, lightbulb for Melhoria.</summary>
+    private static SafeHtml GroupIcon(FindingKind kind, Severity severity) => kind == FindingKind.Improvement ? Icons.Lightbulb : severity switch
     {
         Severity.Error => Icons.Error,
         Severity.Warning => Icons.Warning,
-        _ => Icons.Info,
+        _ => Icons.Wrench,
     };
 
     /// <summary>The table an object belongs to (a table is its own table); empty for relationships and the model.</summary>
@@ -652,6 +666,7 @@ public static class HtmlReportWriter
         public static readonly SafeHtml Check = Html.Markup(Open + "<circle cx=\"8\" cy=\"8\" r=\"6.5\"/><path d=\"M5 8.2l2 2 4-4.2\"/></svg>");
         public static readonly SafeHtml Warning = Html.Markup(Open + "<path d=\"M8 1.8L14.6 13.5H1.4Z\"/><path d=\"M8 6v3.6M8 11.6v.1\"/></svg>");
         public static readonly SafeHtml Error = Html.Markup(Open + "<circle cx=\"8\" cy=\"8\" r=\"6.5\"/><path d=\"M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8\"/></svg>");
-        public static readonly SafeHtml Info = Html.Markup(Open + "<circle cx=\"8\" cy=\"8\" r=\"6.5\"/><path d=\"M8 7.2v4M8 4.8v.1\"/></svg>");
+        public static readonly SafeHtml Wrench = Html.Markup(Open + "<path d=\"M10.6 1.8a3.4 3.4 0 0 0-3.3 4.4L2.2 11.3a1.6 1.6 0 0 0 2.3 2.3l5.1-5.1a3.4 3.4 0 0 0 4.4-3.3l-2 2-2-.6-.6-2z\"/></svg>");
+        public static readonly SafeHtml Lightbulb = Html.Markup(Open + "<path d=\"M5.6 10.4a4.4 4.4 0 1 1 4.8 0v1.6H5.6zM6.4 14.4h3.2\"/></svg>");
     }
 }

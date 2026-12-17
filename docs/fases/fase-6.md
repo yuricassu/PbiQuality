@@ -79,7 +79,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T2 | HTML: faixa "Insuficiente" e subgrupo "Ajustes leves" | `Analysis/Report/QualityReport.cs` (`Labels.Band`), `Analysis/Scoring/QualityScore.cs` (enum), `App/Views/Pages/OverviewPage.xaml` (só o DataTrigger do enum), `Html/HtmlReportWriter.cs`, `Html/Assets/report.css`, testes de nota e HTML, golden | — | esteira | — | Integrada | `df4ec6d` |
 | T3 | Cartão Qualidade: subtítulo de cobertura, ícone da faixa, estados de falha (D16) | `App/ViewModels/QualityReportViewModel.cs`, `Views/Pages/OverviewPage.xaml`, `Views/Converters/Converters.cs`, testes do QualityReportViewModel | T2 (enum renomeado) | esteira | — | Integrada | `fad71f7` |
 | T4 | PBIP/PBIR: correções preventivas + validação com projeto real | `App/Services/ReportService.cs`, `ReportLayout/**`, `Analysis/Usage/**` (visuais com campos), fixtures novas | — (⛳ projeto PBIP do usuário) | esteira | — | Preventiva integrada; validação real pendente | `c6e504c` |
-| T5 | Vocabulário Leve/Melhoria no app e no HTML; contadores separados; nota "N regras sem nada a avaliar" | `Labels.Severity`, `App/ViewModels/Items.cs`, `RulesViewModel.cs`, `RulesPage.xaml`, `OverviewPage.xaml` (contadores), `HtmlReportWriter.cs` (chips, filtros, seção bons), testes, golden | T1, T2, T3 | esteira | — | Pendente | |
+| T5 | Vocabulário Leve/Melhoria no app e no HTML; contadores separados; nota "N regras sem nada a avaliar" | `Labels.Severity`, `App/ViewModels/Items.cs`, `RulesViewModel.cs`, `RulesPage.xaml`, `OverviewPage.xaml` (contadores), `HtmlReportWriter.cs` (chips, filtros, seção bons), testes, golden | T1, T2, T3 | esteira | — | Integrada | (este commit) |
 | T6 | Versão 1.0.0 | `Directory.Build.props`, `CHANGELOG.md`, `README.md`, `CLAUDE.md`, skills, este arquivo; tag ⛳ | T1–T5 | integração | — | Pendente | |
 
 Ordem: **T1 (sessão paralela), T2 e T4 começam juntas**; T3 logo depois da T2; T5 quando T1, T2 e T3 estiverem integradas;
@@ -107,7 +107,10 @@ T6 na integração. No máximo 3 em andamento.
 | D7 | T3 | qa-tester | MENOR | "neste modelo" aparecia também quando regras falharam; motor inteiro falhando dizia "1 com erro"; subtítulo sem "atualizando" | corrigido (rodada 1): decide por `CanEvaluate` de cada categoria; texto próprio para o motor |
 | D8 | T3 | dev-senior | IMPORTANTE | Falha do cálculo sem detalhe técnico; sem teste da volta da nota | corrigido (rodada 1): `ScoreError` no ToolTip; teste de recuperação com notificações |
 | D9 | T3 | designer-ui | MENOR | Subtítulo repetia o estado do corpo antes da primeira rodada; margem de 6 px | corrigido (rodada 1) |
-| D10 | T3 | qa-tester | MENOR | Sem teste dos contadores "1 crítico"/"2 críticos" | fica para a T5 (contadores separados) |
+| D10 | T3 | qa-tester | MENOR | Sem teste dos contadores "1 crítico"/"2 críticos" | corrigido na T5: teste no ViewModel com 1 e 2 regras de cada grupo |
+| D11 | T5 | dev-senior | IMPORTANTE | App repetia as palavras (Crítico, Atenção, Leve, Melhoria) em vez de usar `Labels` | corrigido (rodada 1): `RulesViewModel.Label` e `ObservationItem` usam `Labels.Group`; teste de equivalência com o catálogo |
+| D12 | T5 | designer-ui + qa-tester | IMPORTANTE | No HTML, Leve e Melhoria iguais e na cor de link | corrigido (rodada 1): classes `s-light`/`s-improve` em cinza, ícones chave e lâmpada como no app |
+| D13 | T5 | qa-tester + designer-ui + dev-senior | MENOR | "1 regra … não contam"; subtítulo "1 leve" vago; ToolTip sem HelpText; `GroupRank` pela ordem do enum | corrigido (rodada 1) |
 
 ## Validação no modelo real
 

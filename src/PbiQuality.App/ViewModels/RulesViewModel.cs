@@ -80,7 +80,10 @@ public enum RuleGroup
 {
     Critical,
     Attention,
-    Suggestion,
+    /// <summary>Info problem: takes a little off the score ("Leve").</summary>
+    Light,
+    /// <summary>Improvement: never takes anything off the score ("Melhoria").</summary>
+    Improvement,
 }
 
 /// <summary>Runs the rules (off the UI thread) and shows them grouped by severity.</summary>
@@ -113,7 +116,8 @@ public sealed partial class RulesViewModel : ObservableObject
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private bool _onlyCritical;
     [ObservableProperty] private bool _onlyAttention;
-    [ObservableProperty] private bool _onlySuggestion;
+    [ObservableProperty] private bool _onlyLight;
+    [ObservableProperty] private bool _onlyImprovement;
     [ObservableProperty] private bool _onlyDax;
     [ObservableProperty] private bool _onlyModel;
     [ObservableProperty] private bool _onlyDoc;
@@ -124,7 +128,8 @@ public sealed partial class RulesViewModel : ObservableObject
 
     public int CriticalCount => _all.Count(r => r.Group == RuleGroup.Critical);
     public int AttentionCount => _all.Count(r => r.Group == RuleGroup.Attention);
-    public int SuggestionCount => _all.Count(r => r.Group == RuleGroup.Suggestion);
+    public int LightCount => _all.Count(r => r.Group == RuleGroup.Light);
+    public int ImprovementCount => _all.Count(r => r.Group == RuleGroup.Improvement);
     public int OkCount => OkRules.Count;
     public int EvaluatedCount => _all.Count + OkRules.Count + NotApplicableCount;
 
@@ -154,11 +159,7 @@ public sealed partial class RulesViewModel : ObservableObject
 
     public bool HasNotApplicable => NotApplicableCount > 0;
 
-    public string NotApplicableText => NotApplicableLabel(NotApplicableCount);
-
-    /// <summary>"3 regras não se aplicam a este modelo" ("não se aplica" does not clash with "avaliadas" in the subtitle).</summary>
-    public static string NotApplicableLabel(int count) =>
-        TableItem.Plural(count, "regra não se aplica a este modelo", "regras não se aplicam a este modelo");
+    public string NotApplicableText => Labels.NotApplicable(NotApplicableCount);
 
     /// <summary>No finding: says what was checked, without praising a model where no rule applies.</summary>
     public string NoFindingsText => HasOk
@@ -174,18 +175,20 @@ public sealed partial class RulesViewModel : ObservableObject
 
     public bool HasCritical => CriticalCount > 0;
     public bool HasAttention => AttentionCount > 0;
-    public bool HasSuggestion => SuggestionCount > 0;
+    public bool HasLight => LightCount > 0;
+    public bool HasImprovement => ImprovementCount > 0;
     public string CriticalChip => TableItem.Plural(CriticalCount, "crítico", "críticos");
     public string AttentionChip => $"{AttentionCount} atenção";
-    public string SuggestionChip => TableItem.Plural(SuggestionCount, "sugestão", "sugestões");
+    public string LightChip => TableItem.Plural(LightCount, "leve", "leves");
+    public string ImprovementChip => TableItem.Plural(ImprovementCount, "melhoria", "melhorias");
 
     /// <summary>Menu badge color: red with a critical rule, yellow otherwise.</summary>
     public InfoBadgeSeverity BadgeSeverity => HasCritical ? InfoBadgeSeverity.Critical : InfoBadgeSeverity.Caution;
 
-    /// <summary>"19 regras avaliadas · 2 problemas e 3 sugestões" (the numbers add up with the OK group).</summary>
+    /// <summary>"19 regras avaliadas · 2 problemas, 1 ajuste leve e 2 melhorias" (the numbers add up with the OK group).</summary>
     public string Subtitle => IsLoading ? "Avaliando as regras…" : IsRefreshing ? "Atualizando as regras…"
         : $"{TableItem.Plural(EvaluatedCount, "regra avaliada", "regras avaliadas")} · "
-          + $"{TableItem.Plural(ProblemCount, "problema", "problemas")} e {TableItem.Plural(SuggestionCount, "sugestão", "sugestões")}"
+          + $"{TableItem.Plural(ProblemCount, "problema", "problemas")}, {TableItem.Plural(LightCount, "ajuste leve", "ajustes leves")} e {ImprovementChip}"
           + (ReportRulesPending ? " · regras do relatório não avaliadas" : "");
 
     public string OkHeader => TableItem.Plural(OkCount, "regra sem problema", "regras sem problema");
@@ -266,9 +269,9 @@ public sealed partial class RulesViewModel : ObservableObject
         var keep = SelectedRule?.Id;
         Apply();
         if (keep is not null) Select(keep);
-        foreach (var name in new[] { nameof(CriticalCount), nameof(AttentionCount), nameof(SuggestionCount), nameof(OkCount), nameof(EvaluatedCount),
+        foreach (var name in new[] { nameof(CriticalCount), nameof(AttentionCount), nameof(LightCount), nameof(ImprovementCount), nameof(OkCount), nameof(EvaluatedCount),
                      nameof(ProblemCount), nameof(HasProblems), nameof(All), nameof(HasFindings), nameof(NoFindings), nameof(HasOk), nameof(Subtitle), nameof(OkHeader), nameof(OkGroupAccessibleName), nameof(NoFindingsText),
-                     nameof(HasCritical), nameof(HasAttention), nameof(HasSuggestion), nameof(CriticalChip), nameof(AttentionChip), nameof(SuggestionChip), nameof(BadgeSeverity) })
+                     nameof(HasCritical), nameof(HasAttention), nameof(HasLight), nameof(HasImprovement), nameof(CriticalChip), nameof(AttentionChip), nameof(LightChip), nameof(ImprovementChip), nameof(BadgeSeverity) })
             OnPropertyChanged(name);
 
         Completed?.Invoke(summaries);
@@ -287,7 +290,7 @@ public sealed partial class RulesViewModel : ObservableObject
     private void ClearFilters()
     {
         SearchText = "";
-        OnlyCritical = OnlyAttention = OnlySuggestion = OnlyDax = OnlyModel = OnlyDoc = OnlyUsage = false;
+        OnlyCritical = OnlyAttention = OnlyLight = OnlyImprovement = OnlyDax = OnlyModel = OnlyDoc = OnlyUsage = false;
     }
 
     [RelayCommand]
@@ -320,7 +323,8 @@ public sealed partial class RulesViewModel : ObservableObject
     partial void OnSearchTextChanged(string value) => Apply();
     partial void OnOnlyCriticalChanged(bool value) => Apply();
     partial void OnOnlyAttentionChanged(bool value) => Apply();
-    partial void OnOnlySuggestionChanged(bool value) => Apply();
+    partial void OnOnlyLightChanged(bool value) => Apply();
+    partial void OnOnlyImprovementChanged(bool value) => Apply();
     partial void OnOnlyDaxChanged(bool value) => Apply();
     partial void OnOnlyModelChanged(bool value) => Apply();
     partial void OnOnlyDocChanged(bool value) => Apply();
@@ -356,12 +360,12 @@ public sealed partial class RulesViewModel : ObservableObject
     private void Apply()
     {
         var term = SearchText.Trim();
-        var anyGroup = OnlyCritical || OnlyAttention || OnlySuggestion;
+        var anyGroup = OnlyCritical || OnlyAttention || OnlyLight || OnlyImprovement;
         var anyCategory = OnlyDax || OnlyModel || OnlyDoc || OnlyUsage;
         Items = _all.Where(r =>
                 (term.Length == 0 || r.Matches(term))
                 && (!anyGroup || (OnlyCritical && r.Group == RuleGroup.Critical) || (OnlyAttention && r.Group == RuleGroup.Attention)
-                    || (OnlySuggestion && r.Group == RuleGroup.Suggestion))
+                    || (OnlyLight && r.Group == RuleGroup.Light) || (OnlyImprovement && r.Group == RuleGroup.Improvement))
                 && (!anyCategory || (OnlyDax && r.Rule.Category == Categories.Dax) || (OnlyModel && r.Rule.Category == Categories.Model)
                     || (OnlyDoc && r.Rule.Category == Categories.Documentation) || (OnlyUsage && r.Rule.Category == Categories.Usage)))
             .ToList();
@@ -370,11 +374,11 @@ public sealed partial class RulesViewModel : ObservableObject
         OnPropertyChanged(nameof(NoResults));
     }
 
-    internal static RuleGroup GroupOf(RuleInfo rule) => rule.Kind != FindingKind.Problem ? RuleGroup.Suggestion : rule.Severity switch
+    internal static RuleGroup GroupOf(RuleInfo rule) => rule.Kind != FindingKind.Problem ? RuleGroup.Improvement : rule.Severity switch
     {
         Severity.Error => RuleGroup.Critical,
         Severity.Warning => RuleGroup.Attention,
-        _ => RuleGroup.Suggestion,
+        _ => RuleGroup.Light,
     };
 
     internal static Severity SeverityOf(RuleGroup group) => group switch
@@ -384,17 +388,15 @@ public sealed partial class RulesViewModel : ObservableObject
         _ => Severity.Info,
     };
 
-    internal static string Label(RuleGroup group) => group switch
-    {
-        RuleGroup.Critical => "Crítico",
-        RuleGroup.Attention => "Atenção",
-        _ => "Sugestão",
-    };
+    /// <summary>Same word as the HTML report (<see cref="Labels.Group"/>).</summary>
+    internal static string Label(RuleGroup group) =>
+        Labels.Group(group == RuleGroup.Improvement ? FindingKind.Improvement : FindingKind.Problem, SeverityOf(group));
 
     internal static SymbolRegular IconOf(RuleGroup group) => group switch
     {
         RuleGroup.Critical => SymbolRegular.ErrorCircle24,
         RuleGroup.Attention => SymbolRegular.Warning24,
+        RuleGroup.Light => SymbolRegular.Wrench24,
         _ => SymbolRegular.Lightbulb24,
     };
 
