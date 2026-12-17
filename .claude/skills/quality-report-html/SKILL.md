@@ -63,7 +63,8 @@ Por categoria: começa em 100 e cada regra com achados `Problem` desconta `min(t
 - **Parcial**: alguma regra da categoria falhou (a nota pode estar alta demais); mostrar o aviso.
 - Qualquer achado Error numa categoria avaliada limita a nota geral a **74**.
 - Arredondamento: `MidpointRounding.AwayFromZero`, só na nota geral (as das categorias já são inteiras).
-- Faixas: 90+ Excelente, 75-89 Bom, 50-74 Precisa de atenção, <50 Crítico.
+- Faixas: 90+ Excelente, 75-89 Bom, 50-74 Precisa de atenção, <50 Insuficiente (nunca "Crítico", que é gravidade).
+- "Corrigir primeiro": regras Crítico e Atenção; as Info que descontam ficam no subgrupo "Ajustes leves" (`div.subgroup`).
 - "Por que esta nota" (`QualityScore.Reasons`): os descontos das categorias avaliadas, do maior para o menor.
 - Pontos bons: texto `Ok` das regras avaliadas sem achado, só em categorias avaliadas e com algo a avaliar
   (nada de "todas as medidas têm formato" sem medidas).

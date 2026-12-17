@@ -218,7 +218,7 @@
                                                                 <DataTrigger Binding="{Binding Band}" Value="{x:Static sc:ScoreBand.NeedsAttention}">
                                                                     <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
                                                                 </DataTrigger>
-                                                                <DataTrigger Binding="{Binding Band}" Value="{x:Static sc:ScoreBand.Critical}">
+                                                                <DataTrigger Binding="{Binding Band}" Value="{x:Static sc:ScoreBand.Insufficient}">
                                                                     <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
                                                                 </DataTrigger>
                                                             </Style.Triggers>

@@ -107,7 +107,7 @@ section {
 
 .b-excellent, .b-good { color: var(--ok); }
 .b-attention { color: var(--warn); }
-.b-critical { color: var(--crit); }
+.b-insufficient { color: var(--crit); }
 .s-error { color: var(--crit); }
 .s-warning { color: var(--warn); }
 .s-info { color: var(--accent); }
@@ -160,6 +160,10 @@ details.more > summary, details.good > summary { padding: 4px 0; font-weight: 60
 .cat { color: var(--text-2); white-space: nowrap; }
 dl.facts dt { font-weight: 600; margin-top: 12px; }
 dl.facts dd { margin: 2px 0 0; }
+.subgroup { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+.subgroup > h3 { margin: 0 0 4px; display: flex; gap: 8px; align-items: baseline; }
+.subgroup > h3 .count { font-size: 12px; font-weight: 400; color: var(--text-2); }
+.subgroup > p.muted { margin: 0 0 8px; }
 
 pre {
   font-family: var(--mono);
@@ -244,6 +248,7 @@ footer p { margin: 4px 0; }
   section { border: 0; padding: 0; margin: 12pt 0; }
   details.rule, .cats li, .reasons li, .notice, .score { break-inside: avoid; }
   h2, h3 { break-after: avoid; }
+  .subgroup > p.muted { break-after: avoid; }
   thead { display: table-header-group; }
   tr { break-inside: avoid; }
   tr[hidden] { display: table-row; }

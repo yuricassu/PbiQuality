@@ -56,8 +56,7 @@ public static class HtmlReportWriter
         h.Open("main").Line();
         WriteScore(h, report);
         WriteSummary(h, report);
-        WriteRules(h, "ruins", "Corrigir primeiro",
-            "Problemas agrupados por regra, dos mais graves para os mais leves.", report.Problems, "Nenhum problema encontrado.");
+        WriteProblems(h, report.Problems);
         WriteRules(h, "melhorias", "Melhorias sugeridas",
             "Não descontam da nota, mas deixam o modelo mais fácil de manter.", report.Improvements, "Nenhuma melhoria sugerida.");
         WriteGoodPoints(h, report);
@@ -303,6 +302,45 @@ public static class HtmlReportWriter
         h.Open("li").Element("strong", N(value)).Text(" " + (value == 1 ? singular : plural)).Close("li").Line();
 
     // ---- Rules (problems and improvements) ----
+
+    /// <summary>
+    /// "Corrigir primeiro": critical and attention rules, then the light ones (Info problems, which take little off the
+    /// score) in their own subgroup, so they never sit among the serious ones.
+    /// </summary>
+    private static void WriteProblems(HtmlBuilder h, IReadOnlyList<RuleSummary> problems)
+    {
+        OpenSection(h, "ruins", "Corrigir primeiro");
+        var main = problems.Where(p => p.Rule.Severity != Severity.Info).ToList();
+        var light = problems.Where(p => p.Rule.Severity == Severity.Info).ToList();
+        var (per, cap) = ScoreRules.Deduction(Severity.Info);
+        var lightCost = $"{N(per)} {(per == 1 ? "ponto" : "pontos")} por objeto, até {N(cap)} por regra";
+        if (problems.Count == 0)
+        {
+            h.Element("p", "Nenhum problema encontrado.").Line();
+        }
+        else if (main.Count == 0)
+        {
+            h.Element("p", $"Nenhum problema crítico ou de atenção. Só ajustes leves, que descontam pouco da nota ({lightCost}).",
+                new Attr("class", "muted")).Line();
+            foreach (var s in light) WriteRule(h, s);
+        }
+        else
+        {
+            h.Element("p", "Problemas que descontam da nota, agrupados por regra, do mais grave ao menos grave; os ajustes leves vêm separados no fim.",
+                new Attr("class", "muted")).Line();
+            foreach (var s in main) WriteRule(h, s);
+            if (light.Count > 0)
+            {
+                h.Open("div", new Attr("class", "subgroup"), new Attr("role", "group"), new Attr("aria-labelledby", "ruins-leves")).Line();
+                h.Open("h3", new Attr("id", "ruins-leves")).Text("Ajustes leves ")
+                    .Element("span", Count(light.Count, "regra", "regras"), new Attr("class", "count")).Close("h3").Line();
+                h.Element("p", $"Descontam pouco: {lightCost}. Resolva depois dos itens acima.", new Attr("class", "muted")).Line();
+                foreach (var s in light) WriteRule(h, s);
+                h.Close("div").Line();
+            }
+        }
+        h.Close("section").Line();
+    }
 
     private static void WriteRules(HtmlBuilder h, string id, string heading, string lead, IReadOnlyList<RuleSummary> rules, string empty)
     {
@@ -550,7 +588,7 @@ public static class HtmlReportWriter
         ScoreBand.Excellent => "b-excellent",
         ScoreBand.Good => "b-good",
         ScoreBand.NeedsAttention => "b-attention",
-        _ => "b-critical",
+        _ => "b-insufficient",
     };
 
     private static SafeHtml BandIcon(ScoreBand band) => band switch

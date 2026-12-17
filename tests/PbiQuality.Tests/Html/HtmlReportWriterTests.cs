@@ -357,7 +357,8 @@ public class HtmlReportWriterTests
     [Fact]
     public void Small_report_matches_the_golden_file()
     {
-        var html = HtmlReportWriter.Write(Typical(Layout, measuresToFormat: 3), new HtmlReportOptions(InlineAssets: false));
+        var typical = Typical(Layout, measuresToFormat: 3);
+        var html = HtmlReportWriter.Write(typical with { Problems = [.. typical.Problems, Light()] }, new HtmlReportOptions(InlineAssets: false));
         Assert.Contains(HtmlReportWriter.CssMarker, html);
         Assert.Contains(HtmlReportWriter.JsMarker, html);
 
@@ -544,14 +545,80 @@ public class HtmlReportWriterTests
         Assert.Contains("<li><strong>XYZ999</strong>: falhou</li>", html);
     }
 
+    // ---- Phase 6: light adjustments and band name ----
+
+    private static RuleSummary Light(string id = "MOD010") => Summary(Rule(id, Categories.Model, Severity.Info), 2);
+
+    [Fact]
+    public void Light_rules_get_their_own_subgroup_after_the_serious_ones()
+    {
+        var report = Typical() with { Problems = [.. Typical().Problems, Light()] };
+        var ruins = Section(HtmlReportWriter.Write(report), "ruins");
+        Assert.Contains("<div class=\"subgroup\" role=\"group\" aria-labelledby=\"ruins-leves\">", ruins);
+        Assert.Contains("<h3 id=\"ruins-leves\">Ajustes leves <span class=\"count\">1 regra</span></h3>", ruins);
+        Assert.Contains("Descontam pouco: 1 ponto por objeto, até 5 por regra.", ruins);
+        var group = ruins.IndexOf("class=\"subgroup\"", StringComparison.Ordinal);
+        Assert.True(ruins.IndexOf("id=\"r-DOC001\"", StringComparison.Ordinal) < group);
+        Assert.True(ruins.IndexOf("id=\"r-MOD010\"", StringComparison.Ordinal) > group);
+    }
+
+    [Fact]
+    public void Without_light_rules_there_is_no_subgroup()
+    {
+        var ruins = Section(HtmlReportWriter.Write(Typical()), "ruins");
+        Assert.DoesNotContain("subgroup", ruins);
+        Assert.DoesNotContain("Ajustes leves", ruins);
+    }
+
+    [Fact]
+    public void Only_light_rules_say_there_is_nothing_serious()
+    {
+        var ruins = Section(HtmlReportWriter.Write(Typical() with { Problems = [Light(), Light("MOD007")] }), "ruins");
+        Assert.Contains("Nenhum problema crítico ou de atenção. Só ajustes leves", ruins);
+        Assert.DoesNotContain("subgroup", ruins);
+        Assert.Contains("id=\"r-MOD010\"", ruins);
+        Assert.Contains("id=\"r-MOD007\"", ruins);
+    }
+
+    [Fact]
+    public void Light_rules_still_appear_in_the_full_table()
+    {
+        static int Rows(QualityReport r) => Section(HtmlReportWriter.Write(r), "detalhe").Split("<tr data-sev=").Length - 1;
+        Assert.Equal(Rows(Typical()) + 2, Rows(Typical() with { Problems = [.. Typical().Problems, Light()] }));
+    }
+
+    [Fact]
+    public void The_lowest_band_is_never_called_critical()
+    {
+        Assert.Equal("Insuficiente", Labels.Band(ScoreBand.Insufficient));
+        var html = HtmlReportWriter.Write(Typical() with { Score = Score(40) });
+        Assert.Contains("Insuficiente</p>", Section(html, "nota"));
+        Assert.Contains("(faixa abaixo de 50)", html);
+        Assert.DoesNotContain("Crítico</p>", Section(html, "nota"));
+    }
+
+    [Fact]
+    public void Every_band_class_used_by_the_bars_exists_in_the_stylesheet()
+    {
+        var html = HtmlReportWriter.Write(Typical() with { Score = Score(40, categories:
+        [
+            Category(Categories.Usage, 95), Category(Categories.Dax, 80), Category(Categories.Model, 60), Category(Categories.Documentation, 40),
+        ]) });
+        foreach (var css in new[] { "b-excellent", "b-good", "b-attention", "b-insufficient" })
+        {
+            Assert.Contains($"class=\"bar {css}\"", Section(html, "nota"));
+            Assert.Matches($@"\.{css}\s*[,{{]", Assets.Css);
+        }
+    }
+
     [Fact]
     public void Band_texts_follow_the_scoring_rule()
     {
         Assert.Equal((90, 100), HtmlReportWriter.BandLimits(ScoreBand.Excellent));
         Assert.Equal((75, 89), HtmlReportWriter.BandLimits(ScoreBand.Good));
         Assert.Equal((50, 74), HtmlReportWriter.BandLimits(ScoreBand.NeedsAttention));
-        Assert.Equal((0, 49), HtmlReportWriter.BandLimits(ScoreBand.Critical));
-        Assert.Contains("Faixas: 90 a 100 Excelente, 75 a 89 Bom, 50 a 74 Precisa de atenção, abaixo de 50 Crítico.", HtmlReportWriter.Write(Typical()));
+        Assert.Equal((0, 49), HtmlReportWriter.BandLimits(ScoreBand.Insufficient));
+        Assert.Contains("Faixas: 90 a 100 Excelente, 75 a 89 Bom, 50 a 74 Precisa de atenção, abaixo de 50 Insuficiente.", HtmlReportWriter.Write(Typical()));
     }
 
     [Theory]

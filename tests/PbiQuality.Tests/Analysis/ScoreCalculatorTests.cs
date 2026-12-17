@@ -283,8 +283,8 @@ public class ScoreCalculatorTests
     [InlineData(75, ScoreBand.Good)]
     [InlineData(74, ScoreBand.NeedsAttention)]
     [InlineData(50, ScoreBand.NeedsAttention)]
-    [InlineData(49, ScoreBand.Critical)]
-    [InlineData(0, ScoreBand.Critical)]
+    [InlineData(49, ScoreBand.Insufficient)]
+    [InlineData(0, ScoreBand.Insufficient)]
     public void Band_limits(int score, ScoreBand band) => Assert.Equal(band, ScoreRules.BandOf(score));
 
     [Fact]

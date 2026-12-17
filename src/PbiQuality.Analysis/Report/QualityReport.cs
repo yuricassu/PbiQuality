@@ -71,7 +71,7 @@ public static class Labels
         ScoreBand.Excellent => "Excelente",
         ScoreBand.Good => "Bom",
         ScoreBand.NeedsAttention => "Precisa de atenção",
-        _ => "Crítico",
+        _ => "Insuficiente",
     };
 }
 

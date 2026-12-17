@@ -3,13 +3,13 @@ using PbiQuality.Core;
 
 namespace PbiQuality.Analysis.Scoring;
 
-/// <summary>Bands of a 0-100 score: 90+ Excellent, 75-89 Good, 50-74 NeedsAttention, below 50 Critical.</summary>
+/// <summary>Bands of a 0-100 score: 90+ Excellent, 75-89 Good, 50-74 NeedsAttention, below 50 Insufficient (named so it is never confused with the Error severity, shown as "Crítico").</summary>
 public enum ScoreBand
 {
     Excellent,
     Good,
     NeedsAttention,
-    Critical,
+    Insufficient,
 }
 
 public enum CategoryStatus
@@ -84,6 +84,6 @@ public static class ScoreRules
         >= 90 => ScoreBand.Excellent,
         >= 75 => ScoreBand.Good,
         >= 50 => ScoreBand.NeedsAttention,
-        _ => ScoreBand.Critical,
+        _ => ScoreBand.Insufficient,
     };
 }
