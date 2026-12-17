@@ -7,6 +7,7 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:vm="clr-namespace:PbiQuality.App.ViewModels"
     xmlns:ov="clr-namespace:PbiQuality.Analysis.Overview;assembly=PbiQuality.Analysis"
+    xmlns:sc="clr-namespace:PbiQuality.Analysis.Scoring;assembly=PbiQuality.Analysis"
     mc:Ignorable="d"
     d:DataContext="{d:DesignInstance vm:MainViewModel}"
     Title="Visão geral">
@@ -113,6 +114,36 @@
                                 </Grid>
                             </StackPanel>
                         </ui:Card>
+
+                        <!-- HTML report: left column, under the composition, so the button stays above the fold -->
+                        <ui:Card Padding="{StaticResource CardPadding}" Margin="{StaticResource CardSpacing}">
+                            <StackPanel>
+                                <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Relatório HTML" />
+                                <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon DocumentArrowRight24}" Content="Gerar relatório"
+                                           HorizontalAlignment="Left" Command="{Binding Model.Report.GenerateCommand}"
+                                           AutomationProperties.HelpText="Salva um relatório HTML neste computador e abre no navegador" />
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0"
+                                            Visibility="{Binding Model.Report.IsGenerating, Converter={StaticResource BoolToVisibility}}">
+                                    <ui:ProgressRing IsIndeterminate="True" Width="16" Height="16" Margin="0,0,8,0" />
+                                    <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Text="Gerando o relatório…" />
+                                </StackPanel>
+                                <ui:TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="{Binding Model.Report.WaitingText}"
+                                              Visibility="{Binding Model.Report.WaitingText, Converter={StaticResource EmptyToCollapsed}}" />
+                                <ui:InfoBar Margin="0,8,0,0" IsOpen="True" IsClosable="False"
+                                            Title="{Binding Model.Report.StatusTitle}" Message="{Binding Model.Report.StatusMessage}"
+                                            Severity="{Binding Model.Report.StatusSeverity}"
+                                            Visibility="{Binding Model.Report.ShowStatus, Converter={StaticResource BoolToVisibility}}" />
+                                <WrapPanel Margin="0,4,0,0" Visibility="{Binding Model.Report.CanOpenReport, Converter={StaticResource BoolToVisibility}}">
+                                    <ui:Button Appearance="Transparent" Icon="{ui:SymbolIcon Open24}" Content="Abrir relatório" Margin="0,0,8,0"
+                                               Command="{Binding Model.Report.OpenReportCommand}"
+                                               Visibility="{Binding Model.Report.ShowOpenReport, Converter={StaticResource BoolToVisibility}}" />
+                                    <ui:Button Appearance="Transparent" Icon="{ui:SymbolIcon FolderOpen24}" Content="Abrir pasta do relatório"
+                                               Command="{Binding Model.Report.OpenFolderCommand}" />
+                                </WrapPanel>
+                                <ui:TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding Model.Report.ReadNote}"
+                                              ToolTip="{x:Static vm:QualityReportViewModel.ReadNoteTip}" />
+                            </StackPanel>
+                        </ui:Card>
                     </StackPanel>
 
                     <!-- Right: quality (most serious rules; the rest on the rules page) -->
@@ -134,9 +165,9 @@
                             </StackPanel>
                             <StackPanel Margin="0,0,0,12" Visibility="{Binding Model.Report.HasScore, Converter={StaticResource BoolToVisibility}}">
                                 <StackPanel Orientation="Horizontal">
-                                    <ui:TextBlock Style="{StaticResource MetricValue}" Text="{Binding Model.Report.ScoreText}"
+                                    <ui:TextBlock Style="{StaticResource MetricValue}" FontTypography="TitleLarge" Text="{Binding Model.Report.ScoreText}"
                                                   AutomationProperties.Name="{Binding Model.Report.ScoreName}" />
-                                    <ui:TextBlock FontTypography="Body" VerticalAlignment="Bottom" Margin="4,0,0,6"
+                                    <ui:TextBlock FontTypography="Body" VerticalAlignment="Bottom" Margin="8,0,0,8"
                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="de 100" />
                                 </StackPanel>
                                 <ui:TextBlock FontTypography="BodyStrong" Text="{Binding Model.Report.BandText}" />
@@ -176,9 +207,24 @@
                                                         </ui:TextBlock.Style>
                                                     </ui:TextBlock>
                                                 </Grid>
-                                                <ProgressBar Height="4" Minimum="0" Maximum="100" Value="{Binding Value, Mode=OneWay}" Margin="0,2,0,0"
+                                                <ProgressBar Height="4" Minimum="0" Maximum="100" Value="{Binding Value, Mode=OneWay}" Margin="0,4,0,0"
                                                              Focusable="False" AutomationProperties.Name="{Binding Label}"
-                                                             Visibility="{Binding IsEvaluated, Converter={StaticResource BoolToVisibility}}" />
+                                                             Visibility="{Binding IsEvaluated, Converter={StaticResource BoolToVisibility}}">
+                                                    <!-- Band color, as in the HTML; never the system accent, which carries no meaning -->
+                                                    <ProgressBar.Style>
+                                                        <Style TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
+                                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Band}" Value="{x:Static sc:ScoreBand.NeedsAttention}">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Band}" Value="{x:Static sc:ScoreBand.Critical}">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </ProgressBar.Style>
+                                                </ProgressBar>
                                                 <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding Note}" TextWrapping="Wrap"
                                                               Visibility="{Binding Note, Converter={StaticResource EmptyToCollapsed}}" />
                                             </StackPanel>
@@ -188,7 +234,8 @@
                             </StackPanel>
 
                             <WrapPanel Margin="0,0,0,8" Visibility="{Binding Model.Rules.HasFindings, Converter={StaticResource BoolToVisibility}}">
-                                <StackPanel Orientation="Horizontal" Margin="0,0,12,0">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,12,0"
+                                            Visibility="{Binding Model.Rules.HasCritical, Converter={StaticResource BoolToVisibility}}">
                                     <ui:SymbolIcon Symbol="ErrorCircle24" FontSize="16" Margin="0,0,4,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
                                     <ui:TextBlock FontTypography="Body"><Run Text="{Binding Model.Rules.CriticalCount, Mode=OneWay}" /> <Run Text="críticos" /></ui:TextBlock>
                                 </StackPanel>
@@ -238,36 +285,6 @@
                             <ui:HyperlinkButton Padding="0,4" Content="{Binding Model.MoreRulesText}"
                                                 Command="{Binding NavigateCommand}" CommandParameter="{x:Static ov:ObservationArea.Rules}" />
 
-                        </StackPanel>
-                    </ui:Card>
-
-                    <!-- HTML report: its own card, so the button stays visible on small screens -->
-                    <ui:Card Padding="{StaticResource CardPadding}" Margin="0,12,0,0" VerticalAlignment="Top">
-                        <StackPanel>
-                            <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Relatório HTML" />
-                            <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon DocumentArrowRight24}" Content="Gerar relatório"
-                                       HorizontalAlignment="Left" Command="{Binding Model.Report.GenerateCommand}"
-                                       AutomationProperties.HelpText="Salva um relatório HTML neste computador e abre no navegador" />
-                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0"
-                                        Visibility="{Binding Model.Report.IsGenerating, Converter={StaticResource BoolToVisibility}}">
-                                <ui:ProgressRing IsIndeterminate="True" Width="16" Height="16" Margin="0,0,8,0" />
-                                <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Text="Gerando o relatório…" />
-                            </StackPanel>
-                            <ui:TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="{Binding Model.Report.WaitingText}"
-                                          Visibility="{Binding Model.Report.WaitingText, Converter={StaticResource EmptyToCollapsed}}" />
-                            <ui:InfoBar Margin="0,8,0,0" IsOpen="True" IsClosable="False"
-                                        Title="{Binding Model.Report.StatusTitle}" Message="{Binding Model.Report.StatusMessage}"
-                                        Severity="{Binding Model.Report.StatusSeverity}"
-                                        Visibility="{Binding Model.Report.ShowStatus, Converter={StaticResource BoolToVisibility}}" />
-                            <WrapPanel Margin="0,4,0,0" Visibility="{Binding Model.Report.CanOpenReport, Converter={StaticResource BoolToVisibility}}">
-                                <ui:Button Appearance="Transparent" Icon="{ui:SymbolIcon Open24}" Content="Abrir relatório" Margin="0,0,8,0"
-                                           Command="{Binding Model.Report.OpenReportCommand}"
-                                           Visibility="{Binding Model.Report.ShowOpenReport, Converter={StaticResource BoolToVisibility}}" />
-                                <ui:Button Appearance="Transparent" Icon="{ui:SymbolIcon FolderOpen24}" Content="Abrir pasta"
-                                           Command="{Binding Model.Report.OpenFolderCommand}" />
-                            </WrapPanel>
-                            <ui:TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding Model.Report.ReadNote}"
-                                          ToolTip="{x:Static vm:QualityReportViewModel.ReadNoteTip}" />
                         </StackPanel>
                     </ui:Card>
                     </StackPanel>

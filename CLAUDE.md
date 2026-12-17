@@ -86,4 +86,4 @@ Fluxo de uma fase (detalhes na skill `fluxo-de-fase`; registro e quadro de taref
 2. Leitura de visuais e detecção de não usados ← código pronto, validado com um .pbix legado real
 3. Regras de DAX e de modelo ← concluída (25 regras em duas levas, página Regras), validada com o modelo real
 4. Formatador com prévia e aplicação confirmada ← concluída (gravar e Desfazer validados com o modelo real)
-5. Relatório HTML com nota
+5. Relatório HTML com nota ← código pronto (nota no app e relatório HTML), em validação com o modelo real

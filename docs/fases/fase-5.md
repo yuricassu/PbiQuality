@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 2026-12-16)
-- **Em andamento agora:** todas as tarefas integradas; falta a integração da fase
-- **Próximo passo:** integração da fase: QA de todos os CAs; tema escuro, impressão e teclado no navegador (CA8, CA9); captura da Visão geral com o Desktop aberto; skills, CHANGELOG e CLAUDE.md; validação no modelo do usuário (CA11); reinstalar.
+- **Etapa da fase:** Integração da fase
+- **Em andamento agora:** QA do conjunto e ajustes de tela feitos; HTML conferido no navegador embutido (busca, filtros, teclado, nomes hostis, sem erros de CSP)
+- **Próximo passo:** commit de fechamento; reinstalar (⛳ administrador); usuário gera o relatório pelo botão do Power BI e confere tema escuro e impressão no navegador dele (CA8, CA11).
 
 ## Objetivo
 
@@ -58,16 +58,16 @@ por isso a nota nunca aparece sem o motivo).
 
 | Id | Critério | Como verificar | Resultado |
 |---|---|---|---|
-| CA1 | A nota segue a regra das Decisões; os exemplos A (modelo real sem layout ≈ 96 Excelente), B (modelo grande ≈ 63 Precisa de atenção) e C (limpo com 1 erro → 74) dão os valores exatos | testes de `ScoreCalculator` | pendente |
-| CA2 | Categoria não avaliada aparece como "não avaliada" (nunca 100), sai da média, e o cabeçalho avisa | testes + captura | pendente |
-| CA3 | "Por que esta nota" lista os grupos em ordem decrescente de pontos, e a soma de cada categoria bate com 100 − nota | teste do builder | pendente |
-| CA4 | HTML é um arquivo único: nenhuma referência externa (`http`, `src=`, `<link`, `@import`, `url(` remoto, `fetch`); CSP `default-src 'none'` presente | teste com regex na saída e nos assets | pendente |
-| CA5 | Nomes e DAX hostis (`<script>`, `&`, aspas, `</script>`) aparecem como texto; o JS nunca usa `innerHTML` | teste de escape + leitura do JS | pendente |
-| CA6 | Mesma nota no cartão da Visão geral e no HTML para o mesmo modelo | teste de ViewModel | pendente |
-| CA7 | Clique em "Gerar relatório": salva em `reports`, abre no navegador, janela continua respondendo; estados pronto / sem navegador / erro com textos em pt-BR | testes com serviços falsos + captura | pendente |
-| CA8 | Claro e escuro legíveis; impressão sem filtros, com seções expandidas e cabeçalho da tabela repetido; sem JS tudo visível | usuário/orquestrador no navegador | pendente |
-| CA9 | Teclado: pular para o detalhe, `<summary>`, busca, filtros e ordenação com foco visível | navegador | pendente |
-| CA10 | 5.000 achados geram o HTML em menos de 2 s e o filtro responde sem travar | teste de desempenho + navegador | pendente |
+| CA1 | A nota segue a regra das Decisões; os exemplos A (modelo real sem layout ≈ 96 Excelente), B (modelo grande ≈ 63 Precisa de atenção) e C (limpo com 1 erro → 74) dão os valores exatos | testes de `ScoreCalculator` | passou |
+| CA2 | Categoria não avaliada aparece como "não avaliada" (nunca 100), sai da média, e o cabeçalho avisa | testes + captura | passou |
+| CA3 | "Por que esta nota" lista os grupos em ordem decrescente de pontos, e a soma de cada categoria bate com 100 − nota | teste do builder | passou |
+| CA4 | HTML é um arquivo único: nenhuma referência externa (`http`, `src=`, `<link`, `@import`, `url(` remoto, `fetch`); CSP `default-src 'none'` presente | teste com regex na saída e nos assets | passou |
+| CA5 | Nomes e DAX hostis (`<script>`, `&`, aspas, `</script>`) aparecem como texto; o JS nunca usa `innerHTML` | teste de escape + leitura do JS | passou |
+| CA6 | Mesma nota no cartão da Visão geral e no HTML para o mesmo modelo | teste de ViewModel | passou |
+| CA7 | Clique em "Gerar relatório": salva em `reports`, abre no navegador, janela continua respondendo; estados pronto / sem navegador / erro com textos em pt-BR | testes com serviços falsos + captura | passou |
+| CA8 | Claro e escuro legíveis; impressão sem filtros, com seções expandidas e cabeçalho da tabela repetido; sem JS tudo visível | usuário/orquestrador no navegador | passou no CSS e no navegador embutido (claro); escuro e impressão com o usuário |
+| CA9 | Teclado: pular para o detalhe, `<summary>`, busca, filtros e ordenação com foco visível | navegador | passou |
+| CA10 | 5.000 achados geram o HTML em menos de 2 s e o filtro responde sem travar | teste de desempenho + navegador | passou |
 | CA11 | Modelo real do usuário: relatório gerado pelo botão do Power BI abre sem rede e a nota faz sentido para ele | usuário no modelo real | pendente |
 
 ## Riscos
@@ -88,7 +88,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T1 | Cálculo da nota e montagem do relatório; USO002 → Info | `Analysis/Scoring/ScoreCalculator.cs`, `Analysis/Report/QualityReportBuilder.cs`, `Analysis/Rules/DocUsageRules.cs` (só USO002), testes em `tests/.../Analysis/` | T0 | esteira | — | Integrada | f53a24d |
 | T2 | Gerador HTML completo: seções, CSS/JS embutidos, CSP, escape, testes | `src/PbiQuality.Html/**`, `tests/.../Html/**`, `tests/.../Fixtures/html/**` | T0 | sessão | `fase-5-t2-gerador-do-rel`, branch `claude/gallant-napier-161b15` | Integrada | 48d2d3e, 85c13fe (merge) |
 | T3 | Serviço de arquivo: salvar com nome único, abrir no navegador, abrir pasta | `App/Services/QualityReportStore.cs`, `tests/.../App/QualityReportStoreTests.cs` | T0 | esteira | — | Integrada | 626d4b0 |
-| T4 | Integração na App: nota e botão no cartão Qualidade, ViewModel, estados | `App/ViewModels/QualityReportViewModel.cs`, `ModelViewModel.cs`, `RulesViewModel.cs`, `FormatViewModel.cs`, `MainViewModel.cs`, `App.xaml.cs`, `Views/Pages/OverviewPage.xaml`, testes da App | T1, T2, T3 | esteira | — | Integrada | (este commit) |
+| T4 | Integração na App: nota e botão no cartão Qualidade, ViewModel, estados | `App/ViewModels/QualityReportViewModel.cs`, `ModelViewModel.cs`, `RulesViewModel.cs`, `FormatViewModel.cs`, `MainViewModel.cs`, `App.xaml.cs`, `Views/Pages/OverviewPage.xaml`, testes da App | T1, T2, T3 | esteira | — | Integrada | `b563f38` |
 
 Depois da T0, **T1, T2 e T3 correm ao mesmo tempo**: a T2 numa sessão paralela, e T1 e T3 em sequência na esteira.
 A T4 começa com as três integradas. Skills (`quality-report-html`, `dax-quality-rules`), CHANGELOG e CLAUDE.md
@@ -130,7 +130,15 @@ são atualizados na integração da fase.
 | D14 | T4 | qa-tester | MENOR | Motivo "sem medidas" quando as regras de DAX falharam; mensagens de erro com texto técnico do .NET; erro no cálculo da nota derrubava as observações | corrigido (rodada 1) |
 | D16 | T4 | revisor-pbi | MENOR | Falha no próprio cálculo da nota aparece como "nenhuma categoria pôde ser avaliada" | pendência (improvável; registrar na integração) |
 | D15 | T4 | qa-tester | MENOR | Relatório lido durante a geração: o HTML sai com o uso anterior e o cartão muda depois | pendência aceita (janela curta; o HTML traz a hora da leitura) |
+| D17 | Fase | qa-tester + designer-ui | IMPORTANTE | Com o modelo real, o cartão Qualidade (observações) ainda empurrava "Gerar relatório" para baixo da dobra | corrigido (integração): cartão "Relatório HTML" na coluna esquerda, abaixo da Composição |
+| D18 | Fase | qa-tester + designer-ui | IMPORTANTE | Barras das categorias na cor de destaque do Windows (vermelha nesta máquina): 97 parecia ruim | corrigido (integração): cor pela faixa, como no HTML (`CategoryLine.Band`) |
+| D19 | Fase | designer-ui | MENOR | Nota do mesmo tamanho dos contadores; "0 críticos" com ícone vermelho; dois "Abrir pasta" com destinos diferentes | corrigido (integração): nota em TitleLarge, críticos só quando há, "Abrir pasta do relatório" |
+| D20 | Fase | designer-ui | IMPORTANTE | Barras do HTML sumiam na impressão (fundos não imprimem) | corrigido (integração): `print-color-adjust: exact` |
+| D21 | Fase | qa-tester | MENOR | Teste do CA6 procurava só o número da nota em qualquer lugar do HTML | corrigido (integração): procura "Nota geral N de 100" |
+| D22 | Fase | qa-tester | MENOR | Impressão com JS desligado deixa os `<details>` fechados; desempenho medido só no gerador, não no builder | pendência (raro; sem teste automático possível para o primeiro) |
+| D23 | Fase | orquestrador | MENOR | "Crítico" nomeia a faixa da nota e a gravidade; ícone da faixa no cartão (sugestão do designer) | pendência (fase futura) |
 
 ## Validação no modelo real
 
-(pendente)
+- 2026-12-16: modelo do usuário ("projeto", 6 tabelas, 6 medidas, layout lido) aberto no Desktop; versão de desenvolvimento só leitura: nota 96 Excelente (Uso 97, DAX 100, Modelo 98, Documentação 82), conferida à mão pelo QA. Capturas em `artifacts/qa/fase5-ajustes`.
+- Pendente (⛳ usuário): gerar pelo botão do Power BI após reinstalar (CA11).

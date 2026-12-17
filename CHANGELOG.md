@@ -3,6 +3,10 @@
 ## [Não lançado]
 
 ### Adicionado
+- Fase 5: nota de qualidade de 0 a 100 (por categoria: Uso, DAX, Modelo, Documentação; categorias sem nada a avaliar
+  ficam fora da média; crítico limita a 74) no cartão "Qualidade" da Visão geral, e relatório HTML autocontido gerado
+  pelo botão "Gerar relatório": nota e por quê, corrigir primeiro, melhorias, pontos bons, tabela de achados com busca,
+  filtros e ordenação, observações; tema claro e escuro, impressão, teclado e nenhuma chamada de rede.
 - Fase 4: formatador de DAX local (estilo SQLBI, 80 colunas) com verificação de segurança: mesmos tokens e comentários,
   resultado idempotente; o que não passa fica como está. Página "Formatar DAX" com filtros, busca, prévia antes/depois e
   gravação só das medidas marcadas, após confirmação e backup em `%LOCALAPPDATA%\PbiQuality\backups`. Desfazer da

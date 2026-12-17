@@ -248,4 +248,5 @@ footer p { margin: 4px 0; }
   tr { break-inside: avoid; }
   tr[hidden] { display: table-row; }
   pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .bar, .bar span, .notice { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

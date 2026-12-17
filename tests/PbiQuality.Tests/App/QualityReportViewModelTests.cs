@@ -91,7 +91,7 @@ public class QualityReportViewModelTests
         var expected = QualityReportBuilder.Build(Model, null, model.Rules.LastRun!, 0, new ReportMetadata("projeto", Now, "9.9.9"));
         Assert.Equal(expected.Score.Overall, report.Score!.Overall);
         Assert.True(report.HasScore);
-        Assert.Contains(report.ScoreText, store.Html);
+        Assert.Contains($"Nota geral {report.ScoreText} de 100", store.Html);
         Assert.Contains("9.9.9", store.Html);
     }
 

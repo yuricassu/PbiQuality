@@ -7,22 +7,39 @@ description: Estrutura, texto e cálculo da nota do relatório HTML de qualidade
 
 ## Requisitos
 
-- **Um único arquivo HTML autocontido**: CSS e JS embutidos, sem fontes, imagens ou scripts externos (regra 1: nada de rede).
-- Salvo em `%LOCALAPPDATA%\PbiQuality\reports\<arquivo>_<aaaa-MM-dd_HHmm>.html` e aberto no navegador padrão.
-- Todo texto vindo do modelo (nomes, DAX) passa por **escape HTML**. Nomes de objetos podem ter `<`, `&` e aspas.
-- Funciona impresso (CSS `@media print`) e em tema claro e escuro (`prefers-color-scheme`).
-- Em português do Brasil.
+- **Um único arquivo HTML autocontido**: CSS e JS embutidos (`src/PbiQuality.Html/Assets`), sem fontes, imagens ou
+  scripts externos (regra 1: nada de rede). CSP na página: `default-src 'none'`, estilo inline e só o script embutido,
+  pelo hash (`Assets.ScriptHash`); mudar o JS muda o hash sozinho.
+- Gerado por `HtmlReportWriter.Write(QualityReport)` (puro, sem E/S); quem salva é a App (`QualityReportStore`), em
+  `%LOCALAPPDATA%\PbiQuality\reports\<arquivo>_<aaaa-MM-dd_HHmm>.html`, e abre no navegador padrão.
+- Todo texto vindo do modelo (nomes, DAX) passa por `SafeHtml` (escape; caracteres de controle viram U+FFFD).
+  O JS nunca usa `innerHTML`.
+- Funciona impresso (`@media print`: filtros escondidos, seções abertas, cabeçalho da tabela repetido), em tema claro e
+  escuro (`prefers-color-scheme`) e sem JS (tudo visível; o JS só filtra e ordena).
+- Teclado: link "Pular para o detalhe", `<details>/<summary>`, busca, filtros e ordenação com foco visível.
+- Em português do Brasil. Rodapé lembra que o arquivo contém nomes e DAX do modelo.
+- Exemplos para abrir no navegador: `PBIQ_WRITE_SAMPLES=1 dotnet test --filter Writes_sample_reports_when_asked`
+  grava em `artifacts/html`. A saída é conferida pelo golden `tests/PbiQuality.Tests/Fixtures/html/report-small.golden.html`.
 
-## Estrutura
+## Estrutura (ids das seções)
 
-1. **Cabeçalho**: nome do arquivo, data, versão da ferramenta, arquivo de layout lido (ou aviso de que visuais não foram analisados).
-2. **Nota geral** (0 a 100) e nota por categoria: Uso, DAX, Modelo, Documentação.
-3. **Resumo do modelo**: nº de tabelas, colunas, medidas, relacionamentos, páginas e visuais.
-4. **Pontos bons**: achados `Good`.
-5. **Pontos ruins**: achados `Problem`, ordenados por gravidade e depois por categoria.
-6. **Melhorias**: achados `Improvement`, cada um com recomendação e exemplo.
-7. **Detalhe**: tabela filtrável (por categoria, gravidade, tabela) com todos os achados.
-8. **Medidas formatadas**: antes/depois das medidas que mudariam com a formatação.
+1. **Cabeçalho**: arquivo, data, versão da ferramenta, layout lido (ou aviso de que os visuais não foram analisados).
+2. `nota`: nota geral, faixa, aviso de limite por crítico, nota por categoria (ou "não avaliada" com o motivo) e
+   "Por que esta nota".
+3. `resumo`: tabelas, colunas, medidas, relacionamentos, páginas e visuais.
+4. `ruins` "Corrigir primeiro": regras com achados `Problem`, por gravidade, cada uma com objetos, por que importa e
+   como corrigir.
+5. `melhorias`: achados `Improvement` (não descontam).
+6. `bons` "O que já está bom": texto `Ok` das regras avaliadas sem achado.
+7. `detalhe` "Todos os achados": tabela com busca, filtros (categoria, gravidade, tabela) e ordenação.
+8. `observacoes`: regras que falharam, categorias não avaliadas, layout não lido, medidas a formatar (só a contagem;
+   o antes/depois fica na página "Formatar DAX" do app).
+
+## Na App
+
+- A Visão geral mostra a mesma nota no cartão "Qualidade" (`QualityReportViewModel`, mesmo `RuleRun` das regras) e o
+  cartão "Relatório HTML" com "Gerar relatório", "Abrir relatório" e "Abrir pasta". Estados: pronto, sem navegador
+  (mostra o caminho) e erro, com textos em pt-BR. O botão espera as regras, os não usados e a formatação terminarem.
 
 ## Nota
 
