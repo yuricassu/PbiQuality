@@ -23,7 +23,8 @@ description: Estrutura, texto e cálculo da nota do relatório HTML de qualidade
 
 ## Estrutura (ids das seções)
 
-1. **Cabeçalho**: arquivo, data, versão da ferramenta, layout lido (ou aviso de que os visuais não foram analisados).
+1. **Cabeçalho**: arquivo, data, versão da ferramenta, layout lido (só o nome do arquivo ou da pasta PBIP, nunca o caminho,
+   que mostraria o usuário do Windows; ou o aviso de que os visuais não foram analisados).
 2. `nota`: nota geral, faixa, aviso de limite por crítico, nota por categoria (ou "não avaliada" com o motivo) e
    "Por que esta nota".
 3. `resumo`: tabelas, colunas, medidas, relacionamentos, páginas e visuais.

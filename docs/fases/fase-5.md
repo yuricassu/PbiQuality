@@ -137,6 +137,7 @@ são atualizados na integração da fase.
 | D21 | Fase | qa-tester | MENOR | Teste do CA6 procurava só o número da nota em qualquer lugar do HTML | corrigido (integração): procura "Nota geral N de 100" |
 | D22 | Fase | qa-tester | MENOR | Impressão com JS desligado deixa os `<details>` fechados; desempenho medido só no gerador, não no builder | pendência (raro; sem teste automático possível para o primeiro) |
 | D23 | Fase | orquestrador | MENOR | "Crítico" nomeia a faixa da nota e a gravidade; ícone da faixa no cartão (sugestão do designer) | pendência (fase futura) |
+| D24 | Fase | usuário | MENOR | Cabeçalho do HTML mostrava o caminho completo do layout (com o usuário do Windows) | corrigido (integração): só o nome do arquivo ou da pasta |
 
 ## Validação no modelo real
 

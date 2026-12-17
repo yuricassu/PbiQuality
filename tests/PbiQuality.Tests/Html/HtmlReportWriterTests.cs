@@ -146,7 +146,8 @@ public class HtmlReportWriterTests
         Assert.Contains("<title>Relatório de qualidade – Vendas</title>", html);
         Assert.Contains("<h1>Relatório de qualidade – Vendas</h1>", html);
         Assert.Contains("Gerado em 16/12/2026 às 14:30 · PbiQuality 0.1.0 · Regras avaliadas: 23 de 25", html);
-        Assert.Contains(@"Layout lido: C:\Relatórios\Vendas.pbix · .pbix (layout antigo) · salvo em 01/12/2026 09:05 · 3 páginas · 42 visuais", html);
+        Assert.DoesNotContain(@"C:\Relatórios", html);
+        Assert.Contains(@"Layout lido: Vendas.pbix · .pbix (layout antigo) · salvo em 01/12/2026 09:05 · 3 páginas · 42 visuais", html);
         Assert.Contains("A nota resume boas práticas; não avalia desempenho", html);
         Assert.Contains("Este arquivo contém nomes de tabelas", Footer(html));
         Assert.DoesNotContain("Visuais não analisados", html);
@@ -504,6 +505,22 @@ public class HtmlReportWriterTests
         Assert.Contains("<li><span class=\"name\">Modelo</span> <span class=\"detail\">", html);
         Assert.Contains("<li><span class=\"name\">(sem objeto)</span>", html);
         Assert.Contains("<td data-label=\"Objeto\">(sem objeto)</td>", html);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Users\ana\OneDrive\Vendas.pbix", "Vendas.pbix")]
+    [InlineData(@"C:\Users\ana\Projetos\Vendas.Report\", "Vendas.Report")]
+    [InlineData("/home/ana/Vendas.Report/definition", "definition")]
+    [InlineData("Vendas.pbix", "Vendas.pbix")]
+    [InlineData(" ", "(caminho desconhecido)")]
+    [InlineData(null, "(caminho desconhecido)")]
+    public void Header_shows_only_the_layout_name_never_the_user_folder(string? path, string expected)
+    {
+        Assert.Equal(expected, HtmlReportWriter.LayoutName(path));
+        var html = HtmlReportWriter.Write(Typical(Layout with { Path = path! }));
+        Assert.Contains($"Layout lido: {expected} · ", html);
+        Assert.DoesNotContain(@"\ana\", html);
+        Assert.DoesNotContain("/ana/", html);
     }
 
     [Fact]

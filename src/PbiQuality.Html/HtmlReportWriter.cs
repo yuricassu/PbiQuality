@@ -96,7 +96,7 @@ public static class HtmlReportWriter
         var usageName = Labels.Category(Categories.Usage);
         if (report.Layout is { } layout)
         {
-            h.Element("p", $"Layout lido: {(string.IsNullOrWhiteSpace(layout.Path) ? "(caminho desconhecido)" : layout.Path)} · {Labels.LayoutFormat(layout.Format)}"
+            h.Element("p", $"Layout lido: {LayoutName(layout.Path)} · {Labels.LayoutFormat(layout.Format)}"
                 + (layout.SavedAt == default ? "" : $" · salvo em {layout.SavedAt.ToString("dd/MM/yyyy HH:mm", PtBr)}")
                 + $" · {Count(layout.Pages, "página", "páginas")} · "
                 + Count(layout.Visuals, "visual", "visuais"), new Attr("class", "meta")).Line();
@@ -508,6 +508,16 @@ public static class HtmlReportWriter
     }
 
     private static string N(int value) => value.ToString("N0", PtBr);
+
+    /// <summary>
+    /// Only the file (or PBIP folder) name: the full path would show the Windows user name to whoever gets the report.
+    /// </summary>
+    internal static string LayoutName(string? path)
+    {
+        var trimmed = (path ?? "").Trim().TrimEnd('\\', '/');
+        var name = trimmed[(trimmed.LastIndexOfAny(['\\', '/']) + 1)..];
+        return name.Length == 0 ? "(caminho desconhecido)" : name;
+    }
 
     private static string F(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 
