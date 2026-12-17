@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 2026-12-17; faixa 50–74 continua "Precisa de atenção")
-- **Em andamento agora:** integração da fase: falta o usuário abrir o modelo real e um projeto PBIP (CA8, capturas), reinstalar e o OK da tag `v1.0.0`
-- **Próximo passo:** QA de todos os critérios no modelo real; validação PBIP (CA8); revisor; reinstalar; ⛳ tag.
+- **Etapa da fase:** Fechamento (integração concluída; CA1–CA8 aprovados)
+- **Em andamento agora:** fechamento da fase: CA1–CA8 passaram; falta reinstalar e a tag `v1.0.0` (⛳ usuário)
+- **Próximo passo:** reinstalar pelo `install.ps1` (⛳ administrador) e criar a tag `v1.0.0` com o OK do usuário (sem push).
 
 ## Objetivo
 
@@ -30,7 +30,7 @@ e a primeira versão oficial, 1.0.0.
 **Fora (e por quê):**
 - Desconto proporcional à população: muda as notas que o usuário já conhece; a contagem desta fase deixa isso pronto.
 - Regras novas, gravação de outras propriedades no modelo, antes/depois no HTML: não entram na 1.0.
-- D15 (relatório lido durante a geração) e D22 (impressão sem JS): ficam como limitações conhecidas no CHANGELOG.
+- D15 e D22 da fase 5 (relatório lido durante a geração; impressão sem JS): ficam como limitações conhecidas no CHANGELOG.
 - Frases de Ok com número ("Todas as 12 medidas têm formato"): opcional, só se sobrar tempo.
 
 ## Decisões
@@ -50,15 +50,15 @@ e a primeira versão oficial, 1.0.0.
 
 | Id | Critério | Como verificar | Resultado |
 |---|---|---|---|
-| CA1 | Toda regra do catálogo declara população; nos modelos de teste, achado implica população > 0 | testes de proteção | pendente |
-| CA2 | Modelo com 1 tabela, medidas só com SUM e sem relacionamentos: pontos bons sem MOD008, MOD009, DOC003, MOD007, DAX009; modelo só com coluna calculada: sem DAX001, DAX007 | testes do builder | pendente |
-| CA3 | App (página Regras) e HTML mostram os mesmos pontos bons; bons + com achado + "sem nada a avaliar" = regras avaliadas | teste + captura | pendente |
-| CA4 | Nenhum "Crítico" ligado à faixa no app nem no HTML; faixa < 50 = "Insuficiente"; notas dos exemplos A, B e C da fase 5 inalteradas | testes + golden revisado linha a linha | pendente |
-| CA5 | Nenhum rótulo "Sugestão" sobra; leves e melhorias separados no cartão, na página Regras, nos filtros e no HTML; nenhuma regra Info em "Corrigir primeiro" fora de "Ajustes leves" | testes + captura | pendente |
-| CA6 | Subtítulo do cartão não repete números dos contadores; "1 crítico"/"2 críticos" certos; ícone da faixa com a cor da faixa | testes de ViewModel + captura | pendente |
-| CA7 | Cálculo da nota falhando: "Não foi possível calcular a nota…", botão de gerar desabilitado; regras falhando: mensagem própria; só modelo vazio diz "neste modelo" | 3 testes de ViewModel | pendente |
-| CA8 | Projeto PBIP real aberto pelo `.pbip`: layout achado sozinho, formato certo, páginas e visuais iguais ao Desktop, "salvo em" certo, nenhum USO005 num projeto saudável; um objeto só em filtro de página, um só em indicador e um só em parâmetro de campo não aparecem como não usados | usuário + qa-tester no projeto real | pendente |
-| CA9 | Exe, Configurações e HTML mostram 1.0.0 (sem `+hash`); README atual; tag `v1.0.0` no commit aprovado; instala por cima da 0.1.0 | captura + usuário | pendente |
+| CA1 | Toda regra do catálogo declara população; nos modelos de teste, achado implica população > 0 | testes de proteção | passou (integração: QA no modelo real e testes) |
+| CA2 | Modelo com 1 tabela, medidas só com SUM e sem relacionamentos: pontos bons sem MOD008, MOD009, DOC003, MOD007, DAX009; modelo só com coluna calculada: sem DAX001, DAX007 | testes do builder | passou (integração: QA no modelo real e testes) |
+| CA3 | App (página Regras) e HTML mostram os mesmos pontos bons; bons + com achado + "sem nada a avaliar" = regras avaliadas | teste + captura | passou (integração: QA no modelo real e testes) |
+| CA4 | Nenhum "Crítico" ligado à faixa no app nem no HTML; faixa < 50 = "Insuficiente"; notas dos exemplos A, B e C da fase 5 inalteradas | testes + golden revisado linha a linha | passou (integração: QA no modelo real e testes) |
+| CA5 | Nenhum rótulo "Sugestão" sobra; leves e melhorias separados no cartão, na página Regras, nos filtros e no HTML; nenhuma regra Info em "Corrigir primeiro" fora de "Ajustes leves" | testes + captura | passou (integração: QA no modelo real e testes) |
+| CA6 | Subtítulo do cartão não repete números dos contadores; "1 crítico"/"2 críticos" certos; ícone da faixa com a cor da faixa | testes de ViewModel + captura | passou (integração: QA no modelo real e testes) |
+| CA7 | Cálculo da nota falhando: "Não foi possível calcular a nota…", botão de gerar desabilitado; regras falhando: mensagem própria; só modelo vazio diz "neste modelo" | 3 testes de ViewModel | passou (integração: QA no modelo real e testes) |
+| CA8 | Projeto PBIP real aberto pelo `.pbip`: layout achado sozinho, formato certo, páginas e visuais iguais ao Desktop, "salvo em" certo, nenhum USO005 num projeto saudável; um objeto só em filtro de página, um só em indicador e um só em parâmetro de campo não aparecem como não usados | usuário + qa-tester no projeto real | passou: projeto do usuário salvo como PBIP (PBIR) e aberto pelo `.pbip`; pasta achada pelo `.pbip`, "salvo em" 20:42 (hora do salvamento), 2 páginas e 14 visuais iguais ao .pbix, mesmo não usado, sem USO005, nota 96 (capturas em `artifacts/qa/fase6-pbip`) |
+| CA9 | Exe, Configurações e HTML mostram 1.0.0 (sem `+hash`); README atual; tag `v1.0.0` no commit aprovado; instala por cima da 0.1.0 | captura + usuário | versão 1.0.0 no exe, Configurações e HTML: passou; tag e reinstalação pendentes |
 
 ## Riscos
 
@@ -78,7 +78,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T1 | População por regra (D8, MOD003), Ok filtrado no builder e na página Regras | `Analysis/Rules/**` (+ `RulePopulation.cs`), `Analysis/Report/QualityReportBuilder.cs`, `App/ViewModels/RulesViewModel.cs`, `Views/Pages/RulesPage.xaml`, testes de regras, builder e RulesViewModel | — | sessão (`claude/modest-heisenberg-afd09b`) | | Integrada | `9178aeb` (merge de `2a7f549`) |
 | T2 | HTML: faixa "Insuficiente" e subgrupo "Ajustes leves" | `Analysis/Report/QualityReport.cs` (`Labels.Band`), `Analysis/Scoring/QualityScore.cs` (enum), `App/Views/Pages/OverviewPage.xaml` (só o DataTrigger do enum), `Html/HtmlReportWriter.cs`, `Html/Assets/report.css`, testes de nota e HTML, golden | — | esteira | — | Integrada | `df4ec6d` |
 | T3 | Cartão Qualidade: subtítulo de cobertura, ícone da faixa, estados de falha (D16) | `App/ViewModels/QualityReportViewModel.cs`, `Views/Pages/OverviewPage.xaml`, `Views/Converters/Converters.cs`, testes do QualityReportViewModel | T2 (enum renomeado) | esteira | — | Integrada | `fad71f7` |
-| T4 | PBIP/PBIR: correções preventivas + validação com projeto real | `App/Services/ReportService.cs`, `ReportLayout/**`, `Analysis/Usage/**` (visuais com campos), fixtures novas | — (⛳ projeto PBIP do usuário) | esteira | — | Preventiva integrada; validação real pendente | `c6e504c` |
+| T4 | PBIP/PBIR: correções preventivas + validação com projeto real | `App/Services/ReportService.cs`, `ReportLayout/**`, `Analysis/Usage/**` (visuais com campos), fixtures novas | — (⛳ projeto PBIP do usuário) | esteira | — | Integrada; validada com PBIP real | `c6e504c` |
 | T5 | Vocabulário Leve/Melhoria no app e no HTML; contadores separados; nota "N regras sem nada a avaliar" | `Labels.Severity`, `App/ViewModels/Items.cs`, `RulesViewModel.cs`, `RulesPage.xaml`, `OverviewPage.xaml` (contadores), `HtmlReportWriter.cs` (chips, filtros, seção bons), testes, golden | T1, T2, T3 | esteira | — | Integrada | `c81ba2d` |
 | T6 | Versão 1.0.0 | `Directory.Build.props`, `CHANGELOG.md`, `README.md`, `CLAUDE.md`, skills, este arquivo; tag ⛳ | T1–T5 | integração | — | Pronta (tag na integração) | `5c2d2e5` |
 
@@ -112,6 +112,7 @@ T6 na integração. No máximo 3 em andamento.
 | D12 | T5 | designer-ui + qa-tester | IMPORTANTE | No HTML, Leve e Melhoria iguais e na cor de link | corrigido (rodada 1): classes `s-light`/`s-improve` em cinza, ícones chave e lâmpada como no app |
 | D13 | T5 | qa-tester + designer-ui + dev-senior | MENOR | "1 regra … não contam"; subtítulo "1 leve" vago; ToolTip sem HelpText; `GroupRank` pela ordem do enum | corrigido (rodada 1) |
 | D14 | T1 | dev-senior + revisor-pbi | MENOR | Falha na contagem da população vira "não se aplica" sem registro do erro | limitação conhecida (CHANGELOG 1.0.0); conservador, nunca gera elogio falso |
+| D15 | Fase | qa-tester | MENOR | Ordem dentro da mesma gravidade difere: app por objetos, HTML por categoria (USO001 −3 antes de DOC002 −18) | pendência para depois da 1.0.0 (decisão de design) |
 
 ## Validação no modelo real
 

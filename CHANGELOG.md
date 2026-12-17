@@ -34,9 +34,11 @@ gravação confirmada e relatório HTML com nota.
 - Relatório PBIP "fino" (medidas do relatório em `reportExtensions.json`) ainda não foi validado e pode apontar
   campos inexistentes (USO005).
 - Se o arquivo do relatório for lido de novo enquanto o HTML é gerado, o HTML sai com a leitura anterior; a hora da
-  leitura fica no cabeçalho (D15).
-- Ao imprimir com JavaScript desligado, as seções recolhidas do HTML saem fechadas (D22).
+  leitura fica no cabeçalho (D15 da fase 5).
+- Ao imprimir com JavaScript desligado, as seções recolhidas do HTML saem fechadas (D22 da fase 5).
 - O desconto da nota é por objeto afetado, com teto por regra; não é proporcional ao tamanho do modelo.
+- Dentro da mesma gravidade, a página Regras ordena pela quantidade de objetos e o HTML pela categoria; a ordem
+  pode diferir entre os dois (D15 da fase 6).
 - Se a contagem do que uma regra examina falhar, a regra aparece como "não se aplica" (nunca como ponto bom), sem
   registro do erro.
 
