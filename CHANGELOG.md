@@ -2,6 +2,46 @@
 
 ## [Não lançado]
 
+## [1.0.0] - 2026-12-17
+
+Primeira versão estável: leitura do modelo e dos visuais, objetos não usados, 25 regras, formatador de DAX com
+gravação confirmada e relatório HTML com nota.
+
+### Adicionado
+- Fase 6: cada regra declara a população que examina; uma regra sem achados só vira ponto bom quando havia o que
+  examinar, e as demais aparecem como "N regras não se aplicam a este modelo" na página Regras e no HTML.
+- Cartão Qualidade com a cobertura ("Regras avaliadas: 25 de 25"), ícone da faixa e estados próprios quando não há
+  nota (cálculo falhou, nenhuma regra rodou, modelo vazio).
+- Projetos PBIP: a pasta do relatório vem do `.pbip` (`artifacts[].report.path`), com a pasta `<Nome>.Report` como
+  alternativa; a pasta `.pbi` (configurações locais e cache) não entra na leitura nem no "salvo em".
+
+### Alterado
+- A faixa de nota abaixo de 50 se chama "Insuficiente" (antes "Crítico", que é gravidade).
+- "Sugestão" deixou de existir: os achados são Crítico, Atenção, **Leve** (desconta pouco) ou **Melhoria** (não
+  desconta), com as mesmas palavras, ícones e filtros no app e no HTML. No HTML, os leves ficam no subgrupo
+  "Ajustes leves" de "Corrigir primeiro".
+- "Uso no relatório" só entra na nota quando os visuais usam algum campo (um relatório só com caixas de texto e
+  imagens não marca tudo como não usado).
+- MOD003 (data/hora automática) não dispara em modelo sem coluna de data.
+
+### Limitações conhecidas
+- Só o Power BI Desktop no Windows x64; não lê relatórios publicados no serviço do Power BI.
+- A única gravação no modelo é a formatação de `Measure.Expression` (com prévia, confirmação e backup). O Desfazer
+  vale para a última gravação enquanto o PbiQuality estiver aberto; o Ctrl+Z do Power BI não desfaz. Depois disso, os
+  originais ficam no arquivo de backup. Depois de gravar, salve o arquivo no Desktop.
+- Os não usados valem para o relatório aberto: um objeto usado só por outro relatório ligado ao mesmo modelo aparece
+  como não usado.
+- Relatório PBIP "fino" (medidas do relatório em `reportExtensions.json`) ainda não foi validado e pode apontar
+  campos inexistentes (USO005).
+- Se o arquivo do relatório for lido de novo enquanto o HTML é gerado, o HTML sai com a leitura anterior; a hora da
+  leitura fica no cabeçalho (D15).
+- Ao imprimir com JavaScript desligado, as seções recolhidas do HTML saem fechadas (D22).
+- O desconto da nota é por objeto afetado, com teto por regra; não é proporcional ao tamanho do modelo.
+- Se a contagem do que uma regra examina falhar, a regra aparece como "não se aplica" (nunca como ponto bom), sem
+  registro do erro.
+
+## [0.x] - fases 0 a 5 (não lançadas separadamente)
+
 ### Adicionado
 - Fase 5: nota de qualidade de 0 a 100 (por categoria: Uso, DAX, Modelo, Documentação; categorias sem nada a avaliar
   ficam fora da média; crítico limita a 74) no cartão "Qualidade" da Visão geral, e relatório HTML autocontido gerado

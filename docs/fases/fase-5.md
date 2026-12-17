@@ -121,14 +121,14 @@ são atualizados na integração da fase.
 | D5 | T1 | qa-tester | MENOR | Categoria com todas as regras falhando saía 100 (Parcial) | corrigido (rodada 2): não avaliada |
 | D6 | T1 | qa-tester | MENOR | "Por que esta nota" somava mais de 100 numa categoria zerada | corrigido (rodada 2): descontos cortados no que a categoria tinha |
 | D7 | T1 | qa-tester | MENOR | Trava de 74 olhava achados que não descontam | corrigido (rodada 2): trava pelos descontos |
-| D8 | T1 | qa-tester | MENOR | Pontos bons sem objeto: DOC003 sem tabela com mais de 20 medidas, MOD008 sem inteligência de tempo | pendência (não é falso; exige "população" por regra, fase futura) |
+| D8 | T1 | qa-tester | MENOR | Pontos bons sem objeto: DOC003 sem tabela com mais de 20 medidas, MOD008 sem inteligência de tempo | resolvido na fase 6 (T1) |
 | D9 | T3 | dev-senior | MENOR | `Open` com arquivo inexistente parecia "sem programa"; `fileName` nulo | corrigido antes do commit |
 | D10 | T1 | qa-tester + revisor-pbi | MENOR | Comentário XML da média sobre o método errado; `Capped` continuava verdadeiro num desconto cortado; trava de 74 decidida depois do corte em 100 | corrigido (rodada 3): comentário no lugar, `Capped` só se o desconto ficou inteiro, trava pela gravidade antes do corte |
 | D11 | T4 | designer-ui | IMPORTANTE | Cartão longo: "Gerar relatório" ficava abaixo da dobra | corrigido (rodada 1): cartão próprio "Relatório HTML" |
 | D12 | T4 | designer-ui | MENOR | Nome para leitor de tela no StackPanel (ignorado); aviso de 74 sem ícone; legendas fixas longas; "Abrir de novo" sem navegador; textos em minúscula; sem "Calculando" e "Sem nota" | corrigido (rodada 1) |
 | D13 | T4 | dev-senior | MENOR | Abrir relatório e Abrir pasta habilitados durante a geração; 74 escrito à mão | corrigido (rodada 1): CanExecute notificado; `ScoreRules.ErrorCap` |
 | D14 | T4 | qa-tester | MENOR | Motivo "sem medidas" quando as regras de DAX falharam; mensagens de erro com texto técnico do .NET; erro no cálculo da nota derrubava as observações | corrigido (rodada 1) |
-| D16 | T4 | revisor-pbi | MENOR | Falha no próprio cálculo da nota aparece como "nenhuma categoria pôde ser avaliada" | pendência (improvável; fase futura) |
+| D16 | T4 | revisor-pbi | MENOR | Falha no próprio cálculo da nota aparece como "nenhuma categoria pôde ser avaliada" | resolvido na fase 6 (T3) |
 | D15 | T4 | qa-tester | MENOR | Relatório lido durante a geração: o HTML sai com o uso anterior e o cartão muda depois | pendência aceita (janela curta; o HTML traz a hora da leitura) |
 | D17 | Fase | qa-tester + designer-ui | IMPORTANTE | Com o modelo real, o cartão Qualidade (observações) ainda empurrava "Gerar relatório" para baixo da dobra | corrigido (integração): cartão "Relatório HTML" na coluna esquerda, abaixo da Composição |
 | D18 | Fase | qa-tester + designer-ui | IMPORTANTE | Barras das categorias na cor de destaque do Windows (vermelha nesta máquina): 97 parecia ruim | corrigido (integração): cor pela faixa, como no HTML (`CategoryLine.Band`) |
@@ -136,7 +136,7 @@ são atualizados na integração da fase.
 | D20 | Fase | designer-ui | IMPORTANTE | Barras do HTML sumiam na impressão (fundos não imprimem) | corrigido (integração): `print-color-adjust: exact` |
 | D21 | Fase | qa-tester | MENOR | Teste do CA6 procurava só o número da nota em qualquer lugar do HTML | corrigido (integração): procura "Nota geral N de 100" |
 | D22 | Fase | qa-tester | MENOR | Impressão com JS desligado deixa os `<details>` fechados; desempenho medido só no gerador, não no builder | pendência (raro; sem teste automático possível para o primeiro) |
-| D23 | Fase | orquestrador | MENOR | "Crítico" nomeia a faixa da nota e a gravidade; ícone da faixa no cartão (sugestão do designer) | pendência (fase futura) |
+| D23 | Fase | orquestrador | MENOR | "Crítico" nomeia a faixa da nota e a gravidade; ícone da faixa no cartão (sugestão do designer) | resolvido na fase 6 (T2 e T3) |
 | D24 | Fase | usuário | MENOR | Cabeçalho do HTML mostrava o caminho completo do layout (com o usuário do Windows) | corrigido (integração, `fc56ded`): só o nome do arquivo ou da pasta |
 
 ## Validação no modelo real

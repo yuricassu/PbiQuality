@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 2026-12-17; faixa 50–74 continua "Precisa de atenção")
-- **Em andamento agora:** T5 (vocabulário Leve/Melhoria); T4 aguarda o projeto PBIP do usuário para a validação real
-- **Próximo passo:** T5, depois T6 (1.0.0) e integração da fase.
+- **Em andamento agora:** integração da fase: falta o usuário abrir o modelo real e um projeto PBIP (CA8, capturas), reinstalar e o OK da tag `v1.0.0`
+- **Próximo passo:** QA de todos os critérios no modelo real; validação PBIP (CA8); revisor; reinstalar; ⛳ tag.
 
 ## Objetivo
 
@@ -80,7 +80,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T3 | Cartão Qualidade: subtítulo de cobertura, ícone da faixa, estados de falha (D16) | `App/ViewModels/QualityReportViewModel.cs`, `Views/Pages/OverviewPage.xaml`, `Views/Converters/Converters.cs`, testes do QualityReportViewModel | T2 (enum renomeado) | esteira | — | Integrada | `fad71f7` |
 | T4 | PBIP/PBIR: correções preventivas + validação com projeto real | `App/Services/ReportService.cs`, `ReportLayout/**`, `Analysis/Usage/**` (visuais com campos), fixtures novas | — (⛳ projeto PBIP do usuário) | esteira | — | Preventiva integrada; validação real pendente | `c6e504c` |
 | T5 | Vocabulário Leve/Melhoria no app e no HTML; contadores separados; nota "N regras sem nada a avaliar" | `Labels.Severity`, `App/ViewModels/Items.cs`, `RulesViewModel.cs`, `RulesPage.xaml`, `OverviewPage.xaml` (contadores), `HtmlReportWriter.cs` (chips, filtros, seção bons), testes, golden | T1, T2, T3 | esteira | — | Integrada | `c81ba2d` |
-| T6 | Versão 1.0.0 | `Directory.Build.props`, `CHANGELOG.md`, `README.md`, `CLAUDE.md`, skills, este arquivo; tag ⛳ | T1–T5 | integração | — | Pendente | |
+| T6 | Versão 1.0.0 | `Directory.Build.props`, `CHANGELOG.md`, `README.md`, `CLAUDE.md`, skills, este arquivo; tag ⛳ | T1–T5 | integração | — | Pronta (tag na integração) | (este commit) |
 
 Ordem: **T1 (sessão paralela), T2 e T4 começam juntas**; T3 logo depois da T2; T5 quando T1, T2 e T3 estiverem integradas;
 T6 na integração. No máximo 3 em andamento.
@@ -111,6 +111,7 @@ T6 na integração. No máximo 3 em andamento.
 | D11 | T5 | dev-senior | IMPORTANTE | App repetia as palavras (Crítico, Atenção, Leve, Melhoria) em vez de usar `Labels` | corrigido (rodada 1): `RulesViewModel.Label` e `ObservationItem` usam `Labels.Group`; teste de equivalência com o catálogo |
 | D12 | T5 | designer-ui + qa-tester | IMPORTANTE | No HTML, Leve e Melhoria iguais e na cor de link | corrigido (rodada 1): classes `s-light`/`s-improve` em cinza, ícones chave e lâmpada como no app |
 | D13 | T5 | qa-tester + designer-ui + dev-senior | MENOR | "1 regra … não contam"; subtítulo "1 leve" vago; ToolTip sem HelpText; `GroupRank` pela ordem do enum | corrigido (rodada 1) |
+| D14 | T1 | dev-senior + revisor-pbi | MENOR | Falha na contagem da população vira "não se aplica" sem registro do erro | limitação conhecida (CHANGELOG 1.0.0); conservador, nunca gera elogio falso |
 
 ## Validação no modelo real
 

@@ -59,7 +59,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\install.ps1
 ## Versões
 
 - Versão em `Directory.Build.props` (`<Version>`), SemVer.
-- A cada release: atualizar a versão, `CHANGELOG.md`, commit e tag `vX.Y.Z`.
+- A cada release: atualizar a versão, `CHANGELOG.md` (com "Limitações conhecidas"), commit e tag `vX.Y.Z` (tag só com o OK do usuário; sem push).
+- `IncludeSourceRevisionInInformationalVersion` desligado: exe, Configurações e HTML mostram só `X.Y.Z`.
 
 ## Quando o botão não aparece
 

@@ -87,3 +87,4 @@ Fluxo de uma fase (detalhes na skill `fluxo-de-fase`; registro e quadro de taref
 3. Regras de DAX e de modelo ← concluída (25 regras em duas levas, página Regras), validada com o modelo real
 4. Formatador com prévia e aplicação confirmada ← concluída (gravar e Desfazer validados com o modelo real)
 5. Relatório HTML com nota ← concluída (nota no app e relatório HTML), validada com o modelo real pelo botão
+6. Acabamento para a 1.0.0 (população por regra, Leve/Melhoria, faixa "Insuficiente", PBIP, cartão Qualidade) ← tarefas integradas; falta a integração da fase (validação no modelo real e no PBIP, tag `v1.0.0`)
