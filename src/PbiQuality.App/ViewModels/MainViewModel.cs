@@ -27,12 +27,14 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IUserFiles _files;
     private readonly IBackupStore? _backups;
     private readonly IConfirmationService? _confirm;
+    private readonly IQualityReportStore? _reportStore;
     private CancellationTokenSource? _loadCts;
 
     public MainViewModel(
         IModelService models, ISnapshotStore store, Action<string> copyToClipboard, IReportService reports, IUserFiles files,
-        IBackupStore? backups = null, IConfirmationService? confirm = null)
+        IBackupStore? backups = null, IConfirmationService? confirm = null, IQualityReportStore? reportStore = null)
     {
+        _reportStore = reportStore;
         _backups = backups;
         _confirm = confirm;
         _models = models;
@@ -277,7 +279,7 @@ public sealed partial class MainViewModel : ObservableObject
                 format.Written += OnWritten;
                 format.WritingChanged += writing => IsWriting = writing;
             }
-            model = new ModelViewModel(snapshot, instance, DateTime.Now, _copy, _reports, _files, format);
+            model = new ModelViewModel(snapshot, instance, DateTime.Now, _copy, _reports, _files, format, _reportStore);
             Model = model;
             State = ShellState.Ready;
             ErrorAfterWrite = false;

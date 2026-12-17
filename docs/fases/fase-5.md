@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 2026-12-16)
-- **Em andamento agora:** T4 (esteira, nesta sessão)
-- **Próximo passo:** T4 (botão "Gerar relatório" na Visão geral). Pendências da T2 para a integração: tema escuro, impressão e teclado no navegador real (CA8, CA9); skill `quality-report-html` (seções, Observações, CSP); "Crítico" usado para faixa e gravidade; teste de desempenho de 2 s pode oscilar.
+- **Em andamento agora:** todas as tarefas integradas; falta a integração da fase
+- **Próximo passo:** integração da fase: QA de todos os CAs; tema escuro, impressão e teclado no navegador (CA8, CA9); captura da Visão geral com o Desktop aberto; skills, CHANGELOG e CLAUDE.md; validação no modelo do usuário (CA11); reinstalar.
 
 ## Objetivo
 
@@ -88,7 +88,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T1 | Cálculo da nota e montagem do relatório; USO002 → Info | `Analysis/Scoring/ScoreCalculator.cs`, `Analysis/Report/QualityReportBuilder.cs`, `Analysis/Rules/DocUsageRules.cs` (só USO002), testes em `tests/.../Analysis/` | T0 | esteira | — | Integrada | f53a24d |
 | T2 | Gerador HTML completo: seções, CSS/JS embutidos, CSP, escape, testes | `src/PbiQuality.Html/**`, `tests/.../Html/**`, `tests/.../Fixtures/html/**` | T0 | sessão | `fase-5-t2-gerador-do-rel`, branch `claude/gallant-napier-161b15` | Integrada | 48d2d3e, 85c13fe (merge) |
 | T3 | Serviço de arquivo: salvar com nome único, abrir no navegador, abrir pasta | `App/Services/QualityReportStore.cs`, `tests/.../App/QualityReportStoreTests.cs` | T0 | esteira | — | Integrada | 626d4b0 |
-| T4 | Integração na App: nota e botão no cartão Qualidade, ViewModel, estados | `App/ViewModels/QualityReportViewModel.cs`, `ModelViewModel.cs`, `RulesViewModel.cs`, `FormatViewModel.cs`, `MainViewModel.cs`, `App.xaml.cs`, `Views/Pages/OverviewPage.xaml`, testes da App | T1, T2, T3 | esteira | — | Pendente | |
+| T4 | Integração na App: nota e botão no cartão Qualidade, ViewModel, estados | `App/ViewModels/QualityReportViewModel.cs`, `ModelViewModel.cs`, `RulesViewModel.cs`, `FormatViewModel.cs`, `MainViewModel.cs`, `App.xaml.cs`, `Views/Pages/OverviewPage.xaml`, testes da App | T1, T2, T3 | esteira | — | Integrada | (este commit) |
 
 Depois da T0, **T1, T2 e T3 correm ao mesmo tempo**: a T2 numa sessão paralela, e T1 e T3 em sequência na esteira.
 A T4 começa com as três integradas. Skills (`quality-report-html`, `dax-quality-rules`), CHANGELOG e CLAUDE.md
@@ -124,6 +124,12 @@ são atualizados na integração da fase.
 | D8 | T1 | qa-tester | MENOR | Pontos bons sem objeto: DOC003 sem tabela com mais de 20 medidas, MOD008 sem inteligência de tempo | pendência (não é falso; exige "população" por regra, fase futura) |
 | D9 | T3 | dev-senior | MENOR | `Open` com arquivo inexistente parecia "sem programa"; `fileName` nulo | corrigido antes do commit |
 | D10 | T1 | qa-tester + revisor-pbi | MENOR | Comentário XML da média sobre o método errado; `Capped` continuava verdadeiro num desconto cortado; trava de 74 decidida depois do corte em 100 | corrigido (rodada 3): comentário no lugar, `Capped` só se o desconto ficou inteiro, trava pela gravidade antes do corte |
+| D11 | T4 | designer-ui | IMPORTANTE | Cartão longo: "Gerar relatório" ficava abaixo da dobra | corrigido (rodada 1): cartão próprio "Relatório HTML" |
+| D12 | T4 | designer-ui | MENOR | Nome para leitor de tela no StackPanel (ignorado); aviso de 74 sem ícone; legendas fixas longas; "Abrir de novo" sem navegador; textos em minúscula; sem "Calculando" e "Sem nota" | corrigido (rodada 1) |
+| D13 | T4 | dev-senior | MENOR | Abrir relatório e Abrir pasta habilitados durante a geração; 74 escrito à mão | corrigido (rodada 1): CanExecute notificado; `ScoreRules.ErrorCap` |
+| D14 | T4 | qa-tester | MENOR | Motivo "sem medidas" quando as regras de DAX falharam; mensagens de erro com texto técnico do .NET; erro no cálculo da nota derrubava as observações | corrigido (rodada 1) |
+| D16 | T4 | revisor-pbi | MENOR | Falha no próprio cálculo da nota aparece como "nenhuma categoria pôde ser avaliada" | pendência (improvável; registrar na integração) |
+| D15 | T4 | qa-tester | MENOR | Relatório lido durante a geração: o HTML sai com o uso anterior e o cartão muda depois | pendência aceita (janela curta; o HTML traz a hora da leitura) |
 
 ## Validação no modelo real
 

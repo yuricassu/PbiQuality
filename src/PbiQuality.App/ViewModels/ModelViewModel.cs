@@ -18,7 +18,7 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
 
     public ModelViewModel(
         ModelSnapshot snapshot, PowerBiInstance instance, DateTime readAt, Action<string> copyToClipboard,
-        IReportService reports, IUserFiles files, FormatViewModel? format = null)
+        IReportService reports, IUserFiles files, FormatViewModel? format = null, IQualityReportStore? reportStore = null)
     {
         Snapshot = snapshot;
         Format = format;
@@ -32,6 +32,7 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         Security = new SecurityViewModel(snapshot);
         Usage = new UsageViewModel(snapshot, reports, files, copyToClipboard);
         Rules = new RulesViewModel(snapshot, copyToClipboard);
+        Report = new QualityReportViewModel(snapshot, instance.DisplayName, readAt, Rules, Usage, format, reportStore);
 
         Usage.AnalysisChanged += Measures.ApplyUsage;
         // The report changes the usage rules: run again (the newest run wins).
@@ -83,6 +84,9 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     public SecurityViewModel Security { get; }
     public UsageViewModel Usage { get; }
     public RulesViewModel Rules { get; }
+
+    /// <summary>The quality score and the "Gerar relatório" button.</summary>
+    public QualityReportViewModel Report { get; }
 
     /// <summary>The format page; null when the window was built without backup and confirmation services (tests).</summary>
     public FormatViewModel? Format { get; }

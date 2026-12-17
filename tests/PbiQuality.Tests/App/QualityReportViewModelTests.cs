@@ -1,0 +1,286 @@
+using System.ComponentModel;
+using System.IO;
+using PbiQuality.Analysis.Report;
+using PbiQuality.Analysis.Rules;
+using PbiQuality.App.Services;
+using PbiQuality.App.ViewModels;
+using PbiQuality.Core;
+using PbiQuality.Core.Model;
+using PbiQuality.ReportLayout;
+using PbiQuality.Tests.Rules;
+
+namespace PbiQuality.Tests.App;
+
+public class QualityReportViewModelTests
+{
+    private static readonly DateTime Now = new(2026, 12, 16, 14, 30, 0);
+
+    private static readonly ModelSnapshot Model = M.Model([M.Measure("Total", "SUM ( vendas[valor] )"), M.Measure("Sem formato", "1")]);
+
+    private sealed class FakeStore : IQualityReportStore
+    {
+        public TaskCompletionSource? Hold { get; set; }
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Func<string, bool> OnOpen { get; set; } = _ => true;
+        public Exception? SaveError { get; set; }
+        public string? Html { get; private set; }
+        public (string FileName, DateTime At)? Saved { get; private set; }
+        public int Opened { get; private set; }
+        public string? FolderSelected { get; private set; }
+
+        public string Folder => "C:\\reports";
+
+        public Task<string> SaveAsync(string html, string fileName, DateTime at)
+        {
+            if (SaveError is not null) return Task.FromException<string>(SaveError);
+            if (Hold is not null) return Held(html, fileName, at);
+            Html = html;
+            Saved = (fileName, at);
+            return Task.FromResult($"C:\\reports\\{fileName}_2026-12-16_1430.html");
+        }
+
+        private async Task<string> Held(string html, string fileName, DateTime at)
+        {
+            Entered.TrySetResult();
+            await Hold!.Task;
+            Html = html;
+            Saved = (fileName, at);
+            return $"C:\\reports\\{fileName}.html";
+        }
+
+        public bool Open(string path)
+        {
+            Opened++;
+            return OnOpen(path);
+        }
+
+        public void OpenFolder(string? selectFile = null) => FolderSelected = selectFile;
+    }
+
+    private sealed class NoReport : IReportService
+    {
+        public string? Locate(PowerBiInstance instance) => null;
+        public Task<ReportUsage> ReadAsync(string path, CancellationToken ct = default) => throw new FileNotFoundException();
+    }
+
+    private sealed class NoFiles : IUserFiles
+    {
+        public string? PickReport() => null;
+        public string? PickCsvDestination(string suggestedName) => null;
+        public Task WriteTextAsync(string path, string content) => Task.CompletedTask;
+    }
+
+    /// <summary>A loaded model (rules done, report not found) and a report view model with a fixed clock.</summary>
+    private static async Task<(ModelViewModel Model, QualityReportViewModel Report)> Loaded(FakeStore? store)
+    {
+        var model = new ModelViewModel(Model, new PowerBiInstance(1, "projeto", null), Now, _ => { }, new NoReport(), new NoFiles());
+        var report = new QualityReportViewModel(Model, "projeto", Now, model.Rules, model.Usage, null, store, () => Now, "9.9.9");
+        await model.AnalyzeAsync();
+        await model.Usage.LoadAsync(null);
+        return (model, report);
+    }
+
+    [Fact]
+    public async Task The_card_shows_the_same_score_as_the_html()
+    {
+        var store = new FakeStore();
+        var (model, report) = await Loaded(store);
+
+        await report.GenerateCommand.ExecuteAsync(null);
+
+        var expected = QualityReportBuilder.Build(Model, null, model.Rules.LastRun!, 0, new ReportMetadata("projeto", Now, "9.9.9"));
+        Assert.Equal(expected.Score.Overall, report.Score!.Overall);
+        Assert.True(report.HasScore);
+        Assert.Contains(report.ScoreText, store.Html);
+        Assert.Contains("9.9.9", store.Html);
+    }
+
+    [Fact]
+    public async Task The_button_waits_for_the_rules_and_the_report_reading()
+    {
+        var model = new ModelViewModel(Model, new PowerBiInstance(1, "projeto", null), Now, _ => { }, new NoReport(), new NoFiles());
+        var report = new QualityReportViewModel(Model, "projeto", Now, model.Rules, model.Usage, null, new FakeStore(), () => Now, "1");
+
+        Assert.False(report.GenerateCommand.CanExecute(null));
+        Assert.Equal(ReportState.Waiting, report.State);
+        Assert.NotNull(report.WaitingText);
+
+        await model.AnalyzeAsync();
+        Assert.False(report.CanGenerate); // the report file is still being looked for
+
+        await model.Usage.LoadAsync(null);
+        Assert.True(report.GenerateCommand.CanExecute(null));
+        Assert.Equal(ReportState.Idle, report.State);
+        Assert.Null(report.WaitingText);
+    }
+
+    [Fact]
+    public async Task Generating_saves_opens_and_reuses_the_last_run()
+    {
+        var store = new FakeStore();
+        var (model, report) = await Loaded(store);
+        var run = model.Rules.LastRun;
+
+        await report.GenerateCommand.ExecuteAsync(null);
+
+        Assert.Same(run, model.Rules.LastRun); // the rules did not run again
+        Assert.Equal(("projeto", Now), store.Saved);
+        Assert.Equal(1, store.Opened);
+        Assert.Equal(ReportState.Ready, report.State);
+        Assert.True(report.ShowStatus);
+        Assert.Equal("Relatório aberto no navegador", report.StatusTitle);
+        Assert.StartsWith("Salvo como projeto_2026-12-16_1430.html.", report.StatusMessage);
+        Assert.Contains("cuidado ao compartilhar", report.StatusMessage);
+        Assert.True(report.CanGenerate);
+
+        report.OpenFolderCommand.Execute(null);
+        Assert.Equal(report.LastPath, store.FolderSelected);
+    }
+
+    [Fact]
+    public async Task While_generating_the_buttons_wait()
+    {
+        var store = new FakeStore();
+        var (model, report) = await Loaded(store);
+        await report.GenerateCommand.ExecuteAsync(null);
+        store.Hold = new TaskCompletionSource();
+
+        var generating = report.GenerateCommand.ExecuteAsync(null);
+        await store.Entered.Task; // the HTML was written on the thread pool; the save is held
+
+        Assert.Equal(ReportState.Generating, report.State);
+        Assert.False(report.GenerateCommand.CanExecute(null));
+        Assert.False(report.OpenReportCommand.CanExecute(null));
+        Assert.False(report.OpenFolderCommand.CanExecute(null));
+        Assert.Null(report.WaitingText);
+
+        store.Hold.SetResult();
+        await generating;
+        Assert.Equal(ReportState.Ready, report.State);
+        Assert.True(report.OpenFolderCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task An_empty_model_has_no_score_and_says_so()
+    {
+        var empty = new ModelSnapshot { DatabaseName = "db", DatabaseId = "id" };
+        var model = new ModelViewModel(empty, new PowerBiInstance(1, "vazio", null), Now, _ => { }, new NoReport(), new NoFiles(), reportStore: new FakeStore());
+
+        Assert.True(model.Report.IsCalculating);
+        await model.AnalyzeAsync();
+        await model.Usage.LoadAsync(null);
+
+        Assert.False(model.Report.IsCalculating);
+        Assert.True(model.Report.NoScore);
+        Assert.False(model.Report.HasScore);
+    }
+
+    [Fact]
+    public async Task Without_a_store_the_reason_is_not_waiting()
+    {
+        var (_, report) = await Loaded(store: null);
+
+        Assert.Equal("Relatório indisponível nesta instalação.", report.WaitingText);
+    }
+
+    [Fact]
+    public async Task Without_a_browser_the_report_is_saved_and_the_folder_offered()
+    {
+        var store = new FakeStore { OnOpen = _ => false };
+        var (_, report) = await Loaded(store);
+
+        await report.GenerateCommand.ExecuteAsync(null);
+
+        Assert.Equal(ReportState.NoBrowser, report.State);
+        Assert.Equal(Wpf.Ui.Controls.InfoBarSeverity.Warning, report.StatusSeverity);
+        Assert.Contains("Abrir pasta", report.StatusMessage);
+        Assert.True(report.CanOpenReport);
+    }
+
+    [Fact]
+    public async Task A_failed_save_is_an_error_message_not_an_exception()
+    {
+        var store = new FakeStore { SaveError = new UnauthorizedAccessException("Acesso negado.") };
+        var (_, report) = await Loaded(store);
+
+        await report.GenerateCommand.ExecuteAsync(null);
+
+        Assert.Equal(ReportState.Error, report.State);
+        Assert.Equal("Não foi possível gerar o relatório", report.StatusTitle);
+        Assert.Contains("Nada foi alterado no Power BI", report.StatusMessage);
+        Assert.Null(report.LastPath);
+        Assert.Equal(0, store.Opened);
+        Assert.True(report.GenerateCommand.CanExecute(null)); // the user can try again
+    }
+
+    [Fact]
+    public async Task Reopening_a_report_that_was_deleted_says_so()
+    {
+        var store = new FakeStore();
+        var (_, report) = await Loaded(store);
+        await report.GenerateCommand.ExecuteAsync(null);
+
+        store.OnOpen = _ => throw new FileNotFoundException("O relatório não foi encontrado.");
+        report.OpenReportCommand.Execute(null);
+
+        Assert.Equal(ReportState.Error, report.State);
+        Assert.Equal("O relatório não foi encontrado", report.StatusTitle);
+        Assert.Null(report.LastPath);
+        Assert.False(report.OpenReportCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Without_a_store_the_button_stays_off()
+    {
+        var (_, report) = await Loaded(store: null);
+
+        Assert.False(report.GenerateCommand.CanExecute(null));
+        Assert.True(report.HasScore); // the score still shows
+    }
+
+    [Fact]
+    public async Task Categories_not_evaluated_say_why()
+    {
+        var (_, report) = await Loaded(new FakeStore());
+
+        var usage = report.Categories.Single(c => c.Label == Labels.Category(Categories.Usage));
+        Assert.Equal(("não avaliada", "O arquivo do relatório não foi lido"), (usage.ValueText, usage.Note));
+        Assert.False(usage.IsEvaluated);
+        Assert.All(report.Categories.Where(c => c.Label != usage.Label), c => Assert.True(c.IsEvaluated));
+    }
+
+    private sealed class BrokenDaxRule : Rule
+    {
+        public override RuleInfo Info { get; } = RuleCatalog.All.Single(r => r.Info.Id == "DAX003").Info;
+        public override IEnumerable<Finding> Evaluate(RuleContext context) => throw new InvalidOperationException("quebrou");
+    }
+
+    [Fact]
+    public async Task A_category_whose_rules_failed_does_not_blame_the_model()
+    {
+        var rules = new RulesViewModel(Model, _ => { }, [new BrokenDaxRule()]);
+        var usage = new UsageViewModel(Model, new NoReport(), new NoFiles(), _ => { });
+        var report = new QualityReportViewModel(Model, "projeto", Now, rules, usage, null, new FakeStore(), () => Now, "1");
+
+        await rules.RunAsync(null);
+
+        var dax = report.Categories.Single(c => c.Label == Labels.Category(Categories.Dax));
+        Assert.Equal("As regras desta categoria não puderam ser avaliadas", dax.Note);
+    }
+
+    [Fact]
+    public async Task The_model_view_model_offers_the_report()
+    {
+        var model = new ModelViewModel(Model, new PowerBiInstance(1, "projeto", null), Now, _ => { }, new NoReport(), new NoFiles(),
+            reportStore: new FakeStore());
+        var changed = new List<string?>();
+        ((INotifyPropertyChanged)model.Report).PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        await model.AnalyzeAsync();
+        await model.Usage.LoadAsync(null);
+
+        Assert.True(model.Report.CanGenerate);
+        Assert.Contains(nameof(QualityReportViewModel.Score), changed);
+        Assert.Contains("14:30", model.Report.ReadNote);
+    }
+}

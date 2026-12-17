@@ -202,8 +202,16 @@ public sealed partial class RulesViewModel : ObservableObject
         }
     }
 
+    /// <summary>The last run shown and the report usage it ran with: the quality report reuses them instead of running the rules again.</summary>
+    public RuleRun? LastRun { get; private set; }
+
+    /// <inheritdoc cref="LastRun"/>
+    public UsageAnalysis? LastRunUsage { get; private set; }
+
     private void Show(RuleRun run, UsageAnalysis? usage)
     {
+        LastRun = run;
+        LastRunUsage = usage;
         var summaries = RuleSummary.From(run);
         var withFindings = summaries.Select(s => s.Rule.Id).ToHashSet();
         _all = summaries.Select(s => new RuleRow(s))
