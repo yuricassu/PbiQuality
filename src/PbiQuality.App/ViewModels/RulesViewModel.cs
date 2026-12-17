@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PbiQuality.Analysis.Overview;
+using PbiQuality.Analysis.Report;
 using PbiQuality.Analysis.Rules;
 using PbiQuality.Analysis.Usage;
 using PbiQuality.Core;
@@ -125,7 +126,7 @@ public sealed partial class RulesViewModel : ObservableObject
     public int AttentionCount => _all.Count(r => r.Group == RuleGroup.Attention);
     public int SuggestionCount => _all.Count(r => r.Group == RuleGroup.Suggestion);
     public int OkCount => OkRules.Count;
-    public int EvaluatedCount => _all.Count + OkRules.Count;
+    public int EvaluatedCount => _all.Count + OkRules.Count + NotApplicableCount;
 
     /// <summary>Rules with a problem (critical + attention): the number on the menu badge.</summary>
     public int ProblemCount => CriticalCount + AttentionCount;
@@ -136,6 +137,39 @@ public sealed partial class RulesViewModel : ObservableObject
     public bool NoFindings => !IsLoading && _all.Count == 0;
     public bool NoResults => HasFindings && Items.Count == 0;
     public bool HasOk => OkRules.Count > 0;
+
+    /// <summary>Rules that found nothing because the model has nothing they examine: no good point, no problem.</summary>
+    public int NotApplicableCount
+    {
+        get => _notApplicableCount;
+        private set
+        {
+            if (!SetProperty(ref _notApplicableCount, value)) return;
+            foreach (var name in new[] { nameof(HasNotApplicable), nameof(NotApplicableText), nameof(ShowNotApplicableOnly), nameof(OkGroupAccessibleName) })
+                OnPropertyChanged(name);
+        }
+    }
+
+    private int _notApplicableCount;
+
+    public bool HasNotApplicable => NotApplicableCount > 0;
+
+    public string NotApplicableText => NotApplicableLabel(NotApplicableCount);
+
+    /// <summary>"3 regras não se aplicam a este modelo" ("não se aplica" does not clash with "avaliadas" in the subtitle).</summary>
+    public static string NotApplicableLabel(int count) =>
+        TableItem.Plural(count, "regra não se aplica a este modelo", "regras não se aplicam a este modelo");
+
+    /// <summary>No finding: says what was checked, without praising a model where no rule applies.</summary>
+    public string NoFindingsText => HasOk
+        ? $"Nenhum problema encontrado nas {EvaluatedCount} regras."
+        : "Nenhuma regra se aplica a este modelo.";
+
+    /// <summary>No rule without problem: the line about the rules that do not apply stands alone, without an empty group.</summary>
+    public bool ShowNotApplicableOnly => !HasOk && HasNotApplicable;
+
+    /// <summary>Both lines of the group header, for screen readers (the header is not plain text).</summary>
+    public string OkGroupAccessibleName => HasNotApplicable ? $"{OkHeader}. {NotApplicableText}" : OkHeader;
     public bool ShowObjectSearch => SelectedRule is { Objects.Count: > 20 };
 
     public bool HasCritical => CriticalCount > 0;
@@ -213,13 +247,15 @@ public sealed partial class RulesViewModel : ObservableObject
         LastRun = run;
         LastRunUsage = usage;
         var summaries = RuleSummary.From(run);
-        var withFindings = summaries.Select(s => s.Rule.Id).ToHashSet();
         _all = summaries.Select(s => new RuleRow(s))
             .OrderBy(r => r.Group)
             .ThenByDescending(r => r.Count)
             .ThenBy(r => r.Id, StringComparer.Ordinal)
             .ToList();
-        OkRules = run.Evaluated.Where(r => !withFindings.Contains(r.Id)).Select(r => r.Ok).ToList();
+        // Same split as the HTML report: a rule with nothing to examine in this model is not a good point.
+        var ok = QualityReportBuilder.SplitOk(run, _baseContext.Model, usage);
+        OkRules = ok.Good.Select(r => r.Ok).ToList();
+        NotApplicableCount = ok.NothingToEvaluate.Count;
         FailuresText = run.Failures.Count == 0 ? null
             : run.Failures.Any(f => f.RuleId == EngineFailure) ? "Não foi possível avaliar as regras. Use Ler de novo para tentar outra vez."
             : "Não foi possível avaliar: " + string.Join(", ", run.Failures.Select(f => f.RuleId)) + ". As demais regras aparecem normalmente.";
@@ -230,7 +266,7 @@ public sealed partial class RulesViewModel : ObservableObject
         Apply();
         if (keep is not null) Select(keep);
         foreach (var name in new[] { nameof(CriticalCount), nameof(AttentionCount), nameof(SuggestionCount), nameof(OkCount), nameof(EvaluatedCount),
-                     nameof(ProblemCount), nameof(HasProblems), nameof(All), nameof(HasFindings), nameof(NoFindings), nameof(HasOk), nameof(Subtitle), nameof(OkHeader),
+                     nameof(ProblemCount), nameof(HasProblems), nameof(All), nameof(HasFindings), nameof(NoFindings), nameof(HasOk), nameof(Subtitle), nameof(OkHeader), nameof(OkGroupAccessibleName), nameof(NoFindingsText),
                      nameof(HasCritical), nameof(HasAttention), nameof(HasSuggestion), nameof(CriticalChip), nameof(AttentionChip), nameof(SuggestionChip), nameof(BadgeSeverity) })
             OnPropertyChanged(name);
 
@@ -291,7 +327,12 @@ public sealed partial class RulesViewModel : ObservableObject
     partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(NoFindings));
     partial void OnReportRulesPendingChanged(bool value) => OnPropertyChanged(nameof(Subtitle));
     partial void OnIsRefreshingChanged(bool value) => OnPropertyChanged(nameof(Subtitle));
-    partial void OnOkRulesChanged(IReadOnlyList<string> value) => OnPropertyChanged(nameof(HasOk));
+    partial void OnOkRulesChanged(IReadOnlyList<string> value)
+    {
+        OnPropertyChanged(nameof(HasOk));
+        OnPropertyChanged(nameof(ShowNotApplicableOnly));
+        OnPropertyChanged(nameof(NoFindingsText));
+    }
 
     partial void OnSelectedRuleChanged(RuleRow? value)
     {

@@ -23,8 +23,8 @@ public static class Categories
 /// <param name="Fix">What to do (pt-BR).</param>
 /// <param name="Example">Optional DAX example of the fix.</param>
 /// <param name="NeedsReport">Evaluated only when the report usage is known.</param>
-/// <param name="Subject">Object type the rule is about (<see cref="ObjectTypes"/>), when <paramref name="Ok"/> only makes sense
-/// if the model has such objects ("Todas as medidas têm formato" says nothing in a model without measures).</param>
+/// <param name="Population">The objects the rule examines. <paramref name="Ok"/> is a good point only when there is at least one:
+/// "Todas as medidas têm formato" says nothing in a model without measures.</param>
 public sealed record RuleInfo(
     string Id,
     string Category,
@@ -37,7 +37,7 @@ public sealed record RuleInfo(
     string? Example = null,
     FindingKind Kind = FindingKind.Problem,
     bool NeedsReport = false,
-    string? Subject = null);
+    RulePopulation Population = RulePopulation.Unspecified);
 
 public interface IRule
 {
@@ -152,7 +152,21 @@ public sealed class RuleContext
 /// <summary>A rule that threw: the other rules still run and the UI says which one was not evaluated.</summary>
 public sealed record RuleFailure(string RuleId, string Message);
 
-public sealed record RuleRun(IReadOnlyList<Finding> Findings, IReadOnlyList<RuleFailure> Failures, IReadOnlyList<RuleInfo> Evaluated);
+/// <param name="Populations">How many objects each evaluated rule examined (<see cref="RuleInfo.Population"/>). A rule whose
+/// count failed is missing. Null for runs built by hand: every rule then counts as having something to evaluate.</param>
+public sealed record RuleRun(
+    IReadOnlyList<Finding> Findings,
+    IReadOnlyList<RuleFailure> Failures,
+    IReadOnlyList<RuleInfo> Evaluated,
+    IReadOnlyDictionary<string, int>? Populations = null)
+{
+    /// <summary>
+    /// The rule examined at least one object. Unknown (count failed or population not declared) counts as no:
+    /// a rule that found nothing is praised only when it had something to look at.
+    /// </summary>
+    public bool HasSomethingToEvaluate(string ruleId) =>
+        Populations is null || (Populations.TryGetValue(ruleId, out var count) && count > 0);
+}
 
 public static class RuleEngine
 {
@@ -171,6 +185,7 @@ public static class RuleEngine
         var findings = new List<Finding>();
         var failures = new List<RuleFailure>();
         var evaluated = new List<RuleInfo>();
+        var populations = new Dictionary<string, int>(StringComparer.Ordinal);
 
         foreach (var rule in rules ?? RuleCatalog.All)
         {
@@ -185,11 +200,22 @@ public static class RuleEngine
             catch (Exception ex)
             {
                 failures.Add(new RuleFailure(rule.Info.Id, ex.Message));
+                continue;
+            }
+
+            // Counted apart: a count that fails only hides the rule's "Ok", its findings stay.
+            try
+            {
+                if (PopulationCounter.Count(rule.Info.Population, context) is { } count) populations[rule.Info.Id] = count;
+            }
+            catch (Exception)
+            {
+                // Unknown population: no good point for this rule.
             }
         }
 
         findings.Sort(Order);
-        return new RuleRun(findings, failures, evaluated);
+        return new RuleRun(findings, failures, evaluated, populations);
     }
 }
 

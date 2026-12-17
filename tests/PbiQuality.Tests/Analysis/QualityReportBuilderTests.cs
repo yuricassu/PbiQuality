@@ -62,10 +62,15 @@ public class QualityReportBuilderTests
     [Fact]
     public void Good_points_about_measures_need_measures()
     {
-        var report = Build(M.Model());
+        var model = M.Model();
+        var run = RuleEngine.Run(new RuleContext(model));
+        var report = QualityReportBuilder.Build(model, null, run, 0, Meta);
 
-        var measureRules = RuleCatalog.All.Where(r => r.Info.Subject == ObjectTypes.Measure).Select(r => r.Info.Ok);
-        Assert.Empty(report.GoodPoints.Intersect(measureRules));
+        // Every rule with nothing to examine in a model without measures stays out, whatever its population is called.
+        var nothing = run.Evaluated.Where(r => run.Populations![r.Id] == 0).Select(r => r.Ok).ToList();
+        Assert.Contains(Info("DOC002").Ok, nothing);
+        Assert.Contains(Info("DAX008").Ok, nothing);
+        Assert.Empty(report.GoodPoints.Intersect(nothing));
         Assert.NotEmpty(report.GoodPoints);
     }
 
@@ -115,15 +120,25 @@ public class QualityReportBuilderTests
     }
 
     [Fact]
-    public void Rules_whose_ok_text_needs_a_subject_declare_it()
+    public void Good_points_follow_the_population_of_a_real_run()
     {
-        // A new rule about measures or relationships must say so, or its "Ok" could praise a model that has none.
-        string[] noSubject = ["DAX002"]; // "Nenhuma divisão por medida ou coluna com /": about expressions, checked by the DAX category
-        var missing = RuleCatalog.All.Select(r => r.Info)
-            .Where(r => r.Subject is null && !noSubject.Contains(r.Id))
-            .Where(r => r.Ok.Contains("medida", StringComparison.OrdinalIgnoreCase) || r.Ok.Contains("relacionamento", StringComparison.OrdinalIgnoreCase))
-            .Select(r => r.Id);
+        // One measure "1": nothing divides, aggregates, uses CALCULATE or time intelligence, no inactive relationship.
+        var report = Build(WithMeasures);
 
-        Assert.Empty(missing);
+        foreach (var id in new[] { "DAX001", "DAX002", "DAX004", "DAX007", "DAX009", "MOD007", "MOD008", "MOD009", "DOC003" })
+            Assert.DoesNotContain(Info(id).Ok, report.GoodPoints);
+        foreach (var id in new[] { "DAX003", "DAX005", "DAX008", "MOD001", "MOD003", "DOC001", "DOC002", "DOC004" })
+            Assert.Contains(Info(id).Ok, report.GoodPoints);
+    }
+
+    [Fact]
+    public void Good_points_are_the_ones_the_app_shows()
+    {
+        var model = M.Model([M.Measure("a", "SUM ( vendas[valor] )")]);
+        var run = RuleEngine.Run(new RuleContext(model));
+
+        var report = QualityReportBuilder.Build(model, null, run, 0, Meta);
+
+        Assert.Equal(QualityReportBuilder.SplitOk(run, model, null).Good.Select(r => r.Ok), report.GoodPoints);
     }
 }
