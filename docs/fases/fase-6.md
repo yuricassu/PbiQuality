@@ -80,7 +80,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T3 | Cartão Qualidade: subtítulo de cobertura, ícone da faixa, estados de falha (D16) | `App/ViewModels/QualityReportViewModel.cs`, `Views/Pages/OverviewPage.xaml`, `Views/Converters/Converters.cs`, testes do QualityReportViewModel | T2 (enum renomeado) | esteira | — | Integrada | `fad71f7` |
 | T4 | PBIP/PBIR: correções preventivas + validação com projeto real | `App/Services/ReportService.cs`, `ReportLayout/**`, `Analysis/Usage/**` (visuais com campos), fixtures novas | — (⛳ projeto PBIP do usuário) | esteira | — | Preventiva integrada; validação real pendente | `c6e504c` |
 | T5 | Vocabulário Leve/Melhoria no app e no HTML; contadores separados; nota "N regras sem nada a avaliar" | `Labels.Severity`, `App/ViewModels/Items.cs`, `RulesViewModel.cs`, `RulesPage.xaml`, `OverviewPage.xaml` (contadores), `HtmlReportWriter.cs` (chips, filtros, seção bons), testes, golden | T1, T2, T3 | esteira | — | Integrada | `c81ba2d` |
-| T6 | Versão 1.0.0 | `Directory.Build.props`, `CHANGELOG.md`, `README.md`, `CLAUDE.md`, skills, este arquivo; tag ⛳ | T1–T5 | integração | — | Pronta (tag na integração) | (este commit) |
+| T6 | Versão 1.0.0 | `Directory.Build.props`, `CHANGELOG.md`, `README.md`, `CLAUDE.md`, skills, este arquivo; tag ⛳ | T1–T5 | integração | — | Pronta (tag na integração) | `5c2d2e5` |
 
 Ordem: **T1 (sessão paralela), T2 e T4 começam juntas**; T3 logo depois da T2; T5 quando T1, T2 e T3 estiverem integradas;
 T6 na integração. No máximo 3 em andamento.
