@@ -20,10 +20,19 @@ public sealed record MeasureChange(
     string Table, string Name, string Before, string After, MeasureProperty Property = MeasureProperty.Expression)
 {
     public static MeasureChange ForFormat(MeasureSnapshot measure, string formatString) =>
-        new(measure.Table, measure.Name, measure.FormatString ?? "", formatString, MeasureProperty.FormatString);
+        new(measure.Table, measure.Name, ValueOf(measure, MeasureProperty.FormatString), formatString, MeasureProperty.FormatString);
 
     public static MeasureChange ForDescription(MeasureSnapshot measure, string description) =>
-        new(measure.Table, measure.Name, measure.Description ?? "", description, MeasureProperty.Description);
+        new(measure.Table, measure.Name, ValueOf(measure, MeasureProperty.Description), description, MeasureProperty.Description);
+
+    /// <summary>The value as read, in the form Before and After use ("" for no value).</summary>
+    public static string ValueOf(MeasureSnapshot measure, MeasureProperty property) => property switch
+    {
+        MeasureProperty.Expression => measure.Expression,
+        MeasureProperty.FormatString => measure.FormatString ?? "",
+        MeasureProperty.Description => measure.Description ?? "",
+        _ => throw new ArgumentOutOfRangeException(nameof(property), property, null),
+    };
 
     /// <summary>The same change the other way round (restoring the original).</summary>
     public MeasureChange Reverse() => this with { Before = After, After = Before };

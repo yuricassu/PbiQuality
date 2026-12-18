@@ -88,7 +88,7 @@ Fluxo obrigatório (regra 2 do CLAUDE.md):
 4. Aplicar e chamar `model.SaveChanges()` **uma vez**, dentro de try/catch. Em erro, `model.UndoLocalChanges()` e informar.
 5. Avisar que o arquivo .pbix só muda quando o usuário salvar no Desktop.
 
-Como está implementado (`ModelWriter.Apply` em `PbiQuality.Tom`, chamado por `FormatViewModel`):
+Como está implementado (`ModelWriter.Apply` em `PbiQuality.Tom`, chamado por `MeasureWriteFlow`):
 
 - **Conexão nova** só para a gravação, só em `localhost`, e banco achado pelo `DatabaseId` exato do retrato
   (`Databases.Find`), nunca "o primeiro banco".

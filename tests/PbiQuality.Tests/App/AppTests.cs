@@ -134,9 +134,50 @@ public class MainViewModelTests
         Assert.StartsWith("As medidas foram gravadas", vm.ErrorMessage);
     }
 
+    [Fact]
+    public async Task Writing_from_the_format_page_blocks_the_window_then_reads_the_model_again()
+    {
+        var model = Rules.M.Model([Rules.M.Measure("feia", "sum(vendas[valor])")]);
+        var hold = new TaskCompletionSource();
+        var models = new FakeModels(_ => Task.FromResult(model), Desktop) { BeforeApply = () => hold.Task };
+        var services = new YesAndBackup();
+        var vm = new MainViewModel(models, new NoStore(), _ => { }, new NoReport(), new NoFiles(), services, services);
+        await vm.StartAsync(null);
+        var page = vm.Model!.Format!;
+        await page.LoadAsync();
+
+        var write = page.ApplyCommand.ExecuteAsync(null);
+
+        Assert.True(vm.IsWriting);
+        Assert.Equal("Gravando no modelo…", page.ProgressText);
+        Assert.False(vm.ReloadCommand.CanExecute(null));
+        Assert.False(page.ApplyCommand.CanExecute(null));
+        Assert.Equal(1, models.Reads);
+
+        hold.SetResult();
+        await write;
+
+        Assert.False(vm.IsWriting);
+        Assert.True(vm.ReloadCommand.CanExecute(null));
+        Assert.Equal(2, models.Reads);
+        Assert.Equal("feia", Assert.Single(vm.LastWrite!.Changes).Name);
+        Assert.True(vm.ModelChanged);
+        Assert.NotSame(page, vm.Model!.Format);
+        Assert.Same(vm.LastWrite, vm.Model.Format!.LastWrite);
+    }
+
+    private sealed class YesAndBackup : IBackupStore, IConfirmationService
+    {
+        public string Folder => "x";
+        public Task<string> SaveAsync(MeasureBackup backup) => Task.FromResult("b.json");
+        public void OpenFolder(string? selectFile = null) { }
+        public Task<bool> ConfirmAsync(string title, string message, string primary, string cancel) => Task.FromResult(true);
+    }
+
     private sealed class FakeModels(Func<CancellationToken, Task<ModelSnapshot>> read, params PowerBiInstance[] instances) : IModelService
     {
         public int Reads { get; private set; }
+        public Func<Task>? BeforeApply { get; init; }
         public Func<ToolArguments, Task<PowerBiInstance>> Describe { get; init; } = a => Task.FromResult(new PowerBiInstance(a.Port, "f", null));
 
         public Task<IReadOnlyList<PowerBiInstance>> FindInstancesAsync() => Task.FromResult<IReadOnlyList<PowerBiInstance>>(instances);
@@ -148,8 +189,11 @@ public class MainViewModelTests
             return read(cancellationToken);
         }
 
-        public Task<ApplyResult> ApplyAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<MeasureChange> changes) =>
-            Task.FromResult(new ApplyResult(changes, []));
+        public async Task<ApplyResult> ApplyAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<MeasureChange> changes)
+        {
+            if (BeforeApply is not null) await BeforeApply();
+            return new ApplyResult(changes, []);
+        }
     }
 
     private sealed class NoStore : ISnapshotStore

@@ -66,11 +66,17 @@ public class FormatViewModelTests
     ]);
 
     private static async Task<FormatViewModel> Loaded(
-        IModelService? writer = null, IBackupStore? backups = null, IConfirmationService? confirm = null, WriteBatch? last = null)
+        IModelService? writer = null, IBackupStore? backups = null, IConfirmationService? confirm = null, WriteBatch? last = null) =>
+        (await LoadedWithFlow(writer, backups, confirm, last)).Page;
+
+    private static async Task<(FormatViewModel Page, MeasureWriteFlow Writes)> LoadedWithFlow(
+        IModelService? writer = null, IBackupStore? backups = null, IConfirmationService? confirm = null, WriteBatch? last = null, ModelSnapshot? model = null)
     {
-        var vm = new FormatViewModel(Model(), Desktop, writer ?? new FakeWriter(), backups ?? new FakeBackups(), confirm ?? new FakeConfirm(true), last);
+        model ??= Model();
+        var writes = new MeasureWriteFlow(model, Desktop, writer ?? new FakeWriter(), backups ?? new FakeBackups(), confirm ?? new FakeConfirm(true));
+        var vm = new FormatViewModel(model, writes, last);
         await vm.LoadAsync();
-        return vm;
+        return (vm, writes);
     }
 
     [Fact]
@@ -140,12 +146,12 @@ public class FormatViewModelTests
         var writer = new FakeWriter();
         var backups = new FakeBackups();
         var confirm = new FakeConfirm(true);
-        var vm = await Loaded(writer, backups, confirm);
+        var (vm, writes) = await LoadedWithFlow(writer, backups, confirm);
         vm.Visible.Single(i => i.Name == "outra feia").IsSelected = false;
         WriteBatch? written = null;
         var writing = new List<bool>();
-        vm.Written += b => written = b;
-        vm.WritingChanged += writing.Add;
+        writes.Written += b => written = b;
+        writes.WritingChanged += writing.Add;
 
         await vm.ApplyCommand.ExecuteAsync(null);
 
@@ -163,9 +169,9 @@ public class FormatViewModelTests
     public async Task Rejected_write_shows_the_error_and_raises_nothing()
     {
         var writer = new FakeWriter(_ => throw new ModelWriteException("O Power BI Desktop recusou a alteração. Nada foi gravado."));
-        var vm = await Loaded(writer);
+        var (vm, writes) = await LoadedWithFlow(writer);
         var raised = false;
-        vm.Written += _ => raised = true;
+        writes.Written += _ => raised = true;
 
         await vm.ApplyCommand.ExecuteAsync(null);
 
@@ -180,9 +186,9 @@ public class FormatViewModelTests
         var skipped = new SkippedChange(new MeasureChange("medidas", "x", "a", "b"), SkipReason.ChangedSinceRead);
         var writer = new FakeWriter();
         var backups = new FakeBackups();
-        var vm = await Loaded(writer, backups, last: new WriteBatch("id", [change], [skipped], "b.json", IsUndo: false));
+        var (vm, writes) = await LoadedWithFlow(writer, backups, last: new WriteBatch("id", [change], [skipped], "b.json", IsUndo: false));
         WriteBatch? written = null;
-        vm.Written += b => written = b;
+        writes.Written += b => written = b;
 
         Assert.Equal("1 medida formatada", vm.LastWriteTitle);
         Assert.Contains("1 medida foi pulada porque mudou no Power BI desde a leitura.", vm.LastWriteMessage);
@@ -231,9 +237,8 @@ public class FormatViewModelTests
     {
         var writer = new FakeWriter();
         // "ok" is read back with CRLF: still the formatted text. "feia" no longer holds what was written.
-        var vm = new FormatViewModel(M.Model([M.Measure("ok", "\r\nSUM ( vendas[valor] )  "), M.Measure("feia", "1 + 1")]), Desktop, writer, new FakeBackups(), new FakeConfirm(true),
-            new WriteBatch("id", [new MeasureChange("medidas", "ok", "sum(vendas[valor])", "SUM ( vendas[valor] )"), new MeasureChange("medidas", "feia", "x", "X")], [], "b.json", IsUndo: false));
-        await vm.LoadAsync();
+        var (vm, _) = await LoadedWithFlow(writer, model: M.Model([M.Measure("ok", "\r\nSUM ( vendas[valor] )  "), M.Measure("feia", "1 + 1")]),
+            last: new WriteBatch("id", [new MeasureChange("medidas", "ok", "sum(vendas[valor])", "SUM ( vendas[valor] )"), new MeasureChange("medidas", "feia", "x", "X")], [], "b.json", IsUndo: false));
 
         await vm.UndoCommand.ExecuteAsync(null);
 
@@ -269,9 +274,8 @@ public class FormatViewModelSelectionTests
     [Fact]
     public async Task Clicking_the_mixed_header_checks_all_and_space_toggles_the_row()
     {
-        var vm = new FormatViewModel(
-            M.Model([M.Measure("a", "sum(vendas[valor])"), M.Measure("b", "max(vendas[valor])")]),
-            new PbiQuality.Core.PowerBiInstance(1, "p", null), new NoWrite(), new NoBackup(), new NoConfirm());
+        var model = M.Model([M.Measure("a", "sum(vendas[valor])"), M.Measure("b", "max(vendas[valor])")]);
+        var vm = new FormatViewModel(model, new PbiQuality.App.Services.MeasureWriteFlow(model, new PbiQuality.Core.PowerBiInstance(1, "p", null), new NoWrite(), new NoBackup(), new NoConfirm()));
         await vm.LoadAsync();
         vm.Visible[0].IsSelected = false;
         Assert.Null(vm.AllVisibleSelected);

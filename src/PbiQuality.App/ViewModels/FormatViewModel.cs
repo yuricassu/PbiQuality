@@ -6,7 +6,6 @@ using PbiQuality.App.Services;
 using PbiQuality.Core;
 using PbiQuality.Core.Model;
 using PbiQuality.Dax;
-using PbiQuality.Tom;
 using Wpf.Ui.Controls;
 
 namespace PbiQuality.App.ViewModels;
@@ -17,15 +16,6 @@ public enum FormatFilter
     Unchanged,
     Rejected,
 }
-
-/// <summary>
-/// What was written in this session. Lives in MainViewModel so it survives the reload that follows a write,
-/// and drives the success message, Desfazer and the footer.
-/// </summary>
-/// <param name="Changes">What was applied, in the direction it was applied.</param>
-/// <param name="IsUndo">True when this write restored the originals (then there is nothing more to undo).</param>
-public sealed record WriteBatch(
-    string DatabaseId, IReadOnlyList<MeasureChange> Changes, IReadOnlyList<SkippedChange> Skipped, string BackupPath, bool IsUndo);
 
 /// <summary>One measure in the format page: its expression now, formatted, and whether it can be written.</summary>
 public sealed partial class FormatItem : ObservableObject
@@ -92,29 +82,23 @@ public sealed partial class FormatItem : ObservableObject
 public sealed partial class FormatViewModel : ObservableObject
 {
     private readonly ModelSnapshot _snapshot;
-    private readonly PowerBiInstance _instance;
-    private readonly IModelService _models;
-    private readonly IBackupStore _backups;
-    private readonly IConfirmationService _confirm;
+    private readonly MeasureWriteFlow _writes;
     private List<FormatItem> _all = [];
 
-    public FormatViewModel(
-        ModelSnapshot snapshot, PowerBiInstance instance, IModelService models, IBackupStore backups,
-        IConfirmationService confirm, WriteBatch? lastWrite = null)
+    public FormatViewModel(ModelSnapshot snapshot, MeasureWriteFlow writes, WriteBatch? lastWrite = null)
     {
         _snapshot = snapshot;
-        _instance = instance;
-        _models = models;
-        _backups = backups;
-        _confirm = confirm;
+        _writes = writes;
         LastWrite = lastWrite?.DatabaseId == snapshot.DatabaseId ? lastWrite : null;
+
+        // Same lifetime as this page, so it never unsubscribes. Blocks this page while any page writes.
+        _writes.WritingChanged += writing =>
+        {
+            if (writing) ErrorTitle = ErrorMessage = ErrorDetail = null;
+            IsWriting = writing;
+        };
+        _writes.ProgressChanged += text => ProgressText = text;
     }
-
-    /// <summary>Raised after a write (even a partial one); the window then reads the model again.</summary>
-    public event Action<WriteBatch>? Written;
-
-    /// <summary>Raised when writing starts and ends, so the window can block reloading and closing meanwhile.</summary>
-    public event Action<bool>? WritingChanged;
 
     public ObservableCollection<FormatItem> Visible { get; } = [];
 
@@ -322,26 +306,13 @@ public sealed partial class FormatViewModel : ObservableObject
         var changes = _all.Where(i => i.IsSelected && i.CanSelect).Select(i => i.ToChange()).ToList();
         if (changes.Count == 0) return;
 
-        bool ok;
         var n = TableItem.Plural(changes.Count, "medida", "medidas");
-        try
-        {
-            ok = await _confirm.ConfirmAsync(
-                $"Gravar a formatação de {n}?",
-                $"{Names(changes)}\n\n" +
-                "Só o texto DAX muda; o cálculo continua igual. Antes de gravar, as expressões originais vão para um backup.\n\n" +
-                "O Ctrl+Z do Power BI não desfaz esta gravação: use Desfazer aqui. Depois, salve o arquivo no Power BI Desktop.",
-                $"Gravar {n}",
-                "Cancelar");
-        }
-        catch (Exception ex)
-        {
-            ShowError("Nada foi gravado", "Não foi possível abrir a confirmação.", ex);
-            return;
-        }
-        if (!ok) return;
-
-        await WriteAsync(changes, isUndo: false);
+        await RunAsync(changes, isUndo: false, new(
+            $"Gravar a formatação de {n}?",
+            $"{Names(changes)}\n\n" +
+            "Só o texto DAX muda; o cálculo continua igual. Antes de gravar, as expressões originais vão para um backup.\n\n" +
+            "O Ctrl+Z do Power BI não desfaz esta gravação: use Desfazer aqui. Depois, salve o arquivo no Power BI Desktop.",
+            $"Gravar {n}"));
     }
 
     private bool CanUndo() => !IsWriting && CanUndoLastWrite;
@@ -350,45 +321,25 @@ public sealed partial class FormatViewModel : ObservableObject
     private async Task UndoAsync()
     {
         if (LastWrite is not { IsUndo: false } last) return;
-        var changes = UndoChanges(last);
+        var changes = _writes.UndoChanges(last);
         if (changes.Count == 0)
         {
             ShowError("Nada a desfazer", "As medidas formatadas mudaram no Power BI depois da gravação. Os originais continuam no backup.", null);
             return;
         }
 
-        bool ok;
         var n = TableItem.Plural(changes.Count, "medida", "medidas");
-        try
-        {
-            ok = await _confirm.ConfirmAsync(
-                $"Restaurar as expressões originais de {n}?",
-                "As medidas voltam ao texto que tinham antes da formatação. Medidas alteradas no Power BI desde então ficam como estão.\n\n" +
-                $"Antes de restaurar, o texto atual é salvo em:\n{_backups.Folder}",
-                $"Restaurar {n}",
-                "Cancelar");
-        }
-        catch (Exception ex)
-        {
-            ShowError("Nada foi restaurado", "Não foi possível abrir a confirmação.", ex);
-            return;
-        }
-        if (!ok) return;
-
-        await WriteAsync(changes, isUndo: true);
+        await RunAsync(changes, isUndo: true, new(
+            $"Restaurar as expressões originais de {n}?",
+            "As medidas voltam ao texto que tinham antes da formatação. Medidas alteradas no Power BI desde então ficam como estão.\n\n" +
+            $"Antes de restaurar, o texto atual é salvo em:\n{_writes.BackupFolder}",
+            $"Restaurar {n}"));
     }
 
-    /// <summary>
-    /// Restores what was written, starting from the expressions as read again after the write (the Desktop may store
-    /// them with other line endings); a measure that no longer holds the formatted text is left alone.
-    /// </summary>
-    private List<MeasureChange> UndoChanges(WriteBatch last)
+    private async Task RunAsync(IReadOnlyList<MeasureChange> changes, bool isUndo, WriteConfirmation question)
     {
-        var current = _snapshot.Tables.SelectMany(t => t.Measures).ToDictionary(m => (m.Table, m.Name));
-        return last.Changes
-            .Where(c => current.TryGetValue((c.Table, c.Name), out var m) && DaxFormatter.Normalize(m.Expression) == DaxFormatter.Normalize(c.After))
-            .Select(c => new MeasureChange(c.Table, c.Name, current[(c.Table, c.Name)].Expression, c.Before))
-            .ToList();
+        var failure = await _writes.RunAsync(changes, question, isUndo);
+        if (failure is not null) ShowError(failure.Title, failure.Message, failure.Detail);
     }
 
     /// <summary>Up to five "[Medida] (Tabela)" lines and "e mais N".</summary>
@@ -402,56 +353,8 @@ public sealed partial class FormatViewModel : ObservableObject
     [RelayCommand]
     private void OpenBackupFolder()
     {
-        try { _backups.OpenFolder(LastWrite?.BackupPath); }
+        try { _writes.OpenBackupFolder(LastWrite?.BackupPath); }
         catch (Exception ex) { ShowError("Não foi possível abrir a pasta", ex.Message, null); }
-    }
-
-    private async Task WriteAsync(List<MeasureChange> changes, bool isUndo)
-    {
-        ErrorTitle = ErrorMessage = ErrorDetail = null;
-        IsWriting = true;
-        WritingChanged?.Invoke(true);
-        try
-        {
-            ProgressText = "Salvando o backup…";
-            string backupPath;
-            try
-            {
-                backupPath = await _backups.SaveAsync(new MeasureBackup(
-                    _instance.FileName ?? _snapshot.DatabaseName, _instance.Server, _snapshot.DatabaseId, DateTime.Now,
-                    BackupStore.ToolVersion, changes));
-            }
-            catch (Exception ex)
-            {
-                ShowError("Nada foi gravado", $"Não foi possível salvar o backup ({ex.Message}). O modelo continua como estava.", ex);
-                return;
-            }
-
-            ProgressText = isUndo ? "Restaurando no modelo…" : "Gravando no modelo…";
-            ApplyResult result;
-            try
-            {
-                result = await _models.ApplyAsync(_instance, _snapshot.DatabaseId, changes);
-            }
-            catch (Exception ex) when (ex is ModelConnectionException or ModelWriteException)
-            {
-                ShowError("Nada foi gravado", ex.Message, ex.InnerException ?? ex);
-                return;
-            }
-            catch (Exception ex)
-            {
-                ShowError("Nada foi gravado", "Erro inesperado ao gravar. O modelo continua como estava.", ex);
-                return;
-            }
-
-            ProgressText = "Lendo o modelo de novo…";
-            Written?.Invoke(new WriteBatch(_snapshot.DatabaseId, result.Applied, result.Skipped, backupPath, isUndo));
-        }
-        finally
-        {
-            IsWriting = false;
-            WritingChanged?.Invoke(false);
-        }
     }
 
     private void ShowError(string title, string message, Exception? detail)

@@ -275,9 +275,11 @@ public sealed partial class MainViewModel : ObservableObject
             FormatViewModel? format = null;
             if (_backups is not null && _confirm is not null)
             {
-                format = new FormatViewModel(snapshot, instance, _models, _backups, _confirm, LastWrite);
-                format.Written += OnWritten;
-                format.WritingChanged += writing => IsWriting = writing;
+                // One per loaded model: every page that writes shares it.
+                var writes = new MeasureWriteFlow(snapshot, instance, _models, _backups, _confirm);
+                writes.Written += OnWritten;
+                writes.WritingChanged += writing => IsWriting = writing;
+                format = new FormatViewModel(snapshot, writes, LastWrite);
             }
             model = new ModelViewModel(snapshot, instance, DateTime.Now, _copy, _reports, _files, format, _reportStore);
             Model = model;

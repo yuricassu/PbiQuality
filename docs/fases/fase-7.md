@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (quadro e regra 2 aprovados pelo usuário em 18/12/2026)
-- **Em andamento agora:** V0 (⛳ teste do usuário na cópia) e T2
-- **Próximo passo:** ⛳ V0: o usuário grava um formato numa cópia do arquivo; depois, T2.
+- **Em andamento agora:** V0 (⛳ teste do usuário na cópia) e T3
+- **Próximo passo:** ⛳ V0: o usuário grava um formato numa cópia do arquivo; depois, T3 (e T4, depois da V0).
 
 ## Objetivo
 
@@ -98,10 +98,10 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Commit |
 |---|---|---|---|---|---|---|---|
-| T0 | Contrato e gravador por propriedade; backup compatível; regra 2 | `Core/Changes.cs`, `Tom/ModelWriter.cs`, `BackupStore.cs`, `ModelWriterTests`, `BackupStoreTests` (novo), `CLAUDE.md`, skill `pbi-tom-connection` | ⛳ regra 2 | esteira | — | Integrada | |
-| V0 | ⛳ Gravar um formato numa cópia do arquivo e conferir no Desktop (salvar, fechar, reabrir) | acionador temporário, fora do commit | T0 | usuário | — | Pendente | |
-| T1 | Catálogo de formatos e sugestão com motivo; critérios da DOC002 e DOC001 | `Analysis/Suggestions/*` (novo), `Rules/DocUsageRules.cs`, skill `dax-quality-rules`, testes | — | esteira | — | Integrada | |
-| T2 | Extrair o fluxo confirmar → backup → gravar e o Desfazer, sem mudar comportamento | `Services/MeasureWriteFlow.cs` (novo), `FormatViewModel.cs`, testes | T0 | esteira | — | Pendente | |
+| T0 | Contrato e gravador por propriedade; backup compatível; regra 2 | `Core/Changes.cs`, `Tom/ModelWriter.cs`, `BackupStore.cs`, `ModelWriterTests`, `BackupStoreTests` (novo), `CLAUDE.md`, skill `pbi-tom-connection` | ⛳ regra 2 | esteira | — | Integrada | `20c056d` |
+| V0 | ⛳ Gravar um formato numa cópia do arquivo e conferir no Desktop (salvar, fechar, reabrir) | acionador temporário, fora do commit | T0 | usuário | — | Pronto para o usuário | |
+| T1 | Catálogo de formatos e sugestão com motivo; critérios da DOC002 e DOC001 | `Analysis/Suggestions/*` (novo), `Rules/DocUsageRules.cs`, skill `dax-quality-rules`, testes | — | esteira | — | Integrada | `f7d35a2` |
+| T2 | Extrair o fluxo confirmar → backup → gravar e o Desfazer, sem mudar comportamento | `Services/MeasureWriteFlow.cs` (novo), `FormatViewModel.cs`, testes | T0 | esteira | — | Integrada | |
 | T3 | Última gravação por propriedade, rascunhos e relatório preservados na releitura | `MainViewModel.cs`, `ModelViewModel.cs`, `AppTests.cs` | T2 | esteira | — | Pendente | |
 | T4 | Página Formato e descrição: lista, filtros, formato em lote, gravar e Desfazer; item de menu | `MeasureDetailsViewModel.cs` e página (novos), `MainWindow.xaml`, `PageProvider.cs`, testes | T1, T3, V0 | esteira | — | Pendente | |
 | T5 | Descrição na mesma página | arquivos da T4 | T4 | esteira | — | Pendente | |
@@ -125,12 +125,13 @@ Em paralelo: T1 anda junto com T0, T2 e T3. Corte possível se a fase crescer: T
 | Id | Tarefa | Origem | Gravidade | Descrição | Situação |
 |---|---|---|---|---|---|
 | D1 | T0 | dev-senior | MENOR | Propriedade desconhecida deixava a primeira mudança em memória; faltavam asserções de formato vazio e de espaços no formato | corrigido (rodada 1) |
-| D2 | T2, T3 | dev-senior | a tratar | Desfazer precisa ler a propriedade de cada mudança e partir do valor relido, não de `Reverse()` | na T2 |
+| D2 | T2, T3 | dev-senior | a tratar | Desfazer precisa ler a propriedade de cada mudança e partir do valor relido, não de `Reverse()` | corrigido na T2 (`MeasureWriteFlow.UndoChanges`) |
 | D3 | T4 | dev-senior | a tratar | Medida pulada por formato dinâmico precisa de texto próprio | na T4 |
 | D4 | T1 | dev-senior + qa-tester | IMPORTANTE | Soma e média de coluna com o formato padrão `0` sugeriam "Inteiro sem separador", escondendo milhar e decimais | corrigido (rodada 1) |
 | D5 | T1 | qa-tester | IMPORTANTE | Medida com descrição repetida aparecia como "sem descrição", sem o motivo na página Medidas e fora do filtro | corrigido (rodada 1): "sem descrição útil", motivo visível, filtro com o critério da DOC001 |
 | D6 | T1 | dev-senior + qa-tester | MENOR | Aviso de `* 100` falhava em `/ 100 *`, `100.00` e `/ 0.01`; texto com emoji cortado lançava exceção; faltava teste de verdadeiro/falso | corrigido (rodada 1) |
 | D7 | T4 | dev-senior | a tratar | Seleção com medidas de número e de data juntas: definir a lista de formatos; usar `context.Measures`, não `Model.Tables` | na T4 |
+| D8 | T3 | dev-senior | a tratar | A página Formatar DAX aceita qualquer lote do mesmo modelo: filtrar a última gravação por propriedade | na T3 |
 
 ## Validação no modelo real
 

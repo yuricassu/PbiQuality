@@ -1,0 +1,164 @@
+using System.IO;
+using PbiQuality.App.Services;
+using PbiQuality.App.ViewModels;
+using PbiQuality.Core;
+using PbiQuality.Core.Model;
+using PbiQuality.Tests.Rules;
+
+namespace PbiQuality.Tests.App;
+
+public class MeasureWriteFlowTests
+{
+    private static readonly WriteConfirmation Question = new("Gravar?", "texto", "Gravar");
+    private static readonly MeasureChange Change = new("medidas", "m", "", "#,0", MeasureProperty.FormatString);
+
+    /// <summary>Records the order of the steps; each one can be held or made to fail.</summary>
+    private sealed class Steps : IModelService, IBackupStore, IConfirmationService
+    {
+        public List<string> Log { get; } = [];
+        public TaskCompletionSource<bool> Answer { get; } = new();
+        public Exception? ConfirmError { get; init; }
+        public Exception? BackupError { get; init; }
+        public Exception? WriteError { get; init; }
+        public string Folder => "x";
+
+        public Task<bool> ConfirmAsync(string title, string message, string primary, string cancel)
+        {
+            Log.Add("confirm");
+            return ConfirmError is null ? Answer.Task : throw ConfirmError;
+        }
+
+        public Task<string> SaveAsync(MeasureBackup backup)
+        {
+            Log.Add("backup");
+            return BackupError is null ? Task.FromResult("b.json") : throw BackupError;
+        }
+
+        public Task<ApplyResult> ApplyAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<MeasureChange> changes)
+        {
+            Log.Add("write");
+            return WriteError is null ? Task.FromResult(new ApplyResult(changes, [])) : throw WriteError;
+        }
+
+        public void OpenFolder(string? selectFile = null) { }
+        public Task<IReadOnlyList<PowerBiInstance>> FindInstancesAsync() => throw new NotSupportedException();
+        public Task<PowerBiInstance> DescribeAsync(ToolArguments args) => throw new NotSupportedException();
+        public Task<ModelSnapshot> ReadAsync(PowerBiInstance instance, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    private static MeasureWriteFlow Flow(Steps s, params MeasureSnapshot[] measures) =>
+        new(M.Model(measures), new PowerBiInstance(5000, "projeto", null), s, s, s);
+
+    [Fact]
+    public async Task Confirms_then_saves_the_backup_then_writes()
+    {
+        var s = new Steps();
+        var flow = Flow(s);
+        flow.Written += _ => s.Log.Add("written");
+        var run = flow.RunAsync([Change], Question, isUndo: false);
+        Assert.Equal(["confirm"], s.Log);
+
+        s.Answer.SetResult(true);
+
+        Assert.Null(await run);
+        Assert.Equal(["confirm", "backup", "write", "written"], s.Log);
+    }
+
+    [Fact]
+    public async Task A_second_write_is_refused_while_the_first_waits_for_the_answer()
+    {
+        var s = new Steps();
+        var flow = Flow(s);
+        var first = flow.RunAsync([Change], Question, isUndo: false);
+
+        var second = await flow.RunAsync([Change], Question, isUndo: false);
+
+        Assert.Equal("Outra gravação ainda está em andamento.", second?.Message);
+        Assert.Equal(["confirm"], s.Log);
+
+        s.Answer.SetResult(false); // cancelled: the lock is released and nothing was written
+        Assert.Null(await first);
+        Assert.Null(await flow.RunAsync([Change], Question, isUndo: false));
+        Assert.Equal(["confirm", "confirm"], s.Log);
+    }
+
+    [Fact]
+    public async Task A_failure_releases_the_lock_and_the_window()
+    {
+        var s = new Steps { BackupError = new IOException("disco cheio") };
+        s.Answer.SetResult(true);
+        var flow = Flow(s);
+        var writing = new List<bool>();
+        flow.WritingChanged += writing.Add;
+
+        Assert.Contains("disco cheio", (await flow.RunAsync([Change], Question, isUndo: false))?.Message);
+        Assert.Contains("disco cheio", (await flow.RunAsync([Change], Question, isUndo: false))?.Message);
+
+        Assert.Equal(["confirm", "backup", "confirm", "backup"], s.Log);
+        Assert.Equal([true, false, true, false], writing);
+    }
+
+    [Fact]
+    public async Task An_unexpected_error_while_writing_is_reported_and_not_announced_as_written()
+    {
+        var s = new Steps { WriteError = new InvalidOperationException("x") };
+        s.Answer.SetResult(true);
+        var flow = Flow(s);
+        flow.Written += _ => s.Log.Add("written");
+
+        Assert.Equal("Erro inesperado ao gravar. O modelo continua como estava.", (await flow.RunAsync([Change], Question, isUndo: false))?.Message);
+        Assert.NotNull(await flow.RunAsync([Change], Question, isUndo: false)); // the lock was released
+        Assert.Equal(["confirm", "backup", "write", "confirm", "backup", "write"], s.Log);
+    }
+
+    [Theory]
+    [InlineData(false, "Nada foi gravado")]
+    [InlineData(true, "Nada foi restaurado")]
+    public async Task A_confirmation_that_cannot_open_writes_nothing(bool isUndo, string title)
+    {
+        var s = new Steps { ConfirmError = new InvalidOperationException("x") };
+        Assert.Equal(title, (await Flow(s).RunAsync([Change], Question, isUndo))?.Title);
+        Assert.Equal(["confirm"], s.Log);
+    }
+
+    [Fact]
+    public async Task A_write_started_by_another_page_blocks_the_format_page()
+    {
+        var s = new Steps();
+        s.Answer.SetResult(true);
+        var model = M.Model([M.Measure("m", "sum(vendas[valor])")]);
+        var flow = new MeasureWriteFlow(model, new PowerBiInstance(1, "p", null), s, s, s);
+        var page = new FormatViewModel(model, flow);
+        await page.LoadAsync();
+        Assert.True(page.ApplyCommand.CanExecute(null));
+        bool? during = null;
+        flow.Written += _ => during = page.ApplyCommand.CanExecute(null);
+
+        await flow.RunAsync([Change], Question, isUndo: false);
+
+        Assert.False(during);
+        Assert.True(page.ApplyCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void Undo_reads_each_property_and_starts_from_the_value_read_again()
+    {
+        var flow = Flow(new Steps(),
+            M.Measure("m", "1", format: "#,0", description: "linha 1\r\nlinha 2"),
+            M.Measure("editada", "1", format: "0%", description: "outra"));
+        var batch = new WriteBatch("id",
+        [
+            new("medidas", "m", "", "#,0", MeasureProperty.FormatString),
+            new("medidas", "m", "antiga", "linha 1\nlinha 2", MeasureProperty.Description),
+            new("medidas", "editada", "", "#,0", MeasureProperty.FormatString),
+            new("medidas", "editada", "", "minha", MeasureProperty.Description),
+            new("medidas", "apagada", "", "#,0", MeasureProperty.FormatString),
+        ], [], "b.json", IsUndo: false);
+
+        Assert.Equal(
+        [
+            new("medidas", "m", "#,0", "", MeasureProperty.FormatString),
+            new("medidas", "m", "linha 1\r\nlinha 2", "antiga", MeasureProperty.Description),
+        ], flow.UndoChanges(batch));
+    }
+}
