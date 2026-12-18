@@ -124,4 +124,13 @@ public sealed class ReportServiceTests : IDisposable
         Assert.Contains(usage.Uses, u => u.Field.Name == "venda_total");
         Assert.Equal((1, 1), (usage.PageCount, usage.VisualCount));
     }
+
+    [Fact]
+    public async Task A_file_that_is_gone_is_named_in_the_error()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.pbix");
+        var ex = await Assert.ThrowsAsync<FileNotFoundException>(() => new ReportService().ReadAsync(path));
+        Assert.Contains(Path.GetFileName(path), ex.Message);
+        Assert.DoesNotContain(".Report", ex.Message);
+    }
 }

@@ -145,7 +145,8 @@ public sealed partial class UsageViewModel : ObservableObject
         : $"{Items.Count} de {_all.Count} objetos";
 
     /// <summary>Reads the report at path; null means the file could not be found. A newer call wins over an older one.</summary>
-    public async Task LoadAsync(string? path)
+    /// <returns>True when this call read the report now on the page.</returns>
+    public async Task<bool> LoadAsync(string? path)
     {
         var version = ++_loadVersion;
         ActionMessage = null;
@@ -153,7 +154,7 @@ public sealed partial class UsageViewModel : ObservableObject
         {
             SetAnalysis(null);
             State = UsageState.NotFound;
-            return;
+            return false;
         }
 
         State = UsageState.Loading;
@@ -164,9 +165,10 @@ public sealed partial class UsageViewModel : ObservableObject
                 throw new InvalidDataException("nenhum visual pôde ser lido. O formato do arquivo pode ser novo para esta versão.");
 
             var analysis = await Task.Run(() => UsageAnalyzer.Analyze(_snapshot, report));
-            if (version != _loadVersion) return; // a newer load owns the page
+            if (version != _loadVersion) return false; // a newer load owns the page
             SetAnalysis(analysis);
             State = UsageState.Ready;
+            return true;
         }
         catch (Exception ex) when (version == _loadVersion)
         {
@@ -176,10 +178,12 @@ public sealed partial class UsageViewModel : ObservableObject
                 ? $"Não foi possível ler o relatório: {ex.Message}"
                 : $"Erro inesperado ao ler o relatório ({ex.GetType().Name}: {ex.Message}).";
             State = UsageState.Error;
+            return false;
         }
         catch (Exception)
         {
             // An older load failed after a newer one started: ignore it.
+            return false;
         }
     }
 
@@ -201,8 +205,12 @@ public sealed partial class UsageViewModel : ObservableObject
     [RelayCommand]
     private async Task ChooseFileAsync()
     {
-        if (_files.PickReport() is { } path) await LoadAsync(path);
+        if (_files.PickReport() is not { } path) return;
+        if (await LoadAsync(path)) ReportChosen?.Invoke(path);
     }
+
+    /// <summary>The user picked this report by hand and it could be read: it stays when the model is read again.</summary>
+    public event Action<string>? ReportChosen;
 
     [RelayCommand]
     private void ClearSearch()

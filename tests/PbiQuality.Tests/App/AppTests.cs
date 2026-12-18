@@ -101,17 +101,17 @@ public class MainViewModelTests
         await vm.StartAsync(null);
         var batch = new WriteBatch("id", [new MeasureChange("t", "m", "a", "b")], [], "b.json", IsUndo: false);
 
-        vm.LastWrite = batch;
+        vm.Edits.AddWrite(batch);
         await vm.RetryCommand.ExecuteAsync(null);
-        Assert.Same(batch, vm.LastWrite);
+        Assert.Equal(batch.Changes, vm.Edits.LastWrite(MeasureProperty.Expression)?.Changes);
 
-        vm.LastWrite = batch with { DatabaseId = "outro" };
+        vm.Edits.AddWrite(batch with { DatabaseId = "outro" });
         await vm.RetryCommand.ExecuteAsync(null);
-        Assert.Null(vm.LastWrite);
+        Assert.Null(vm.Edits.LastWrite(MeasureProperty.Expression));
 
-        vm.LastWrite = batch;
+        vm.Edits.AddWrite(batch);
         await vm.ReloadCommand.ExecuteAsync(null);
-        Assert.Null(vm.LastWrite);
+        Assert.Null(vm.Edits.LastWrite(MeasureProperty.Expression));
     }
 
     [Fact]
@@ -160,10 +160,118 @@ public class MainViewModelTests
         Assert.False(vm.IsWriting);
         Assert.True(vm.ReloadCommand.CanExecute(null));
         Assert.Equal(2, models.Reads);
-        Assert.Equal("feia", Assert.Single(vm.LastWrite!.Changes).Name);
+        Assert.Equal("feia", Assert.Single(vm.Edits.LastWrite(MeasureProperty.Expression)!.Changes).Name);
         Assert.True(vm.ModelChanged);
         Assert.NotSame(page, vm.Model!.Format);
-        Assert.Same(vm.LastWrite, vm.Model.Format!.LastWrite);
+        Assert.Same(vm.Edits.LastWrite(MeasureProperty.Expression), vm.Model.Format!.LastWrite);
+    }
+
+    [Fact]
+    public async Task The_report_picked_by_hand_is_read_again_until_it_cannot_be_read()
+    {
+        var reports = new LoggingReports();
+        var vm = new MainViewModel(new FakeModels(_ => Task.FromResult(Empty), Desktop), new NoStore(), _ => { }, reports, new PicksReport());
+        await vm.StartAsync(null);
+        Assert.Equal(["auto.pbix"], reports.Read);
+
+        await vm.Model!.Usage.ChooseFileCommand.ExecuteAsync(null);
+        await vm.ReloadCommand.ExecuteAsync(null);
+        await vm.ReloadCommand.ExecuteAsync(null);
+        Assert.Equal(["auto.pbix", "escolhido.pbix", "escolhido.pbix", "escolhido.pbix"], reports.Read);
+
+        reports.Fails = true; // deleted meanwhile: one error, then back to the automatic one
+        await vm.ReloadCommand.ExecuteAsync(null);
+        Assert.True(vm.Model!.Usage.IsError);
+        reports.Fails = false;
+        await vm.ReloadCommand.ExecuteAsync(null);
+        Assert.Equal(["escolhido.pbix", "auto.pbix"], reports.Read[^2..]);
+    }
+
+    [Fact]
+    public async Task A_picked_report_that_cannot_be_read_is_not_kept()
+    {
+        var reports = new LoggingReports();
+        var vm = new MainViewModel(new FakeModels(_ => Task.FromResult(Empty), Desktop), new NoStore(), _ => { }, reports, new PicksReport());
+        await vm.StartAsync(null);
+        reports.Fails = true;
+        await vm.Model!.Usage.ChooseFileCommand.ExecuteAsync(null);
+        Assert.True(vm.Model.Usage.IsError);
+
+        await vm.ReloadCommand.ExecuteAsync(null);
+
+        Assert.Equal("auto.pbix", reports.Read[^1]);
+    }
+
+    [Fact]
+    public async Task Drafts_and_undo_survive_a_failed_or_cancelled_read()
+    {
+        var m = Rules.M.Measure("m", "1", format: null);
+        var model = Rules.M.Model([m]);
+        Func<CancellationToken, Task<ModelSnapshot>> read = _ => Task.FromResult(model);
+        var vm = Vm(new FakeModels(ct => read(ct), Desktop));
+        await vm.StartAsync(null);
+        vm.Edits.SetDraft(m, MeasureProperty.FormatString, "#,0");
+        vm.Edits.AddWrite(new WriteBatch("id", [new MeasureChange("medidas", "m", "a", "b")], [], "b.json", IsUndo: false));
+
+        read = _ => throw new InvalidOperationException("caiu");
+        await vm.ReloadCommand.ExecuteAsync(null);
+        Assert.Equal(ShellState.Error, vm.State);
+        read = _ => Task.FromResult(model);
+        await vm.RetryCommand.ExecuteAsync(null);
+        Assert.Equal("#,0", vm.Edits.Draft(m, MeasureProperty.FormatString));
+        Assert.NotNull(vm.Edits.LastWrite(MeasureProperty.Expression));
+
+        read = async ct => { await Task.Delay(Timeout.Infinite, ct); return model; };
+        var reload = vm.ReloadCommand.ExecuteAsync(null);
+        vm.CancelCommand.Execute(null);
+        await reload;
+        Assert.Equal(ShellState.Ready, vm.State);
+        Assert.Equal("#,0", vm.Edits.Draft(m, MeasureProperty.FormatString));
+        Assert.NotNull(vm.Edits.LastWrite(MeasureProperty.Expression));
+
+        read = _ => Task.FromResult(model);
+        await vm.ReloadCommand.ExecuteAsync(null);
+        Assert.Equal("#,0", vm.Edits.Draft(m, MeasureProperty.FormatString)); // a manual reload keeps the drafts
+        Assert.Null(vm.Edits.LastWrite(MeasureProperty.Expression));
+    }
+
+    [Fact]
+    public async Task Cancelling_the_switch_to_another_model_goes_back_to_the_one_on_screen()
+    {
+        var other = new PowerBiInstance(50001, "outro", @"C:\x\outro.pbix");
+        Func<CancellationToken, Task<ModelSnapshot>> read = _ => Task.FromResult(Empty);
+        var vm = Vm(new FakeModels(ct => read(ct), Desktop, other));
+        await vm.StartAsync(null);
+        await vm.ChooseCommand.ExecuteAsync(Desktop);
+
+        read = async ct => { await Task.Delay(Timeout.Infinite, ct); return Empty; };
+        var switching = vm.ChooseCommand.ExecuteAsync(other);
+        Assert.Equal("outro", vm.FileName);
+        vm.CancelCommand.Execute(null);
+        await switching;
+
+        Assert.Equal((ShellState.Ready, Desktop, "vendas"), (vm.State, vm.CurrentInstance, vm.FileName));
+    }
+
+    private sealed class LoggingReports : IReportService
+    {
+        public List<string> Read { get; } = [];
+        public bool Fails { get; set; }
+        public string? Locate(PowerBiInstance instance) => "auto.pbix";
+        public Task<PbiQuality.ReportLayout.ReportUsage> ReadAsync(string path, CancellationToken ct = default)
+        {
+            Read.Add(path);
+            return Fails
+                ? throw new FileNotFoundException()
+                : Task.FromResult(new PbiQuality.ReportLayout.ReportUsage(path, PbiQuality.ReportLayout.ReportFormat.PbixLegacy, DateTime.Now, []));
+        }
+    }
+
+    private sealed class PicksReport : IUserFiles
+    {
+        public string? PickReport() => "escolhido.pbix";
+        public string? PickCsvDestination(string suggestedName) => null;
+        public Task WriteTextAsync(string path, string content) => Task.CompletedTask;
     }
 
     private sealed class YesAndBackup : IBackupStore, IConfirmationService

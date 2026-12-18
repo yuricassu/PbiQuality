@@ -42,11 +42,18 @@ public partial class MainWindow : FluentWindow
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {
-        if (!_vm.IsWriting) return;
-        // Closing mid-write would leave the user unsure of what was saved; the write takes seconds.
-        e.Cancel = true;
-        System.Windows.MessageBox.Show(this, "Espere a gravação no Power BI terminar.", "PbiQuality",
-            System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+        if (_vm.IsWriting)
+        {
+            // Closing mid-write would leave the user unsure of what was saved; the write takes seconds.
+            e.Cancel = true;
+            System.Windows.MessageBox.Show(this, "Espere a gravação no Power BI terminar.", "PbiQuality",
+                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+            return;
+        }
+
+        if (_vm.Edits.CloseQuestion is { } question)
+            e.Cancel = System.Windows.MessageBox.Show(this, question, "PbiQuality", System.Windows.MessageBoxButton.YesNo,
+                System.Windows.MessageBoxImage.Warning, System.Windows.MessageBoxResult.No) != System.Windows.MessageBoxResult.Yes;
     }
 
     private static Type PageFor(ObservationArea area) => area switch

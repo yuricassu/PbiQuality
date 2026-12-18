@@ -39,6 +39,27 @@ public class UsageViewModelTests
     }
 
     [Fact]
+    public async Task Only_the_load_that_owns_the_page_reports_success()
+    {
+        var first = new TaskCompletionSource<ReportUsage>();
+        var vm = new UsageViewModel(Model, new Held(first.Task), new FakeFiles(), _ => { });
+
+        var older = vm.LoadAsync("lento.pbix");
+        Assert.True(await vm.LoadAsync("novo.pbix"));
+        first.SetResult(new ReportUsage("lento.pbix", ReportFormat.PbixLegacy, DateTime.Now, []));
+
+        Assert.False(await older);
+        Assert.Equal("novo.pbix", vm.Analysis!.Report.Path);
+    }
+
+    private sealed class Held(Task<ReportUsage> slow) : IReportService
+    {
+        public string? Locate(PowerBiInstance instance) => null;
+        public Task<ReportUsage> ReadAsync(string path, CancellationToken ct = default) =>
+            path == "lento.pbix" ? slow : Task.FromResult(new ReportUsage(path, ReportFormat.PbixLegacy, DateTime.Now, []));
+    }
+
+    [Fact]
     public async Task Report_with_only_unreadable_parts_is_an_error_not_a_list_of_everything()
     {
         var broken = new ReportUsage("x.pbix", ReportFormat.PbixLegacy, DateTime.Now, []) { VisualCount = 3, UnreadableParts = 3 };

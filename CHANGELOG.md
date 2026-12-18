@@ -6,6 +6,12 @@
 - DOC001 passa a se chamar "medidas sem descrição útil" e também aponta a descrição que só repete o nome ou a DAX. A nota
   não muda. O filtro "Sem descrição" da página Medidas usa o mesmo critério.
 - O backup indica qual propriedade da medida guarda; os arquivos antigos continuam legíveis.
+- O relatório escolhido à mão em Não usados continua valendo ao ler o modelo de novo.
+
+### Corrigido
+- Cancelar a leitura de outro modelo volta a mostrar o nome do arquivo que está na tela.
+- "Ler de novo" que falha ou é cancelado não perde mais o Desfazer.
+- A mensagem de relatório não encontrado diz que o arquivo saiu do lugar, em vez de falar da pasta do projeto.
 
 ## [1.0.1] - 2026-12-18
 

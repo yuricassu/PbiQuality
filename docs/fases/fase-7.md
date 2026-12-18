@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (quadro e regra 2 aprovados pelo usuário em 18/12/2026)
-- **Em andamento agora:** V0 (⛳ teste do usuário na cópia) e T3
-- **Próximo passo:** ⛳ V0: o usuário grava um formato numa cópia do arquivo; depois, T3 (e T4, depois da V0).
+- **Em andamento agora:** V0 (⛳ teste do usuário na cópia)
+- **Próximo passo:** com o resultado da V0, T4 (página Formato e descrição).
 
 ## Objetivo
 
@@ -101,8 +101,8 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T0 | Contrato e gravador por propriedade; backup compatível; regra 2 | `Core/Changes.cs`, `Tom/ModelWriter.cs`, `BackupStore.cs`, `ModelWriterTests`, `BackupStoreTests` (novo), `CLAUDE.md`, skill `pbi-tom-connection` | ⛳ regra 2 | esteira | — | Integrada | `20c056d` |
 | V0 | ⛳ Gravar um formato numa cópia do arquivo e conferir no Desktop (salvar, fechar, reabrir) | acionador temporário, fora do commit | T0 | usuário | — | Pronto para o usuário | |
 | T1 | Catálogo de formatos e sugestão com motivo; critérios da DOC002 e DOC001 | `Analysis/Suggestions/*` (novo), `Rules/DocUsageRules.cs`, skill `dax-quality-rules`, testes | — | esteira | — | Integrada | `f7d35a2` |
-| T2 | Extrair o fluxo confirmar → backup → gravar e o Desfazer, sem mudar comportamento | `Services/MeasureWriteFlow.cs` (novo), `FormatViewModel.cs`, testes | T0 | esteira | — | Integrada | |
-| T3 | Última gravação por propriedade, rascunhos e relatório preservados na releitura | `MainViewModel.cs`, `ModelViewModel.cs`, `AppTests.cs` | T2 | esteira | — | Pendente | |
+| T2 | Extrair o fluxo confirmar → backup → gravar e o Desfazer, sem mudar comportamento | `Services/MeasureWriteFlow.cs` (novo), `FormatViewModel.cs`, testes | T0 | esteira | — | Integrada | `258be99` |
+| T3 | Última gravação por propriedade, rascunhos e relatório preservados na releitura | `EditSession.cs` (novo), `MainViewModel.cs`, `UsageViewModel.cs`, `MainWindow.xaml.cs`, testes | T2 | esteira | — | Integrada | |
 | T4 | Página Formato e descrição: lista, filtros, formato em lote, gravar e Desfazer; item de menu | `MeasureDetailsViewModel.cs` e página (novos), `MainWindow.xaml`, `PageProvider.cs`, testes | T1, T3, V0 | esteira | — | Pendente | |
 | T5 | Descrição na mesma página | arquivos da T4 | T4 | esteira | — | Pendente | |
 | T6 | Botões em Regras, textos "não altera o modelo", versão 1.1.0 e documentação | `RulesPage.xaml`, `RulesViewModel.cs`, `UnusedPage.xaml`, `Directory.Build.props`, README, CHANGELOG | T5 | esteira | — | Pendente | |
@@ -131,7 +131,14 @@ Em paralelo: T1 anda junto com T0, T2 e T3. Corte possível se a fase crescer: T
 | D5 | T1 | qa-tester | IMPORTANTE | Medida com descrição repetida aparecia como "sem descrição", sem o motivo na página Medidas e fora do filtro | corrigido (rodada 1): "sem descrição útil", motivo visível, filtro com o critério da DOC001 |
 | D6 | T1 | dev-senior + qa-tester | MENOR | Aviso de `* 100` falhava em `/ 100 *`, `100.00` e `/ 0.01`; texto com emoji cortado lançava exceção; faltava teste de verdadeiro/falso | corrigido (rodada 1) |
 | D7 | T4 | dev-senior | a tratar | Seleção com medidas de número e de data juntas: definir a lista de formatos; usar `context.Measures`, não `Model.Tables` | na T4 |
-| D8 | T3 | dev-senior | a tratar | A página Formatar DAX aceita qualquer lote do mesmo modelo: filtrar a última gravação por propriedade | na T3 |
+| D8 | T3 | dev-senior | a tratar | A página Formatar DAX aceita qualquer lote do mesmo modelo: filtrar a última gravação por propriedade | corrigido na T3 (`EditSession`) |
+| D9 | T3 | qa-tester + dev-senior | IMPORTANTE | Reabrir o arquivo no Desktop muda o `DatabaseId` e deixava rascunhos e relatório escolhido órfãos | corrigido (rodada 1): a chave é o caminho do arquivo |
+| D10 | T3 | dev-senior + qa-tester | IMPORTANTE | Rascunho de medida renomeada ou apagada sumia sem aviso | `EditSession.LostDrafts` (rodada 1); mostrar na tela e contar na pergunta ao fechar: T4/T5 |
+| D11 | T3 | dev-senior | IMPORTANTE | Cancelar a troca de modelo voltava à tela antiga com o nome do outro arquivo | corrigido (rodada 1) |
+| D12 | T3 | qa-tester + dev-senior | MENOR | Relatório escolhido que não lê ficava preso; mensagem errada para arquivo apagado; "Ler de novo" que falha perdia o Desfazer | corrigido (rodada 1) |
+| D13 | T3 | qa-tester | MENOR | Gravação em que tudo foi pulado substitui o Desfazer anterior | mantido, como na 1.0; a tela precisa dizer que nada foi gravado |
+| D14 | T4 | qa-tester | a tratar | Rascunho de medida que já não é pendente precisa aparecer na lista | na T4 |
+| D15 | T3 | qa-tester | MENOR | Arquivo aberto por Arquivo > Abrir pode não ter caminho conhecido: reabrir não recupera rascunhos nem relatório | aceito; conferir no Desktop na integração da fase |
 
 ## Validação no modelo real
 

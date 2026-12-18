@@ -1,0 +1,111 @@
+using PbiQuality.App.Services;
+using PbiQuality.Core;
+using PbiQuality.Core.Model;
+
+namespace PbiQuality.App.ViewModels;
+
+/// <summary>A draft whose measure was renamed, moved or deleted in Power BI: shown so typed text is never lost silently.</summary>
+public sealed record LostDraft(string Table, string Name, MeasureProperty Property, string Text);
+
+/// <summary>
+/// What must survive reading the model again: the last write of each property (for Desfazer), the formats and
+/// descriptions chosen but not written yet and the report picked by hand. Lives in MainViewModel; every page of the
+/// loaded model shares it.
+/// </summary>
+public sealed class EditSession
+{
+    private readonly Dictionary<MeasureProperty, WriteBatch> _writes = [];
+    private readonly Dictionary<(string Model, string Table, string Name, MeasureProperty Property), string> _drafts = [];
+    private readonly Dictionary<string, string> _reports = [];
+    private readonly List<(string Model, LostDraft Draft)> _lost = [];
+    private string _model = "";
+
+    /// <summary>The file when known: the Desktop gives a new DatabaseId each time the same file is opened.</summary>
+    private static string KeyOf(ModelSnapshot snapshot, PowerBiInstance instance) =>
+        instance.FilePath?.ToUpperInvariant() ?? snapshot.DatabaseId;
+
+    /// <summary>The last write of this property, whole even when others were written after it.</summary>
+    public WriteBatch? LastWrite(MeasureProperty property) => _writes.GetValueOrDefault(property);
+
+    /// <summary>
+    /// Keeps the batch, split by property. What was written stops being a draft; what was skipped stays.
+    /// A batch with everything skipped also replaces the last one: the page must say that nothing was written.
+    /// </summary>
+    public void AddWrite(WriteBatch batch)
+    {
+        foreach (var property in batch.Changes.Concat(batch.Skipped.Select(s => s.Change)).Select(c => c.Property).Distinct().ToList())
+            _writes[property] = batch with
+            {
+                Changes = batch.Changes.Where(c => c.Property == property).ToList(),
+                Skipped = batch.Skipped.Where(s => s.Change.Property == property).ToList(),
+            };
+
+        foreach (var c in batch.Changes)
+        {
+            var key = (_model, c.Table, c.Name, c.Property);
+            if (_drafts.TryGetValue(key, out var draft) && MeasureWriteFlow.SameValue(c.Property, draft, c.After)) _drafts.Remove(key);
+        }
+    }
+
+    public void ClearWrites() => _writes.Clear();
+
+    /// <summary>
+    /// Call with each snapshot read, before the pages use this. Drops writes of another model and the drafts of this one
+    /// that the model already has; those whose measure is gone move to <see cref="LostDrafts"/>. Drafts of other models wait.
+    /// </summary>
+    public void OpenModel(ModelSnapshot snapshot, PowerBiInstance instance)
+    {
+        _model = KeyOf(snapshot, instance);
+        foreach (var (property, _) in _writes.Where(w => w.Value.DatabaseId != snapshot.DatabaseId).ToList()) _writes.Remove(property);
+
+        var measures = snapshot.Tables.SelectMany(t => t.Measures).ToDictionary(m => (m.Table, m.Name));
+        foreach (var (key, draft) in _drafts.Where(d => d.Key.Model == _model).ToList())
+        {
+            if (!measures.TryGetValue((key.Table, key.Name), out var m)) _lost.Add((_model, new(key.Table, key.Name, key.Property, draft)));
+            else if (!MeasureWriteFlow.SameValue(key.Property, draft, MeasureChange.ValueOf(m, key.Property))) continue;
+            _drafts.Remove(key);
+        }
+    }
+
+    /// <summary>Drafts of the open model whose measure is gone, kept until the user dismisses the notice.</summary>
+    public IReadOnlyList<LostDraft> LostDrafts => _lost.Where(l => l.Model == _model).Select(l => l.Draft).ToList();
+
+    public void DismissLostDrafts() => _lost.RemoveAll(l => l.Model == _model);
+
+    /// <summary>The report picked by hand for the open model, or null to look for it automatically.</summary>
+    public string? ChosenReport => _reports.GetValueOrDefault(_model);
+
+    /// <summary>Called for the model the report was picked for, which may no longer be the open one. Null forgets it.</summary>
+    public void SetChosenReport(ModelSnapshot snapshot, PowerBiInstance instance, string? path)
+    {
+        if (path is null) _reports.Remove(KeyOf(snapshot, instance));
+        else _reports[KeyOf(snapshot, instance)] = path;
+    }
+
+    /// <summary>The value chosen for this measure of the open model and not written yet, or null.</summary>
+    public string? Draft(MeasureSnapshot measure, MeasureProperty property) =>
+        _drafts.GetValueOrDefault((_model, measure.Table, measure.Name, property));
+
+    /// <summary>Blank, null or the value the measure already has means there is no draft.</summary>
+    public void SetDraft(MeasureSnapshot measure, MeasureProperty property, string? value)
+    {
+        var key = (_model, measure.Table, measure.Name, property);
+        if (string.IsNullOrWhiteSpace(value) || MeasureWriteFlow.SameValue(property, value, MeasureChange.ValueOf(measure, property)))
+            _drafts.Remove(key);
+        else
+            _drafts[key] = value;
+    }
+
+    /// <summary>The question to ask before closing the window, or null when nothing would be lost.</summary>
+    public string? CloseQuestion
+    {
+        get
+        {
+            var measures = _drafts.Keys.Select(k => (k.Model, k.Table, k.Name)).Distinct().ToList();
+            var elsewhere = measures.Count(m => m.Model != _model);
+            var other = elsewhere == 0 ? "" : $" ({elsewhere} em outro arquivo lido nesta sessão)";
+            return measures.Count == 0 ? null :
+                $"Há formatos ou descrições ainda não gravados em {TableItem.Plural(measures.Count, "medida", "medidas")}{other}. Fechar agora descarta o que você preencheu.\n\nFechar mesmo assim?";
+        }
+    }
+}

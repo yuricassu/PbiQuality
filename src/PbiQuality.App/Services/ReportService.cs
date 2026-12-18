@@ -24,6 +24,9 @@ public sealed class ReportService : IReportService
 
     private static ReportUsage Read(string path)
     {
+        if (!File.Exists(path) && !Directory.Exists(path))
+            throw new FileNotFoundException($"o arquivo {Path.GetFileName(path)} não está mais neste lugar. Escolha o relatório de novo.", path);
+
         // .pbit (template) has the same zip layout as .pbix.
         if (File.Exists(path) && (path.EndsWith(".pbix", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".pbit", StringComparison.OrdinalIgnoreCase)))
         {

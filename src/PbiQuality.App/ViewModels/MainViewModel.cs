@@ -61,8 +61,8 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string? _snapshotWarning;
     [ObservableProperty] private bool _snapshotSaved;
 
-    /// <summary>The last write to the model; survives the reload that follows it, cleared by a manual reload.</summary>
-    [ObservableProperty] private WriteBatch? _lastWrite;
+    /// <summary>Last writes and drafts: survive the reload that follows a write. A manual reload clears only the writes.</summary>
+    public EditSession Edits { get; } = new();
 
     /// <summary>True once anything was written to the model in this session: the footer stops saying "somente leitura".</summary>
     [ObservableProperty] private bool _modelChanged;
@@ -184,8 +184,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(NotWriting))]
     private async Task ReloadAsync()
     {
-        LastWrite = null;
-        if (CurrentInstance is not null) await LoadAsync(CurrentInstance);
+        if (CurrentInstance is not null) await LoadAsync(CurrentInstance, forgetWrites: true);
     }
 
     [RelayCommand]
@@ -198,7 +197,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private async void OnWritten(WriteBatch batch)
     {
-        LastWrite = batch;
+        Edits.AddWrite(batch);
         if (batch.Changes.Count > 0)
         {
             ModelChanged = true;
@@ -254,7 +253,8 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception ex) { SnapshotWarning = $"Não foi possível abrir a pasta: {ex.Message}"; }
     }
 
-    private async Task LoadAsync(PowerBiInstance instance)
+    /// <param name="forgetWrites">Manual reload: the last writes stop being offered for Desfazer, once the read succeeds.</param>
+    private async Task LoadAsync(PowerBiInstance instance, bool forgetWrites = false)
     {
         _loadCts?.Cancel();
         using var cts = new CancellationTokenSource();
@@ -271,7 +271,9 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             var snapshot = await _models.ReadAsync(instance, cts.Token);
-            if (LastWrite is not null && LastWrite.DatabaseId != snapshot.DatabaseId) LastWrite = null; // another model
+            cts.Token.ThrowIfCancellationRequested(); // cancelled just as the read ended: keep what was on screen
+            if (forgetWrites) Edits.ClearWrites();
+            Edits.OpenModel(snapshot, instance);
             FormatViewModel? format = null;
             if (_backups is not null && _confirm is not null)
             {
@@ -279,9 +281,10 @@ public sealed partial class MainViewModel : ObservableObject
                 var writes = new MeasureWriteFlow(snapshot, instance, _models, _backups, _confirm);
                 writes.Written += OnWritten;
                 writes.WritingChanged += writing => IsWriting = writing;
-                format = new FormatViewModel(snapshot, writes, LastWrite);
+                format = new FormatViewModel(snapshot, writes, Edits.LastWrite(MeasureProperty.Expression));
             }
             model = new ModelViewModel(snapshot, instance, DateTime.Now, _copy, _reports, _files, format, _reportStore);
+            model.Usage.ReportChosen += path => Edits.SetChosenReport(snapshot, instance, path);
             Model = model;
             State = ShellState.Ready;
             ErrorAfterWrite = false;
@@ -289,7 +292,13 @@ public sealed partial class MainViewModel : ObservableObject
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
             if (_loadCts != cts) return; // superseded by a newer load
-            if (Model is not null) State = ShellState.Ready;
+            if (Model is not null)
+            {
+                // Back to the model on screen, which may not be the one that was being read.
+                CurrentInstance = Model.Instance;
+                FileName = Model.Instance.DisplayName;
+                State = ShellState.Ready;
+            }
             else await FindAsync(autoLoad: false); // never reload on its own after the user cancels
             return;
         }
@@ -326,7 +335,10 @@ public sealed partial class MainViewModel : ObservableObject
         // RunAsync never throws: failures show on the rules page.
         var rules = model.AnalyzeAsync();
         var formatting = model.Format?.LoadAsync() ?? Task.CompletedTask;
-        await model.Usage.LoadAsync(_reports.Locate(instance));
+        var chosen = Edits.ChosenReport;
+        await model.Usage.LoadAsync(chosen ?? _reports.Locate(instance));
+        // It cannot be read any more: the page shows the error now, and the next read goes back to the automatic one.
+        if (chosen is not null && model.Usage.IsError && Edits.ChosenReport == chosen) Edits.SetChosenReport(model.Snapshot, instance, null);
         await rules;
         await formatting;
     }

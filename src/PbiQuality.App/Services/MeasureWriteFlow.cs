@@ -128,6 +128,7 @@ public sealed class MeasureWriteFlow(
         return undo;
     }
 
-    private static bool SameValue(MeasureProperty property, string a, string b) =>
+    /// <summary>Text compared without line ending differences; a format string must match exactly.</summary>
+    internal static bool SameValue(MeasureProperty property, string a, string b) =>
         property == MeasureProperty.FormatString ? a == b : DaxFormatter.Normalize(a) == DaxFormatter.Normalize(b);
 }
