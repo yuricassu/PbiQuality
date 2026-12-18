@@ -4,7 +4,7 @@
 
 - **Etapa da fase:** Concluída (CA1–CA9 aprovados; 1.0.0 instalada; tag `v1.0.0`)
 - **Em andamento agora:** nada
-- **Próximo passo:** pendências após a 1.0.0 (D15 da fase 6: ordem app × HTML; D14: registro de falha da contagem).
+- **Próximo passo:** nenhum nesta fase. D14 e D15 saíram na 1.0.1 (tag `v1.0.1`); a próxima fase ainda não foi planejada.
 
 ## Objetivo
 

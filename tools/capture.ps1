@@ -35,11 +35,22 @@ public static class CaptureWin32 {
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, int e);
+  [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr c);
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
 }
 "@
 
+# Per-monitor DPI aware: UI Automation bounds, SetCursorPos and GetWindowRect then all use physical pixels.
+# Without it, on a scaled monitor (125 %, 150 %) the click lands beside the menu item and the page never changes.
+try { if (-not [CaptureWin32]::SetProcessDpiAwarenessContext([IntPtr]-4)) { [CaptureWin32]::SetProcessDPIAware() | Out-Null } }
+catch { [CaptureWin32]::SetProcessDPIAware() | Out-Null } # before Windows 10 1703
+
+# With -File, -Pages 'A','B' arrives as one string "A,B": split it (no page name has a comma).
+$Pages = @($Pages | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+
 New-Item -ItemType Directory -Force $OutDir | Out-Null
+
 $p = Start-Process $Exe -PassThru
 try {
     $deadline = (Get-Date).AddSeconds(30)
