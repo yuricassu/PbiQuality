@@ -104,8 +104,9 @@ public sealed class EditSession
             var measures = _drafts.Keys.Select(k => (k.Model, k.Table, k.Name)).Distinct().ToList();
             var elsewhere = measures.Count(m => m.Model != _model);
             var other = elsewhere == 0 ? "" : $" ({elsewhere} em outro arquivo lido nesta sessão)";
-            return measures.Count == 0 ? null :
-                $"Há formatos ou descrições ainda não gravados em {TableItem.Plural(measures.Count, "medida", "medidas")}{other}. Fechar agora descarta o que você preencheu.\n\nFechar mesmo assim?";
+            var lost = _lost.Count == 0 ? "" : $"{(measures.Count == 0 ? "Há" : "Também há")} {TableItem.Plural(_lost.Count, "escolha de medida que não existe mais", "escolhas de medidas que não existem mais")}. ";
+            return measures.Count == 0 && lost.Length == 0 ? null :
+                (measures.Count == 0 ? "" : $"Há formatos ou descrições ainda não gravados em {TableItem.Plural(measures.Count, "medida", "medidas")}{other}. ") + $"{lost}Fechar agora descarta o que você preencheu.\n\nFechar mesmo assim?";
         }
     }
 }

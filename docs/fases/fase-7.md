@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (quadro e regra 2 aprovados pelo usuário em 18/12/2026)
-- **Em andamento agora:** V0 (⛳ teste do usuário na cópia)
-- **Próximo passo:** com o resultado da V0, T4 (página Formato e descrição).
+- **Em andamento agora:** T5 (descrição na mesma página)
+- **Próximo passo:** implementar a T5, com D22 e D23; `FormatViewModel.LoadAsync` (D18) entra na T6.
 
 ## Objetivo
 
@@ -84,9 +84,10 @@ As strings são confirmadas no Desktop logo depois da T0.
 
 ## Riscos
 
-- **`PBI_FormatHint`** (não confirmado): o Desktop pode guardar uma anotação própria de formato na medida e ignorar ou
-  reescrever o formato gravado. Testado numa **cópia** do arquivo logo depois da T0. Se atrapalhar, corrigir exigiria
-  gravar a anotação, o que amplia a regra 2 de novo: ⛳ decisão do usuário.
+- **`PBI_FormatHint`** (descartado na V0): o Desktop mantém a anotação `isGeneralNumber` na medida, mas mostra e salva o
+  formato gravado. Não é preciso gravar a anotação; a regra 2 fica como está.
+- **Unidade automática** (visto na V0): com "Número inteiro", o cartão passou de "1,57 Mil" para "1.574". A confirmação deve
+  avisar que a forma dos números nos visuais pode mudar.
 - **O formato muda o que o leitor vê** nos visuais. A confirmação diz isso: "Os números não mudam; muda como aparecem nos visuais."
 - **Porcentagem multiplica por 100**: aviso na opção, destacado quando a DAX já faz `* 100`.
 - **Regressão no Formatar DAX** ao extrair o fluxo: tarefa própria, sem função nova.
@@ -99,11 +100,11 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Commit |
 |---|---|---|---|---|---|---|---|
 | T0 | Contrato e gravador por propriedade; backup compatível; regra 2 | `Core/Changes.cs`, `Tom/ModelWriter.cs`, `BackupStore.cs`, `ModelWriterTests`, `BackupStoreTests` (novo), `CLAUDE.md`, skill `pbi-tom-connection` | ⛳ regra 2 | esteira | — | Integrada | `20c056d` |
-| V0 | ⛳ Gravar um formato numa cópia do arquivo e conferir no Desktop (salvar, fechar, reabrir) | acionador temporário, fora do commit | T0 | usuário | — | Pronto para o usuário | |
+| V0 | ⛳ Gravar um formato numa cópia do arquivo e conferir no Desktop (salvar, fechar, reabrir) | acionador temporário, fora do commit | T0 | usuário | — | Concluída (18/12/2026) | |
 | T1 | Catálogo de formatos e sugestão com motivo; critérios da DOC002 e DOC001 | `Analysis/Suggestions/*` (novo), `Rules/DocUsageRules.cs`, skill `dax-quality-rules`, testes | — | esteira | — | Integrada | `f7d35a2` |
 | T2 | Extrair o fluxo confirmar → backup → gravar e o Desfazer, sem mudar comportamento | `Services/MeasureWriteFlow.cs` (novo), `FormatViewModel.cs`, testes | T0 | esteira | — | Integrada | `258be99` |
-| T3 | Última gravação por propriedade, rascunhos e relatório preservados na releitura | `EditSession.cs` (novo), `MainViewModel.cs`, `UsageViewModel.cs`, `MainWindow.xaml.cs`, testes | T2 | esteira | — | Integrada | |
-| T4 | Página Formato e descrição: lista, filtros, formato em lote, gravar e Desfazer; item de menu | `MeasureDetailsViewModel.cs` e página (novos), `MainWindow.xaml`, `PageProvider.cs`, testes | T1, T3, V0 | esteira | — | Pendente | |
+| T3 | Última gravação por propriedade, rascunhos e relatório preservados na releitura | `EditSession.cs` (novo), `MainViewModel.cs`, `UsageViewModel.cs`, `MainWindow.xaml.cs`, testes | T2 | esteira | — | Integrada | `d5c4f67` |
+| T4 | Página Formato e descrição: lista, filtros, formato em lote, gravar e Desfazer; item de menu | `MeasureDetailsViewModel.cs` e página (novos), `MainWindow.xaml`, `PageProvider.cs`, testes | T1, T3, V0 | esteira | — | Integrada | ver log |
 | T5 | Descrição na mesma página | arquivos da T4 | T4 | esteira | — | Pendente | |
 | T6 | Botões em Regras, textos "não altera o modelo", versão 1.1.0 e documentação | `RulesPage.xaml`, `RulesViewModel.cs`, `UnusedPage.xaml`, `Directory.Build.props`, README, CHANGELOG | T5 | esteira | — | Pendente | |
 
@@ -126,20 +127,33 @@ Em paralelo: T1 anda junto com T0, T2 e T3. Corte possível se a fase crescer: T
 |---|---|---|---|---|---|
 | D1 | T0 | dev-senior | MENOR | Propriedade desconhecida deixava a primeira mudança em memória; faltavam asserções de formato vazio e de espaços no formato | corrigido (rodada 1) |
 | D2 | T2, T3 | dev-senior | a tratar | Desfazer precisa ler a propriedade de cada mudança e partir do valor relido, não de `Reverse()` | corrigido na T2 (`MeasureWriteFlow.UndoChanges`) |
-| D3 | T4 | dev-senior | a tratar | Medida pulada por formato dinâmico precisa de texto próprio | na T4 |
+| D3 | T4 | dev-senior | a tratar | Medida pulada por formato dinâmico precisa de texto próprio | corrigido na T4 |
 | D4 | T1 | dev-senior + qa-tester | IMPORTANTE | Soma e média de coluna com o formato padrão `0` sugeriam "Inteiro sem separador", escondendo milhar e decimais | corrigido (rodada 1) |
 | D5 | T1 | qa-tester | IMPORTANTE | Medida com descrição repetida aparecia como "sem descrição", sem o motivo na página Medidas e fora do filtro | corrigido (rodada 1): "sem descrição útil", motivo visível, filtro com o critério da DOC001 |
 | D6 | T1 | dev-senior + qa-tester | MENOR | Aviso de `* 100` falhava em `/ 100 *`, `100.00` e `/ 0.01`; texto com emoji cortado lançava exceção; faltava teste de verdadeiro/falso | corrigido (rodada 1) |
-| D7 | T4 | dev-senior | a tratar | Seleção com medidas de número e de data juntas: definir a lista de formatos; usar `context.Measures`, não `Model.Tables` | na T4 |
+| D7 | T4 | dev-senior | a tratar | Seleção com medidas de número e de data juntas: definir a lista de formatos; usar `context.Measures`, não `Model.Tables` | corrigido na T4: um campo para números e outro para datas |
 | D8 | T3 | dev-senior | a tratar | A página Formatar DAX aceita qualquer lote do mesmo modelo: filtrar a última gravação por propriedade | corrigido na T3 (`EditSession`) |
 | D9 | T3 | qa-tester + dev-senior | IMPORTANTE | Reabrir o arquivo no Desktop muda o `DatabaseId` e deixava rascunhos e relatório escolhido órfãos | corrigido (rodada 1): a chave é o caminho do arquivo |
-| D10 | T3 | dev-senior + qa-tester | IMPORTANTE | Rascunho de medida renomeada ou apagada sumia sem aviso | `EditSession.LostDrafts` (rodada 1); mostrar na tela e contar na pergunta ao fechar: T4/T5 |
+| D10 | T3 | dev-senior + qa-tester | IMPORTANTE | Rascunho de medida renomeada ou apagada sumia sem aviso | `EditSession.LostDrafts` (rodada 1); aviso na página e contagem na pergunta ao fechar: T4 |
 | D11 | T3 | dev-senior | IMPORTANTE | Cancelar a troca de modelo voltava à tela antiga com o nome do outro arquivo | corrigido (rodada 1) |
 | D12 | T3 | qa-tester + dev-senior | MENOR | Relatório escolhido que não lê ficava preso; mensagem errada para arquivo apagado; "Ler de novo" que falha perdia o Desfazer | corrigido (rodada 1) |
-| D13 | T3 | qa-tester | MENOR | Gravação em que tudo foi pulado substitui o Desfazer anterior | mantido, como na 1.0; a tela precisa dizer que nada foi gravado |
-| D14 | T4 | qa-tester | a tratar | Rascunho de medida que já não é pendente precisa aparecer na lista | na T4 |
+| D13 | T3 | qa-tester | MENOR | Gravação em que tudo foi pulado substitui o Desfazer anterior | mantido, como na 1.0; a página diz que nada foi gravado e onde estão os valores (T4) |
+| D14 | T4 | qa-tester | a tratar | Rascunho de medida que já não é pendente precisa aparecer na lista | corrigido na T4: filtro "Não serão gravadas", com o motivo |
 | D15 | T3 | qa-tester | MENOR | Arquivo aberto por Arquivo > Abrir pode não ter caminho conhecido: reabrir não recupera rascunhos nem relatório | aceito; conferir no Desktop na integração da fase |
+| D16 | T4 | designer-ui + qa-tester | IMPORTANTE | Na janela mínima, avisos tiravam a lista da tela; cartão alto, nomes cortados, DAX cortado e duas rolagens juntas | corrigido (rodada 1), também na altura da Formatar DAX |
+| D17 | T4 | designer-ui | IMPORTANTE | Texto e ícone do filtro marcado com pouco contraste (já existia na Formatar DAX) | corrigido nas duas páginas (rodada 1) |
+| D18 | T4 | dev-senior | IMPORTANTE | Falha ao procurar as medidas deixava a página carregando e derrubava a tela inteira depois de gravar | corrigido (rodada 1) na página nova; a `FormatViewModel.LoadAsync` tem a mesma lacuna, pendente |
+| D19 | T4 | dev-senior + qa-tester | IMPORTANTE | Filtrar com muitas medidas selecionadas recalculava a página uma vez por medida | corrigido (rodada 1) |
+| D20 | T4 | dev-senior + qa-tester | MENOR | Setas no campo fechado trocavam todas as escolhas; "Selecionar todas" não atendia o leitor de tela; confirmação de datas falava de números; aviso de escolhas sem medida cortado em 5 | corrigido (rodada 1) |
+| D21 | T4 | qa-tester | MENOR | A busca diferencia acentos ("media" não acha "média"), em todas as páginas; o selo de Formatar DAX diz "1 medidas" ao leitor de tela | pendente |
+| D22 | T4 | qa-tester | MENOR | Esquerda, direita, Home e End ainda trocam o formato com o campo fechado | na T5 |
+| D23 | T4 | qa-tester + designer-ui | MENOR | Na janela mínima, "Formato e descrição" só aparece rolando o menu | na T5 |
 
 ## Validação no modelo real
+
+- **V0, 18/12/2026, numa cópia do projeto PBIP** (feita por Claude a pedido do usuário; original intacto): 6 formatos da lista
+  e 1 descrição gravados, 0 pulados. Visuais mostraram `R$`, `%` e inteiro na hora. Depois de salvar, fechar e reabrir, as
+  6 strings e a descrição (acentos e quebra de linha) voltaram idênticas; o DAX não mudou. Não testados: € , R$ sem
+  centavos, porcentagem sem casas, datas.
 
 Pendente.

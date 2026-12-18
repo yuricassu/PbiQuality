@@ -15,7 +15,7 @@
 #>
 param(
     # Navigation items to open, in order (their visible names).
-    [string[]]$Pages = @('Visão geral', 'Tabelas', 'Medidas', 'Relacionamentos', 'Segurança', 'Regras', 'Não usados', 'Formatar DAX'),
+    [string[]]$Pages = @('Visão geral', 'Tabelas', 'Medidas', 'Relacionamentos', 'Segurança', 'Regras', 'Não usados', 'Formatar DAX', 'Formato e descrição'),
     # Executable to open. Default: the Debug build (run `dotnet build` first).
     [string]$Exe = (Join-Path $PSScriptRoot '..\src\PbiQuality.App\bin\Debug\net8.0-windows\PbiQuality.exe'),
     # Folder for the PNG files. Default: artifacts\qa\<date-time> (ignored by git).

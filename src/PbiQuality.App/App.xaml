@@ -24,6 +24,31 @@
             <Thickness x:Key="CardSpacing">0,0,0,12</Thickness>
 
             <conv:EmptyToDashConverter x:Key="EmptyToDash" />
+            <conv:PageHeightConverter x:Key="PageHeight" />
+
+            <!-- Text and icon of a filter chip (RadioButton): readable on the accent color when it is the current one -->
+            <Style x:Key="ChipText" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=RadioButton}}" Value="True">
+                        <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsEnabled, RelativeSource={RelativeSource AncestorType=RadioButton}}" Value="False">
+                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="ChipIcon" TargetType="ui:SymbolIcon">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=RadioButton}}" Value="True">
+                        <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsEnabled, RelativeSource={RelativeSource AncestorType=RadioButton}}" Value="False">
+                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
 
             <!-- Every text follows the theme: the named styles below build on this one -->
             <Style x:Key="TextBase" TargetType="ui:TextBlock">

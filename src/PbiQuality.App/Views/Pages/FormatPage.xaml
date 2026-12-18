@@ -8,19 +8,24 @@
     xmlns:vm="clr-namespace:PbiQuality.App.ViewModels"
     mc:Ignorable="d"
     d:DataContext="{d:DesignInstance vm:MainViewModel}"
-    Title="Formatar DAX"
-    Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+    Title="Formatar DAX">
     <!-- The navigation view scrolls pages with unbounded height; taking the viewport height keeps the action bar
          and the preview on screen while the list scrolls (and virtualizes) on its own. -->
+    <Page.Height>
+        <MultiBinding Converter="{StaticResource PageHeight}">
+            <Binding Path="ViewportHeight" RelativeSource="{RelativeSource AncestorType=ScrollViewer}" />
+            <Binding Path="ActualHeight" ElementName="Header" />
+        </MultiBinding>
+    </Page.Height>
 
-    <Grid x:Name="Root" Margin="{StaticResource PageMargin}" MinHeight="480" DataContext="{Binding Model.Format}">
+    <Grid x:Name="Root" Margin="{StaticResource PageMargin}" DataContext="{Binding Model.Format}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
         <!-- Header, result of the last write, errors -->
-        <StackPanel Grid.Row="0">
+        <StackPanel x:Name="Header" Grid.Row="0">
             <ui:TextBlock Style="{StaticResource PageTitle}" Text="Formatar DAX" />
             <ui:TextBlock Style="{StaticResource PageSubtitle}" Text="{Binding Subtitle}"
                           Visibility="{Binding Subtitle, Converter={StaticResource EmptyToCollapsed}}" />
@@ -125,20 +130,20 @@
                     </WrapPanel.Resources>
                     <RadioButton IsChecked="{Binding IsToFormatFilter}" IsEnabled="{Binding HasToFormat}" AutomationProperties.Name="{Binding ToFormatChip, StringFormat=Filtrar: {0}}">
                         <StackPanel Orientation="Horizontal">
-                            <ui:SymbolIcon Symbol="Edit16" Margin="0,0,6,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                            <TextBlock Text="{Binding ToFormatChip}" />
+                            <ui:SymbolIcon Style="{StaticResource ChipIcon}" Symbol="Edit16" Margin="0,0,6,0" />
+                            <TextBlock Style="{StaticResource ChipText}" Text="{Binding ToFormatChip}" />
                         </StackPanel>
                     </RadioButton>
                     <RadioButton IsChecked="{Binding IsUnchangedFilter}" IsEnabled="{Binding HasUnchanged}" AutomationProperties.Name="{Binding UnchangedChip, StringFormat=Filtrar: {0}}">
                         <StackPanel Orientation="Horizontal">
-                            <ui:SymbolIcon Symbol="Checkmark16" Margin="0,0,6,0" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
-                            <TextBlock Text="{Binding UnchangedChip}" />
+                            <ui:SymbolIcon Style="{StaticResource ChipIcon}" Symbol="Checkmark16" Margin="0,0,6,0" />
+                            <TextBlock Style="{StaticResource ChipText}" Text="{Binding UnchangedChip}" />
                         </StackPanel>
                     </RadioButton>
                     <RadioButton IsChecked="{Binding IsRejectedFilter}" IsEnabled="{Binding HasRejected}" AutomationProperties.Name="{Binding RejectedChip, StringFormat=Filtrar: {0}}">
                         <StackPanel Orientation="Horizontal">
-                            <ui:SymbolIcon Symbol="Info16" Margin="0,0,6,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                            <TextBlock Text="{Binding RejectedChip}" />
+                            <ui:SymbolIcon Style="{StaticResource ChipIcon}" Symbol="Info16" Margin="0,0,6,0" />
+                            <TextBlock Style="{StaticResource ChipText}" Text="{Binding RejectedChip}" />
                         </StackPanel>
                     </RadioButton>
                 </WrapPanel>

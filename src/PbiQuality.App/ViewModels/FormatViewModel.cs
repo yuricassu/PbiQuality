@@ -77,7 +77,7 @@ public sealed partial class FormatItem : ObservableObject
 
 /// <summary>
 /// "Formatar DAX": formats every measure locally, shows before/after and writes the selected ones after
-/// confirmation and a backup (CLAUDE.md rule 2). The only page that changes the model.
+/// confirmation and a backup (CLAUDE.md rule 2).
 /// </summary>
 public sealed partial class FormatViewModel : ObservableObject
 {

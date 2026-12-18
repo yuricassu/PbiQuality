@@ -139,12 +139,12 @@
             Visibility="{Binding IsReady, Converter={StaticResource BoolToVisibility}}">
             <ui:NavigationView.MenuItems>
                 <ui:NavigationViewItem Content="Visão geral" Icon="{ui:SymbolIcon Home24}" TargetPageType="{x:Type pages:OverviewPage}" />
-                <ui:NavigationViewItemHeader Text="MODELO" Margin="12,16,0,4" />
+                <ui:NavigationViewItemHeader Text="MODELO" Margin="12,8,0,4" />
                 <ui:NavigationViewItem Content="Tabelas" Icon="{ui:SymbolIcon Table24}" TargetPageType="{x:Type pages:TablesPage}" />
                 <ui:NavigationViewItem Content="Medidas" Icon="{ui:SymbolIcon Calculator24}" TargetPageType="{x:Type pages:MeasuresPage}" />
                 <ui:NavigationViewItem Content="Relacionamentos" Icon="{ui:SymbolIcon Link24}" TargetPageType="{x:Type pages:RelationshipsPage}" />
                 <ui:NavigationViewItem Content="Segurança" Icon="{ui:SymbolIcon ShieldLock24}" TargetPageType="{x:Type pages:SecurityPage}" />
-                <ui:NavigationViewItemHeader Text="QUALIDADE" Margin="12,16,0,4" />
+                <ui:NavigationViewItemHeader Text="QUALIDADE" Margin="12,8,0,4" />
                 <ui:NavigationViewItem Content="Regras" Icon="{ui:SymbolIcon ClipboardTaskListLtr24}" TargetPageType="{x:Type pages:RulesPage}">
                     <ui:NavigationViewItem.InfoBadge>
                         <ui:InfoBadge Severity="{Binding Model.Rules.BadgeSeverity, FallbackValue=Caution}" Value="{Binding Model.Rules.ProblemCount}"
@@ -154,12 +154,19 @@
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="Não usados" Icon="{ui:SymbolIcon Broom24}" TargetPageType="{x:Type pages:UnusedPage}" />
 
-                <ui:NavigationViewItemHeader Text="AÇÕES" Margin="12,16,0,4" />
+                <ui:NavigationViewItemHeader Text="AÇÕES" Margin="12,8,0,4" />
                 <ui:NavigationViewItem Content="Formatar DAX" Icon="{ui:SymbolIcon Code24}" TargetPageType="{x:Type pages:FormatPage}">
                     <ui:NavigationViewItem.InfoBadge>
                         <ui:InfoBadge Severity="Informational" Value="{Binding Model.Format.ToFormatCount}"
                                       Visibility="{Binding Model.Format.HasToFormat, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"
                                       AutomationProperties.Name="{Binding Model.Format.ToFormatCount, StringFormat={}{0} medidas a formatar}" />
+                    </ui:NavigationViewItem.InfoBadge>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="Formato e descrição" Icon="{ui:SymbolIcon TextNumberFormat24}" TargetPageType="{x:Type pages:MeasureDetailsPage}">
+                    <ui:NavigationViewItem.InfoBadge>
+                        <ui:InfoBadge Severity="Informational" Value="{Binding Model.Details.PendingCount}"
+                                      Visibility="{Binding Model.Details.HasPending, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"
+                                      AutomationProperties.Name="{Binding Model.Details.PendingText}" />
                     </ui:NavigationViewItem.InfoBadge>
                 </ui:NavigationViewItem>
             </ui:NavigationView.MenuItems>

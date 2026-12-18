@@ -7,7 +7,13 @@ namespace PbiQuality.Analysis.Suggestions;
 /// <param name="FormatString">Exactly what is written to the model: "," is always the thousands separator and "." the decimal one.</param>
 /// <param name="Example">Fixed pt-BR sample, never a value of the model: show it labelled "Exemplo".</param>
 /// <param name="Warning">Optional pt-BR caution to show next to the choice.</param>
-public sealed record MeasureFormat(string Name, string FormatString, string Example, bool IsDate = false, string? Warning = null);
+public sealed record MeasureFormat(string Name, string FormatString, string Example, bool IsDate = false, string? Warning = null)
+{
+    public bool IsPercentage => FormatString.Contains('%');
+
+    /// <summary>For screen readers (pt-BR).</summary>
+    public string AccessibleName => $"{Name}, exemplo {Example}{(Warning is null ? "" : $". {Warning}")}";
+}
 
 /// <summary>The formats the tool offers. A closed list: free text would need a validator.</summary>
 public static class MeasureFormats
@@ -43,7 +49,7 @@ public static class MeasureFormats
     public static MeasureFormat? Find(string? formatString) =>
         All.FirstOrDefault(f => string.Equals(f.FormatString, formatString, StringComparison.Ordinal));
 
-    internal static bool IsDate(string? dataType) => dataType == "DateTime";
+    public static bool IsDate(string? dataType) => dataType == "DateTime";
 
     private static MeasureFormat Currency(string name, string symbol, string number, string example)
     {

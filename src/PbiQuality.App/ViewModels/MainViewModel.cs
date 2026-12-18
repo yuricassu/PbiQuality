@@ -275,6 +275,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (forgetWrites) Edits.ClearWrites();
             Edits.OpenModel(snapshot, instance);
             FormatViewModel? format = null;
+            MeasureDetailsViewModel? details = null;
             if (_backups is not null && _confirm is not null)
             {
                 // One per loaded model: every page that writes shares it.
@@ -282,8 +283,9 @@ public sealed partial class MainViewModel : ObservableObject
                 writes.Written += OnWritten;
                 writes.WritingChanged += writing => IsWriting = writing;
                 format = new FormatViewModel(snapshot, writes, Edits.LastWrite(MeasureProperty.Expression));
+                details = new MeasureDetailsViewModel(snapshot, writes, Edits);
             }
-            model = new ModelViewModel(snapshot, instance, DateTime.Now, _copy, _reports, _files, format, _reportStore);
+            model = new ModelViewModel(snapshot, instance, DateTime.Now, _copy, _reports, _files, format, _reportStore, details);
             model.Usage.ReportChosen += path => Edits.SetChosenReport(snapshot, instance, path);
             Model = model;
             State = ShellState.Ready;
@@ -335,12 +337,14 @@ public sealed partial class MainViewModel : ObservableObject
         // RunAsync never throws: failures show on the rules page.
         var rules = model.AnalyzeAsync();
         var formatting = model.Format?.LoadAsync() ?? Task.CompletedTask;
+        var findingDetails = model.Details?.LoadAsync() ?? Task.CompletedTask;
         var chosen = Edits.ChosenReport;
         await model.Usage.LoadAsync(chosen ?? _reports.Locate(instance));
         // It cannot be read any more: the page shows the error now, and the next read goes back to the automatic one.
         if (chosen is not null && model.Usage.IsError && Edits.ChosenReport == chosen) Edits.SetChosenReport(model.Snapshot, instance, null);
         await rules;
         await formatting;
+        await findingDetails;
     }
 
     private void ShowError(string title, string message, Exception? detail)

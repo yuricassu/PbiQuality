@@ -18,10 +18,12 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
 
     public ModelViewModel(
         ModelSnapshot snapshot, PowerBiInstance instance, DateTime readAt, Action<string> copyToClipboard,
-        IReportService reports, IUserFiles files, FormatViewModel? format = null, IQualityReportStore? reportStore = null)
+        IReportService reports, IUserFiles files, FormatViewModel? format = null, IQualityReportStore? reportStore = null,
+        MeasureDetailsViewModel? details = null)
     {
         Snapshot = snapshot;
         Format = format;
+        Details = details;
         Instance = instance;
         ReadAt = readAt;
         Overview = ModelOverview.From(snapshot);
@@ -90,6 +92,9 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
 
     /// <summary>The format page; null when the window was built without backup and confirmation services (tests).</summary>
     public FormatViewModel? Format { get; }
+
+    /// <summary>The format and description page; null as above.</summary>
+    public MeasureDetailsViewModel? Details { get; }
 
     public string FileName => Instance.DisplayName;
     public string Server => Instance.Server;
