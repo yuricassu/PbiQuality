@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PbiQuality.Analysis.Suggestions;
 using PbiQuality.Analysis.Usage;
 using PbiQuality.Core.Model;
 
@@ -160,7 +161,9 @@ public sealed partial class MeasuresViewModel : ObservableObject
         foreach (var s in summaries)
         {
             // Same detail on every object ("Formato não definido.") only repeats the title: leave it out.
-            var shared = s.Findings.Count > 1 && s.Findings.Select(f => f.Detail).Distinct().Count() == 1;
+            // Not in DOC001 when there is a description: the detail says what is wrong with it.
+            var shared = s.Findings.Count > 1 && s.Findings.Select(f => f.Detail).Distinct().Count() == 1
+                && (s.Rule.Id != "DOC001" || s.Findings[0].Detail == DescriptionText.Missing);
             foreach (var f in s.Findings.Where(f => f.Target?.ObjectType == ObjectTypes.Measure))
             {
                 if (!_findings.TryGetValue(f.Target!.Name, out var list)) _findings[f.Target.Name] = list = [];

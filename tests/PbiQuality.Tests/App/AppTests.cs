@@ -8,6 +8,19 @@ namespace PbiQuality.Tests.App;
 
 public class MeasuresViewModelTests
 {
+    [Fact]
+    public void A_description_that_only_repeats_the_name_is_filtered_and_explained()
+    {
+        var model = Rules.M.Model([Rules.M.Measure("media_a", "1", description: "Media A"), Rules.M.Measure("media_b", "2", description: "Media B"), Rules.M.Measure("boa", "3", description: "Em reais")]);
+        var vm = new MeasuresViewModel(model, _ => { }) { OnlyWithoutDescription = true };
+        Assert.Equal(["media_a", "media_b"], vm.Measures.Select(m => m.Name));
+
+        vm.ApplyFindings(PbiQuality.Analysis.Rules.RuleSummary.From(PbiQuality.Analysis.Rules.RuleEngine.Run(new PbiQuality.Analysis.Rules.RuleContext(model))));
+        vm.SelectedMeasure = vm.Measures[0];
+
+        Assert.Contains(vm.SelectedFindings, f => f.RuleId == "DOC001" && f.Detail == "A descrição só repete o nome da medida.");
+    }
+
     private static ModelSnapshot Model(params MeasureSnapshot[] measures) => new()
     {
         DatabaseName = "db",

@@ -1,4 +1,5 @@
 using PbiQuality.Analysis.Overview;
+using PbiQuality.Analysis.Suggestions;
 using PbiQuality.Core;
 using PbiQuality.Core.Model;
 using Wpf.Ui.Controls;
@@ -77,7 +78,10 @@ public sealed class MeasureItem(MeasureSnapshot m)
 
     /// <summary>The format page would change this measure (computed on first use: formatting is not free).</summary>
     public bool CanFormat => _canFormat ??= new FormatItem(m, PbiQuality.Dax.DaxFormatter.Format(m.Expression)).IsFormatted; // same rule as the page
-    public bool HasDescription => m.Description is not null;
+
+    /// <summary>Same criterion as DOC001: a description that only repeats the name or the DAX does not count.</summary>
+    public bool HasDescription { get; } = DescriptionText.Problem(m, m.Description) is null;
+
     public bool HasFormatExpression => m.FormatStringExpression is not null;
     public bool HasDetailRows => m.DetailRowsExpression is not null;
     public bool IsKpi => m.KpiTargetExpression is not null || m.KpiStatusExpression is not null;

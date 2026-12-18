@@ -270,6 +270,20 @@ public class DocAndUsageRuleTests
         Assert.Equal(["sem"], M.Names(M.Run(new MeasureWithoutFormat(), model)));
     }
 
+    [Theory]
+    [InlineData("Double", true)]
+    [InlineData("DateTime", true)]
+    [InlineData("Variant", true)] // pending, but never gets a suggestion
+    [InlineData(null, true)]
+    [InlineData("String", false)]
+    [InlineData("Boolean", false)]
+    public void DOC002_type_decides_whether_a_format_is_needed(string? type, bool pending)
+    {
+        var m = M.Measure("m", "1", format: null, type: type);
+        Assert.Equal(pending, MeasureWithoutFormat.IsPending(m));
+        Assert.Equal(pending, MeasureWithoutFormat.IsPending(m with { ErrorMessage = "x" }));
+    }
+
     [Fact]
     public void DOC001_is_an_improvement()
     {
@@ -352,7 +366,7 @@ public class RuleEngineTests
 
         Assert.Equal(["DOC002", "DOC001"], summaries.Select(s => s.Rule.Id));
         Assert.Equal("2 medidas sem formato", summaries[0].Title);
-        Assert.Equal("1 medida sem descrição", summaries[1].Title);
+        Assert.Equal("1 medida sem descrição útil", summaries[1].Title);
     }
 
     [Fact]

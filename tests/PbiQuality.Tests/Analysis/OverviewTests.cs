@@ -135,7 +135,7 @@ public class OverviewTests
         var titles = Observations.From(model).Select(o => o.Title).ToList();
 
         Assert.Contains("2 medidas sem formato", titles);
-        Assert.Contains("1 medida sem descrição", titles);
+        Assert.Contains("1 medida sem descrição útil", titles);
     }
 
     [Fact]

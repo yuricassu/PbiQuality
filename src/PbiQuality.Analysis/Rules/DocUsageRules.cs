@@ -1,3 +1,4 @@
+using PbiQuality.Analysis.Suggestions;
 using PbiQuality.Analysis.Usage;
 using PbiQuality.Core;
 using PbiQuality.Core.Model;
@@ -19,27 +20,36 @@ public sealed class MeasureWithoutFormat : Rule
     /// <summary>Text and true/false measures need no format.</summary>
     internal static bool IsTextOrBoolean(MeasureSnapshot m) => m.DataType is "String" or "Boolean";
 
+    /// <summary>The measure needs a format and has none. Shared with the page that writes formats, so both show the same number.</summary>
+    public static bool IsPending(MeasureSnapshot m) =>
+        !m.IsHidden && m.FormatString is null && m.FormatStringExpression is null && !IsTextOrBoolean(m);
+
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         ctx.Measures
-            .Where(m => !m.IsHidden && m.FormatString is null && m.FormatStringExpression is null)
-            .Where(m => !IsTextOrBoolean(m))
+            .Where(IsPending)
             .Select(m => Hit(Measure(m), "Formato não definido."));
 }
 
-/// <summary>DOC001: visible measure without description. An improvement, not a problem.</summary>
+/// <summary>DOC001: visible measure without description, or whose description only repeats its name or DAX. An improvement, not a problem.</summary>
 public sealed class MeasureWithoutDescription : Rule
 {
     public override RuleInfo Info { get; } = new(
         "DOC001", Categories.Documentation, Severity.Info,
-        "medida sem descrição", "medidas sem descrição",
+        "medida sem descrição útil", "medidas sem descrição útil",
         "Todas as medidas têm descrição",
         "A descrição aparece como dica no painel de campos e ajuda quem usa o modelo a escolher a medida certa.",
-        "No painel Propriedades da medida, escreva em Descrição o que ela calcula e quando usar.",
+        "No painel Propriedades da medida, escreva em Descrição o que ela calcula e quando usar. Repetir o nome ou a DAX não ajuda quem lê.",
         Kind: FindingKind.Improvement,
         Population: RulePopulation.VisibleMeasures);
 
-    public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
-        ctx.Measures.Where(m => !m.IsHidden && m.Description is null).Select(m => Hit(Measure(m), "Sem descrição."));
+    /// <summary>Why the measure needs a description, or null. Shared with the page that writes descriptions.</summary>
+    public static string? PendingReason(MeasureSnapshot m) => m.IsHidden ? null : DescriptionText.Problem(m, m.Description);
+
+    public override IEnumerable<Finding> Evaluate(RuleContext ctx)
+    {
+        foreach (var m in ctx.Measures)
+            if (PendingReason(m) is { } reason) yield return Hit(Measure(m), reason);
+    }
 }
 
 /// <summary>DOC003: table with many visible measures where some sit outside any display folder.</summary>

@@ -3,6 +3,8 @@
 ## [Não lançado]
 
 ### Alterado
+- DOC001 passa a se chamar "medidas sem descrição útil" e também aponta a descrição que só repete o nome ou a DAX. A nota
+  não muda. O filtro "Sem descrição" da página Medidas usa o mesmo critério.
 - O backup indica qual propriedade da medida guarda; os arquivos antigos continuam legíveis.
 
 ## [1.0.1] - 2026-12-18
