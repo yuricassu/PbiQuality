@@ -2,6 +2,9 @@
 
 ## [Não lançado]
 
+### Alterado
+- O backup indica qual propriedade da medida guarda; os arquivos antigos continuam legíveis.
+
 ## [1.0.1] - 2026-12-18
 
 ### Corrigido

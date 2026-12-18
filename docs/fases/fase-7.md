@@ -1,0 +1,137 @@
+# Fase 7: Formato e descrição das medidas (1.1.0)
+
+## Status
+
+- **Etapa da fase:** Tarefas em andamento (quadro e regra 2 aprovados pelo usuário em 18/12/2026)
+- **Em andamento agora:** V0 (⛳ teste do usuário na cópia) e T2
+- **Próximo passo:** ⛳ V0: o usuário grava um formato numa cópia do arquivo; depois, T2.
+
+## Objetivo
+
+Corrigir dentro do PbiQuality os achados DOC002 (medidas sem formato) e DOC001 (medidas sem descrição), várias medidas
+de uma vez, com a mesma segurança do Formatar DAX: prévia, confirmação, backup e Desfazer.
+
+## Escopo
+
+**Dentro:**
+- Página nova **Formato e descrição**, no grupo Ações: lista de medidas e painel de edição ao lado.
+- Formato escolhido numa lista fechada, para uma ou várias medidas selecionadas.
+- Descrição digitada pelo usuário, com o DAX da medida à vista.
+- Gravação, backup e Desfazer por propriedade.
+- Botões em DOC002 e DOC001 (página Regras) que abrem a página nova já filtrada.
+- Releitura sem perder o que foi digitado nem o relatório escolhido à mão em Não usados (hoje a releitura perde o
+  relatório: `MainViewModel` chama `_reports.Locate` de novo).
+
+**Fora (e por quê):**
+- Descrição gerada automaticamente: repetiria a DAX e só apagaria o achado.
+- Trocar formato ou descrição que já existem: a fase completa o que falta, não sobrescreve.
+- Formato personalizado: exige validador e simulador.
+- Formato dinâmico, formato de colunas, pastas, renomear: não são a dor atual.
+- Restaurar a partir de um arquivo de backup antigo: o arquivo continua legível, sem tela para isso.
+- Regras novas: outro risco (falso positivo) e outra validação; fase própria.
+- Antes/depois da DAX no HTML: quem recebe o relatório quer o estado do modelo.
+
+## Decisões
+
+| Decisão | Por quê | Quem sugeriu |
+|---|---|---|
+| Regra inviolável 2 passa a dizer: "Só são gravados `Measure.Expression` (formatação), `Measure.FormatString` e `Measure.Description`; nenhuma outra propriedade ou objeto." Prévia, confirmação e backup continuam obrigatórios | Sem isso a fase não pode gravar | os três; aprovado pelo usuário |
+| Uma página só para formato e descrição | Uma medida, um lugar, uma gravação | designer-ui (dev-senior aceita: T4 e T5 ficam em sequência) |
+| Edição no painel, seleção múltipla na lista; descrição não tem lote | Teclado e leitura melhores; o DAX fica visível | designer-ui |
+| Nada vem preenchido. Com evidência forte, o painel mostra "Sugestão", com o motivo e um botão Usar | Unidade errada engana o leitor; concilia designer-ui (sem sugestão) com analytics-engineer (só a forte) | orquestrador |
+| Evidência forte: formato herdado da coluna agregada ou da medida referenciada, e contagens (`#,0`). O `0` que o Power BI põe sozinho em coluna inteira não vale como escolha em soma e média. Nunca moeda pela cultura, nem porcentagem só por `DIVIDE` | Ticket médio também é `DIVIDE`; modelo pt-BR não prova reais | analytics-engineer + dev-senior |
+| Pendentes de formato = mesmo critério da DOC002 (predicado compartilhado). `Variant` e medida com erro aparecem com aviso e sem sugestão | Os números batem com a página Regras | designer-ui + dev-senior |
+| Moedas na lista: R$, US$ e € | Custo baixo; R$ primeiro em modelo pt-BR | analytics-engineer |
+| Descrição igual ao nome ou à DAX é recusada na tela; DOC001 (agora "sem descrição útil") também a aponta, e é a única descrição existente que a página deixa substituir, com o texto atual no "antes" | Evita sumir com o achado sem documentar | analytics-engineer |
+| `MeasureChange` ganha `Property` (padrão `Expression`); contrato e gravador mudam no mesmo commit | Com o gravador antigo, um formato poderia ir parar na expressão | dev-senior |
+| Última gravação guardada por propriedade | Gravar descrições não pode apagar o Desfazer do formato ou do DAX | analytics-engineer + dev-senior |
+| Extrair só o fluxo confirmar → backup → gravar; sem ViewModel base | Menor risco para o Formatar DAX já validado | dev-senior |
+
+### Lista de formatos
+
+| Opção | Format string | Exemplo em pt-BR |
+|---|---|---|
+| Número inteiro | `#,0` | 1.235 |
+| Inteiro sem separador (ano, código) | `0` | 2026 |
+| Número com 2 casas | `#,0.00` | 1.234,50 |
+| Moeda R$ (US$ e € no mesmo padrão) | `"R$"\ #,0.00;-"R$"\ #,0.00;"R$"\ #,0.00` | R$ 1.234,50 |
+| Moeda R$ sem centavos | `"R$"\ #,0;-"R$"\ #,0;"R$"\ #,0` | R$ 1.235 |
+| Porcentagem, 2 casas / sem casas | `0.00%;-0.00%;0.00%` / `0%;-0%;0%` | 12,50% / 13% |
+| Data / data e hora (só medidas de data) | `Short Date` / `General Date` | 18/12/2026 |
+
+Na string, `,` é sempre milhar e `.` é sempre decimal. O separador exibido segue a cultura de quem vê.
+As strings são confirmadas no Desktop logo depois da T0.
+
+## Critérios de aceite da fase
+
+| Id | Critério | Como verificar | Resultado |
+|---|---|---|---|
+| CA1 | No modelo real, a página lista as 6 medidas sem formato, sem nada preenchido, e "Moeda R$" vai para as 6 com uma confirmação | usuário no modelo real | pendente |
+| CA2 | Cada opção grava exatamente a string da lista | teste automático | pendente |
+| CA3 | Antes de gravar aparecem o antes, o depois e um exemplo rotulado "Exemplo"; Cancelar não grava nem cria backup | teste automático + captura | pendente |
+| CA4 | O backup é salvo antes e traz propriedade, valor original e novo; se falhar, nada é gravado; backup da 1.0.1 continua legível | teste automático | pendente |
+| CA5 | Só a propriedade pedida muda no modelo (comparação do modelo inteiro antes e depois, para as 3 propriedades) | teste automático | pendente |
+| CA6 | No Desktop, os visuais mostram o formato, o DAX fica idêntico e o formato sobrevive a salvar, fechar e reabrir | usuário no modelo real | pendente |
+| CA7 | Depois de gravar e reler, DOC002 some e a nota é recalculada; DOC001 some sem mudar a nota | teste automático + modelo real | pendente |
+| CA8 | Desfazer formatos devolve as medidas a "sem formato", mesmo com descrições gravadas depois, e as descrições ficam | teste automático + modelo real | pendente |
+| CA9 | Medida alterada no Desktop depois da leitura, ou que ganhou formato dinâmico, é pulada e informada | teste automático | pendente |
+| CA10 | Formato dinâmico, texto, verdadeiro/falso, oculta ou já formatada nunca aparece como pendente de formato | teste automático, um por caso | pendente |
+| CA11 | Toda sugestão mostra o motivo; `DIVIDE` sozinho não sugere porcentagem; moeda nunca vem da cultura | teste automático | pendente |
+| CA12 | Descrição começa vazia, a dica nunca é gravada, texto igual ao nome ou à DAX é recusado, acentos e quebras de linha voltam iguais | teste automático | pendente |
+| CA13 | "Definir formatos" (DOC002) e "Escrever descrições" (DOC001) abrem a página filtrada | teste automático + captura | pendente |
+| CA14 | Rascunhos e relatório escolhido à mão sobrevivem à releitura; fechar a janela com rascunho pede confirmação | teste automático | pendente |
+| CA15 | Formatar DAX segue igual (gravar, backup, Desfazer), com os testes atuais sem asserções alteradas na extração | teste automático + modelo real | pendente |
+
+## Riscos
+
+- **`PBI_FormatHint`** (não confirmado): o Desktop pode guardar uma anotação própria de formato na medida e ignorar ou
+  reescrever o formato gravado. Testado numa **cópia** do arquivo logo depois da T0. Se atrapalhar, corrigir exigiria
+  gravar a anotação, o que amplia a regra 2 de novo: ⛳ decisão do usuário.
+- **O formato muda o que o leitor vê** nos visuais. A confirmação diz isso: "Os números não mudam; muda como aparecem nos visuais."
+- **Porcentagem multiplica por 100**: aviso na opção, destacado quando a DAX já faz `* 100`.
+- **Regressão no Formatar DAX** ao extrair o fluxo: tarefa própria, sem função nova.
+- Itens de grupo de cálculo que usam `SELECTEDMEASUREFORMATSTRING()` podem mudar de aparência: aviso na confirmação.
+
+## Quadro de tarefas
+
+Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Integrada. Modo: esteira (nesta sessão) ou sessão (worktree próprio).
+
+| Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Commit |
+|---|---|---|---|---|---|---|---|
+| T0 | Contrato e gravador por propriedade; backup compatível; regra 2 | `Core/Changes.cs`, `Tom/ModelWriter.cs`, `BackupStore.cs`, `ModelWriterTests`, `BackupStoreTests` (novo), `CLAUDE.md`, skill `pbi-tom-connection` | ⛳ regra 2 | esteira | — | Integrada | |
+| V0 | ⛳ Gravar um formato numa cópia do arquivo e conferir no Desktop (salvar, fechar, reabrir) | acionador temporário, fora do commit | T0 | usuário | — | Pendente | |
+| T1 | Catálogo de formatos e sugestão com motivo; critérios da DOC002 e DOC001 | `Analysis/Suggestions/*` (novo), `Rules/DocUsageRules.cs`, skill `dax-quality-rules`, testes | — | esteira | — | Integrada | |
+| T2 | Extrair o fluxo confirmar → backup → gravar e o Desfazer, sem mudar comportamento | `Services/MeasureWriteFlow.cs` (novo), `FormatViewModel.cs`, testes | T0 | esteira | — | Pendente | |
+| T3 | Última gravação por propriedade, rascunhos e relatório preservados na releitura | `MainViewModel.cs`, `ModelViewModel.cs`, `AppTests.cs` | T2 | esteira | — | Pendente | |
+| T4 | Página Formato e descrição: lista, filtros, formato em lote, gravar e Desfazer; item de menu | `MeasureDetailsViewModel.cs` e página (novos), `MainWindow.xaml`, `PageProvider.cs`, testes | T1, T3, V0 | esteira | — | Pendente | |
+| T5 | Descrição na mesma página | arquivos da T4 | T4 | esteira | — | Pendente | |
+| T6 | Botões em Regras, textos "não altera o modelo", versão 1.1.0 e documentação | `RulesPage.xaml`, `RulesViewModel.cs`, `UnusedPage.xaml`, `Directory.Build.props`, README, CHANGELOG | T5 | esteira | — | Pendente | |
+
+Em paralelo: T1 anda junto com T0, T2 e T3. Corte possível se a fase crescer: T5 vai para uma versão seguinte.
+
+### Critérios de aceite por tarefa
+
+- **T0**: CA4, CA5 e CA9 no nível do gravador; vazio, null e só espaços são equivalentes em formato e descrição.
+- **V0**: CA6 para uma medida; strings da lista conferidas.
+- **T1**: CA2, CA10 e CA11; DOC001 aponta descrição igual ao nome ou à DAX.
+- **T2**: CA15; duas telas nunca gravam ao mesmo tempo.
+- **T3**: CA14; CA8 no nível do ViewModel.
+- **T4**: CA1, CA3, CA7 e CA8 para formato.
+- **T5**: CA12, e CA7 e CA8 para descrição.
+- **T6**: CA13; versão 1.1.0 no exe, em Configurações e no HTML.
+
+## Defeitos e ajustes
+
+| Id | Tarefa | Origem | Gravidade | Descrição | Situação |
+|---|---|---|---|---|---|
+| D1 | T0 | dev-senior | MENOR | Propriedade desconhecida deixava a primeira mudança em memória; faltavam asserções de formato vazio e de espaços no formato | corrigido (rodada 1) |
+| D2 | T2, T3 | dev-senior | a tratar | Desfazer precisa ler a propriedade de cada mudança e partir do valor relido, não de `Reverse()` | na T2 |
+| D3 | T4 | dev-senior | a tratar | Medida pulada por formato dinâmico precisa de texto próprio | na T4 |
+| D4 | T1 | dev-senior + qa-tester | IMPORTANTE | Soma e média de coluna com o formato padrão `0` sugeriam "Inteiro sem separador", escondendo milhar e decimais | corrigido (rodada 1) |
+| D5 | T1 | qa-tester | IMPORTANTE | Medida com descrição repetida aparecia como "sem descrição", sem o motivo na página Medidas e fora do filtro | corrigido (rodada 1): "sem descrição útil", motivo visível, filtro com o critério da DOC001 |
+| D6 | T1 | dev-senior + qa-tester | MENOR | Aviso de `* 100` falhava em `/ 100 *`, `100.00` e `/ 0.01`; texto com emoji cortado lançava exceção; faltava teste de verdadeiro/falso | corrigido (rodada 1) |
+| D7 | T4 | dev-senior | a tratar | Seleção com medidas de número e de data juntas: definir a lista de formatos; usar `context.Measures`, não `Model.Tables` | na T4 |
+
+## Validação no modelo real
+
+Pendente.

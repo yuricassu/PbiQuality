@@ -38,7 +38,7 @@ dotnet run --project src/PbiQuality.App -- localhost:PORTA   # como o Power BI c
 ## Regras invioláveis
 
 1. **Nenhuma chamada de rede.** Nada de DAX Formatter online, telemetria ou CDN. O HTML é autocontido.
-2. **Nada é gravado no modelo sem**: prévia do antes/depois, confirmação explícita do usuário e backup das expressões originais em arquivo. A primeira versão só grava `Measure.Expression` (formatação).
+2. **Nada é gravado no modelo sem**: prévia do antes/depois, confirmação explícita do usuário e backup dos valores originais em arquivo. Só são gravados `Measure.Expression` (formatação), `Measure.FormatString` e `Measure.Description`; nenhuma outra propriedade ou objeto.
 3. **O formatador não muda o significado**: os tokens antes e depois são iguais (ignorando espaços e comentários) e formatar duas vezes dá o mesmo resultado. Se a verificação falhar, a medida fica como estava.
 4. **Toda regra nova tem teste** com caso que dispara e caso que não dispara, e está documentada na skill `dax-quality-rules`.
 5. Textos para o usuário em português do Brasil; código, identificadores e commits em inglês.
@@ -88,3 +88,4 @@ Fluxo de uma fase (detalhes na skill `fluxo-de-fase`; registro e quadro de taref
 4. Formatador com prévia e aplicação confirmada ← concluída (gravar e Desfazer validados com o modelo real)
 5. Relatório HTML com nota ← concluída (nota no app e relatório HTML), validada com o modelo real pelo botão
 6. Acabamento para a 1.0.0 (população por regra, Leve/Melhoria, faixa "Insuficiente", PBIP, cartão Qualidade) ← concluída, validada com o modelo real (.pbix) e com um projeto PBIP (PBIR) real
+7. Formato e descrição das medidas, para a 1.1.0 ← em andamento (quadro em `docs/fases/fase-7.md`)

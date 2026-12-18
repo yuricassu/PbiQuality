@@ -11,7 +11,7 @@ public interface IModelService
     Task<PowerBiInstance> DescribeAsync(ToolArguments args);
     Task<ModelSnapshot> ReadAsync(PowerBiInstance instance, CancellationToken cancellationToken);
 
-    /// <summary>Writes measure expressions (only after preview, confirmation and backup). Not cancellable: TOM saves are atomic.</summary>
+    /// <summary>Writes measure expressions, formats and descriptions (only after preview, confirmation and backup). Not cancellable: TOM saves are atomic.</summary>
     Task<ApplyResult> ApplyAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<MeasureChange> changes);
 }
 

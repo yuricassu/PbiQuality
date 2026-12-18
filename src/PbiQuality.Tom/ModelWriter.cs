@@ -7,8 +7,8 @@ namespace PbiQuality.Tom;
 public sealed class ModelWriteException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <summary>
-/// Writes measure expressions, and nothing else, to the model open in Power BI Desktop. Callers must show a preview,
-/// get the user's confirmation and save a backup first (CLAUDE.md rule 2).
+/// Writes the expression, format string and description of measures, and nothing else, to the model open in Power BI
+/// Desktop. Callers must show a preview, get the user's confirmation and save a backup first (CLAUDE.md rule 2).
 /// </summary>
 public static class ModelWriter
 {
@@ -53,11 +53,15 @@ public static class ModelWriter
     }
 }
 
-/// <summary>The pure part of writing: sets Measure.Expression on an in-memory model, skipping measures changed since the read.</summary>
+/// <summary>The pure part of writing: sets one property per change on an in-memory model, skipping what changed since the read.</summary>
 internal static class MeasureChangeApplier
 {
     public static ApplyResult Stage(Model model, IReadOnlyList<MeasureChange> changes)
     {
+        // Checked before the first one is staged: all or nothing.
+        if (changes.FirstOrDefault(c => !Enum.IsDefined(c.Property)) is { } unknown)
+            throw new ArgumentOutOfRangeException(nameof(changes), unknown.Property, "This property is never written.");
+
         var applied = new List<MeasureChange>();
         var skipped = new List<SkippedChange>();
         foreach (var change in changes)
@@ -65,14 +69,41 @@ internal static class MeasureChangeApplier
             var measure = model.Tables.Find(change.Table)?.Measures.Find(change.Name);
             if (measure is null)
                 skipped.Add(new SkippedChange(change, SkipReason.NotFound));
-            else if (!string.Equals(measure.Expression ?? "", change.Before, StringComparison.Ordinal))
+            else if (change.Property == MeasureProperty.FormatString && measure.FormatStringDefinition is not null)
+                skipped.Add(new SkippedChange(change, SkipReason.DynamicFormat));
+            else if (!IsAsRead(Read(measure, change.Property), change))
                 skipped.Add(new SkippedChange(change, SkipReason.ChangedSinceRead));
             else
             {
-                measure.Expression = change.After;
+                Write(measure, change);
                 applied.Add(change);
             }
         }
         return new ApplyResult(applied, skipped);
     }
+
+    private static string Read(Measure measure, MeasureProperty property) => property switch
+    {
+        MeasureProperty.Expression => measure.Expression ?? "",
+        MeasureProperty.FormatString => measure.FormatString ?? "",
+        MeasureProperty.Description => measure.Description ?? "",
+        _ => throw new ArgumentOutOfRangeException(nameof(property), property, "This property is never written."),
+    };
+
+    private static void Write(Measure measure, MeasureChange change)
+    {
+        switch (change.Property)
+        {
+            case MeasureProperty.Expression: measure.Expression = change.After; break;
+            case MeasureProperty.FormatString: measure.FormatString = change.After; break;
+            case MeasureProperty.Description: measure.Description = change.After; break;
+            default: throw new ArgumentOutOfRangeException(nameof(change), change.Property, "This property is never written.");
+        }
+    }
+
+    /// <summary>The snapshot reads a blank format or description as "no value", so any blank matches any blank there.</summary>
+    private static bool IsAsRead(string current, MeasureChange change) =>
+        string.Equals(current, change.Before, StringComparison.Ordinal)
+        || (change.Property != MeasureProperty.Expression
+            && string.IsNullOrWhiteSpace(current) && string.IsNullOrWhiteSpace(change.Before));
 }

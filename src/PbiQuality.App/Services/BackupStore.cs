@@ -6,11 +6,11 @@ using PbiQuality.Core;
 
 namespace PbiQuality.App.Services;
 
-/// <summary>What a backup file holds: the original expressions, enough to restore them by hand or with Desfazer.</summary>
+/// <summary>What a backup file holds: the original values (one per measure and property), enough to restore them by hand or with Desfazer.</summary>
 public sealed record MeasureBackup(
     string File, string Server, string DatabaseId, DateTime CreatedAt, string ToolVersion, IReadOnlyList<MeasureChange> Changes);
 
-/// <summary>Saves the original expressions before anything is written to the model. Old backups are never deleted.</summary>
+/// <summary>Saves the original values before anything is written to the model. Old backups are never deleted.</summary>
 public interface IBackupStore
 {
     string Folder { get; }

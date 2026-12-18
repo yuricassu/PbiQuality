@@ -82,7 +82,7 @@ O uso nos visuais vem da skill `pbi-report-layout`.
 
 Fluxo obrigatório (regra 2 do CLAUDE.md):
 
-1. Calcular as alterações sem gravar (lista de `MeasureChange { Table, Name, Before, After }`).
+1. Calcular as alterações sem gravar (lista de `MeasureChange { Table, Name, Before, After, Property }`).
 2. Mostrar a prévia e pedir confirmação.
 3. Salvar backup JSON em `%LOCALAPPDATA%\PbiQuality\backups\<arquivo>_<data>.json` com os valores originais.
 4. Aplicar e chamar `model.SaveChanges()` **uma vez**, dentro de try/catch. Em erro, `model.UndoLocalChanges()` e informar.
@@ -92,8 +92,12 @@ Como está implementado (`ModelWriter.Apply` em `PbiQuality.Tom`, chamado por `F
 
 - **Conexão nova** só para a gravação, só em `localhost`, e banco achado pelo `DatabaseId` exato do retrato
   (`Databases.Find`), nunca "o primeiro banco".
-- **Concorrência:** cada medida só é gravada se `Expression` ainda for igual (ordinal) ao `Before` lido no retrato.
-  Se não for, vira `ChangedSinceRead`; se a medida sumiu, `NotFound`. Nada aplicado → nenhum `SaveChanges`.
+- **Uma mudança = uma propriedade** (`MeasureChange.Property`). Formato e descrição da mesma medida são duas mudanças.
+  Use as fábricas `ForFormat` e `ForDescription`: o padrão do construtor é `Expression`. "Sem valor" é sempre `""`.
+- **Concorrência:** cada mudança só é gravada se o valor daquela propriedade ainda for igual (ordinal) ao `Before` lido no
+  retrato; em formato e descrição, vazio e só espaços são equivalentes. Se não for, vira `ChangedSinceRead`; se a medida
+  sumiu, `NotFound`; formato em medida com formato dinâmico (`FormatStringDefinition`), `DynamicFormat`. Nada aplicado → nenhum `SaveChanges`.
+- **Backup:** cada item traz `Property`; arquivo anterior à 1.1.0 não tem o campo e vale `Expression`.
 - **Ordem:** backup gravado e fechado no disco (`.tmp` + flush + move) → `SaveChanges`. Se o backup falhar, nada é gravado.
 - **Desfazer:** monta as alterações a partir do retrato relido depois da gravação (`Before` = texto atual,
   `After` = original), só para medidas que ainda têm o texto formatado (comparação com `DaxFormatter.Normalize`).
@@ -104,7 +108,7 @@ Como está implementado (`ModelWriter.Apply` em `PbiQuality.Tom`, chamado por `F
   pacote e o Explorer não acha a pasta de backup. Aberto pelo botão do Power BI, isso não acontece.
 
 Operações que o Desktop suporta de ferramentas externas incluem editar medidas, formatos, descrições, pastas de exibição,
-grupos de cálculo, perspectivas, traduções e RLS. **Nesta versão só gravamos `Measure.Expression`.**
+grupos de cálculo, perspectivas, traduções e RLS. **Só gravamos `Measure.Expression`, `Measure.FormatString` e `Measure.Description`** (`MeasureProperty`).
 Nunca crie/remova tabelas ou colunas, nem altere partições ou consultas Power Query.
 
 ## Armadilhas
