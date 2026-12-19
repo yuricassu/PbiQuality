@@ -873,4 +873,48 @@ public class MeasureDetailsViewModelTests
         vm = await Open(M.Model([D0("x")]), edits);
         Assert.All(Enumerable.Range(10, 25), i => Assert.Contains($"[m{i}]", vm.LostMessage));
     }
+
+    // ---- Opened from a rule ----
+
+    [Fact]
+    public async Task Opens_on_the_filter_a_rule_asks_for()
+    {
+        var vm = await Open(M0("a") with { Description = null }, D0("b"));
+        vm.SearchText = "zzz";
+        vm.Show(DetailsFilter.WithoutDescription);
+        Assert.Equal(["a", "b"], vm.Visible.Select(i => i.Name)); // the search does not hide them
+        vm.Show(DetailsFilter.WithoutFormat);
+        Assert.Equal(["a"], vm.Visible.Select(i => i.Name));
+
+        vm = await Open(D0("b"));
+        vm.Show(DetailsFilter.WithoutFormat); // nothing there
+        Assert.True(vm.IsWithoutDescriptionFilter);
+    }
+
+    [Fact]
+    public async Task A_filter_asked_for_while_loading_is_kept()
+    {
+        var model = M.Model([M0("a") with { Description = null }]);
+        var s = new Services();
+        var vm = new MeasureDetailsViewModel(model, new MeasureWriteFlow(model, Pbi, s, s, s), new EditSession());
+        vm.Show(DetailsFilter.WithoutDescription);
+        await vm.LoadAsync();
+        Assert.True(vm.IsWithoutDescriptionFilter);
+        Assert.Single(vm.Visible);
+    }
+
+    [Fact]
+    public async Task A_page_that_failed_keeps_its_error_when_asked_for_a_filter_or_when_another_page_writes()
+    {
+        var model = M.Model([M0("a") with { Expression = null! }, M0("b") with { Name = null! }]);
+        var s = new Services();
+        var writes = new MeasureWriteFlow(model, Pbi, s, s, s);
+        var vm = new MeasureDetailsViewModel(model, writes, new EditSession());
+        vm.Show(DetailsFilter.WithoutFormat); // before the failure
+        await vm.LoadAsync();
+        vm.Show(DetailsFilter.WithoutDescription); // and after it
+        await writes.RunAsync([new MeasureChange("t", "m", "a", "b")], new("x", "x", "x"), isUndo: false);
+        Assert.NotNull(vm.ErrorTitle);
+        Assert.False(vm.NoMeasures);
+    }
 }

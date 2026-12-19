@@ -135,6 +135,29 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public async Task A_rule_opens_the_format_and_description_page_on_its_filter()
+    {
+        var model = Rules.M.Model([Rules.M.Measure("a", "SUM ( vendas[valor] )", format: null, description: null)]);
+        var services = new YesAndBackup();
+        var vm = new MainViewModel(new FakeModels(_ => Task.FromResult(model), Desktop), new NoStore(), _ => { }, new NoReport(), new NoFiles(), services, services);
+        var opened = 0;
+        vm.DetailsPageRequested += () => opened++;
+        await vm.StartAsync(null);
+
+        vm.Model!.Rules.Select("DOC001");
+        vm.Model.Rules.FixHereCommand.Execute(null);
+
+        Assert.Equal(1, opened);
+        Assert.True(vm.Model.Details!.IsWithoutDescriptionFilter);
+
+        await vm.ReloadCommand.ExecuteAsync(null); // the new model answers, and only once
+        vm.Model!.Rules.Select("DOC001");
+        vm.Model.Rules.FixHereCommand.Execute(null);
+        Assert.Equal(2, opened);
+        Assert.True(vm.Model.Details!.IsWithoutDescriptionFilter);
+    }
+
+    [Fact]
     public async Task Writing_from_the_format_page_blocks_the_window_then_reads_the_model_again()
     {
         var model = Rules.M.Model([Rules.M.Measure("feia", "sum(vendas[valor])")]);

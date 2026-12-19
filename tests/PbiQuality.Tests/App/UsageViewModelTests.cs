@@ -39,6 +39,19 @@ public class UsageViewModelTests
     }
 
     [Fact]
+    public async Task The_line_under_the_name_is_the_table_except_for_a_table()
+    {
+        var nothingUsed = new ReportUsage("x.pbix", ReportFormat.PbixLegacy, DateTime.Now, []) { VisualCount = 1 };
+        var vm = new UsageViewModel(Model, new FakeReports(nothingUsed), new FakeFiles(), _ => { });
+
+        await vm.LoadAsync("x.pbix");
+
+        Assert.Equal("medidas", vm.Items.First(i => i.Name == "Velha").TableLine);
+        Assert.All(vm.Items.Where(i => i.Type == "Tabela"), i => Assert.Equal("", i.TableLine));
+        Assert.Contains(vm.Items, i => i.Type == "Tabela");
+    }
+
+    [Fact]
     public async Task Only_the_load_that_owns_the_page_reports_success()
     {
         var first = new TaskCompletionSource<ReportUsage>();

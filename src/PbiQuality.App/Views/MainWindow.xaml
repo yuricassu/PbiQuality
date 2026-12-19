@@ -159,7 +159,7 @@
                     <ui:NavigationViewItem.InfoBadge>
                         <ui:InfoBadge Severity="Informational" Value="{Binding Model.Format.ToFormatCount}"
                                       Visibility="{Binding Model.Format.HasToFormat, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"
-                                      AutomationProperties.Name="{Binding Model.Format.ToFormatCount, StringFormat={}{0} medidas a formatar}" />
+                                      AutomationProperties.Name="{Binding Model.Format.ToFormatText}" />
                     </ui:NavigationViewItem.InfoBadge>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="Formato e descrição" Icon="{ui:SymbolIcon TextNumberFormat24}" TargetPageType="{x:Type pages:MeasureDetailsPage}">

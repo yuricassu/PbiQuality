@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (quadro e regra 2 aprovados pelo usuário em 18/12/2026)
-- **Em andamento agora:** T6 (botões em Regras, textos, versão e documentação)
-- **Próximo passo:** implementar a T6, com a falha de `FormatViewModel.LoadAsync` (resto de D18); depois, integração da fase.
+- **Em andamento agora:** integração da fase (T0 a T6 integradas)
+- **Próximo passo:** validação no modelo real com o usuário; depois revisor-pbi, commit de fechamento e reinstalar.
 
 ## Objetivo
 
@@ -105,8 +105,8 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T2 | Extrair o fluxo confirmar → backup → gravar e o Desfazer, sem mudar comportamento | `Services/MeasureWriteFlow.cs` (novo), `FormatViewModel.cs`, testes | T0 | esteira | — | Integrada | `258be99` |
 | T3 | Última gravação por propriedade, rascunhos e relatório preservados na releitura | `EditSession.cs` (novo), `MainViewModel.cs`, `UsageViewModel.cs`, `MainWindow.xaml.cs`, testes | T2 | esteira | — | Integrada | `d5c4f67` |
 | T4 | Página Formato e descrição: lista, filtros, formato em lote, gravar e Desfazer; item de menu | `MeasureDetailsViewModel.cs` e página (novos), `MainWindow.xaml`, `PageProvider.cs`, testes | T1, T3, V0 | esteira | — | Integrada | `daea6c5` |
-| T5 | Descrição na mesma página | arquivos da T4 | T4 | esteira | — | Integrada | |
-| T6 | Botões em Regras, textos "não altera o modelo", versão 1.1.0 e documentação | `RulesPage.xaml`, `RulesViewModel.cs`, `UnusedPage.xaml`, `Directory.Build.props`, README, CHANGELOG | T5 | esteira | — | Pendente | |
+| T5 | Descrição na mesma página | arquivos da T4 | T4 | esteira | — | Integrada | `78b65d0` |
+| T6 | Botões em Regras, textos "não altera o modelo", versão 1.1.0 e documentação | `RulesPage.xaml`, `RulesViewModel.cs`, `UnusedPage.xaml`, `Directory.Build.props`, README, CHANGELOG | T5 | esteira | — | Integrada | este commit |
 
 Em paralelo: T1 anda junto com T0, T2 e T3. Corte possível se a fase crescer: T5 vai para uma versão seguinte.
 
@@ -142,10 +142,10 @@ Em paralelo: T1 anda junto com T0, T2 e T3. Corte possível se a fase crescer: T
 | D15 | T3 | qa-tester | MENOR | Arquivo aberto por Arquivo > Abrir pode não ter caminho conhecido: reabrir não recupera rascunhos nem relatório | aceito; conferir no Desktop na integração da fase |
 | D16 | T4 | designer-ui + qa-tester | IMPORTANTE | Na janela mínima, avisos tiravam a lista da tela; cartão alto, nomes cortados, DAX cortado e duas rolagens juntas | corrigido (rodada 1), também na altura da Formatar DAX |
 | D17 | T4 | designer-ui | IMPORTANTE | Texto e ícone do filtro marcado com pouco contraste (já existia na Formatar DAX) | corrigido nas duas páginas (rodada 1) |
-| D18 | T4 | dev-senior | IMPORTANTE | Falha ao procurar as medidas deixava a página carregando e derrubava a tela inteira depois de gravar | corrigido (rodada 1) na página nova; a `FormatViewModel.LoadAsync` tem a mesma lacuna, pendente |
+| D18 | T4 | dev-senior | IMPORTANTE | Falha ao procurar as medidas deixava a página carregando e derrubava a tela inteira depois de gravar | corrigido (rodada 1) na página nova; a `FormatViewModel.LoadAsync` foi corrigida na T6 |
 | D19 | T4 | dev-senior + qa-tester | IMPORTANTE | Filtrar com muitas medidas selecionadas recalculava a página uma vez por medida | corrigido (rodada 1) |
 | D20 | T4 | dev-senior + qa-tester | MENOR | Setas no campo fechado trocavam todas as escolhas; "Selecionar todas" não atendia o leitor de tela; confirmação de datas falava de números; aviso de escolhas sem medida cortado em 5 | corrigido (rodada 1) |
-| D21 | T4 | qa-tester | MENOR | A busca diferencia acentos ("media" não acha "média"), em todas as páginas; o selo de Formatar DAX diz "1 medidas" ao leitor de tela | pendente |
+| D21 | T4 | qa-tester | MENOR | A busca diferencia acentos ("media" não acha "média"), em todas as páginas; o selo de Formatar DAX diz "1 medidas" ao leitor de tela | busca: pendente; selo: corrigido na T6 |
 | D22 | T4 | qa-tester | MENOR | Esquerda, direita, Home e End ainda trocam o formato com o campo fechado | corrigido na T5 |
 | D23 | T4 | qa-tester + designer-ui | MENOR | Na janela mínima, "Formato e descrição" só aparece rolando o menu | corrigido na T5 |
 | D24 | T5 | qa-tester + dev-senior | IMPORTANTE | Com só uma parte bloqueada, a linha dizia "Não será gravada" para uma medida que seria gravada; uma descrição mantida aparecia como "será substituída" | corrigido (rodada 1) |
@@ -155,6 +155,13 @@ Em paralelo: T1 anda junto com T0, T2 e T3. Corte possível se a fase crescer: T
 | D28 | T5 | sessão | MENOR | Rodapé cortava "Ler de novo" na janela mínima depois de gravar | corrigido |
 | D29 | T5 | qa-tester | MENOR | Rascunhos sem medida além do 20º não apareciam; leitor de tela podia repetir avisos a cada tecla | corrigido (rodada 2) |
 | D30 | T5 | qa-tester | MENOR | O filtro "Não serão gravadas" também conta medidas gravadas em parte (a linha e o painel explicam) | aceito |
+| D31 | T6 | sessão | IMPORTANTE | Na janela mínima, o detalhe de Regras (e o de Não usados, mesma estrutura) saía cortado à direita; já existia antes da fase | corrigido na T6 |
+| D32 | T6 | designer, dev-senior e qa-tester | IMPORTANTE | Com o detalhe corrigido (D31), a lista de Não usados ficava estreita demais na janela mínima e a busca saía cortada (em Regras também) | corrigido (rodada 1): botões, aviso e filtros na largura toda, tabela embaixo do nome; conferido em captura |
+| D33 | T6 | designer e dev-senior | IMPORTANTE | Configurações ainda dizia "Só lê o modelo" | corrigido (rodada 1) |
+| D34 | T6 | dev-senior | MENOR | Página que falhou ao carregar ficava em branco quando outra página gravava e a gravação falhava | corrigido (rodada 1) |
+| D35 | T6 | designer e qa-tester | MENOR | "Como corrigir" ignorava o botão logo abaixo; CHANGELOG sem "Limitações conhecidas" | corrigido (rodada 1): "Ou faça por aqui:" e nota junto do botão |
+| D36 | T6 | qa-tester (reteste) | MENOR | Em Não usados: a mensagem de cópia cobria a contagem na janela mínima; o ícone "Oculto" ficou longe do nome; "Limitações conhecidas" imprecisa | corrigido (rodada 2) |
+| D37 | T6 | revisor-pbi e qa-tester | MENOR | Não usados não ordena mais por tabela pelo cabeçalho | aceito: a lista já abre agrupada por tipo e tabela, e a busca acha pela tabela |
 
 ## Validação no modelo real
 

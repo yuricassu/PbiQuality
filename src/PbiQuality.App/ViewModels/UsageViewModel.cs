@@ -30,6 +30,9 @@ public sealed class UnusedItem(ObjectUsage usage)
     };
     public string Name => usage.Object.Name;
     public string Table => usage.Object.Table ?? usage.Object.Name;
+
+    /// <summary>The line under the name; empty for a table, whose name is already there.</summary>
+    public string TableLine => usage.Object.Table ?? "";
     public string Reference => UsageAnalyzer.Describe(usage.Object);
     public string Reason => usage.Reason;
     public bool IsHidden => usage.IsHidden;

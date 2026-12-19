@@ -19,10 +19,10 @@
         <!-- Header: title, which file was read, choose another -->
         <StackPanel Grid.Row="0">
             <ui:TextBlock Style="{StaticResource PageTitle}" Text="Não usados" />
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,16" Visibility="{Binding IsReady, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel Margin="0,0,0,16" Visibility="{Binding IsReady, Converter={StaticResource BoolToVisibility}}">
+                <ui:HyperlinkButton DockPanel.Dock="Right" VerticalAlignment="Top" Content="Trocar arquivo" Command="{Binding ChooseFileCommand}" Padding="8,4" Margin="8,0,0,0" />
                 <ui:TextBlock Style="{StaticResource PageSubtitle}" Margin="0" VerticalAlignment="Center" Text="{Binding ReportInfo}" />
-                <ui:HyperlinkButton Content="Trocar arquivo" Command="{Binding ChooseFileCommand}" Padding="8,4" Margin="8,0,0,0" />
-            </StackPanel>
+            </DockPanel>
             <ui:InfoBar Severity="Warning" IsOpen="True" IsClosable="False" Margin="0,0,0,12" Title="A lista pode estar incompleta"
                         Message="{Binding WarningText}"
                         Visibility="{Binding WarningText, Converter={StaticResource EmptyToCollapsed}}" />
@@ -67,46 +67,43 @@
             </StackPanel>
 
             <Grid Grid.Row="1" Visibility="{Binding HasUnused, Converter={StaticResource BoolToVisibility}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" MinWidth="420" />
+                    <ColumnDefinition Width="*" MinWidth="300" />
                     <ColumnDefinition Width="24" />
-                    <ColumnDefinition Width="400" />
+                    <ColumnDefinition Width="*" MaxWidth="400" />
                 </Grid.ColumnDefinitions>
 
-                <DockPanel Grid.Column="0">
-                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
+                <!-- Above both columns: in a small window they would leave no room for the list -->
+                <DockPanel Grid.Row="0" Grid.ColumnSpan="3" Margin="0,0,0,12">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                        <ui:Button Appearance="Transparent" Content="Copiar lista" Icon="{ui:SymbolIcon Copy24}" Command="{Binding CopyListCommand}" Margin="0,0,4,0" />
+                        <ui:Button Appearance="Transparent" Content="Exportar CSV…" Icon="{ui:SymbolIcon ArrowDownload24}" Command="{Binding ExportCsvCommand}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
                         <ui:TextBlock FontTypography="Title" Text="{Binding TotalUnused}" Typography.NumeralAlignment="Tabular" />
                         <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Bottom" Margin="8,0,0,6" Text="{Binding TotalCaption}" />
                     </StackPanel>
-
-                    <!-- Neutral notice: the accent-colored informational InfoBar looked like an error -->
-                    <Border DockPanel.Dock="Top" Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}" CornerRadius="4" Padding="12" Margin="0,0,0,12">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <ui:SymbolIcon Symbol="Info24" VerticalAlignment="Top" Margin="0,0,12,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                            <ui:TextBlock Grid.Column="1" FontTypography="Body" TextWrapping="Wrap"
-                                          Text="Só este arquivo é lido. Outros relatórios ligados ao modelo, Analisar no Excel e consultas externas ficam de fora: confira antes de remover. Salve no Power BI Desktop antes de ler para incluir visuais recentes." />
-                        </Grid>
-                    </Border>
-
-                    <Grid DockPanel.Dock="Top">
+                </DockPanel>
+                <!-- Neutral notice: the accent-colored informational InfoBar looked like an error -->
+                <Border Grid.Row="1" Grid.ColumnSpan="3" Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}" CornerRadius="4" Padding="12" Margin="0,0,0,12">
+                    <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <ui:TextBox PlaceholderText="Buscar por nome ou tabela" MinWidth="280" Icon="{ui:SymbolIcon Search24}" ClearButtonEnabled="True"
-                                    Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}"
-                                    AutomationProperties.Name="Buscar objetos não usados" />
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0">
-                            <ui:Button Appearance="Transparent" Content="Copiar lista" Icon="{ui:SymbolIcon Copy24}" Command="{Binding CopyListCommand}" Margin="0,0,4,0" />
-                            <ui:Button Appearance="Transparent" Content="Exportar CSV…" Icon="{ui:SymbolIcon ArrowDownload24}" Command="{Binding ExportCsvCommand}" />
-                        </StackPanel>
+                        <ui:SymbolIcon Symbol="Info24" VerticalAlignment="Top" Margin="0,0,12,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <ui:TextBlock Grid.Column="1" FontTypography="Body" TextWrapping="Wrap"
+                                      Text="Só este arquivo é lido. Outros relatórios ligados ao modelo, Analisar no Excel e consultas externas ficam de fora: confira antes de remover. Salve no Power BI Desktop antes de ler para incluir visuais recentes." />
                     </Grid>
+                </Border>
 
-                    <DockPanel DockPanel.Dock="Top" Margin="0,8,0,4">
+                <DockPanel Grid.Row="2" Grid.ColumnSpan="3" Margin="0,0,0,4">
                     <CheckBox DockPanel.Dock="Right" Content="Incluir ocultos" IsChecked="{Binding IncludeHidden}" VerticalAlignment="Top" Margin="8,0,0,4" />
                     <WrapPanel>
                         <WrapPanel.Resources>
@@ -128,12 +125,18 @@
                             <TextBlock><Run Text="Em cadeia (" /><Run Text="{Binding ChainCount, Mode=OneWay}" /><Run Text=")" /></TextBlock>
                         </ToggleButton>
                     </WrapPanel>
-                    </DockPanel>
+                </DockPanel>
 
-                    <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
-                        <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Text="{Binding CountText}" />
-                        <ui:TextBlock Style="{StaticResource Caption}" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding ActionMessage}" />
-                    </Grid>
+                <DockPanel Grid.Row="3" Grid.Column="0">
+                    <ui:TextBox DockPanel.Dock="Top" PlaceholderText="Buscar por nome ou tabela" Icon="{ui:SymbolIcon Search24}" ClearButtonEnabled="True"
+                                Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}"
+                                AutomationProperties.Name="Buscar objetos não usados" />
+
+                    <StackPanel DockPanel.Dock="Top" Margin="0,8">
+                        <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding CountText}" />
+                        <ui:TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="{Binding ActionMessage}"
+                                      Visibility="{Binding ActionMessage, Converter={StaticResource EmptyToCollapsed}}" />
+                    </StackPanel>
 
                     <StackPanel DockPanel.Dock="Top" Margin="0,8" Visibility="{Binding NoResults, Converter={StaticResource BoolToVisibility}}">
                         <ui:TextBlock FontTypography="Body" Text="Nenhum objeto encontrado com essa busca e esses filtros." />
@@ -146,27 +149,29 @@
                               EnableRowVirtualization="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                               AutomationProperties.Name="Objetos não usados">
                         <DataGrid.Columns>
-                            <DataGridTemplateColumn Header="Objeto" Width="2*" SortMemberPath="Name">
+                            <DataGridTemplateColumn Header="Objeto" Width="*" SortMemberPath="Name">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate DataType="{x:Type vm:UnusedItem}">
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                            <ui:SymbolIcon Symbol="EyeOff16" Margin="6,0,0,0" ToolTip="Oculto"
-                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                           Visibility="{Binding IsHidden, Converter={StaticResource BoolToVisibility}}" />
+                                        <StackPanel VerticalAlignment="Center" Margin="0,2" ToolTip="{Binding Reference}">
+                                            <DockPanel HorizontalAlignment="Left">
+                                                <ui:SymbolIcon DockPanel.Dock="Right" Symbol="EyeOff16" Margin="6,0,0,0" ToolTip="Oculto"
+                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                               Visibility="{Binding IsHidden, Converter={StaticResource BoolToVisibility}}" />
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                            <ui:TextBlock Style="{StaticResource Caption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{Binding TableLine}" Visibility="{Binding TableLine, Converter={StaticResource EmptyToCollapsed}}" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="Tipo" Binding="{Binding Type}" Width="Auto" MinWidth="80" />
-                            <DataGridTextColumn Header="Tabela" Binding="{Binding Table}" Width="*" />
-                            <DataGridTextColumn Header="Situação" Binding="{Binding StatusText}" Width="Auto" MinWidth="150" />
+                            <DataGridTextColumn Header="Tipo" Binding="{Binding Type}" Width="Auto" MinWidth="72" />
+                            <DataGridTextColumn Header="Situação" Binding="{Binding StatusText}" Width="Auto" MinWidth="88" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>
 
                 <!-- Detail -->
-                <ui:Card Grid.Column="2" Padding="{StaticResource CardPadding}" VerticalAlignment="Top"
+                <ui:Card Grid.Row="3" Grid.Column="2" Padding="{StaticResource CardPadding}" VerticalAlignment="Top"
                          DataContext="{Binding SelectedItem}"
                          Visibility="{Binding Converter={StaticResource EmptyToCollapsed}}">
                     <StackPanel>
@@ -194,7 +199,7 @@
                         <ui:Button Content="Copiar referência" Icon="{ui:SymbolIcon Copy24}" Margin="0,16,0,0"
                                    Command="{Binding DataContext.CopyReferenceCommand, ElementName=Root}" />
                         <ui:TextBlock Style="{StaticResource Caption}" Margin="0,12,0,0" TextWrapping="Wrap"
-                                      Text="Para remover, use o Power BI Desktop. Esta ferramenta não altera o modelo." />
+                                      Text="Para remover, use o Power BI Desktop. Esta ferramenta nunca remove nada do modelo." />
                     </StackPanel>
                 </ui:Card>
             </Grid>

@@ -326,4 +326,23 @@ public class RulesViewModelTests
         public override RuleInfo Info { get; } = RuleCatalog.All[0].Info with { Id = "BRK" };
         public override IEnumerable<Finding> Evaluate(RuleContext context) => throw new InvalidOperationException("x");
     }
+
+    [Fact]
+    public async Task Only_the_rules_this_tool_can_fix_offer_it()
+    {
+        var vm = await Loaded();
+        var asked = new List<DetailsFilter>();
+        vm.FixRequested += asked.Add;
+
+        foreach (var id in new[] { "DOC002", "DOC001", "DAX003" })
+        {
+            vm.SelectedRule = vm.Items.Single(r => r.Id == id);
+            vm.FixHereCommand.Execute(null);
+        }
+
+        Assert.Equal([DetailsFilter.WithoutFormat, DetailsFilter.WithoutDescription], asked);
+        Assert.Equal(["Definir formatos", "Escrever descrições"], new[] { "DOC002", "DOC001" }.Select(id => vm.Items.Single(r => r.Id == id).FixHereText));
+        Assert.False(vm.Items.Single(r => r.Id == "DAX003").CanFixHere);
+        Assert.Contains("Power BI Desktop", vm.Items.Single(r => r.Id == "DAX003").FixNote);
+    }
 }

@@ -35,6 +35,7 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
     private int _measureCount;
     private bool _loadFailed;
     private bool _refreshing;
+    private DetailsFilter? _requested; // asked for while still loading
 
     public MeasureDetailsViewModel(ModelSnapshot snapshot, MeasureWriteFlow writes, EditSession edits)
     {
@@ -48,7 +49,7 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
         // Same lifetime as this page. Blocks it while any page writes.
         _writes.WritingChanged += writing =>
         {
-            if (writing) ErrorTitle = ErrorMessage = ErrorDetail = null;
+            if (writing && !_loadFailed) ErrorTitle = ErrorMessage = ErrorDetail = null; // without its error, a page that failed would be blank
             IsWriting = writing;
             foreach (var w in LastWrites) w.UndoCommand.NotifyCanExecuteChanged();
         };
@@ -218,9 +219,20 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
             ShowError("Não foi possível procurar as medidas sem formato ou descrição", "O resto da análise não foi afetado.", ex);
         }
 
-        Filter = DefaultFilter;
         IsLoading = false;
+        Filter = DefaultFilter;
         Refresh();
+        if (_requested is { } requested) Show(requested);
+    }
+
+    /// <summary>Opens the page on one filter (from a rule); falls back to the usual one when it has nothing.</summary>
+    public void Show(DetailsFilter filter)
+    {
+        _requested = IsLoading ? filter : null;
+        if (IsLoading) return;
+        SearchText = "";
+        Filter = filter;
+        if (Visible.Count == 0) Filter = DefaultFilter;
     }
 
     /// <summary>

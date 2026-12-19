@@ -212,6 +212,20 @@ public class FormatViewModelTests
     }
 
     [Fact]
+    public async Task A_failure_while_loading_stays_on_this_page()
+    {
+        var (vm, writes) = await LoadedWithFlow(model: M.Model([null!]), confirm: new FakeConfirm(true));
+
+        Assert.False(vm.IsLoading);
+        Assert.Equal("Não foi possível preparar a formatação", vm.ErrorTitle);
+        Assert.False(vm.NoMeasures); // not "this model has no measures"
+        await writes.RunAsync([new MeasureChange("t", "m", "a", "b")], new("x", "x", "x"), isUndo: false); // another page writes
+        Assert.NotNull(vm.ErrorTitle);
+        Assert.False(vm.HasList);
+        Assert.False(vm.ApplyCommand.CanExecute(null));
+    }
+
+    [Fact]
     public async Task Select_opens_the_measure_in_its_filter()
     {
         var vm = await Loaded();

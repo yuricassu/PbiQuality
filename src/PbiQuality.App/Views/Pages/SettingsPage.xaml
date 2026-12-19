@@ -32,7 +32,7 @@
                 <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Sobre" />
                 <ui:TextBlock FontTypography="Body" x:Name="VersionText" />
                 <ui:TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0"
-                              Text="Funciona sem internet. Só lê o modelo aberto no Power BI Desktop; nunca altera o arquivo." />
+                              Text="Funciona sem internet. Só grava no modelo a expressão, o formato e a descrição de medidas, sempre com prévia, confirmação e backup." />
             </StackPanel>
         </ui:Card>
     </StackPanel>

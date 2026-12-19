@@ -84,6 +84,7 @@ public sealed partial class FormatViewModel : ObservableObject
     private readonly ModelSnapshot _snapshot;
     private readonly MeasureWriteFlow _writes;
     private List<FormatItem> _all = [];
+    private bool _loadFailed;
 
     public FormatViewModel(ModelSnapshot snapshot, MeasureWriteFlow writes, WriteBatch? lastWrite = null)
     {
@@ -94,7 +95,7 @@ public sealed partial class FormatViewModel : ObservableObject
         // Same lifetime as this page, so it never unsubscribes. Blocks this page while any page writes.
         _writes.WritingChanged += writing =>
         {
-            if (writing) ErrorTitle = ErrorMessage = ErrorDetail = null;
+            if (writing && !_loadFailed) ErrorTitle = ErrorMessage = ErrorDetail = null; // without its error, a page that failed would be blank
             IsWriting = writing;
         };
         _writes.ProgressChanged += text => ProgressText = text;
@@ -158,13 +159,14 @@ public sealed partial class FormatViewModel : ObservableObject
     public string Subtitle => IsLoading || TotalCount == 0 ? "" :
         $"{TableItem.Plural(TotalCount, "medida", "medidas")} · {ToFormatCount} a formatar · {TableItem.Plural(UnchangedCount, "já formatada", "já formatadas")} · {TableItem.Plural(RejectedCount, "não formatável", "não formatáveis")}";
 
+    public string ToFormatText => TableItem.Plural(ToFormatCount, "medida a formatar", "medidas a formatar");
     public string ToFormatChip => $"A formatar {ToFormatCount}";
     public string UnchangedChip => $"Já formatadas {UnchangedCount}";
     public string RejectedChip => $"Não formatáveis {RejectedCount}";
     public bool HasUnchanged => UnchangedCount > 0;
     public bool HasRejected => RejectedCount > 0;
 
-    public bool NoMeasures => !IsLoading && TotalCount == 0;
+    public bool NoMeasures => !IsLoading && !_loadFailed && TotalCount == 0;
     public bool AllFormatted => !IsLoading && TotalCount > 0 && ToFormatCount == 0 && RejectedCount == 0;
     public bool NoneFormattable => !IsLoading && TotalCount > 0 && ToFormatCount == 0 && RejectedCount > 0;
     public bool HasList => !IsLoading && TotalCount > 0;
@@ -205,7 +207,16 @@ public sealed partial class FormatViewModel : ObservableObject
     public async Task LoadAsync()
     {
         var measures = _snapshot.Tables.SelectMany(t => t.Measures).ToList();
-        var items = await Task.Run(() => measures.Select(m => new FormatItem(m, DaxFormatter.Format(m.Expression))).ToList());
+        List<FormatItem> items = [];
+        try
+        {
+            items = await Task.Run(() => measures.Select(m => new FormatItem(m, DaxFormatter.Format(m.Expression))).ToList());
+        }
+        catch (Exception ex) // only this page fails; the model was read
+        {
+            _loadFailed = true;
+            ShowError("Não foi possível preparar a formatação", "O resto da análise não foi afetado.", ex);
+        }
 
         foreach (var i in _all) i.PropertyChanged -= OnItemChanged;
         _all = items.OrderBy(i => i.Status switch { DaxFormatStatus.Formatted => 0, DaxFormatStatus.Rejected => 1, _ => 2 })
@@ -218,7 +229,7 @@ public sealed partial class FormatViewModel : ObservableObject
         UnchangedCount = _all.Count(i => i.Status == DaxFormatStatus.Unchanged);
         RejectedCount = _all.Count(i => i.Status == DaxFormatStatus.Rejected);
         SelectedCount = _all.Count(i => i.IsSelected);
-        if (ToFormatCount == 0) Filter = RejectedCount > 0 ? FormatFilter.Rejected : FormatFilter.Unchanged;
+        if (ToFormatCount == 0 && !_loadFailed) Filter = RejectedCount > 0 ? FormatFilter.Rejected : FormatFilter.Unchanged;
         IsLoading = false;
         Refresh();
         OnPropertyChanged(string.Empty); // counts, chips and states all at once

@@ -25,6 +25,7 @@ public partial class MainWindow : FluentWindow
         vm.PropertyChanged += OnViewModelPropertyChanged;
         vm.NavigateRequested += area => RootNavigation.Navigate(PageFor(area));
         vm.FormatPageRequested += () => RootNavigation.Navigate(typeof(FormatPage));
+        vm.DetailsPageRequested += () => RootNavigation.Navigate(typeof(MeasureDetailsPage));
         Closing += OnClosing;
         Closed += (_, _) => vm.PropertyChanged -= OnViewModelPropertyChanged;
     }

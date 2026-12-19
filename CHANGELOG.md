@@ -1,11 +1,12 @@
 # Changelog
 
-## [Não lançado]
+## [1.1.0] - 2026-12-19
 
 ### Adicionado
 - Página "Formato e descrição": escolhe o formato de uma ou várias medidas sem formato, com sugestão, motivo e
   exemplo, e escreve a descrição de uma medida por vez, com o DAX à vista. Nada é preenchido sozinho. Grava com prévia,
   confirmação e backup, e desfaz formatos e descrições separadamente.
+- Na página Regras, "Definir formatos" e "Escrever descrições" abrem essa página já filtrada.
 
 ### Alterado
 - DOC001 passa a se chamar "medidas sem descrição útil" e também aponta a descrição que só repete o nome ou o DAX. A nota
@@ -15,9 +16,21 @@
 - Na página Formatar DAX, o filtro marcado ficou mais legível e os avisos não tiram mais a lista da tela em janelas baixas.
 
 ### Corrigido
+- Uma falha ao preparar a página Formatar DAX aparece só nela, sem derrubar a análise.
+- O botão "Ler de novo" não fica mais cortado na janela mínima depois de uma gravação.
+- Em Regras e Não usados, o detalhe e a busca não saem mais cortados na janela mínima. Em Não usados, a tabela de cada
+  objeto passou para baixo do nome, e os botões e filtros ficam acima da lista.
 - Cancelar a leitura de outro modelo volta a mostrar o nome do arquivo que está na tela.
 - "Ler de novo" que falha ou é cancelado não perde mais o Desfazer.
 - A mensagem de relatório não encontrado diz que o arquivo saiu do lugar, em vez de falar da pasta do projeto.
+
+### Limitações conhecidas
+- A gravação no modelo continua restrita a medidas: a expressão (formatação), o formato e a descrição. Só preenche
+  o formato que falta e a descrição que falta ou só repete o nome ou o DAX; para trocar as outras, use o Power BI Desktop.
+- A busca das páginas diferencia acentos ("media" não acha "média").
+- As demais são as da 1.0.0, menos a da gravação (substituída pela primeira desta lista) e as duas corrigidas na 1.0.1
+  (ordem das regras e falha na contagem).
+- O Desfazer vale enquanto o PbiQuality estiver aberto; depois disso, os originais ficam no arquivo de backup.
 
 ## [1.0.1] - 2026-12-18
 

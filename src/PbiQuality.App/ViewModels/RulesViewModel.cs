@@ -57,6 +57,19 @@ public sealed class RuleRow
     public string Fix => Rule.Fix;
     public string Example => Rule.Example ?? "";
     public bool HasExample => Rule.Example is not null;
+
+    /// <summary>Where this tool can help to fix the rule ("Formato e descrição", already filtered), or null.</summary>
+    public DetailsFilter? FixFilter => Id switch
+    {
+        "DOC001" => DetailsFilter.WithoutDescription,
+        "DOC002" => DetailsFilter.WithoutFormat,
+        _ => null,
+    };
+    public bool CanFixHere => FixFilter is not null;
+    public string FixHereText => FixFilter == DetailsFilter.WithoutFormat ? "Definir formatos" : "Escrever descrições";
+    public string FixNote => CanFixHere
+        ? "Nada é gravado no modelo sem prévia, confirmação e backup."
+        : "Faça a correção no Power BI Desktop: esta página só mostra o que encontrou.";
     public bool IsModelWide => Objects.Count == 1 && Objects[0].Finding.Target?.ObjectType == ObjectTypes.Model;
     public RuleGroup Group => RulesViewModel.GroupOf(Rule);
     public string GroupLabel => RulesViewModel.Label(Group);
@@ -105,6 +118,15 @@ public sealed partial class RulesViewModel : ObservableObject
 
     /// <summary>Raised after each run, on the UI thread, with the grouped results.</summary>
     public event Action<IReadOnlyList<RuleSummary>>? Completed;
+
+    /// <summary>The user wants to fix the selected rule in "Formato e descrição", opened on this filter.</summary>
+    public event Action<DetailsFilter>? FixRequested;
+
+    [RelayCommand]
+    private void FixHere()
+    {
+        if (SelectedRule?.FixFilter is { } filter) FixRequested?.Invoke(filter);
+    }
 
     [ObservableProperty] private bool _isLoading = true;
     [ObservableProperty] private bool _isRefreshing;

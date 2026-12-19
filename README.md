@@ -3,7 +3,7 @@
 Ferramenta externa do Power BI Desktop que avalia a qualidade do modelo e do relatório aberto. Tudo roda na sua
 máquina: nada é enviado para a internet.
 
-Versão atual: **1.0.1** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
+Versão atual: **1.1.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
 
 ## O que faz
 
@@ -15,6 +15,9 @@ Versão atual: **1.0.1** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limita�
   nota) e Melhoria (não desconta), com por que importa, como corrigir e os objetos afetados.
 - **Formatar DAX**: formatação local das medidas (estilo SQLBI), com prévia antes/depois. Só grava as medidas que
   você marcar, depois de confirmar, com backup das expressões originais e Desfazer da última gravação.
+- **Formato e descrição**: preenche o formato e a descrição das medidas que não têm. O formato pode ir para várias de uma
+  vez, com sugestão e exemplo; a descrição é escrita uma por vez, com o DAX à vista. Também com prévia, confirmação,
+  backup e Desfazer.
 - **Relatório HTML**: um arquivo único, que abre sem internet, com a nota e o porquê, o que corrigir primeiro,
   melhorias, pontos bons e a tabela de todos os achados com busca e filtros. Funciona no tema claro, no escuro e
   impresso.
@@ -39,9 +42,10 @@ e use **Ferramentas externas → PbiQuality**. Para remover:
 1. Abra o relatório (.pbix ou .pbip) no Power BI Desktop.
 2. Clique em **Ferramentas externas → PbiQuality**. A janela abre já conectada ao modelo.
 3. Navegue pelas páginas; em **Visão geral**, use **Gerar relatório** para criar o HTML.
-4. Se formatar medidas, salve o arquivo no Power BI Desktop depois.
+4. Se gravar alguma alteração, salve o arquivo no Power BI Desktop depois.
 
-A ferramenta só lê o modelo, exceto na página Formatar DAX, e só depois da sua confirmação.
+A ferramenta só lê o modelo, exceto nas páginas Formatar DAX e Formato e descrição, e só depois da sua confirmação. Ela
+grava apenas a expressão, o formato e a descrição de medidas.
 
 ## Desenvolver
 

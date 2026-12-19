@@ -41,9 +41,9 @@
 
         <Grid Grid.Row="1" Visibility="{Binding IsLoading, Converter={StaticResource InverseBoolToVisibility}}">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MinWidth="420" />
+                <ColumnDefinition Width="*" MinWidth="300" />
                 <ColumnDefinition Width="24" />
-                <ColumnDefinition Width="400" />
+                <ColumnDefinition Width="*" MaxWidth="400" />
             </Grid.ColumnDefinitions>
 
             <StackPanel Grid.Column="0">
@@ -95,17 +95,20 @@
                     </WrapPanel>
 
                     <Grid Margin="0,0,0,8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <ui:TextBox PlaceholderText="Buscar regra ou objeto" Icon="{ui:SymbolIcon Search24}" ClearButtonEnabled="True" MinWidth="220"
+                        <ui:TextBox PlaceholderText="Buscar regra ou objeto" Icon="{ui:SymbolIcon Search24}" ClearButtonEnabled="True"
                                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}"
                                     AutomationProperties.Name="Buscar regras" />
-                        <ui:TextBlock Grid.Column="1" Style="{StaticResource Caption}" Margin="8,0,0,0" VerticalAlignment="Center" Text="{Binding ActionMessage}"
+                        <ui:TextBlock Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource Caption}" Margin="0,4,0,0" Text="{Binding ActionMessage}"
                                       Visibility="{Binding ActionMessage, Converter={StaticResource EmptyToCollapsed}}" />
-                        <ui:Button Grid.Column="2" Appearance="Transparent" Margin="8,0,0,0" Content="Copiar lista" Icon="{ui:SymbolIcon Copy24}"
+                        <ui:Button Grid.Column="1" Appearance="Transparent" Margin="8,0,0,0" Content="Copiar lista" Icon="{ui:SymbolIcon Copy24}"
                                    Command="{Binding CopyListCommand}" />
                     </Grid>
 
@@ -210,6 +213,13 @@
                                    Command="{Binding DataContext.CopyExampleCommand, ElementName=Root}" />
                     </StackPanel>
 
+                    <StackPanel Margin="0,12,0,0" Visibility="{Binding CanFixHere, Converter={StaticResource BoolToVisibility}}">
+                        <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Text="Ou faça por aqui:" />
+                        <ui:Button Margin="0,8,0,0" Content="{Binding FixHereText}" Icon="{ui:SymbolIcon TextNumberFormat24}" Appearance="Primary"
+                                   Command="{Binding DataContext.FixHereCommand, ElementName=Root}" />
+                        <ui:TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="{Binding FixNote}" />
+                    </StackPanel>
+
                     <!-- One finding for the whole model: its detail; otherwise the list of objects -->
                     <StackPanel Margin="0,16,0,0" Visibility="{Binding IsModelWide, Converter={StaticResource BoolToVisibility}}">
                         <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Detalhe" />
@@ -242,7 +252,7 @@
                     </StackPanel>
 
                     <ui:TextBlock Style="{StaticResource Caption}" Margin="0,12,0,0" TextWrapping="Wrap"
-                                  Text="Faça a correção no Power BI Desktop. Esta ferramenta não altera o modelo." />
+                                  Text="{Binding FixNote}" Visibility="{Binding CanFixHere, Converter={StaticResource InverseBoolToVisibility}}" />
                 </StackPanel>
             </ui:Card>
         </Grid>

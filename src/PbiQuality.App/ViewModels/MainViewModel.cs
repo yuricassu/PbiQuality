@@ -77,6 +77,9 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Raised to show the format page (from the Medidas page).</summary>
     public event Action? FormatPageRequested;
 
+    /// <summary>The window should open "Formato e descrição" (from a rule it can fix).</summary>
+    public event Action? DetailsPageRequested;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WindowTitle))]
     private string? _fileName;
@@ -337,6 +340,12 @@ public sealed partial class MainViewModel : ObservableObject
         // RunAsync never throws: failures show on the rules page.
         var rules = model.AnalyzeAsync();
         var formatting = model.Format?.LoadAsync() ?? Task.CompletedTask;
+        model.Rules.FixRequested += filter =>
+        {
+            if (model.Details is not { } page) return;
+            page.Show(filter);
+            DetailsPageRequested?.Invoke();
+        };
         var findingDetails = model.Details?.LoadAsync() ?? Task.CompletedTask;
         var chosen = Edits.ChosenReport;
         await model.Usage.LoadAsync(chosen ?? _reports.Locate(instance));
