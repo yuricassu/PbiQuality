@@ -14,4 +14,7 @@ public sealed record PowerBiInstance(int Port, string? FileName, string? FilePat
         ?? (FilePath is not null ? Path.GetFileNameWithoutExtension(FilePath)
             : HasDesktopWindow ? "(arquivo sem nome)"
             : "(processo sem janela do Power BI)");
+
+    /// <summary>What a screen reader says for it in the list of open models.</summary>
+    public override string ToString() => DisplayName;
 }

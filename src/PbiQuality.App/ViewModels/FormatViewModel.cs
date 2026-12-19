@@ -69,6 +69,8 @@ public sealed partial class FormatItem : ObservableObject
 
     public string AutomationName => $"{Name}, {Table}, {StateText}{(CanSelect ? IsSelected ? ", marcada" : ", desmarcada" : "")}";
 
+    public override string ToString() => AutomationName;
+
     public MeasureChange ToChange() => new(Table, Name, Before, After);
 
     private static string ShortReason(string? reason) =>

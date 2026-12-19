@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Tarefas em andamento (quadro e regra 2 aprovados pelo usuário em 18/12/2026)
-- **Em andamento agora:** integração da fase (T0 a T6 integradas)
-- **Próximo passo:** validação no modelo real com o usuário; depois revisor-pbi, commit de fechamento e reinstalar.
+- **Etapa da fase:** Concluída em 19/12/2026 (falta reinstalar)
+- **Em andamento agora:** nada
+- **Próximo passo:** reinstalar a 1.1.0, validar pelo botão do Power BI e criar a tag `v1.1.0` com o OK do usuário.
 
 ## Objetivo
 
@@ -66,21 +66,21 @@ As strings são confirmadas no Desktop logo depois da T0.
 
 | Id | Critério | Como verificar | Resultado |
 |---|---|---|---|
-| CA1 | No modelo real, a página lista as 6 medidas sem formato, sem nada preenchido, e "Moeda R$" vai para as 6 com uma confirmação | usuário no modelo real | pendente |
-| CA2 | Cada opção grava exatamente a string da lista | teste automático | pendente |
-| CA3 | Antes de gravar aparecem o antes, o depois e um exemplo rotulado "Exemplo"; Cancelar não grava nem cria backup | teste automático + captura | pendente |
-| CA4 | O backup é salvo antes e traz propriedade, valor original e novo; se falhar, nada é gravado; backup da 1.0.1 continua legível | teste automático | pendente |
-| CA5 | Só a propriedade pedida muda no modelo (comparação do modelo inteiro antes e depois, para as 3 propriedades) | teste automático | pendente |
-| CA6 | No Desktop, os visuais mostram o formato, o DAX fica idêntico e o formato sobrevive a salvar, fechar e reabrir | usuário no modelo real | pendente |
-| CA7 | Depois de gravar e reler, DOC002 some e a nota é recalculada; DOC001 some sem mudar a nota | teste automático + modelo real | pendente |
-| CA8 | Desfazer formatos devolve as medidas a "sem formato", mesmo com descrições gravadas depois, e as descrições ficam | teste automático + modelo real | pendente |
-| CA9 | Medida alterada no Desktop depois da leitura, ou que ganhou formato dinâmico, é pulada e informada | teste automático | pendente |
-| CA10 | Formato dinâmico, texto, verdadeiro/falso, oculta ou já formatada nunca aparece como pendente de formato | teste automático, um por caso | pendente |
-| CA11 | Toda sugestão mostra o motivo; `DIVIDE` sozinho não sugere porcentagem; moeda nunca vem da cultura | teste automático | pendente |
-| CA12 | Descrição começa vazia, a dica nunca é gravada, texto igual ao nome ou à DAX é recusado, acentos e quebras de linha voltam iguais | teste automático | pendente |
-| CA13 | "Definir formatos" (DOC002) e "Escrever descrições" (DOC001) abrem a página filtrada | teste automático + captura | pendente |
-| CA14 | Rascunhos e relatório escolhido à mão sobrevivem à releitura; fechar a janela com rascunho pede confirmação | teste automático | pendente |
-| CA15 | Formatar DAX segue igual (gravar, backup, Desfazer), com os testes atuais sem asserções alteradas na extração | teste automático + modelo real | pendente |
+| CA1 | No modelo real, a página lista as 6 medidas sem formato, sem nada preenchido, e "Moeda R$" vai para as 6 com uma confirmação | usuário no modelo real | PASSOU na cópia (19/12): 7 medidas (as 6 e uma de data), nada preenchido; "Moeda R$" em lote foi para 3 com uma confirmação (as outras 3 tinham recebido formato antes, no mesmo teste; o lote com as 6 não foi repetido) |
+| CA2 | Cada opção grava exatamente a string da lista | teste automático | PASSOU |
+| CA3 | Antes de gravar aparecem o antes, o depois e um exemplo rotulado "Exemplo"; Cancelar não grava nem cria backup | teste automático + captura | PASSOU |
+| CA4 | O backup é salvo antes e traz propriedade, valor original e novo; se falhar, nada é gravado; backup da 1.0.1 continua legível | teste automático | PASSOU |
+| CA5 | Só a propriedade pedida muda no modelo (comparação do modelo inteiro antes e depois, para as 3 propriedades) | teste automático | PASSOU |
+| CA6 | No Desktop, os visuais mostram o formato, o DAX fica idêntico e o formato sobrevive a salvar, fechar e reabrir | usuário no modelo real | PASSOU na cópia (19/12): €, R$ sem centavos, % sem casas e data; DAX idêntico; mantidos ao reabrir |
+| CA7 | Depois de gravar e reler, DOC002 some e a nota é recalculada; DOC001 some sem mudar a nota | teste automático + modelo real | PASSOU: DOC002 sumiu (nota 96 → 99); DOC001 sumiu (nota 99) |
+| CA8 | Desfazer formatos devolve as medidas a "sem formato", mesmo com descrições gravadas depois, e as descrições ficam | teste automático + modelo real | PASSOU na cópia: formatos desfeitos, descrições mantidas |
+| CA9 | Medida alterada no Desktop depois da leitura, ou que ganhou formato dinâmico, é pulada e informada | teste automático | PASSOU |
+| CA10 | Formato dinâmico, texto, verdadeiro/falso, oculta ou já formatada nunca aparece como pendente de formato | teste automático, um por caso | PASSOU |
+| CA11 | Toda sugestão mostra o motivo; `DIVIDE` sozinho não sugere porcentagem; moeda nunca vem da cultura | teste automático | PASSOU |
+| CA12 | Descrição começa vazia, a dica nunca é gravada, texto igual ao nome ou à DAX é recusado, acentos e quebras de linha voltam iguais | teste automático | PASSOU |
+| CA13 | "Definir formatos" (DOC002) e "Escrever descrições" (DOC001) abrem a página filtrada | teste automático + captura | PASSOU |
+| CA14 | Rascunhos e relatório escolhido à mão sobrevivem à releitura; fechar a janela com rascunho pede confirmação | teste automático | PASSOU; fechar com rascunho conferido na tela |
+| CA15 | Formatar DAX segue igual (gravar, backup, Desfazer), com os testes atuais sem asserções alteradas na extração | teste automático + modelo real | PASSOU; gravar e Desfazer conferidos na cópia |
 
 ## Riscos
 
@@ -106,7 +106,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T3 | Última gravação por propriedade, rascunhos e relatório preservados na releitura | `EditSession.cs` (novo), `MainViewModel.cs`, `UsageViewModel.cs`, `MainWindow.xaml.cs`, testes | T2 | esteira | — | Integrada | `d5c4f67` |
 | T4 | Página Formato e descrição: lista, filtros, formato em lote, gravar e Desfazer; item de menu | `MeasureDetailsViewModel.cs` e página (novos), `MainWindow.xaml`, `PageProvider.cs`, testes | T1, T3, V0 | esteira | — | Integrada | `daea6c5` |
 | T5 | Descrição na mesma página | arquivos da T4 | T4 | esteira | — | Integrada | `78b65d0` |
-| T6 | Botões em Regras, textos "não altera o modelo", versão 1.1.0 e documentação | `RulesPage.xaml`, `RulesViewModel.cs`, `UnusedPage.xaml`, `Directory.Build.props`, README, CHANGELOG | T5 | esteira | — | Integrada | este commit |
+| T6 | Botões em Regras, textos "não altera o modelo", versão 1.1.0 e documentação | `RulesPage.xaml`, `RulesViewModel.cs`, `UnusedPage.xaml`, `Directory.Build.props`, README, CHANGELOG | T5 | esteira | — | Integrada | `e07cfed` |
 
 Em paralelo: T1 anda junto com T0, T2 e T3. Corte possível se a fase crescer: T5 vai para uma versão seguinte.
 
@@ -162,6 +162,7 @@ Em paralelo: T1 anda junto com T0, T2 e T3. Corte possível se a fase crescer: T
 | D35 | T6 | designer e qa-tester | MENOR | "Como corrigir" ignorava o botão logo abaixo; CHANGELOG sem "Limitações conhecidas" | corrigido (rodada 1): "Ou faça por aqui:" e nota junto do botão |
 | D36 | T6 | qa-tester (reteste) | MENOR | Em Não usados: a mensagem de cópia cobria a contagem na janela mínima; o ícone "Oculto" ficou longe do nome; "Limitações conhecidas" imprecisa | corrigido (rodada 2) |
 | D37 | T6 | revisor-pbi e qa-tester | MENOR | Não usados não ordena mais por tabela pelo cabeçalho | aceito: a lista já abre agrupada por tipo e tabela, e a busca acha pela tabela |
+| D38 | Integração | sessão | IMPORTANTE | Leitor de tela: linhas das listas e tabelas (Tabelas, Medidas, Não usados, Formatar DAX, Regras, Visão geral) e os títulos do menu são anunciados com o nome interno da classe; já existia antes da fase | corrigido na integração; um teste cobre todos os tipos de linha |
 
 ## Validação no modelo real
 
@@ -170,4 +171,8 @@ Em paralelo: T1 anda junto com T0, T2 e T3. Corte possível se a fase crescer: T
   6 strings e a descrição (acentos e quebra de linha) voltaram idênticas; o DAX não mudou. Não testados: € , R$ sem
   centavos, porcentagem sem casas, datas.
 
-Pendente.
+- **Integração, 19/12/2026, 1.1.0 (commit `e07cfed`) numa cópia nova do projeto PBIP** (feita por Claude a pedido do usuário; original
+  intacto, conferido por SHA-256): 7 formatos e 7 descrições gravados pela tela, com as confirmações do app. Cancelar não
+  gravou nem criou backup. Formatos visíveis nos cartões na hora. No TMDL salvo só mudaram `formatString` e descrições (e o
+  `lineageTag` que o Desktop cria na medida nova). Reabrir manteve tudo. Desfazer de formatos, de descrição e do DAX
+  conferidos. Não testado aqui: medida alterada no Desktop depois da leitura (CA9, só automático), leitor de tela real.

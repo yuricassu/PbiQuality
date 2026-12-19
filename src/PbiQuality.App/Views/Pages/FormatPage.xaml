@@ -164,9 +164,14 @@
                     <ui:ListView.InputBindings>
                         <KeyBinding Key="Space" Command="{Binding ToggleSelectedCommand}" />
                     </ui:ListView.InputBindings>
+                    <ui:ListView.ItemContainerStyle>
+                        <Style TargetType="{x:Type ui:ListViewItem}" BasedOn="{StaticResource {x:Type ui:ListViewItem}}">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+                        </Style>
+                    </ui:ListView.ItemContainerStyle>
                     <ui:ListView.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:FormatItem}">
-                            <Grid Margin="0,4" AutomationProperties.Name="{Binding AutomationName}">
+                            <Grid Margin="0,4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />

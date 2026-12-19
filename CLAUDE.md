@@ -88,4 +88,4 @@ Fluxo de uma fase (detalhes na skill `fluxo-de-fase`; registro e quadro de taref
 4. Formatador com prévia e aplicação confirmada ← concluída (gravar e Desfazer validados com o modelo real)
 5. Relatório HTML com nota ← concluída (nota no app e relatório HTML), validada com o modelo real pelo botão
 6. Acabamento para a 1.0.0 (população por regra, Leve/Melhoria, faixa "Insuficiente", PBIP, cartão Qualidade) ← concluída, validada com o modelo real (.pbix) e com um projeto PBIP (PBIR) real
-7. Formato e descrição das medidas, para a 1.1.0 ← em andamento (quadro em `docs/fases/fase-7.md`)
+7. Formato e descrição das medidas, para a 1.1.0 ← concluída, validada numa cópia de um projeto PBIP real (registro em `docs/fases/fase-7.md`)

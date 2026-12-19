@@ -49,6 +49,7 @@ public class UsageViewModelTests
         Assert.Equal("medidas", vm.Items.First(i => i.Name == "Velha").TableLine);
         Assert.All(vm.Items.Where(i => i.Type == "Tabela"), i => Assert.Equal("", i.TableLine));
         Assert.Contains(vm.Items, i => i.Type == "Tabela");
+        Assert.Equal("Velha, Medida da tabela medidas, Sem uso", vm.Items.First(i => i.Name == "Velha").ToString());
     }
 
     [Fact]

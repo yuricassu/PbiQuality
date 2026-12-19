@@ -20,6 +20,7 @@
 - O botão "Ler de novo" não fica mais cortado na janela mínima depois de uma gravação.
 - Em Regras e Não usados, o detalhe e a busca não saem mais cortados na janela mínima. Em Não usados, a tabela de cada
   objeto passou para baixo do nome, e os botões e filtros ficam acima da lista.
+- O leitor de tela diz o nome de cada linha das listas e tabelas e dos títulos do menu, em vez de um nome interno.
 - Cancelar a leitura de outro modelo volta a mostrar o nome do arquivo que está na tela.
 - "Ler de novo" que falha ou é cancelado não perde mais o Desfazer.
 - A mensagem de relatório não encontrado diz que o arquivo saiu do lugar, em vez de falar da pasta do projeto.

@@ -19,6 +19,8 @@ public sealed class WriteNotice(WriteBatch batch, MeasureProperty property, Func
     public IAsyncRelayCommand UndoCommand => _undo ??= new AsyncRelayCommand(() => undo(this), () => CanUndo && canUndo());
     private AsyncRelayCommand? _undo;
 
+    public override string ToString() => Title;
+
     public string UndoText => _isFormat ? "Desfazer formatos" : "Desfazer descrições";
     public InfoBarSeverity Severity => Batch is { Changes.Count: > 0, Skipped.Count: 0 } ? InfoBarSeverity.Success : InfoBarSeverity.Warning;
 

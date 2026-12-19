@@ -32,6 +32,8 @@ public sealed record CategoryLine(string Label, int? Score, string ValueText, st
     public bool IsEvaluated => Score is not null;
     public double Value => Score ?? 0;
     public ScoreBand? Band => Score is int s ? ScoreRules.BandOf(s) : null;
+
+    public override string ToString() => $"{Label}: {ValueText}";
 }
 
 /// <summary>

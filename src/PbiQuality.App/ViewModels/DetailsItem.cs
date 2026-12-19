@@ -171,6 +171,8 @@ public sealed partial class DetailsItem(
         : HasError ? $"{BeforeText} · Com erro no Power BI"
         : BeforeText;
 
+    public override string ToString() => AutomationName;
+
     public string AutomationName => $"{Name}, tabela {Table}, " + Status switch
     {
         DetailsStatus.Blocked => string.Join(" ", new[]
@@ -246,6 +248,8 @@ public sealed partial class FormatGroup(IReadOnlyList<DetailsItem> items, bool i
 
     public string TwiceMessage => "Com porcentagem, 12,5 aparece como 1.250%. Tire o × 100 do DAX ou escolha um formato de número.";
     public string? Warning => HasTwice ? null : Choices.FirstOrDefault(c => c?.Warning is not null)?.Warning;
+
+    public override string ToString() => AutomationName;
 
     internal void Refresh() => OnPropertyChanged(string.Empty);
 }

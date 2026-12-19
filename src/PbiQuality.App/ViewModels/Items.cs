@@ -6,7 +6,10 @@ using Wpf.Ui.Controls;
 
 namespace PbiQuality.App.ViewModels;
 
-/// <summary>Row models for lists and grids. Plain read-only wrappers around the snapshot.</summary>
+/// <summary>
+/// Row models for lists and grids. Plain read-only wrappers around the snapshot.
+/// Every row type overrides ToString: WPF gives it to screen readers as the name of the row.
+/// </summary>
 public sealed class ObservationItem(Observation observation)
 {
     public string Title => observation.Title;
@@ -31,6 +34,8 @@ public sealed class ObservationItem(Observation observation)
     /// <summary>Text equivalent of the icon color, so meaning never depends on color alone.</summary>
     /// Rules use the report's words (<see cref="Analysis.Report.Labels.Group"/>); plain notes are "Informação".
     public string SeverityLabel => RuleId is null && IsInfo ? "Informação" : Analysis.Report.Labels.Group(observation.Kind, Severity);
+
+    public override string ToString() => ShowSeverityLabel ? $"{Title}, {SeverityLabel}" : Title;
 }
 
 /// <summary>A rule a measure breaks, for the measure detail.</summary>
@@ -41,6 +46,8 @@ public sealed record MeasureRuleItem(string RuleId, string Title, string Detail,
 
     /// <summary>"DOC002 · Atenção".</summary>
     public string Caption => $"{RuleId} · {GroupLabel}";
+
+    public override string ToString() => $"{Heading}, {Caption}";
 }
 
 public sealed class ColumnItem(ColumnSnapshot c)
@@ -57,6 +64,8 @@ public sealed class ColumnItem(ColumnSnapshot c)
     public bool IsHidden => c.IsHidden;
     public bool IsKey => c.IsKey;
     public bool IsCalculated => c.Kind == ColumnKind.Calculated;
+
+    public override string ToString() => $"{Name}, {DataType}{(IsHidden ? ", oculta" : "")}";
 }
 
 public sealed class MeasureItem(MeasureSnapshot m)
@@ -89,6 +98,8 @@ public sealed class MeasureItem(MeasureSnapshot m)
     /// <summary>"[Medida]" as referenced in DAX.</summary>
     public string Reference => $"[{m.Name}]";
 
+    public override string ToString() => $"{Name}, tabela {Table}{(HasError ? ", com erro" : "")}{(IsHidden ? ", oculta" : "")}";
+
     public bool Matches(string term) =>
         Name.Contains(term, StringComparison.OrdinalIgnoreCase)
         || Table.Contains(term, StringComparison.OrdinalIgnoreCase)
@@ -100,6 +111,8 @@ public sealed class HierarchyItem(HierarchySnapshot h)
 {
     public string Name => h.Name;
     public string Levels => string.Join(" › ", h.LevelColumns);
+
+    public override string ToString() => $"{Name}: {Levels}";
 }
 
 public sealed class TableItem
@@ -141,6 +154,8 @@ public sealed class TableItem
 
     public string Subtitle => string.IsNullOrEmpty(Storage) ? Kind : $"{Kind} · {Storage}";
 
+    public override string ToString() => $"{Name}, {Summary}{(IsHidden ? ", oculta" : "")}";
+
     public bool Matches(string term) =>
         Name.Contains(term, StringComparison.OrdinalIgnoreCase)
         || Columns.Any(c => c.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
@@ -159,6 +174,8 @@ public sealed class RelationshipItem(RelationshipSnapshot r)
     public bool IsManyToMany => r.IsManyToMany;
     public bool IsActive => r.IsActive;
     public string Status => r.IsActive ? "Ativo" : "Inativo";
+
+    public override string ToString() => $"{From} para {To}, {Cardinality}, {Status}";
 }
 
 public sealed class RoleItem(RoleSnapshot role)
@@ -175,6 +192,8 @@ public sealed class RoleItem(RoleSnapshot role)
 
     public IReadOnlyList<RoleTableItem> Tables { get; } = role.TablePermissions.Select(p => new RoleTableItem(p)).ToList();
     public string Summary => TableItem.Plural(Tables.Count, "tabela com regra", "tabelas com regra");
+
+    public override string ToString() => $"{Name}, {Summary}";
 }
 
 public sealed class RoleTableItem(TablePermissionSnapshot p)
@@ -185,4 +204,6 @@ public sealed class RoleTableItem(TablePermissionSnapshot p)
     public bool TableHidden => p.MetadataPermission == "None";
     public string HiddenColumns => string.Join(", ", p.HiddenColumns);
     public bool HasHiddenColumns => p.HiddenColumns.Count > 0;
+
+    public override string ToString() => Table;
 }

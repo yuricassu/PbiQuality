@@ -39,6 +39,8 @@ public sealed class UnusedItem(ObjectUsage usage)
     public bool IsChain => usage.Status == UsageStatus.UnusedChain;
     public string StatusText => IsChain ? "Em cadeia" : "Sem uso";
 
+    public override string ToString() => $"{Name}, {Type}{(TableLine.Length == 0 ? "" : $" da tabela {TableLine}")}, {StatusText}{(IsHidden ? ", oculta" : "")}";
+
     /// <summary>The unused objects that still refer to this one, e.g. "[Margem antiga]".</summary>
     public IReadOnlyList<string> ReferencedBy { get; } = usage.ReferencedBy.Select(r => UsageAnalyzer.Describe(r)).ToList();
 

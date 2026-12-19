@@ -27,6 +27,8 @@ public sealed class FindingRow(Finding finding)
     };
     public string Detail => finding.Detail;
 
+    public override string ToString() => Type.Length == 0 ? Name : $"{Name}, {Type}";
+
     public bool Matches(string term) =>
         Name.Contains(term, StringComparison.OrdinalIgnoreCase) || Detail.Contains(term, StringComparison.OrdinalIgnoreCase);
 }
@@ -82,6 +84,8 @@ public sealed class RuleRow
 
     /// <summary>"DAX003 · DAX · Atenção" in the detail.</summary>
     public string DetailCaption => $"{Caption} · {GroupLabel}";
+
+    public override string ToString() => $"{Title}, {DetailCaption}";
 
     public bool Matches(string term) =>
         Title.Contains(term, StringComparison.OrdinalIgnoreCase)
