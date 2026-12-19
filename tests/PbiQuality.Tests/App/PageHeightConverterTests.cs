@@ -8,7 +8,7 @@ public class PageHeightConverterTests
 {
     [Theory]
     [InlineData(800, 100, 800)] // fits: the page takes the visible area
-    [InlineData(478, 216, 624)] // notices at the top: the page grows and scrolls
+    [InlineData(478, 216, 664)] // notices at the top: the page grows and scrolls
     public void Keeps_room_for_the_list(double viewport, double header, double expected) =>
         Assert.Equal(expected, new PageHeightConverter().Convert([viewport, header], typeof(double), null, CultureInfo.InvariantCulture));
 

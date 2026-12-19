@@ -38,7 +38,7 @@ public sealed class MeasureWithoutDescription : Rule
         "medida sem descrição útil", "medidas sem descrição útil",
         "Todas as medidas têm descrição",
         "A descrição aparece como dica no painel de campos e ajuda quem usa o modelo a escolher a medida certa.",
-        "No painel Propriedades da medida, escreva em Descrição o que ela calcula e quando usar. Repetir o nome ou a DAX não ajuda quem lê.",
+        "No painel Propriedades da medida, escreva em Descrição o que ela calcula e quando usar. Repetir o nome ou o DAX não ajuda quem lê.",
         Kind: FindingKind.Improvement,
         Population: RulePopulation.VisibleMeasures);
 

@@ -139,12 +139,12 @@
             Visibility="{Binding IsReady, Converter={StaticResource BoolToVisibility}}">
             <ui:NavigationView.MenuItems>
                 <ui:NavigationViewItem Content="Visão geral" Icon="{ui:SymbolIcon Home24}" TargetPageType="{x:Type pages:OverviewPage}" />
-                <ui:NavigationViewItemHeader Text="MODELO" Margin="12,8,0,4" />
+                <ui:NavigationViewItemHeader Text="MODELO" Margin="12,2,0,0" />
                 <ui:NavigationViewItem Content="Tabelas" Icon="{ui:SymbolIcon Table24}" TargetPageType="{x:Type pages:TablesPage}" />
                 <ui:NavigationViewItem Content="Medidas" Icon="{ui:SymbolIcon Calculator24}" TargetPageType="{x:Type pages:MeasuresPage}" />
                 <ui:NavigationViewItem Content="Relacionamentos" Icon="{ui:SymbolIcon Link24}" TargetPageType="{x:Type pages:RelationshipsPage}" />
                 <ui:NavigationViewItem Content="Segurança" Icon="{ui:SymbolIcon ShieldLock24}" TargetPageType="{x:Type pages:SecurityPage}" />
-                <ui:NavigationViewItemHeader Text="QUALIDADE" Margin="12,8,0,4" />
+                <ui:NavigationViewItemHeader Text="QUALIDADE" Margin="12,2,0,0" />
                 <ui:NavigationViewItem Content="Regras" Icon="{ui:SymbolIcon ClipboardTaskListLtr24}" TargetPageType="{x:Type pages:RulesPage}">
                     <ui:NavigationViewItem.InfoBadge>
                         <ui:InfoBadge Severity="{Binding Model.Rules.BadgeSeverity, FallbackValue=Caution}" Value="{Binding Model.Rules.ProblemCount}"
@@ -154,7 +154,7 @@
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="Não usados" Icon="{ui:SymbolIcon Broom24}" TargetPageType="{x:Type pages:UnusedPage}" />
 
-                <ui:NavigationViewItemHeader Text="AÇÕES" Margin="12,8,0,4" />
+                <ui:NavigationViewItemHeader Text="AÇÕES" Margin="12,2,0,0" />
                 <ui:NavigationViewItem Content="Formatar DAX" Icon="{ui:SymbolIcon Code24}" TargetPageType="{x:Type pages:FormatPage}">
                     <ui:NavigationViewItem.InfoBadge>
                         <ui:InfoBadge Severity="Informational" Value="{Binding Model.Format.ToFormatCount}"
@@ -164,9 +164,9 @@
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="Formato e descrição" Icon="{ui:SymbolIcon TextNumberFormat24}" TargetPageType="{x:Type pages:MeasureDetailsPage}">
                     <ui:NavigationViewItem.InfoBadge>
-                        <ui:InfoBadge Severity="Informational" Value="{Binding Model.Details.PendingCount}"
-                                      Visibility="{Binding Model.Details.HasPending, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"
-                                      AutomationProperties.Name="{Binding Model.Details.PendingText}" />
+                        <ui:InfoBadge Severity="Informational" Value="{Binding Model.Details.WithoutFormatCount}"
+                                      Visibility="{Binding Model.Details.HasWithoutFormat, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"
+                                      AutomationProperties.Name="{Binding Model.Details.WithoutFormatText}" />
                     </ui:NavigationViewItem.InfoBadge>
                 </ui:NavigationViewItem>
             </ui:NavigationView.MenuItems>
@@ -179,7 +179,6 @@
         <Border Grid.Row="2" Visibility="{Binding IsReady, Converter={StaticResource BoolToVisibility}}" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="32,8">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
@@ -188,13 +187,14 @@
                     <ui:SymbolIcon Symbol="ShieldCheckmark16" Margin="0,0,6,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Text="Nada é gravado no modelo sem a sua confirmação." />
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                <!-- Wraps in a narrow window, so the buttons are never cut -->
+                <DockPanel VerticalAlignment="Center" Margin="0,0,16,0"
                             Visibility="{Binding ModelChanged, Converter={StaticResource BoolToVisibility}}">
                     <ui:SymbolIcon Symbol="Warning16" Margin="0,0,6,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
-                    <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center"
+                    <ui:TextBlock TextWrapping="Wrap" Style="{StaticResource Caption}" VerticalAlignment="Center"
                                   Text="Modelo alterado nesta sessão. Salve no Power BI Desktop para manter; fechar sem salvar descarta." />
-                </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                </DockPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
                     <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,4,0" Text="Retrato do modelo salvo."
                                   Visibility="{Binding SnapshotSaved, Converter={StaticResource BoolToVisibility}}" />
                     <ui:Button Appearance="Transparent" Content="Abrir pasta" Icon="{ui:SymbolIcon FolderOpen24}"

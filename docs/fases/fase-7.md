@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (quadro e regra 2 aprovados pelo usuário em 18/12/2026)
-- **Em andamento agora:** T5 (descrição na mesma página)
-- **Próximo passo:** implementar a T5, com D22 e D23; `FormatViewModel.LoadAsync` (D18) entra na T6.
+- **Em andamento agora:** T6 (botões em Regras, textos, versão e documentação)
+- **Próximo passo:** implementar a T6, com a falha de `FormatViewModel.LoadAsync` (resto de D18); depois, integração da fase.
 
 ## Objetivo
 
@@ -104,8 +104,8 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T1 | Catálogo de formatos e sugestão com motivo; critérios da DOC002 e DOC001 | `Analysis/Suggestions/*` (novo), `Rules/DocUsageRules.cs`, skill `dax-quality-rules`, testes | — | esteira | — | Integrada | `f7d35a2` |
 | T2 | Extrair o fluxo confirmar → backup → gravar e o Desfazer, sem mudar comportamento | `Services/MeasureWriteFlow.cs` (novo), `FormatViewModel.cs`, testes | T0 | esteira | — | Integrada | `258be99` |
 | T3 | Última gravação por propriedade, rascunhos e relatório preservados na releitura | `EditSession.cs` (novo), `MainViewModel.cs`, `UsageViewModel.cs`, `MainWindow.xaml.cs`, testes | T2 | esteira | — | Integrada | `d5c4f67` |
-| T4 | Página Formato e descrição: lista, filtros, formato em lote, gravar e Desfazer; item de menu | `MeasureDetailsViewModel.cs` e página (novos), `MainWindow.xaml`, `PageProvider.cs`, testes | T1, T3, V0 | esteira | — | Integrada | ver log |
-| T5 | Descrição na mesma página | arquivos da T4 | T4 | esteira | — | Pendente | |
+| T4 | Página Formato e descrição: lista, filtros, formato em lote, gravar e Desfazer; item de menu | `MeasureDetailsViewModel.cs` e página (novos), `MainWindow.xaml`, `PageProvider.cs`, testes | T1, T3, V0 | esteira | — | Integrada | `daea6c5` |
+| T5 | Descrição na mesma página | arquivos da T4 | T4 | esteira | — | Integrada | |
 | T6 | Botões em Regras, textos "não altera o modelo", versão 1.1.0 e documentação | `RulesPage.xaml`, `RulesViewModel.cs`, `UnusedPage.xaml`, `Directory.Build.props`, README, CHANGELOG | T5 | esteira | — | Pendente | |
 
 Em paralelo: T1 anda junto com T0, T2 e T3. Corte possível se a fase crescer: T5 vai para uma versão seguinte.
@@ -146,8 +146,15 @@ Em paralelo: T1 anda junto com T0, T2 e T3. Corte possível se a fase crescer: T
 | D19 | T4 | dev-senior + qa-tester | IMPORTANTE | Filtrar com muitas medidas selecionadas recalculava a página uma vez por medida | corrigido (rodada 1) |
 | D20 | T4 | dev-senior + qa-tester | MENOR | Setas no campo fechado trocavam todas as escolhas; "Selecionar todas" não atendia o leitor de tela; confirmação de datas falava de números; aviso de escolhas sem medida cortado em 5 | corrigido (rodada 1) |
 | D21 | T4 | qa-tester | MENOR | A busca diferencia acentos ("media" não acha "média"), em todas as páginas; o selo de Formatar DAX diz "1 medidas" ao leitor de tela | pendente |
-| D22 | T4 | qa-tester | MENOR | Esquerda, direita, Home e End ainda trocam o formato com o campo fechado | na T5 |
-| D23 | T4 | qa-tester + designer-ui | MENOR | Na janela mínima, "Formato e descrição" só aparece rolando o menu | na T5 |
+| D22 | T4 | qa-tester | MENOR | Esquerda, direita, Home e End ainda trocam o formato com o campo fechado | corrigido na T5 |
+| D23 | T4 | qa-tester + designer-ui | MENOR | Na janela mínima, "Formato e descrição" só aparece rolando o menu | corrigido na T5 |
+| D24 | T5 | qa-tester + dev-senior | IMPORTANTE | Com só uma parte bloqueada, a linha dizia "Não será gravada" para uma medida que seria gravada; uma descrição mantida aparecia como "será substituída" | corrigido (rodada 1) |
+| D25 | T5 | dev-senior | IMPORTANTE | Descartar o último rascunho bloqueado deixava uma lista vazia e contraditória | corrigido (rodada 1) |
+| D26 | T5 | designer-ui + QA + dev-senior | IMPORTANTE | Aviso de recusa cortado na janela mínima e mudo para o leitor de tela; recusa escondida pelo formato escolhido; Enter na lista não levava à descrição; avisos da gravação empurravam a lista | corrigido (rodada 1) |
+| D27 | T5 | os três | MENOR | Backup aberto não era o mais recente; anúncio errado ao descartar; caracteres de controle colados; filtro "A gravar" desatualizado; rascunho sem medida não podia ser copiado; textos | corrigido (rodada 1) |
+| D28 | T5 | sessão | MENOR | Rodapé cortava "Ler de novo" na janela mínima depois de gravar | corrigido |
+| D29 | T5 | qa-tester | MENOR | Rascunhos sem medida além do 20º não apareciam; leitor de tela podia repetir avisos a cada tecla | corrigido (rodada 2) |
+| D30 | T5 | qa-tester | MENOR | O filtro "Não serão gravadas" também conta medidas gravadas em parte (a linha e o painel explicam) | aceito |
 
 ## Validação no modelo real
 

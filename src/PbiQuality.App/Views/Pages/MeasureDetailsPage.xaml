@@ -29,24 +29,53 @@
             <ui:TextBlock Style="{StaticResource PageTitle}" Text="Formato e descrição" />
             <ui:TextBlock Style="{StaticResource PageSubtitle}" Margin="0,0,0,12" Text="{Binding Subtitle}" Typography.NumeralAlignment="Tabular"
                           Visibility="{Binding Subtitle, Converter={StaticResource EmptyToCollapsed}}" />
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,12" Visibility="{Binding HasList, Converter={StaticResource BoolToVisibility}}">
-                <ui:SymbolIcon Symbol="ShieldCheckmark16" Margin="0,0,6,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center"
-                              Text="Nada muda no modelo até você gravar. Antes de gravar, os valores originais vão para um backup." />
-            </StackPanel>
+            <DockPanel Margin="0,0,0,12">
+                <ui:Button DockPanel.Dock="Right" Content="Abrir pasta do backup" Icon="{ui:SymbolIcon FolderOpen24}" Margin="12,0,0,0" Command="{Binding OpenBackupFolderCommand}"
+                           Visibility="{Binding HasLastWrite, Converter={StaticResource BoolToVisibility}}" />
+                <DockPanel Visibility="{Binding HasList, Converter={StaticResource BoolToVisibility}}">
+                    <ui:SymbolIcon Symbol="ShieldCheckmark16" Margin="0,0,6,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center"
+                                  Text="Nada muda no modelo até você gravar. Antes de gravar, os valores originais vão para um backup." />
+                </DockPanel>
+            </DockPanel>
 
-            <ui:InfoBar Severity="{Binding LastWriteSeverity}" IsOpen="{Binding HasLastWrite, Mode=OneWay}" IsClosable="False" Margin="0,0,0,12"
-                        Title="{Binding LastWriteTitle}" Message="{Binding LastWriteMessage}" />
-            <!-- Actions outside the InfoBar, which does not show custom content in this WPF-UI version -->
-            <StackPanel Orientation="Horizontal" Margin="0,-4,0,12" Visibility="{Binding HasLastWrite, Converter={StaticResource BoolToVisibility}}">
-                <ui:Button Content="Abrir pasta do backup" Icon="{ui:SymbolIcon FolderOpen24}" Margin="0,0,8,0" Command="{Binding OpenBackupFolderCommand}" />
-                <ui:Button Content="Desfazer" Icon="{ui:SymbolIcon ArrowUndo24}" Command="{Binding UndoCommand}"
-                           AutomationProperties.Name="Desfazer a última gravação de formatos"
-                           Visibility="{Binding CanUndoLastWrite, Converter={StaticResource BoolToVisibility}}" />
-            </StackPanel>
+            <!-- One short line per write, with its own Desfazer. Not an InfoBar, which does not show buttons in this WPF-UI version. -->
+            <ItemsControl ItemsSource="{Binding LastWrites}" Focusable="False" Margin="0,0,0,8" Visibility="{Binding HasLastWrite, Converter={StaticResource BoolToVisibility}}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:WriteNotice}">
+                        <Border Padding="12,6" Margin="0,0,0,4" CornerRadius="4" BorderThickness="1"
+                                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                            <DockPanel MinHeight="32">
+                                <ui:Button DockPanel.Dock="Right" Margin="12,0,0,0" Content="{Binding UndoText}" Icon="{ui:SymbolIcon ArrowUndo24}" Command="{Binding UndoCommand}"
+                                           Visibility="{Binding CanUndo, Converter={StaticResource BoolToVisibility}}" />
+                                <ui:SymbolIcon FontSize="20" Margin="0,0,8,0" VerticalAlignment="Center">
+                                    <ui:SymbolIcon.Style>
+                                        <Style TargetType="ui:SymbolIcon">
+                                            <Setter Property="Symbol" Value="CheckmarkCircle24" />
+                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Severity}" Value="Warning">
+                                                    <Setter Property="Symbol" Value="Warning24" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ui:SymbolIcon.Style>
+                                </ui:SymbolIcon>
+                                <StackPanel VerticalAlignment="Center">
+                                    <ui:TextBlock FontTypography="BodyStrong" TextWrapping="Wrap" Text="{Binding Title}" />
+                                    <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding Message}" Visibility="{Binding Message, Converter={StaticResource EmptyToCollapsed}}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
             <StackPanel Margin="0,0,0,12" Visibility="{Binding HasLost, Converter={StaticResource BoolToVisibility}}">
-                <ui:InfoBar Severity="Warning" IsOpen="True" IsClosable="False" Title="{Binding LostTitle}" Message="{Binding LostMessage}" />
+                <ui:InfoBar Severity="Warning" IsOpen="True" IsClosable="False" Title="{Binding LostTitle}" Message="Copie o que quiser aproveitar antes de dispensar o aviso." />
+                <TextBox IsReadOnly="True" TextWrapping="Wrap" MaxHeight="120" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0"
+                         Text="{Binding LostMessage, Mode=OneWay}" AutomationProperties.Name="Rascunhos sem medida" />
                 <ui:Button Content="Dispensar aviso" Margin="0,8,0,0" Command="{Binding DismissLostCommand}" />
             </StackPanel>
 
@@ -60,17 +89,17 @@
             <StackPanel Margin="0,0,0,12" Visibility="{Binding NothingPending, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel Orientation="Horizontal">
                     <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="20" Margin="0,0,8,0" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
-                    <ui:TextBlock FontTypography="Body" VerticalAlignment="Center" Text="Nenhuma medida precisa de formato." />
+                    <ui:TextBlock FontTypography="Body" VerticalAlignment="Center" Text="Nenhuma medida precisa de formato nem de descrição." />
                 </StackPanel>
                 <ui:TextBlock Style="{StaticResource Caption}" Margin="28,4,0,0"
-                              Text="Medidas ocultas, de texto, de verdadeiro/falso ou com formato dinâmico não entram nesta conta." />
+                              Text="Medidas ocultas não entram nesta conta. Para o formato, também não entram as de texto, de verdadeiro/falso ou com formato dinâmico." />
             </StackPanel>
         </StackPanel>
 
         <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"
                     Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}">
             <ui:ProgressRing IsIndeterminate="True" />
-            <ui:TextBlock FontTypography="Body" Margin="0,12,0,0" Text="Procurando medidas sem formato…" />
+            <ui:TextBlock FontTypography="Body" Margin="0,12,0,0" Text="Procurando medidas sem formato ou descrição…" />
         </StackPanel>
 
         <StackPanel Grid.Row="1" VerticalAlignment="Top" Visibility="{Binding NoMeasures, Converter={StaticResource BoolToVisibility}}">
@@ -126,8 +155,11 @@
                             <Setter Property="GroupName" Value="DetailsFilter" />
                         </Style>
                     </WrapPanel.Resources>
-                    <RadioButton IsChecked="{Binding IsPendingFilter}" IsEnabled="{Binding HasPending}" AutomationProperties.Name="{Binding PendingChip, StringFormat=Filtrar: {0}}">
-                        <TextBlock Style="{StaticResource ChipText}" Text="{Binding PendingChip}" />
+                    <RadioButton IsChecked="{Binding IsWithoutFormatFilter}" IsEnabled="{Binding HasWithoutFormat}" AutomationProperties.Name="{Binding WithoutFormatChip, StringFormat=Filtrar: {0}}">
+                        <TextBlock Style="{StaticResource ChipText}" Text="{Binding WithoutFormatChip}" />
+                    </RadioButton>
+                    <RadioButton IsChecked="{Binding IsWithoutDescriptionFilter}" IsEnabled="{Binding HasWithoutDescription}" AutomationProperties.Name="{Binding WithoutDescriptionChip, StringFormat=Filtrar: {0}}">
+                        <TextBlock Style="{StaticResource ChipText}" Text="{Binding WithoutDescriptionChip}" />
                     </RadioButton>
                     <RadioButton IsChecked="{Binding IsToWriteFilter}" IsEnabled="{Binding HasToWrite}" AutomationProperties.Name="{Binding ToWriteChip, StringFormat=Filtrar: {0}}">
                         <StackPanel Orientation="Horizontal">
@@ -155,7 +187,7 @@
 
                 <ui:ListView x:Name="MeasureList" ItemsSource="{Binding Visible}" SelectionMode="Extended" SelectionChanged="OnSelectionChanged"
                              PreviewKeyDown="OnListKeyDown" IsEnabled="{Binding CanEdit}"
-                             AutomationProperties.Name="Medidas. Selecione uma ou mais para escolher o formato."
+                             AutomationProperties.Name="Medidas. Selecione uma para escrever a descrição, uma ou mais para escolher o formato."
                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                              ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ui:ListView.ItemContainerStyle>
@@ -176,36 +208,39 @@
                                           Focusable="False" MinWidth="0" Margin="0,0,8,0" VerticalAlignment="Center"
                                           AutomationProperties.Name="{Binding Name, StringFormat=Selecionar {0}}" />
                                 <Grid Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <!-- The name identifies the row: it takes the whole width -->
-                                <ui:TextBlock Grid.ColumnSpan="2" FontTypography="BodyStrong" Text="{Binding Reference}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Reference}" />
-                                <ui:TextBlock Grid.Row="1" Style="{StaticResource Caption}" Text="{Binding Table}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                                <DockPanel Grid.Row="1" Grid.Column="1" MaxWidth="168" VerticalAlignment="Center" Margin="12,0,0,0"
-                                           ToolTip="{Binding Summary}" Visibility="{Binding StatusText, Converter={StaticResource EmptyToCollapsed}}">
-                                    <ui:SymbolIcon Symbol="{Binding StatusIcon}" Margin="0,0,6,0">
-                                        <ui:SymbolIcon.Style>
-                                            <Style TargetType="ui:SymbolIcon">
-                                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Status}" Value="Chosen">
-                                                        <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Status}" Value="HasError">
-                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </ui:SymbolIcon.Style>
-                                    </ui:SymbolIcon>
-                                    <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding StatusText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                                </DockPanel>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <!-- The name identifies the row: it takes the whole width -->
+                                    <ui:TextBlock Grid.ColumnSpan="2" FontTypography="BodyStrong" Text="{Binding Reference}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Reference}" />
+                                    <ui:TextBlock Grid.Row="1" Style="{StaticResource Caption}" Text="{Binding Table}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                    <DockPanel Grid.Row="1" Grid.Column="1" MaxWidth="168" VerticalAlignment="Center" Margin="12,0,0,0"
+                                               ToolTip="{Binding Summary}" Visibility="{Binding StatusText, Converter={StaticResource EmptyToCollapsed}}">
+                                        <ui:SymbolIcon Symbol="{Binding StatusIcon}" Margin="0,0,6,0">
+                                            <ui:SymbolIcon.Style>
+                                                <Style TargetType="ui:SymbolIcon">
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Chosen">
+                                                            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status}" Value="HasError">
+                                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Refused">
+                                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ui:SymbolIcon.Style>
+                                        </ui:SymbolIcon>
+                                        <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding StatusText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
                                 </Grid>
                             </Grid>
                         </DataTemplate>
@@ -221,7 +256,7 @@
                                 Visibility="{Binding NoSelection, Converter={StaticResource BoolToVisibility}}">
                         <ui:SymbolIcon Symbol="Calculator24" FontSize="32" HorizontalAlignment="Center" Margin="0,0,0,12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         <ui:TextBlock FontTypography="BodyStrong" TextAlignment="Center" TextWrapping="Wrap" Text="Selecione uma ou mais medidas" />
-                        <ui:TextBlock Style="{StaticResource Caption}" TextAlignment="Center" Margin="0,4,0,0" Text="O formato escolhido aqui vale para todas as selecionadas." />
+                        <ui:TextBlock Style="{StaticResource Caption}" TextAlignment="Center" Margin="0,4,0,0" Text="O formato vale para todas as selecionadas. A descrição é escrita uma medida por vez." />
                     </StackPanel>
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
@@ -231,7 +266,7 @@
                                           Visibility="{Binding Single, Converter={StaticResource EmptyToCollapsed}}" />
 
                             <ui:InfoBar Severity="Warning" IsOpen="True" IsClosable="False" Margin="0,12,0,0" Title="Medida com erro no Power BI"
-                                        Message="Você pode definir o formato, mas sem sugestão: o tipo do resultado não é confiável."
+                                        Message="O tipo do resultado não é confiável, por isso não há sugestão de formato."
                                         Visibility="{Binding Single.HasError, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
                             <ui:InfoBar Severity="Warning" IsOpen="True" IsClosable="False" Margin="0,12,0,0" Title="Esta medida pode devolver tipos diferentes"
                                         Message="Confira o DAX antes de escolher um formato de número."
@@ -300,7 +335,7 @@
                                        Click="OnChoiceButtonClick" Visibility="{Binding CanClear, Converter={StaticResource BoolToVisibility}}" />
 
                             <!-- Preview: one measure -->
-                            <Grid Margin="0,16,0,0" Visibility="{Binding Single, Converter={StaticResource EmptyToCollapsed}}">
+                            <Grid Margin="0,16,0,0" Visibility="{Binding Single.WillWriteFormat, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="96" />
                                     <ColumnDefinition Width="*" />
@@ -316,11 +351,8 @@
                                 <ui:TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Single.AfterText}" TextWrapping="Wrap" Margin="0,2" />
                                 <ui:TextBlock Grid.Row="2" Text="Exemplo" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2"
                                               Visibility="{Binding Single.ExampleText, Converter={StaticResource EmptyToCollapsed}, FallbackValue=Collapsed}" />
-                                <StackPanel Grid.Row="2" Grid.Column="1" Margin="0,2"
-                                            Visibility="{Binding Single.ExampleText, Converter={StaticResource EmptyToCollapsed}, FallbackValue=Collapsed}">
-                                    <ui:TextBlock Text="{Binding Single.ExampleText}" Typography.NumeralAlignment="Tabular" />
-                                    <ui:TextBlock Style="{StaticResource Caption}" Text="Exemplo ilustrativo; não é um valor do seu modelo." />
-                                </StackPanel>
+                                <ui:TextBlock Grid.Row="2" Grid.Column="1" Margin="0,2" TextWrapping="Wrap" Typography.NumeralAlignment="Tabular"
+                                              Text="{Binding Single.ExampleText, StringFormat={}{0} (ilustrativo)}" Visibility="{Binding Single.ExampleText, Converter={StaticResource EmptyToCollapsed}, FallbackValue=Collapsed}" />
                             </Grid>
 
                             <!-- Preview: several measures -->
@@ -340,10 +372,51 @@
                                               Visibility="{Binding CanClear, Converter={StaticResource BoolToVisibility}}" />
                             </StackPanel>
 
+                            <ui:TextBlock Style="{StaticResource Caption}" Margin="0,12,0,0" Text="{Binding Single.BeforeText, StringFormat=Formato atual: {0}}"
+                                          Visibility="{Binding Single.NeedsFormat, Converter={StaticResource InverseBoolToVisibility}, FallbackValue=Collapsed}" />
+
                             <StackPanel Margin="0,16,0,0" Visibility="{Binding Single, Converter={StaticResource EmptyToCollapsed}}">
                                 <ui:TextBlock Style="{StaticResource SectionTitle}" Text="DAX" />
-                                <TextBox Style="{StaticResource DaxBox}" TextWrapping="Wrap" HorizontalScrollBarVisibility="Disabled" Text="{Binding Single.Expression, Mode=OneWay}" MaxHeight="200" AutomationProperties.Name="Expressão DAX da medida" />
+                                <TextBox Style="{StaticResource DaxBox}" TextWrapping="Wrap" HorizontalScrollBarVisibility="Disabled" Text="{Binding Single.Expression, Mode=OneWay}" MaxHeight="120" AutomationProperties.Name="Expressão DAX da medida" />
                             </StackPanel>
+
+                            <!-- Description: one measure at a time, never in bulk -->
+                            <StackPanel Margin="0,20,0,0" DataContext="{Binding Single}"
+                                        Visibility="{Binding ShowsDescriptionBox, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                                <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Descrição" />
+                                <StackPanel Margin="0,0,0,8" Visibility="{Binding CurrentDescription, Converter={StaticResource EmptyToCollapsed}}">
+                                    <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding CurrentDescriptionLabel}" />
+                                    <ui:TextBlock TextWrapping="Wrap" MaxHeight="80" TextTrimming="CharacterEllipsis" Text="{Binding CurrentDescription}" ToolTip="{Binding CurrentDescription}" />
+                                </StackPanel>
+                                <!-- Above the box, so it is seen while typing in a small window -->
+                                <DockPanel Margin="0,0,0,8" Visibility="{Binding DescriptionProblem, Converter={StaticResource EmptyToCollapsed}}">
+                                    <ui:SymbolIcon Symbol="Warning16" VerticalAlignment="Top" Margin="0,0,6,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                                    <ui:TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding DescriptionProblemText, NotifyOnTargetUpdated=True}"
+                                                  AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="OnLiveTextUpdated" />
+                                </DockPanel>
+                                <Grid>
+                                    <TextBox x:Name="DescriptionBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="88" MaxHeight="200" VerticalContentAlignment="Top"
+                                             VerticalScrollBarVisibility="Auto" Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding IsDescriptionReadOnly, Mode=OneWay}"
+                                             AutomationProperties.Name="{Binding Name, StringFormat=Descrição de {0}}" AutomationProperties.HelpText="O que a medida calcula e quando usar." />
+                                    <!-- A hint drawn over the box: it is never part of the text -->
+                                    <ui:TextBlock IsHitTestVisible="False" Margin="12,8,12,0" VerticalAlignment="Top" FontTypography="Body" TextWrapping="Wrap"
+                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="O que a medida calcula e quando usar">
+                                        <ui:TextBlock.Style>
+                                            <Style TargetType="ui:TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Text, ElementName=DescriptionBox}" Value="">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ui:TextBlock.Style>
+                                    </ui:TextBlock>
+                                </Grid>
+                                <ui:TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="Aparece como dica no painel de campos do Power BI." />
+                            </StackPanel>
+                            <ui:TextBlock Style="{StaticResource Caption}" Margin="0,12,0,0" Text="Para escrever a descrição, selecione uma medida só."
+                                          Visibility="{Binding IsMany, Converter={StaticResource BoolToVisibility}}" />
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>

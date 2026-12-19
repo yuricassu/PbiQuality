@@ -67,7 +67,7 @@ Adiadas: MOD005 (data com hora; precisa de cardinalidade).
 
 | Id | Gravidade | População | Detecta |
 |---|---|---|---|
-| DOC001 | Info (Improvement) | `VisibleMeasures`: medidas visíveis | Medida visível sem descrição, ou com descrição que só repete o nome ou a DAX (`DescriptionText`, sem contar maiúsculas, acentos, espaços e pontuação). Não conta como problema |
+| DOC001 | Info (Improvement) | `VisibleMeasures`: medidas visíveis | Medida visível sem descrição, ou com descrição que só repete o nome ou o DAX (`DescriptionText`, sem contar maiúsculas, acentos, espaços e pontuação). Não conta como problema |
 | DOC002 | Warning | `VisibleNumericMeasures`: medidas visíveis que não são texto nem booleanas | Medida visível sem formato (nem `FormatString` nem formato dinâmico). Medidas de texto ou booleanas não disparam |
 | DOC003 | Info (Improvement) | `TablesWithManyMeasures`: tabelas com mais de 20 medidas visíveis (`MinMeasures`) | Tabela com mais de 20 medidas visíveis em que alguma está fora de pasta de exibição (um achado por tabela) |
 | DOC004 | Info | `Tables`: tabelas | Tabela, coluna ou medida com espaço no começo ou no fim do nome |

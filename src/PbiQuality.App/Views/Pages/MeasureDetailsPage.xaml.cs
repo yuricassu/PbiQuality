@@ -13,7 +13,7 @@ namespace PbiQuality.App.Views.Pages;
 /// <summary>View-only concerns: the list selection (virtualized, so it cannot be bound), the keyboard focus and screen reader notices.</summary>
 public partial class MeasureDetailsPage : Page
 {
-    private string? _announced;
+    private readonly Dictionary<TextBlock, string> _announced = []; // one entry per notice: typing updates several of them
     private bool _updatingSelectAll;
 
     public MeasureDetailsPage()
@@ -24,7 +24,11 @@ public partial class MeasureDetailsPage : Page
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        (Root.DataContext as MeasureDetailsViewModel)?.SetSelection(MeasureList.SelectedItems.OfType<DetailsItem>().ToList());
+        if (Root.DataContext is MeasureDetailsViewModel vm)
+        {
+            vm.SetSelection(MeasureList.SelectedItems.OfType<DetailsItem>().ToList());
+            Dispatcher.BeginInvoke(vm.DropStaleRows, DispatcherPriority.Input); // the list cannot lose rows while it reports the selection
+        }
         UpdateSelectAll();
     }
 
@@ -49,7 +53,8 @@ public partial class MeasureDetailsPage : Page
     private void OnListKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter) return;
-        FocusField();
+        if (Root.DataContext is MeasureDetailsViewModel { IsWithoutDescriptionFilter: true } && DescriptionBox.IsVisible) DescriptionBox.Focus();
+        else FocusField();
         e.Handled = true;
     }
 
@@ -61,13 +66,14 @@ public partial class MeasureDetailsPage : Page
     private void FocusField()
     {
         if (Find<ComboBox>(GroupsList) is { } field) field.Focus();
+        else if (DescriptionBox.IsVisible) DescriptionBox.Focus();
         else MeasureList.Focus();
     }
 
     /// <summary>Arrows open the closed field instead of replacing every choice at once.</summary>
     private void OnFieldKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key is not (Key.Up or Key.Down) || sender is not ComboBox { IsDropDownOpen: false } box) return;
+        if (e.Key is not (Key.Up or Key.Down or Key.Left or Key.Right or Key.Home or Key.End) || sender is not ComboBox { IsDropDownOpen: false } box) return;
         box.IsDropDownOpen = true;
         e.Handled = true;
     }
@@ -84,9 +90,9 @@ public partial class MeasureDetailsPage : Page
     /// <summary>WPF does not announce live regions by itself. The binding also updates when the text is the same.</summary>
     private void OnLiveTextUpdated(object? sender, DataTransferEventArgs e)
     {
-        if (sender is not TextBlock text || text.Text == _announced) return;
-        _announced = text.Text;
-        if (_announced.Length > 0 && AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged))
+        if (sender is not TextBlock text || text.Text == _announced.GetValueOrDefault(text, "")) return;
+        _announced[text] = text.Text;
+        if (text.Text.Length > 0 && AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged))
             UIElementAutomationPeer.CreatePeerForElement(text)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 

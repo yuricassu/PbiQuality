@@ -158,7 +158,7 @@ public class SuggestionTests
     [InlineData("12,5", null)]
     [InlineData("media_brasil", "A descrição só repete o nome da medida.")]
     [InlineData("Média Brasil.", "A descrição só repete o nome da medida.")]
-    [InlineData("average(vendas[valor])", "A descrição só repete a DAX da medida.")]
+    [InlineData("average(vendas[valor])", "A descrição só repete o DAX da medida.")]
     [InlineData("Média das vendas no Brasil, sem devoluções.", null)]
     [InlineData("Em reais", null)]
     public void A_description_must_say_more_than_the_name_or_the_dax(string? description, string? problem) =>

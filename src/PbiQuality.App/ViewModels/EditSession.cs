@@ -27,12 +27,16 @@ public sealed class EditSession
     /// <summary>The last write of this property, whole even when others were written after it.</summary>
     public WriteBatch? LastWrite(MeasureProperty property) => _writes.GetValueOrDefault(property);
 
+    /// <summary>The backup of the most recent write, whatever it wrote.</summary>
+    public string? LastBackupPath { get; private set; }
+
     /// <summary>
     /// Keeps the batch, split by property. What was written stops being a draft; what was skipped stays.
     /// A batch with everything skipped also replaces the last one: the page must say that nothing was written.
     /// </summary>
     public void AddWrite(WriteBatch batch)
     {
+        LastBackupPath = batch.BackupPath;
         foreach (var property in batch.Changes.Concat(batch.Skipped.Select(s => s.Change)).Select(c => c.Property).Distinct().ToList())
             _writes[property] = batch with
             {
@@ -47,7 +51,11 @@ public sealed class EditSession
         }
     }
 
-    public void ClearWrites() => _writes.Clear();
+    public void ClearWrites()
+    {
+        _writes.Clear();
+        LastBackupPath = null;
+    }
 
     /// <summary>
     /// Call with each snapshot read, before the pages use this. Drops writes of another model and the drafts of this one
@@ -57,6 +65,7 @@ public sealed class EditSession
     {
         _model = KeyOf(snapshot, instance);
         foreach (var (property, _) in _writes.Where(w => w.Value.DatabaseId != snapshot.DatabaseId).ToList()) _writes.Remove(property);
+        if (_writes.Count == 0) LastBackupPath = null;
 
         var measures = snapshot.Tables.SelectMany(t => t.Measures).ToDictionary(m => (m.Table, m.Name));
         foreach (var (key, draft) in _drafts.Where(d => d.Key.Model == _model).ToList())

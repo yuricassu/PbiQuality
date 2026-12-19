@@ -21,7 +21,7 @@ public static class DescriptionText
         var text = Letters(description);
         if (text.Length == 0) return "A descrição não tem texto.";
         if (text == Letters(measure.Name)) return "A descrição só repete o nome da medida.";
-        if (text == Letters(measure.Expression)) return "A descrição só repete a DAX da medida.";
+        if (text == Letters(measure.Expression)) return "A descrição só repete o DAX da medida.";
         return null;
     }
 

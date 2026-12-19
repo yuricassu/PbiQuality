@@ -3,11 +3,12 @@
 ## [Não lançado]
 
 ### Adicionado
-- Página "Formato e descrição": escolhe o formato de uma ou várias medidas sem formato, com sugestão e motivo, exemplo,
-  prévia, confirmação, backup e Desfazer. Nada é preenchido sozinho.
+- Página "Formato e descrição": escolhe o formato de uma ou várias medidas sem formato, com sugestão, motivo e
+  exemplo, e escreve a descrição de uma medida por vez, com o DAX à vista. Nada é preenchido sozinho. Grava com prévia,
+  confirmação e backup, e desfaz formatos e descrições separadamente.
 
 ### Alterado
-- DOC001 passa a se chamar "medidas sem descrição útil" e também aponta a descrição que só repete o nome ou a DAX. A nota
+- DOC001 passa a se chamar "medidas sem descrição útil" e também aponta a descrição que só repete o nome ou o DAX. A nota
   não muda. O filtro "Sem descrição" da página Medidas usa o mesmo critério.
 - O backup indica qual propriedade da medida guarda; os arquivos antigos continuam legíveis.
 - O relatório escolhido à mão em Não usados continua valendo ao ler o modelo de novo.
