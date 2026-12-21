@@ -26,14 +26,14 @@ public class OverviewTests
         bool autoDate = false)
     {
         var col = (string table, string name, ColumnKind kind) =>
-            new ColumnSnapshot { Table = table, Name = name, DataType = "Int64", Kind = kind, IsHidden = name == "id", SummarizeBy = "None" };
+            new ColumnSnapshot { Table = table, Name = name, DataType = "Int64", Kind = kind, IsHidden = name == "id", SummarizeBy = "None", Description = "d" };
 
         var tables = new List<TableSnapshot>
         {
-            new() { Name = "vendas", Kind = TableKind.Query, Columns = [col("vendas", "id", ColumnKind.Data), col("vendas", "margem", ColumnKind.Calculated)] },
+            new() { Name = "vendas", Description = "d", Kind = TableKind.Query, Columns = [col("vendas", "id", ColumnKind.Data), col("vendas", "margem", ColumnKind.Calculated)] },
             new() { Name = "produto", Kind = TableKind.Query, Columns = [col("produto", "id", ColumnKind.Data)] },
             // A date column: what automatic date/time creates its hidden tables for.
-            new() { Name = "Calendário", Kind = TableKind.Calculated, Columns = [col("Calendário", "Data", ColumnKind.CalculatedTableColumn) with { DataType = "DateTime" }] },
+            new() { Name = "Calendário", Description = "d", Kind = TableKind.Calculated, Columns = [col("Calendário", "Data", ColumnKind.CalculatedTableColumn) with { DataType = "DateTime" }] },
             new() { Name = "Parâmetro", Kind = TableKind.FieldParameter },
             new() { Name = "Medidas", Kind = TableKind.Query, Measures = measures ?? [] },
         };

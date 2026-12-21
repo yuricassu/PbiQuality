@@ -30,17 +30,17 @@ public sealed class MeasureWithoutFormat : Rule
             .Select(m => Hit(Measure(m), "Formato não definido."));
 }
 
-/// <summary>DOC001: visible measure without description, or whose description only repeats its name or DAX. An improvement, not a problem.</summary>
+/// <summary>DOC001: visible measure without description, or whose description only repeats its name or DAX.</summary>
 public sealed class MeasureWithoutDescription : Rule
 {
     public override RuleInfo Info { get; } = new(
-        "DOC001", Categories.Documentation, Severity.Info,
+        "DOC001", Categories.Documentation, Severity.Warning,
         "medida sem descrição útil", "medidas sem descrição útil",
         "Todas as medidas têm descrição",
         "A descrição aparece como dica no painel de campos e ajuda quem usa o modelo a escolher a medida certa.",
         "No painel Propriedades da medida, escreva em Descrição o que ela calcula e quando usar. Repetir o nome ou o DAX não ajuda quem lê.",
-        Kind: FindingKind.Improvement,
-        Population: RulePopulation.VisibleMeasures);
+        Population: RulePopulation.VisibleMeasures,
+        Revision: 2); // 1: an improvement, up to 1.4.0
 
     /// <summary>Why the measure needs a description, or null. Shared with the page that writes descriptions.</summary>
     public static string? PendingReason(MeasureSnapshot m) => m.IsHidden ? null : DescriptionText.Problem(m, m.Description);
@@ -193,6 +193,8 @@ public static class RuleCatalog
         new TableWithoutRelationship(),
         new MeasureWithoutFormat(),
         new MeasureWithoutDescription(),
+        new TableWithoutDescription(),
+        new ColumnWithoutDescription(),
         new MeasuresWithoutFolder(),
         new NameWithOuterSpaces(),
         new NotUsedInReport("USO001", ObjectTypes.Column, "coluna não usada nos relatórios lidos", "colunas não usadas nos relatórios lidos", "Todas as colunas são usadas nos relatórios lidos"),

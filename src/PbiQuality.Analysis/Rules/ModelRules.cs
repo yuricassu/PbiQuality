@@ -310,10 +310,13 @@ public sealed class TableWithoutRelationship : Rule
             // A table that some DAX aggregates is data; otherwise no visible column means a measure table
             // and a column read with SELECTEDVALUE & co. means a disconnected slicer.
             .Where(t => dax.Aggregated.Contains(t.Name) || (!t.Columns.All(c => c.IsHidden) && !dax.Slicers.Contains(t.Name)))
-            .Where(t => !(t.Kind == TableKind.Calculated && IsParameterTable(ctx.Dax(t.Expression))))
+            .Where(t => !IsOptionsTable(ctx, t))
             .Where(t => !dax.TreatAsTargets.Contains(t.Name))
             .ToList();
     }
+
+    /// <summary>A calculated table that holds options typed in DAX (what-if, slicer), not data.</summary>
+    internal static bool IsOptionsTable(RuleContext ctx, TableSnapshot t) => t.Kind == TableKind.Calculated && IsParameterTable(ctx.Dax(t.Expression));
 
     private static bool IsParameterTable(DaxExpression dax) =>
         dax.CallsTo(ParameterBuilders).Any() || dax.Tokens is [{ Kind: DaxTokenKind.Symbol, Value: "{" }, ..];

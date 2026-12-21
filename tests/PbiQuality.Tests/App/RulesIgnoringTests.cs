@@ -11,7 +11,7 @@ public class RulesIgnoringTests
 {
     private const string ModelPath = @"C:\x\Vendas.pbix";
 
-    // DOC002 (Atenção, 2 medidas), DOC001 (Melhoria), DAX003 (Atenção, 1 medida).
+    // DOC002 (Atenção, 2 medidas), DOC001 (Atenção, 1 medida), DAX003 (Atenção, 1 medida).
     private static ModelSnapshot Model(string dax = "IFERROR ( 1, 0 )") => M.Model(
     [
         M.Measure("a", dax, format: null, description: null),
@@ -322,12 +322,12 @@ public class RulesIgnoringTests
     [Fact]
     public async Task The_same_notice_twice_is_said_twice()
     {
-        var vm = await Open();
+        var vm = await Open(model: Model("1 / [b]"));
         var notices = new List<string?>();
         vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.IgnoreNotice)) notices.Add(vm.IgnoreNotice); };
 
-        await Ignore(vm, "DOC001", "motivo", "a"); // an improvement: the score does not change
-        await Ignore(vm, "DOC001", "motivo", "b");
+        await Ignore(vm, "DAX002", "motivo", "a"); // an improvement: the score does not change
+        await Ignore(vm, "DAX002", "motivo", "b");
 
         Assert.Contains("A nota não mudou", notices[0]);
         Assert.Null(notices.Count > 1 ? notices[1] : null);

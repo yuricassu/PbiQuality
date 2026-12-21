@@ -21,6 +21,12 @@ public enum RulePopulation
     /// <summary>Visible measures.</summary>
     VisibleMeasures,
 
+    /// <summary>Tables that need a description (<see cref="Describable.Tables"/>).</summary>
+    DescribableTables,
+
+    /// <summary>Columns that need a description (<see cref="Describable.Columns"/>).</summary>
+    DescribableColumns,
+
     /// <summary>Visible measures that are not text or true/false (those need no format).</summary>
     VisibleNumericMeasures,
 
@@ -95,6 +101,8 @@ public static class PopulationCounter
         RulePopulation.Unspecified => null,
         RulePopulation.Measures => ctx.Measures.Count(),
         RulePopulation.VisibleMeasures => ctx.Measures.Count(m => !m.IsHidden),
+        RulePopulation.DescribableTables => Describable.Tables(ctx).Count(),
+        RulePopulation.DescribableColumns => Describable.Columns(ctx).Count(),
         RulePopulation.VisibleNumericMeasures => ctx.Measures.Count(m => !m.IsHidden && !MeasureWithoutFormat.IsTextOrBoolean(m)),
         RulePopulation.TablesWithManyMeasures => ctx.Index.Tables.Count(t => t.Measures.Count(m => !m.IsHidden) > MeasuresWithoutFolder.MinMeasures),
         RulePopulation.MeasureLikeWithReferences => Objects(DaxSources.MeasureLike(ctx), ctx, d => AmbiguousReference.HasReferences(ctx, d)),

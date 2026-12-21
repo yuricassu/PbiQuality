@@ -117,7 +117,7 @@ public class RulePopulationTests
             extraTables:
             [
                 ManyMeasures(inFolders: false),                                                                           // DOC003
-                new() { Name = "solta", Columns = [M.Col("solta", "x", "String", summarize: "None")] },                    // MOD006, USO003
+                new() { Name = "solta", Columns = [M.Col("solta", "x", "String", summarize: "None", description: null)] }, // MOD006, USO003, DOC005, DOC006
             ],
             autoDate: true);                                                                                              // MOD003
 
@@ -291,6 +291,8 @@ public class RulePopulationTests
         yield return ["MOD004", noRelationships, WithMeasures()];
         yield return ["MOD003", NoDateColumn(autoDate: false), WithMeasures()];
         yield return ["DOC001", hiddenOnly, WithMeasures()];
+        yield return ["DOC005", OnlyCalculatedColumn, WithMeasures()]; // every column hidden
+        yield return ["DOC006", OnlyCalculatedColumn, WithMeasures()];
         yield return ["DOC002", textOnly, WithMeasures()];
         yield return ["DOC003", WithMeasures(), M.Model([M.Measure("b", "1")], extraTables: [ManyMeasures(inFolders: true)])];
         yield return ["DOC004", new ModelSnapshot { DatabaseName = "db", DatabaseId = "id" }, WithMeasures()];

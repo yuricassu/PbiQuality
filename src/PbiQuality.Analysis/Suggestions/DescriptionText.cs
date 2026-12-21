@@ -4,7 +4,7 @@ using PbiQuality.Core.Model;
 
 namespace PbiQuality.Analysis.Suggestions;
 
-/// <summary>Tells a description that documents the measure from one that only repeats what is already on screen.</summary>
+/// <summary>Tells a description that documents the object from one that only repeats what is already on screen.</summary>
 public static class DescriptionText
 {
     public const string Missing = "Sem descrição.";
@@ -16,12 +16,29 @@ public static class DescriptionText
     public static string? Problem(MeasureSnapshot measure, string? description)
     {
         ArgumentNullException.ThrowIfNull(measure);
+        return Problem("da medida", measure.Name, measure.Expression, description);
+    }
+
+    public static string? Problem(TableSnapshot table)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        return Problem("da tabela", table.Name, table.Expression, table.Description);
+    }
+
+    public static string? Problem(ColumnSnapshot column)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        return Problem("da coluna", column.Name, column.Expression, column.Description);
+    }
+
+    private static string? Problem(string ofObject, string name, string? expression, string? description)
+    {
         if (string.IsNullOrWhiteSpace(description)) return Missing;
 
         var text = Letters(description);
         if (text.Length == 0) return "A descrição não tem texto.";
-        if (text == Letters(measure.Name)) return "A descrição só repete o nome da medida.";
-        if (text == Letters(measure.Expression)) return "A descrição só repete o DAX da medida.";
+        if (text == Letters(name)) return $"A descrição só repete o nome {ofObject}.";
+        if (expression is not null && text == Letters(expression)) return $"A descrição só repete o DAX {ofObject}.";
         return null;
     }
 

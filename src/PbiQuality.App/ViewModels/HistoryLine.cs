@@ -54,7 +54,7 @@ public sealed record HistoryLine(string Headline, string? Detail = null, History
 
         if (c.Gap == ScoreGap.CalculationChanged)
             return new("Cálculo da nota mudou nesta versão.",
-                $"A nota de {date} não se compara com a de agora. {(changes is null ? "Os achados são os mesmos." : $"Achados: {changes}.")}", CanShow: canShow);
+                $"{(c.Previous.ScoreVersion < 3 ? "Descrições que faltam em medidas, tabelas e colunas passaram a contar. " : "")}A nota de {date} não se compara com a de agora. {(changes is null ? "Os achados são os mesmos." : $"Achados: {changes}.")}", CanShow: canShow);
 
         if (c.ScoreChange is not { } change)
         {

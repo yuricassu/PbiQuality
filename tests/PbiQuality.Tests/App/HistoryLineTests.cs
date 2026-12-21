@@ -11,7 +11,7 @@ public class HistoryLineTests
 
     private static Reading Reading(int score, DateTime? at = null) => new()
     {
-        ReadAt = at ?? new DateTime(2026, 12, 12, 9, 5, 0), Session = "s", ToolVersion = "1.3.0", ScoreVersion = 2, Score = score,
+        ReadAt = at ?? new DateTime(2026, 12, 12, 9, 5, 0), Session = "s", ToolVersion = "1.5.0", ScoreVersion = 3, Score = score,
     };
 
     private static List<FindingKey> Keys(int n) => Enumerable.Range(0, n).Select(i => new FindingKey("DOC002", new ObjectRef("Measure", "t", $"m{i}"))).ToList();
@@ -73,6 +73,14 @@ public class HistoryLineTests
             "A nota de 12/12/2026 não se compara com a de agora. Achados: 3 resolvidos · 1 novo.", canShow: true);
         Says(Line(80, 90, gap: ScoreGap.CalculationChanged), "Cálculo da nota mudou nesta versão.",
             "A nota de 12/12/2026 não se compara com a de agora. Os achados são os mesmos.");
+
+        // Coming from 1.4.0 or earlier, the score drops for one reason: say it.
+        var line = HistoryLine.From(new(HistoryState.Compared, new ReadingComparison(Reading(97) with { ScoreVersion = 2 }, Reading(94))
+        {
+            Gap = ScoreGap.CalculationChanged, New = [], Resolved = [], Removed = [], Ignored = [], Restored = [], NotCompared = ["DOC005"],
+        }), Now)!;
+        Says(line, "Cálculo da nota mudou nesta versão.",
+            "Descrições que faltam em medidas, tabelas e colunas passaram a contar. A nota de 12/12/2026 não se compara com a de agora. Os achados são os mesmos.");
     }
 
     [Fact]

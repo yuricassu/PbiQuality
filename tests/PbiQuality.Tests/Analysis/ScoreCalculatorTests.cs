@@ -209,10 +209,36 @@ public class ScoreCalculatorTests
         Assert.Equal(expected, ScoreCalculator.WeightedAverage([(0.25, usage), (0.30, dax), (0.30, model), (0.15, doc)]));
 
     [Fact]
+    public void Missing_descriptions_deduct_from_documentation()
+    {
+        // The test project: 1 of 8 measures, 4 tables and 9 columns without description.
+        int Doc(int measures, int tables, int columnsEach)
+        {
+            var model = new ModelSnapshot
+            {
+                DatabaseName = "db", DatabaseId = "id",
+                Tables =
+                [
+                    new() { Name = "medidas", Measures = Enumerable.Range(1, 8).Select(i => M.Measure($"m{i}", "1", description: i <= measures ? null : "d")).ToList() },
+                    .. Enumerable.Range(1, tables).Select(t => new TableSnapshot
+                    {
+                        Name = $"t{t}",
+                        Columns = Enumerable.Range(1, columnsEach).Select(c => M.Col($"t{t}", $"c{c}", "String", description: null)).ToList(),
+                    }),
+                ],
+            };
+            return ScoreCalculator.Calculate(RuleEngine.Run(new RuleContext(model)), model, null).Cat(Categories.Documentation).Score!.Value;
+        }
+
+        Assert.Equal(100 - 3 - 12 - 5, Doc(measures: 1, tables: 4, columnsEach: 2));
+        Assert.Equal(100 - 20 - 20 - 5, Doc(measures: 8, tables: 40, columnsEach: 30)); // never more, however large the model
+    }
+
+    [Fact]
     public void Improvements_never_deduct()
     {
         var score = ScoreCalculator.Calculate(
-            Run(false, [.. F("DAX002", 50, ObjectTypes.Measure), .. F("DOC001", 50, ObjectTypes.Measure)]), WithMeasures, null);
+            Run(false, [.. F("DAX002", 50, ObjectTypes.Measure), .. F("DOC003", 50, ObjectTypes.Table)]), WithMeasures, null);
 
         Assert.Equal(100, score.Overall);
         Assert.Empty(score.Reasons);

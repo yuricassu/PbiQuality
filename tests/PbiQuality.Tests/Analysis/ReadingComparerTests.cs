@@ -149,10 +149,31 @@ public class ReadingComparerTests
     }
 
     [Fact]
+    public void Missing_descriptions_are_not_new_in_the_first_reading_that_counts_them()
+    {
+        // 1.4.0 kept no reading of DOC001 (an improvement then) and had no rule for tables and columns.
+        var after = Read(M.Model([M.Measure("m", "1", description: null)], extraTables: [new() { Name = "t", Columns = [M.Col("t", "c", "String", description: null)] }]));
+        string[] descriptions = ["DOC001", "DOC005", "DOC006"];
+        Assert.All(descriptions, id => Assert.Contains(after.Reading.Findings, f => f.RuleId == id));
+        var before = after.Reading with
+        {
+            ScoreVersion = 2,
+            Findings = after.Reading.Findings.Where(f => !descriptions.Contains(f.RuleId)).ToList(),
+            Rules = after.Reading.Rules.Where(r => !descriptions.Contains(r.Id)).ToList(),
+        };
+
+        var c = ReadingComparer.Compare(before, after.Reading, after.Context);
+
+        Assert.Equal((ScoreGap.CalculationChanged, true), (c.Gap, c.SameFindings));
+        Assert.Empty(c.New);
+        Assert.Null(c.ScoreChange);
+    }
+
+    [Fact]
     public void Improvements_stay_out_of_the_numbers()
     {
-        var c = Compare(Read(M.Model([Fine("m")])), Read(M.Model([M.Measure("m", "1", description: null)])));
-        Assert.DoesNotContain(c.Current.Findings, f => f.RuleId == "DOC001");
+        var c = Compare(Read(M.Model([Fine("m"), Fine("n")])), Read(M.Model([Fine("m", dax: "1 / [n]"), Fine("n")])));
+        Assert.DoesNotContain(c.Current.Findings, f => f.RuleId == "DAX002");
         Assert.Empty(c.NotCompared);
         Assert.True(c.SameFindings);
     }

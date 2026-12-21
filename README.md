@@ -13,7 +13,7 @@ Versão atual: **1.4.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limita�
 - **Não usados**: tabelas, colunas e medidas que nenhum visual, filtro ou indicador usa, no relatório aberto e nos
   outros que você adicionar (.pbix e PBIP), com o motivo, a cadeia "usado só por" e o tamanho na memória do Power BI
   Desktop; copiar a lista ou exportar CSV.
-- **Regras**: 25 regras de DAX, modelo, documentação e uso, agrupadas em Crítico, Atenção, Leve (desconta pouco da
+- **Regras**: 27 regras de DAX, modelo, documentação e uso, agrupadas em Crítico, Atenção, Leve (desconta pouco da
   nota) e Melhoria (não desconta), com por que importa, como corrigir e os objetos afetados. O que você decidiu aceitar pode ser ignorado, com o motivo (menos os críticos):
   sai da nota, continua à vista numa lista própria e pode voltar a ser avaliado. Fica guardado só neste computador.
 - **Formatar DAX**: formatação local das medidas (estilo SQLBI), com prévia antes/depois. Só grava as medidas que

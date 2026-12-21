@@ -72,8 +72,9 @@ public static class ScoreRules
     /// <summary>
     /// Version of the calculation: scores of different versions cannot be compared. Raise it when the formula, the weights
     /// or a population changes. 1: by count only (up to 1.2.0). 2: proportional to the size of the model (1.3.0).
+    /// 3: missing descriptions of measures, tables and columns count (1.5.0).
     /// </summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     /// <summary>Category weights; the weights of categories not evaluated are spread over the others.</summary>
     public static readonly IReadOnlyList<(string Category, double Weight)> Weights =

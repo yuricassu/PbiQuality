@@ -7,7 +7,7 @@ namespace PbiQuality.Tests.App;
 
 public class RulesViewModelTests
 {
-    // DOC002 (Atenção, 2 medidas), DOC001 (Melhoria), DAX003 (Atenção, 1 medida).
+    // DOC002 (Atenção, 2 medidas), DOC001 (Atenção, 1 medida), DAX003 (Atenção, 1 medida).
     private static readonly PbiQuality.Core.Model.ModelSnapshot Model = M.Model(
     [
         M.Measure("a", "IFERROR ( 1, 0 )", format: null, description: null),
@@ -35,10 +35,10 @@ public class RulesViewModelTests
 
         Assert.False(vm.IsLoading);
         Assert.Equal(["DOC002", "DAX003", "DOC001"], vm.Items.Select(r => r.Id));
-        Assert.Equal((0, 2, 0, 1), (vm.CriticalCount, vm.AttentionCount, vm.LightCount, vm.ImprovementCount));
-        Assert.Equal(("2 atenção", "0 leves", "1 melhoria"), (vm.AttentionChip, vm.LightChip, vm.ImprovementChip));
-        Assert.Equal("Melhoria", vm.Items.Single(r => r.Id == "DOC001").GroupLabel);
-        Assert.Equal(2, vm.ProblemCount);
+        Assert.Equal((0, 3, 0, 0), (vm.CriticalCount, vm.AttentionCount, vm.LightCount, vm.ImprovementCount));
+        Assert.Equal(("3 atenção", "0 leves", "0 melhorias"), (vm.AttentionChip, vm.LightChip, vm.ImprovementChip));
+        Assert.Equal("Atenção", vm.Items.Single(r => r.Id == "DOC001").GroupLabel);
+        Assert.Equal(3, vm.ProblemCount);
         Assert.Equal("DOC002", vm.SelectedRule!.Id);
         Assert.Equal(["a", "b"], vm.SelectedObjects.Select(o => o.Name.Trim('[', ']')));
     }

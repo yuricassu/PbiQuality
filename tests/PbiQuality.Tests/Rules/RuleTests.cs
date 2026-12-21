@@ -10,8 +10,9 @@ namespace PbiQuality.Tests.Rules;
 /// <summary>Small model: vendas (fact) → produto (dimension), measures in "medidas". Keys hidden, clean by default.</summary>
 internal static class M
 {
-    public static ColumnSnapshot Col(string table, string name, string type = "Double", bool hidden = false, string summarize = "Default", bool key = false) =>
-        new() { Table = table, Name = name, DataType = type, IsHidden = hidden, SummarizeBy = summarize, IsKey = key };
+    public static ColumnSnapshot Col(string table, string name, string type = "Double", bool hidden = false, string summarize = "Default", bool key = false,
+        string? description = "d") =>
+        new() { Table = table, Name = name, DataType = type, IsHidden = hidden, SummarizeBy = summarize, IsKey = key, Description = description };
 
     public static MeasureSnapshot Measure(string name, string dax, string? format = "#,0", string? description = "d", bool hidden = false, string? type = "Double") =>
         new() { Table = "medidas", Name = name, Expression = dax, FormatString = format, Description = description, IsHidden = hidden, DataType = type };
@@ -39,6 +40,7 @@ internal static class M
             new()
             {
                 Name = "vendas",
+                Description = "d",
                 Columns =
                 [
                     Col("vendas", "valor", hidden: true), Col("vendas", "qtd", "Int64", hidden: true),
@@ -47,7 +49,7 @@ internal static class M
                     .. extraVendas ?? [],
                 ],
             },
-            new() { Name = "produto", Columns = [Col("produto", "id", "Int64", hidden: true, summarize: "None"), Col("produto", "nome", "String", summarize: "None")] },
+            new() { Name = "produto", Description = "d", Columns = [Col("produto", "id", "Int64", hidden: true, summarize: "None"), Col("produto", "nome", "String", summarize: "None")] },
             new() { Name = "medidas", Measures = measures ?? [] },
             .. extraTables ?? [],
         ],
@@ -292,11 +294,110 @@ public class DocAndUsageRuleTests
     }
 
     [Fact]
-    public void DOC001_is_an_improvement()
+    public void DOC001_visible_measure_without_description()
     {
-        var f = Assert.Single(M.Run(new MeasureWithoutDescription(), M.Model([M.Measure("a", "1", description: null), M.Measure("b", "1")])));
+        var f = Assert.Single(M.Run(new MeasureWithoutDescription(), M.Model([M.Measure("a", "1", description: null), M.Measure("b", "1"), M.Measure("c", "1", description: null, hidden: true)])));
 
-        Assert.Equal(FindingKind.Improvement, f.Kind);
+        Assert.Equal(("a", FindingKind.Problem, Severity.Warning), (f.Target!.Name, f.Kind, f.Severity));
+    }
+
+    /// <summary>One table of the model, with the columns given (none of them has a description).</summary>
+    private static ModelSnapshot WithTable(TableSnapshot table, params string[] columns) => M.Model([M.Measure("total", "SUM ( vendas[valor] )")],
+        extraTables: [table with { Columns = columns.Select(c => M.Col(table.Name, c, "String", description: null)).ToList() }]);
+
+    [Fact]
+    public void DOC005_table_without_a_useful_description()
+    {
+        var sales = new TableSnapshot { Name = "Vendas anuais" };
+        var f = Assert.Single(M.Run(new TableWithoutDescription(), WithTable(sales, "x")));
+        Assert.Equal(("Vendas anuais", "Sem descrição.", Severity.Warning), (f.Target!.Name, f.Detail, f.Severity));
+
+        Assert.Equal("A descrição só repete o nome da tabela.", Assert.Single(M.Run(new TableWithoutDescription(), WithTable(sales with { Description = "vendas ANUAIS." }, "x"))).Detail);
+        Assert.Equal("A descrição só repete o DAX da tabela.", Assert.Single(M.Run(new TableWithoutDescription(),
+            WithTable(sales with { Kind = TableKind.Calculated, Expression = "FILTER ( vendas, TRUE () )", Description = "FILTER(vendas, TRUE())" }, "x"))).Detail);
+        Assert.Empty(M.Run(new TableWithoutDescription(), WithTable(sales with { Description = "Uma linha por ano." }, "x")));
+    }
+
+    [Fact]
+    public void DOC006_column_without_a_useful_description()
+    {
+        var sales = new TableSnapshot { Name = "t" };
+        var model = WithTable(sales, "Preço", "Código", "escrita", "oculta");
+        model = model with
+        {
+            Tables = model.Tables.Select(t => t.Name != "t" ? t : t with
+            {
+                Columns = t.Columns.Select(c => c.Name switch
+                {
+                    "Código" => c with { Description = "CODIGO" },
+                    "escrita" => c with { Description = "Preço com imposto, em reais." },
+                    "oculta" => c with { IsHidden = true },
+                    _ => c,
+                }).ToList(),
+            }).ToList(),
+        };
+
+        var findings = M.Run(new ColumnWithoutDescription(), model);
+
+        Assert.Equal([("Preço", "Sem descrição."), ("Código", "A descrição só repete o nome da coluna.")], findings.Select(f => (f.Target!.Name, f.Detail)));
+        Assert.All(findings, f => Assert.Equal((Severity.Info, FindingKind.Problem), (f.Severity, f.Kind)));
+    }
+
+    public static TheoryData<string> NothingToDescribe() => new() { "oculta", "parâmetro de campo", "e se", "opções", "data automática", "só medidas", "fato com colunas ocultas e medidas" };
+
+    [Theory]
+    [MemberData(nameof(NothingToDescribe))]
+    public void DOC005_and_DOC006_leave_out_what_explains_itself(string kind)
+    {
+        var table = new TableSnapshot { Name = "t" };
+        var model = kind switch
+        {
+            "oculta" => WithTable(table with { IsHidden = true }, "x"),
+            "parâmetro de campo" => WithTable(table with { Kind = TableKind.FieldParameter }, "x"),
+            "e se" => WithTable(table with { Kind = TableKind.Calculated, Expression = "GENERATESERIES ( 0, 10, 1 )" }, "x"),
+            "opções" => WithTable(table with { Kind = TableKind.Calculated, Expression = "{ \"Mil\", \"Milhão\" }" }, "x"),
+            "data automática" => WithTable(table with { Kind = TableKind.AutoDate }, "x"),
+            "fato com colunas ocultas e medidas" => M.Model([], extraTables:
+                [table with { Columns = [M.Col("t", "x", hidden: true, description: null)], Measures = [M.Measure("total", "1") with { Table = "t" }] }]),
+            _ => M.Model([M.Measure("total", "1")]), // "medidas" has no description
+        };
+
+        Assert.Empty(M.Run(new TableWithoutDescription(), model));
+        Assert.Empty(M.Run(new ColumnWithoutDescription(), model));
+    }
+
+    [Fact]
+    public void DOC006_leaves_out_keys_calculation_groups_and_the_obvious_names_of_the_date_table()
+    {
+        // The foreign key visible: MOD010 asks to hide it.
+        var keys = M.Model([M.Measure("total", "1")], [M.Rel(fromCol: "chave")], extraVendas: [M.Col("vendas", "chave", "Int64", description: null)]);
+        Assert.Empty(M.Run(new ColumnWithoutDescription(), keys));
+        Assert.Equal(["chave"], M.Names(M.Run(new VisibleForeignKey(), keys)));
+
+        var group = WithTable(new() { Name = "Tempo", Kind = TableKind.CalculationGroup }, "Cálculo");
+        Assert.Empty(M.Run(new ColumnWithoutDescription(), group));
+        Assert.Equal(["Tempo"], M.Names(M.Run(new TableWithoutDescription(), group))); // its items need the explanation
+
+        // Only in the table marked as the date table, and it still needs a description of its own, however it was built.
+        var dates = new TableSnapshot { Name = "Calendário", Kind = TableKind.Calculated, Expression = "ADDCOLUMNS ( GENERATESERIES ( 1, 9 ), \"Ano\", 1 )", DataCategory = "Time" };
+        Assert.Equal(["Ano fiscal"], M.Names(M.Run(new ColumnWithoutDescription(), WithTable(dates, "Data", "Ano", "Mês", "Ano fiscal"))));
+        Assert.Equal(["Calendário"], M.Names(M.Run(new TableWithoutDescription(), WithTable(dates, "Data"))));
+        Assert.Equal(["Ano"], M.Names(M.Run(new ColumnWithoutDescription(), WithTable(new() { Name = "Metas" }, "Ano"))));
+
+        // A dimension typed in DAX has data as soon as it filters another table.
+        var status = WithTable(new() { Name = "Status", Kind = TableKind.Calculated, Expression = "DATATABLE ( \"código\", STRING, { { \"A\" } } )" }, "código");
+        Assert.Empty(M.Run(new TableWithoutDescription(), status));
+        Assert.Equal(["Status"], M.Names(M.Run(new TableWithoutDescription(), status with { Relationships = [M.Rel(fromCol: "qtd", toTable: "Status", toCol: "código")] })));
+    }
+
+    [Fact]
+    public void DOC001_ignored_while_it_was_an_improvement_stays_ignored()
+    {
+        var context = new RuleContext(M.Model([M.Measure("a", "1", description: null)]));
+        var run = RuleEngine.Run(context);
+        var ignored = IgnoreFilter.Create(run.Findings.Where(f => f.RuleId == "DOC001").Select(f => f with { Kind = FindingKind.Improvement, Severity = Severity.Info }), context, "motivo", DateTime.Now);
+
+        Assert.DoesNotContain(IgnoreFilter.Apply(run, context, ignored).Findings, f => f.RuleId == "DOC001");
     }
 
     private static UsageAnalysis Usage(ModelSnapshot model, params FieldRef[] fields) =>

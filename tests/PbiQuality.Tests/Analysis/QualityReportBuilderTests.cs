@@ -22,13 +22,13 @@ public class QualityReportBuilderTests
         var run = Run(false,
         [
             .. F("DOC004", 2), .. F("MOD001", 1), .. F("DAX003", 1), .. F("DAX008", 1, ObjectTypes.Measure),
-            .. F("DOC001", 3, ObjectTypes.Measure),
+            .. F("DOC003", 3, ObjectTypes.Table),
         ]);
 
         var report = QualityReportBuilder.Build(WithMeasures, null, run, measuresToFormat: 4, Meta);
 
         Assert.Equal(["DAX008", "DAX003", "MOD001", "DOC004"], report.Problems.Select(p => p.Rule.Id));
-        Assert.Equal(["DOC001"], report.Improvements.Select(p => p.Rule.Id));
+        Assert.Equal(["DOC003"], report.Improvements.Select(p => p.Rule.Id));
         Assert.Equal(4, report.MeasuresToFormat);
         Assert.Same(Meta, report.Meta);
     }
@@ -87,11 +87,11 @@ public class QualityReportBuilderTests
     [Fact]
     public void A_rule_with_findings_is_never_a_good_point()
     {
-        var run = Run(false, F("DOC001", 2, ObjectTypes.Measure)); // an Improvement is still a finding
+        var run = Run(false, F("DAX002", 2, ObjectTypes.Measure)); // an Improvement is still a finding
 
         var report = QualityReportBuilder.Build(WithMeasures, null, run, 0, Meta);
 
-        Assert.DoesNotContain(Info("DOC001").Ok, report.GoodPoints);
+        Assert.DoesNotContain(Info("DAX002").Ok, report.GoodPoints);
         Assert.Contains(Info("DOC002").Ok, report.GoodPoints);
     }
 
