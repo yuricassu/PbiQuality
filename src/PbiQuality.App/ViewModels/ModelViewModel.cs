@@ -36,7 +36,7 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         Relationships = new RelationshipsViewModel(snapshot);
         Security = new SecurityViewModel(snapshot);
         Usage = new UsageViewModel(snapshot, reports, files, copyToClipboard, reportList);
-        Rules = new RulesViewModel(snapshot, copyToClipboard, ignores: Ignores);
+        Rules = new RulesViewModel(snapshot, copyToClipboard, ignores: Ignores, files: files);
         Report = new QualityReportViewModel(snapshot, instance.DisplayName, readAt, Rules, Usage, format, reportStore);
 
         Usage.AnalysisChanged += Measures.ApplyUsage;
@@ -116,7 +116,11 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     private void RebuildObservations()
     {
         Observations.Clear();
-        foreach (var o in Analysis.Overview.Observations.From(_summaries.Where(s => s.Rule.Kind == FindingKind.Problem).Take(OverviewRules)))
+        var problems = _summaries.Where(s => s.Rule.Kind == FindingKind.Problem).ToList();
+        _hasProblems = problems.Count > 0;
+        // Right above the list, the card already says how many descriptions are missing.
+        if (Report.Categories.Any(c => c.Coverage is not null)) problems.RemoveAll(s => MetadataCoverage.IsCounted(s.Rule.Id));
+        foreach (var o in Analysis.Overview.Observations.From(problems.Take(OverviewRules)))
             Observations.Add(new ObservationItem(o));
 
         if (Usage.State is UsageState.NotFound or UsageState.Error)
@@ -171,7 +175,8 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     public bool HasObservations => Observations.Count > 0;
 
     /// <summary>Only once the rules ran: before that, nothing found means nothing.</summary>
-    public bool ShowNoProblems => !HasObservations && !Rules.IsLoading;
+    public bool ShowNoProblems => !HasObservations && !_hasProblems && !Rules.IsLoading;
+    private bool _hasProblems;
 
     /// <summary>"Lido às 14:32 · compatibilidade 1606 · pt-BR".</summary>
     public string ReadInfo

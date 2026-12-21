@@ -31,7 +31,7 @@ public sealed partial class RulesViewModel
     /// <summary>"3 achados resolvidos e 1 de objeto removido desde 12/12/2026".</summary>
     [ObservableProperty] private string _resolvedHeader = "";
 
-    /// <summary>"2 regras não foram comparadas com 12/12/2026: DAX001 e DOC002."; null when all of them were.</summary>
+    /// <summary>"2 regras não foram comparadas com a leitura de 12/12/2026: DAX001 e DOC002."; null when all of them were.</summary>
     [ObservableProperty] private string? _notComparedText;
 
     public bool HasComparison => Comparison is not null;
@@ -87,7 +87,7 @@ public sealed partial class RulesViewModel
         };
         if (HasResolved) ResolvedHeader += $" desde {_since}";
         NotComparedText = comparison is not { NotCompared: { Count: > 0 } rules } ? null
-            : $"{TableItem.Plural(rules.Count, "regra não foi comparada", "regras não foram comparadas")} com {_since}: "
+            : $"{TableItem.Plural(rules.Count, "regra não foi comparada", "regras não foram comparadas")} com a leitura de {_since}: "
               + string.Join(", ", rules.Take(NotComparedNames)) + (rules.Count > NotComparedNames ? $" e mais {rules.Count - NotComparedNames}" : "") + ".";
         MarkNew();
         OnPropertyChanged(nameof(HasComparison));

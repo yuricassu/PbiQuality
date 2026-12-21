@@ -278,6 +278,8 @@ public static class HtmlReportWriter
                 h.Element("p", "Parcial: uma regra desta categoria não pôde ser avaliada, então a nota pode estar alta demais (veja Observações).",
                     new Attr("class", "note")).Line();
         }
+        if (c.Category == Categories.Documentation && report.Coverage is { } coverage)
+            h.Element("p", coverage.Text + ".", new Attr("class", "note")).Line();
         h.Close("li").Line();
     }
 

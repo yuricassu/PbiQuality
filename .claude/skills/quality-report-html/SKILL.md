@@ -26,7 +26,10 @@ description: Estrutura, texto e cálculo da nota do relatório HTML de qualidade
 1. **Cabeçalho**: arquivo, data, versão da ferramenta, layout lido (só o nome do arquivo ou da pasta PBIP, nunca o caminho,
    que mostraria o usuário do Windows; ou o aviso de que os visuais não foram analisados).
 2. `nota`: nota geral, faixa, aviso de limite por crítico, nota por categoria (ou "não avaliada" com o motivo) e
-   "Por que esta nota".
+   "Por que esta nota". Sob Documentação, a cobertura: "Com descrição: 7 de 8 medidas · 0 de 4 tabelas · 0 de 9 colunas"
+   (`MetadataCoverage`, o mesmo texto do cartão do app). Vem das regras DOC001, DOC005 e DOC006 e das populações delas, então
+   os números batem com a página Regras. Ignorado não é descrito: vai à parte. Tipo sem nada a descrever, ou cuja regra
+   falhou, não aparece (nunca "0 de 0").
 3. `resumo`: tabelas, colunas, medidas, relacionamentos, páginas e visuais.
 4. `ruins` "Corrigir primeiro": regras com achados `Problem`, por gravidade, cada uma com objetos, por que importa e
    como corrigir. Ordem única para o app e o HTML (`QualityReportBuilder.InDisplayOrder`): grupo (Crítico,

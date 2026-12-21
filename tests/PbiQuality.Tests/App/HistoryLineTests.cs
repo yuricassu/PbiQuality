@@ -70,9 +70,9 @@ public class HistoryLineTests
     public void Another_calculation()
     {
         Says(Line(80, 90, resolved: 3, @new: 1, gap: ScoreGap.CalculationChanged), "Cálculo da nota mudou nesta versão.",
-            "A nota de 12/12/2026 não se compara com a de agora. Achados: 3 resolvidos · 1 novo.", canShow: true);
+            "Não compare com a nota de 12/12/2026. Achados: 3 resolvidos · 1 novo.", canShow: true);
         Says(Line(80, 90, gap: ScoreGap.CalculationChanged), "Cálculo da nota mudou nesta versão.",
-            "A nota de 12/12/2026 não se compara com a de agora. Os achados são os mesmos.");
+            "Não compare com a nota de 12/12/2026. Os achados são os mesmos.");
 
         // Coming from 1.4.0 or earlier, the score drops for one reason: say it.
         var line = HistoryLine.From(new(HistoryState.Compared, new ReadingComparison(Reading(97) with { ScoreVersion = 2 }, Reading(94))
@@ -80,7 +80,7 @@ public class HistoryLineTests
             Gap = ScoreGap.CalculationChanged, New = [], Resolved = [], Removed = [], Ignored = [], Restored = [], NotCompared = ["DOC005"],
         }), Now)!;
         Says(line, "Cálculo da nota mudou nesta versão.",
-            "Descrições que faltam em medidas, tabelas e colunas passaram a contar. A nota de 12/12/2026 não se compara com a de agora. Os achados são os mesmos.");
+            "A falta de descrição passou a contar. Não compare com a nota de 12/12/2026. Nas outras regras, nada mudou.");
     }
 
     [Fact]

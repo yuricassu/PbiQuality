@@ -275,6 +275,15 @@ public sealed partial class MainViewModel : ObservableObject
         NavigateRequested?.Invoke(Analysis.Overview.ObservationArea.Rules);
     }
 
+    /// <summary>"Ver o que falta descrever": the rules page, only with documentation, on the first missing description.</summary>
+    [RelayCommand]
+    private void ShowMissingDescriptions()
+    {
+        if (Model is null) return;
+        Model.Rules.ShowMissingDescriptions();
+        NavigateRequested?.Invoke(Analysis.Overview.ObservationArea.Rules);
+    }
+
     [RelayCommand]
     private void OpenSnapshotFolder()
     {

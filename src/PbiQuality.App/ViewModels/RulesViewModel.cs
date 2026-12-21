@@ -4,6 +4,7 @@ using PbiQuality.Analysis.Overview;
 using PbiQuality.Analysis.Report;
 using PbiQuality.Analysis.Rules;
 using PbiQuality.Analysis.Usage;
+using PbiQuality.App.Services;
 using PbiQuality.Core;
 using PbiQuality.Core.Model;
 using Wpf.Ui.Controls;
@@ -23,6 +24,11 @@ public sealed partial class FindingRow(Finding finding, IgnoredFinding? reopened
     public string? ReopenedText => reopened is null ? null
         : $"Ignorado antes ({reopened.Reason}). {(reopened.Members is null ? "O DAX mudou desde então." : "Há objetos novos ou renomeados desde então.")}";
 
+    /// <summary>A report that was read shows it; null when not known or when it does not matter for the rule.</summary>
+    public bool? IsInReport { get; init; }
+
+    public string? InReportText => IsInReport == true ? "Usada no relatório" : null;
+
     public Finding Finding => finding;
     public string Name => Observations.Display(finding.Target);
     public string Type => finding.Target?.ObjectType switch
@@ -39,7 +45,7 @@ public sealed partial class FindingRow(Finding finding, IgnoredFinding? reopened
 
     public string AccessibleName => ToString();
 
-    public override string ToString() => (Type.Length == 0 ? Name : $"{Name}, {Type}") + (IsNew ? ", novo" : "") + (ReopenedText is null ? "" : $". {ReopenedText}");
+    public override string ToString() => (Type.Length == 0 ? Name : $"{Name}, {Type}") + (IsInReport == true ? ", usada no relatório" : "") + (IsNew ? ", novo" : "") + (ReopenedText is null ? "" : $". {ReopenedText}");
 
     public bool Matches(string term) =>
         Name.ContainsText(term) || Detail.ContainsText(term);
@@ -48,10 +54,15 @@ public sealed partial class FindingRow(Finding finding, IgnoredFinding? reopened
 /// <summary>A rule with findings, as a row of the rules page.</summary>
 public sealed class RuleRow : ObservableObject
 {
-    public RuleRow(RuleSummary summary, IReadOnlyDictionary<Finding, IgnoredFinding>? reopened = null)
+    public RuleRow(RuleSummary summary, IReadOnlyDictionary<Finding, IgnoredFinding>? reopened = null, Func<ObjectRef, bool?>? inReport = null)
     {
         Summary = summary;
-        Objects = summary.Findings.Select(f => new FindingRow(f, reopened?.GetValueOrDefault(f))).ToList();
+        IsAboutDescriptions = MetadataCoverage.IsCounted(summary.Rule.Id);
+        var known = IsAboutDescriptions ? inReport : null;
+        Objects = summary.Findings
+            .Select(f => new FindingRow(f, reopened?.GetValueOrDefault(f)) { IsInReport = f.Target is { } target ? known?.Invoke(target) : null })
+            .OrderBy(o => o.IsInReport != true) // what readers of the report see comes first; the order by table stays inside each part
+            .ToList();
         var details = Objects.Select(o => o.Detail).Distinct().ToList();
         SharedDetail = Objects.Count > 1 && details.Count == 1 ? details[0] : null;
     }
@@ -59,6 +70,9 @@ public sealed class RuleRow : ObservableObject
     /// <summary>The detail when every object has the same one ("Formato não definido."): shown once, not per row.</summary>
     public string? SharedDetail { get; }
     public bool ShowRowDetail => SharedDetail is null;
+
+    /// <summary>Its findings are missing descriptions: the list can be exported to be written elsewhere.</summary>
+    public bool IsAboutDescriptions { get; }
 
     public RuleSummary Summary { get; }
     public RuleInfo Rule => Summary.Rule;
@@ -141,13 +155,15 @@ public sealed partial class RulesViewModel : ObservableObject
     private readonly RuleContext _baseContext;
     private readonly Action<string> _copy;
     private readonly IReadOnlyList<IRule>? _rules;
+    private readonly IUserFiles? _files;
     private IReadOnlyList<RuleRow> _all = [];
     private int _version;
 
     /// <param name="rules">Rules to run; null for the whole catalog (tests pass their own).</param>
     /// <param name="ignores">The findings the user accepted; null keeps them only in memory.</param>
-    public RulesViewModel(ModelSnapshot snapshot, Action<string> copyToClipboard, IReadOnlyList<IRule>? rules = null, IgnoreList? ignores = null)
+    public RulesViewModel(ModelSnapshot snapshot, Action<string> copyToClipboard, IReadOnlyList<IRule>? rules = null, IgnoreList? ignores = null, IUserFiles? files = null)
     {
+        _files = files;
         _ignores = ignores ?? new IgnoreList();
         _baseContext = new RuleContext(snapshot);
         _copy = copyToClipboard;
@@ -346,7 +362,8 @@ public sealed partial class RulesViewModel : ObservableObject
         var summaries = RuleSummary.From(run);
         var reopened = run.Reopened.ToDictionary(h => h.Finding, h => h.Entry, (IEqualityComparer<Finding>)ReferenceEqualityComparer.Instance);
         // Same order as the HTML report: most serious group first, then what takes more off the score.
-        _all = QualityReportBuilder.InDisplayOrder(summaries).Select(s => new RuleRow(s, reopened)).ToList();
+        var inReport = InReport(usage);
+        _all = QualityReportBuilder.InDisplayOrder(summaries).Select(s => new RuleRow(s, reopened, inReport)).ToList();
         // Same split as the HTML report: a rule with nothing to examine in this model is not a good point.
         var ok = QualityReportBuilder.SplitOk(run, _baseContext.Model, usage);
         OkRules = ok.Good.Select(r => r.Ok).ToList();

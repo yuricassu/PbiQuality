@@ -63,6 +63,9 @@ public sealed record QualityReport(
     /// <summary>The score as if nothing had been ignored; null when <see cref="Ignored"/> is empty.</summary>
     public QualityScore? ScoreWithIgnored { get; init; }
 
+    /// <summary>What has a useful description; null when the model has nothing to describe.</summary>
+    public MetadataCoverage? Coverage { get; init; }
+
     /// <summary>Rules whose findings were all ignored: neither problems nor good points.</summary>
     public int RulesOnlyIgnored { get; init; }
 }

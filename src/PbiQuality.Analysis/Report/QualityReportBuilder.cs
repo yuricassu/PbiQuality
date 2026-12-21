@@ -52,6 +52,7 @@ public static class QualityReportBuilder
             Ignored = ignored.Hits,
             ScoreWithIgnored = ignored.Score,
             RulesOnlyIgnored = ok.OnlyIgnored.Count,
+            Coverage = MetadataCoverage.From(run),
         };
     }
 

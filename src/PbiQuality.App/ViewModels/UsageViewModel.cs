@@ -374,26 +374,16 @@ public sealed partial class UsageViewModel : ObservableObject
         }
     }
 
-    /// <summary>Semicolon-separated, the default list separator for Excel in pt-BR.</summary>
     public static string ToCsv(IEnumerable<UnusedItem> items)
     {
-        var sb = new StringBuilder("Tipo;Tabela;Nome;Oculto;Situação;Motivo;Usado por;Tamanho (KB)").AppendLine();
+        var sb = new StringBuilder().AppendRow("Tipo", "Tabela", "Nome", "Oculto", "Situação", "Motivo", "Usado por", "Tamanho (KB)");
         foreach (var i in items)
         {
-            sb.AppendJoin(';', new[]
-            {
+            sb.AppendRow(
                 i.Type, i.Table, i.Name, i.IsHidden ? "Sim" : "Não", i.StatusText, i.Reason, string.Join(", ", i.ReferencedBy),
-                i.Size is { IsMeasured: true, Bytes: { } bytes } ? Math.Ceiling(bytes / 1024d).ToString("0", CultureInfo.InvariantCulture) : "",
-            }.Select(Csv)).AppendLine();
+                i.Size is { IsMeasured: true, Bytes: { } bytes } ? Math.Ceiling(bytes / 1024d).ToString("0", CultureInfo.InvariantCulture) : "");
         }
         return sb.ToString();
-    }
-
-    private static string Csv(string value)
-    {
-        // A cell starting with = + - @ (or tab/CR) is a formula for Excel: prefix it so it stays text.
-        if (value.Length > 0 && value[0] is '=' or '+' or '-' or '@' or '\t' or '\r') value = "'" + value;
-        return value.IndexOfAny([';', '"', '\n', '\r']) >= 0 ? $"\"{value.Replace("\"", "\"\"")}\"" : value;
     }
 
     partial void OnSearchTextChanged(string value) => Apply();

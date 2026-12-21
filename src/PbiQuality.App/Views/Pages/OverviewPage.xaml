@@ -287,6 +287,12 @@
                                                 </ProgressBar>
                                                 <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding Note}" TextWrapping="Wrap"
                                                               Visibility="{Binding Note, Converter={StaticResource EmptyToCollapsed}}" />
+                                                <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding Coverage}" TextWrapping="Wrap"
+                                                              ToolTip="Conta o que aparece no painel de campos. Chaves de relacionamento e partes de data ficam de fora."
+                                                              Visibility="{Binding Coverage, Converter={StaticResource EmptyToCollapsed}}" />
+                                                <ui:HyperlinkButton Padding="0,4" Content="Ver o que falta descrever"
+                                                                    Command="{Binding DataContext.ShowMissingDescriptionsCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                                    Visibility="{Binding HasMissingDescriptions, Converter={StaticResource BoolToVisibility}}" />
                                             </StackPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>

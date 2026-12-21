@@ -4,6 +4,7 @@ using System.IO;
 using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PbiQuality.Analysis.Overview;
 using PbiQuality.Analysis.Report;
 using PbiQuality.Analysis.Rules;
 using PbiQuality.Analysis.Scoring;
@@ -29,6 +30,12 @@ public enum ReportState
 /// <summary>One category line on the quality card: "DAX 90" or "Uso no relatório: não avaliada".</summary>
 public sealed record CategoryLine(string Label, int? Score, string ValueText, string? Note)
 {
+    /// <summary>Documentation only: "Com descrição: 7 de 8 medidas · …".</summary>
+    public string? Coverage { get; init; }
+
+    /// <summary>Something still waits for a description: there is a list to open.</summary>
+    public bool HasMissingDescriptions { get; init; }
+
     public bool IsEvaluated => Score is not null;
     public double Value => Score ?? 0;
     public ScoreBand? Band => Score is int s ? ScoreRules.BandOf(s) : null;
@@ -224,7 +231,9 @@ public sealed partial class QualityReportViewModel : ObservableObject
             var score = _calculate(run, _snapshot, _rules.LastRunUsage);
             var ignored = QualityReportBuilder.IgnoredPart(run, _snapshot, _rules.LastRunUsage);
             IgnoredText = Labels.IgnoredNote(ignored.Hits.Count, score.Overall, ignored.Score?.Overall);
-            Categories = score.Categories.Select(Line).ToList();
+            var coverage = MetadataCoverage.From(run);
+            Categories = score.Categories.Select(c => c.Category != Analysis.Rules.Categories.Documentation ? Line(c)
+                : Line(c) with { Coverage = coverage?.Text, HasMissingDescriptions = coverage?.HasPending == true }).ToList();
             Score = score;
             ScoreError = null;
             ScoreFailed = false;

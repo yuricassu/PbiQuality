@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 21/12/2026)
-- **Em andamento agora:** T3 (testes), T2 (desenvolvimento)
-- **Próximo passo:** terminar T1 e T3; depois T2 e T4
+- **Em andamento agora:** T2 (testes), T4 (desenvolvimento)
+- **Próximo passo:** terminar T2 e T4; depois T5
 
 ## Objetivo
 
@@ -95,9 +95,9 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Etapa | Commit |
 |---|---|---|---|---|---|---|
 | T1 | Regras de descrição e nota (M) | `DescriptionText.cs`, `DocUsageRules.cs`, `RulePopulation.cs`, `QualityScore.cs`, skill `dax-quality-rules` | — | esteira | Integrada | `52330b2` |
-| T2 | Cobertura e lista (M) | novo `Overview/MetadataCoverage.cs`; Visão geral, Regras (Copiar e CSV), `Html`, skill `quality-report-html` | T1 | esteira | Desenvolvimento | |
-| T3 | Ler o backup e comparar (G) | novos `BackupReader.cs` e `RestorePlanner.cs`; `BackupStore.cs`, `MeasureWriteFlow.cs`, `WriteNotice.cs`, `DaxFormatter.cs` | — | esteira | Testes | |
-| T4 | Tela de restaurar (M) | novos `RestorePage.xaml` e `RestoreViewModel.cs`; entradas em Formato e descrição e em Formatar DAX; Configurações | T3 | esteira | Pendente | |
+| T2 | Cobertura e lista (M) | novo `Overview/MetadataCoverage.cs`; Visão geral, Regras (Copiar e CSV), `Html`, skill `quality-report-html` | T1 | esteira | Testes | |
+| T3 | Ler o backup e comparar (G) | novos `BackupReader.cs` e `RestorePlanner.cs`; `BackupStore.cs`, `MeasureWriteFlow.cs`, `WriteNotice.cs`, `DaxFormatter.cs` | — | esteira | Integrada | `78fd3c1` |
+| T4 | Tela de restaurar (M) | novos `RestorePage.xaml` e `RestoreViewModel.cs`; entradas em Formato e descrição e em Formatar DAX; Configurações | T3 | esteira | Desenvolvimento | |
 | T5 | Versão 1.5.0 e textos (P) | `Directory.Build.props`, `CHANGELOG.md`, `README.md`, `CLAUDE.md`, skills | T1 a T4 | esteira | Pendente | |
 
 T1 e T3 andam juntas; depois T2 e T4. Na 1.5.1: trocar o que existe (G) e formato próprio (M), que tocam os mesmos arquivos e não
@@ -113,6 +113,9 @@ podem correr juntas.
 | D4 | T3 | qa-tester | MENOR | Backup editado com dois valores para a mesma medida era aceito, com o primeiro | corrigido (rodada 1): recusado, como sem data |
 | D5 | T3 | dev-senior | MENOR | Desfazer uma restauração dizia "como antes da gravação" | corrigido (rodada 1) |
 | D6 | T3 | dev-senior | MENOR | Descrição de backup editado à mão com caractere de controle faz o Desktop recusar o lote, sem dizer qual | aceito: nada é gravado, e limpar mudaria um valor que veio do modelo |
+| D7 | T2 | qa-tester, dev-senior | MENOR | Com um relatório que não abre, o CSV dizia "Não" para coluna que talvez esteja nele | corrigido (rodada 1): fica em branco |
+| D8 | T2 | designer-ui | MENOR | O cartão repetia as descrições que faltam logo abaixo da cobertura | corrigido (rodada 1): só a cobertura; Regras mostra todas |
+| D9 | T2 | designer-ui | MENOR | Aviso de cálculo novo ocupava 5 linhas; "comparadas com hoje às 19:05" | corrigido (rodada 1) |
 
 ## Validação
 
