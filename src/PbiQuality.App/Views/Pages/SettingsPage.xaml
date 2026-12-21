@@ -42,6 +42,16 @@
             </StackPanel>
         </ui:Card>
 
+        <ui:Card Padding="{StaticResource CardPadding}" Margin="{StaticResource CardSpacing}">
+            <StackPanel>
+                <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Backups das medidas" />
+                <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,0,0,12"
+                              Text="Antes de cada gravação, os valores originais das medidas vão para um arquivo. O PbiQuality nunca apaga backups: cada um tem poucos KB. Para voltar a um deles, use Restaurar de um backup em Formato e descrição ou em Formatar DAX." />
+                <ui:Button Content="Abrir pasta dos backups" Icon="{ui:SymbolIcon FolderOpen24}" Command="{Binding OpenBackupFolderCommand}" />
+                <ui:TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="{Binding BackupFolderError}" Visibility="{Binding BackupFolderError, Converter={StaticResource EmptyToCollapsed}}" />
+            </StackPanel>
+        </ui:Card>
+
         <ui:Card Padding="{StaticResource CardPadding}">
             <StackPanel>
                 <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Sobre" />

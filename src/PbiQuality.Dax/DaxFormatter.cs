@@ -63,11 +63,19 @@ public static class DaxFormatter
         var b = DaxTokenizer.Tokenize(after);
         if (!SameCode(a, b)) return VerificationReason;
 
-        static IEnumerable<string> Comments(IEnumerable<DaxToken> tokens) =>
-            tokens.Where(t => t.Kind is DaxTokenKind.LineComment or DaxTokenKind.BlockComment).Select(t => t.Text.TrimEnd());
         if (!Comments(a).SequenceEqual(Comments(b))) return VerificationReason;
 
         return FormatCore(after, options ?? DaxFormatOptions.Default) == after ? null : VerificationReason;
+    }
+
+    private static IEnumerable<string> Comments(IEnumerable<DaxToken> tokens) =>
+        tokens.Where(t => t.Kind is DaxTokenKind.LineComment or DaxTokenKind.BlockComment).Select(t => t.Text.TrimEnd());
+
+    /// <summary>Replacing <paramref name="current"/> with <paramref name="other"/> would drop a comment.</summary>
+    public static bool LosesComments(string current, string other)
+    {
+        var kept = Comments(DaxTokenizer.Tokenize(other)).ToLookup(c => c);
+        return Comments(DaxTokenizer.Tokenize(current)).GroupBy(c => c).Any(g => g.Count() > kept[g.Key].Count());
     }
 
     /// <summary>The two texts are the same formula: only the layout, the comments and the case of the names differ.</summary>

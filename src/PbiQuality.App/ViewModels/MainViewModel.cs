@@ -92,6 +92,9 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Raised to show the format page (from the Medidas page).</summary>
     public event Action? FormatPageRequested;
 
+    /// <summary>The window should open "Restaurar de um backup".</summary>
+    public event Action? RestorePageRequested;
+
     /// <summary>The window should open "Formato e descrição" (from a rule it can fix).</summary>
     public event Action? DetailsPageRequested;
 
@@ -218,6 +221,8 @@ public sealed partial class MainViewModel : ObservableObject
     private async void OnWritten(WriteBatch batch)
     {
         Edits.AddWrite(batch);
+        if (batch.Kind == WriteKind.Restore) // its result and Desfazer are on the page of what was restored
+            ShowWritePage(isDax: batch.Changes.Concat(batch.Skipped.Select(s => s.Change)).All(c => c.Property == MeasureProperty.Expression));
         if (batch.Changes.Count > 0)
         {
             ModelChanged = true;
@@ -234,6 +239,43 @@ public sealed partial class MainViewModel : ObservableObject
             ShowError("Não foi possível ler o modelo de novo", "", ex);
         }
     }
+
+    // ---- Restoring a backup ----
+
+    /// <summary>The page the user came from, where "Voltar" goes.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CloseRestoreText))]
+    private bool _restoreFromDax;
+
+    public string CloseRestoreText => RestoreFromDax ? "Voltar para Formatar DAX" : "Voltar para Formato e descrição";
+
+    [RelayCommand]
+    private void OpenRestoreFromDax() => OpenRestore(fromDax: true);
+
+    [RelayCommand]
+    private void OpenRestoreFromDetails() => OpenRestore(fromDax: false);
+
+    private void OpenRestore(bool fromDax)
+    {
+        if (Model?.Restore is null) return;
+        RestoreFromDax = fromDax;
+        RestorePageRequested?.Invoke();
+    }
+
+    [RelayCommand]
+    private void CloseRestore() => ShowWritePage(RestoreFromDax);
+
+    private void ShowWritePage(bool isDax) => (isDax ? FormatPageRequested : DetailsPageRequested)?.Invoke();
+
+    [RelayCommand]
+    private void OpenBackupFolder()
+    {
+        BackupFolderError = null;
+        try { _backups?.OpenFolder(); }
+        catch (Exception ex) { BackupFolderError = $"Não foi possível abrir a pasta: {ex.Message}"; }
+    }
+
+    [ObservableProperty] private string? _backupFolderError;
 
     [RelayCommand]
     private Task ChooseAnotherAsync() => SearchAsync();
@@ -335,6 +377,7 @@ public sealed partial class MainViewModel : ObservableObject
             Edits.OpenModel(snapshot, instance);
             FormatViewModel? format = null;
             MeasureDetailsViewModel? details = null;
+            RestoreViewModel? restore = null;
             if (_backups is not null && _confirm is not null)
             {
                 // One per loaded model: every page that writes shares it.
@@ -343,6 +386,7 @@ public sealed partial class MainViewModel : ObservableObject
                 writes.WritingChanged += writing => IsWriting = writing;
                 format = new FormatViewModel(snapshot, writes, Edits.LastWrite(MeasureProperty.Expression));
                 details = new MeasureDetailsViewModel(snapshot, writes, Edits);
+                restore = new RestoreViewModel(snapshot, instance, writes, _backups);
             }
             var path = ModelIdentity.PathOf(instance);
             // After "Salvar como" the path is no longer known: what was accepted and the reports stay, for this session.
@@ -355,7 +399,7 @@ public sealed partial class MainViewModel : ObservableObject
             var ignores = new IgnoreList(_ignoreStore, path, Edits.SessionIgnores, Edits.KeepIgnores, Edits.DeclinedLists);
             var readAt = DateTime.Now;
             var history = new HistoryTracker(_historyStore, path, Edits.History, readAt);
-            model = new ModelViewModel(snapshot, instance, readAt, _copy, _reports, _files, format, _reportStore, details, ignores, history, reportList);
+            model = new ModelViewModel(snapshot, instance, readAt, _copy, _reports, _files, format, _reportStore, details, ignores, history, reportList) { Restore = restore };
             Model?.Usage.Reports.Cancel(); // its page is gone: the disk is for the new one
             Model = model;
             State = ShellState.Ready;

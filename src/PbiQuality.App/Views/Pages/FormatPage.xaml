@@ -29,11 +29,15 @@
             <ui:TextBlock Style="{StaticResource PageTitle}" Text="Formatar DAX" />
             <ui:TextBlock Style="{StaticResource PageSubtitle}" Text="{Binding Subtitle}"
                           Visibility="{Binding Subtitle, Converter={StaticResource EmptyToCollapsed}}" />
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,12" Visibility="{Binding HasList, Converter={StaticResource BoolToVisibility}}">
-                <ui:SymbolIcon Symbol="ShieldCheckmark16" Margin="0,0,6,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" TextWrapping="Wrap"
-                              Text="Só muda espaços, quebras de linha e maiúsculas das funções; o cálculo não muda. Antes de gravar, as expressões originais vão para um backup." />
-            </StackPanel>
+            <DockPanel Margin="0,0,0,12">
+                <ui:Button DockPanel.Dock="Right" Content="Restaurar de um backup…" Icon="{ui:SymbolIcon History24}" Margin="12,0,0,0"
+                           Command="{Binding DataContext.OpenRestoreFromDaxCommand, RelativeSource={RelativeSource AncestorType=Page}}" />
+                <DockPanel Visibility="{Binding HasList, Converter={StaticResource BoolToVisibility}}">
+                    <ui:SymbolIcon Symbol="ShieldCheckmark16" Margin="0,0,6,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" TextWrapping="Wrap"
+                                  Text="Só muda espaços, quebras de linha e maiúsculas das funções; o cálculo não muda. Antes de gravar, as expressões originais vão para um backup." />
+                </DockPanel>
+            </DockPanel>
 
             <ui:InfoBar Severity="{Binding LastWriteSeverity}" IsOpen="{Binding HasLastWrite, Mode=OneWay}" IsClosable="False" Margin="0,0,0,12"
                         Title="{Binding LastWriteTitle}" Message="{Binding LastWriteMessage}" />
@@ -100,7 +104,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center" Visibility="{Binding IsWriting, Converter={StaticResource InverseBoolToVisibility}}">
-                            <ui:TextBlock FontTypography="BodyStrong" Typography.NumeralAlignment="Tabular">
+                            <ui:TextBlock FontTypography="BodyStrong" Typography.NumeralAlignment="Tabular" TextWrapping="Wrap" Margin="0,0,12,0">
                                 <Run Text="{Binding SelectedCount, Mode=OneWay}" /> <Run Text="de" /> <Run Text="{Binding ToFormatCount, Mode=OneWay}" /> <Run Text="marcadas" />
                             </ui:TextBlock>
                             <ui:TextBlock Style="{StaticResource Caption}" Text="Marque as medidas que quer gravar."

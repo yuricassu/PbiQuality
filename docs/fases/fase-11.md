@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 21/12/2026)
-- **Em andamento agora:** T2 (testes), T4 (desenvolvimento)
-- **Próximo passo:** terminar T2 e T4; depois T5
+- **Em andamento agora:** T4 (testes), T5 (desenvolvimento)
+- **Próximo passo:** integrar T4 e T5; depois a validação do conjunto
 
 ## Objetivo
 
@@ -44,6 +44,8 @@ valores de um backup antigo, mesmo depois de fechar a ferramenta.
 | O backup passa a dizer o que o criou: gravação, Desfazer ou restauração | Backup de Desfazer guarda os valores ao contrário e confunde | dev-senior |
 | Só aparecem os backups da pasta do PbiQuality, sem "procurar outro arquivo" | Backup de fora pode ser copiado para a pasta; evita mais um caminho de entrada | sessão principal |
 | A comparação é por medida e propriedade, uma linha para cada | Uma medida pode ter o formato intacto e a descrição já alterada | sessão principal |
+| Página própria, aberta por "Restaurar de um backup…" em Formato e descrição e em Formatar DAX; o resultado e o Desfazer ficam nessas páginas | É uma tarefa rara: não precisa de item no menu | designer-ui |
+| Backup sem origem e sem nenhuma medida deste modelo não aparece: conta como de outro arquivo | Não há o que restaurar dele | dev-senior |
 | Restaurar usa o `MeasureWriteFlow` que já existe, que agora recusa DAX com outra fórmula, venha de onde vier | Um só caminho de gravação: prévia, confirmação e backup novo | dev-senior |
 
 ## Critérios de aceite da fase
@@ -95,10 +97,10 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Etapa | Commit |
 |---|---|---|---|---|---|---|
 | T1 | Regras de descrição e nota (M) | `DescriptionText.cs`, `DocUsageRules.cs`, `RulePopulation.cs`, `QualityScore.cs`, skill `dax-quality-rules` | — | esteira | Integrada | `52330b2` |
-| T2 | Cobertura e lista (M) | novo `Overview/MetadataCoverage.cs`; Visão geral, Regras (Copiar e CSV), `Html`, skill `quality-report-html` | T1 | esteira | Testes | |
+| T2 | Cobertura e lista (M) | novo `Overview/MetadataCoverage.cs`; Visão geral, Regras (Copiar e CSV), `Html`, skill `quality-report-html` | T1 | esteira | Integrada | `0039f34` |
 | T3 | Ler o backup e comparar (G) | novos `BackupReader.cs` e `RestorePlanner.cs`; `BackupStore.cs`, `MeasureWriteFlow.cs`, `WriteNotice.cs`, `DaxFormatter.cs` | — | esteira | Integrada | `78fd3c1` |
-| T4 | Tela de restaurar (M) | novos `RestorePage.xaml` e `RestoreViewModel.cs`; entradas em Formato e descrição e em Formatar DAX; Configurações | T3 | esteira | Desenvolvimento | |
-| T5 | Versão 1.5.0 e textos (P) | `Directory.Build.props`, `CHANGELOG.md`, `README.md`, `CLAUDE.md`, skills | T1 a T4 | esteira | Pendente | |
+| T4 | Tela de restaurar (M) | novos `RestorePage.xaml` e `RestoreViewModel.cs`; entradas em Formato e descrição e em Formatar DAX; Configurações | T3 | esteira | Ajustes | |
+| T5 | Versão 1.5.0 e textos (P) | `Directory.Build.props`, `CHANGELOG.md`, `README.md`, `CLAUDE.md`, skills | T1 a T4 | esteira | Desenvolvimento | |
 
 T1 e T3 andam juntas; depois T2 e T4. Na 1.5.1: trocar o que existe (G) e formato próprio (M), que tocam os mesmos arquivos e não
 podem correr juntas.
@@ -116,6 +118,11 @@ podem correr juntas.
 | D7 | T2 | qa-tester, dev-senior | MENOR | Com um relatório que não abre, o CSV dizia "Não" para coluna que talvez esteja nele | corrigido (rodada 1): fica em branco |
 | D8 | T2 | designer-ui | MENOR | O cartão repetia as descrições que faltam logo abaixo da cobertura | corrigido (rodada 1): só a cobertura; Regras mostra todas |
 | D9 | T2 | designer-ui | MENOR | Aviso de cálculo novo ocupava 5 linhas; "comparadas com hoje às 19:05" | corrigido (rodada 1) |
+| D10 | T4 | dev-senior, qa-tester | IMPORTANTE | Erro inesperado ao ler a pasta aparecia como "nenhum backup" | corrigido (rodada 1): mostra o erro e "Procurar de novo" |
+| D11 | T4 | qa-tester, dev-senior | MENOR | Duas leituras da pasta ao mesmo tempo: a mais antiga podia vencer | corrigido (rodada 1): não começa outra enquanto uma roda |
+| D12 | T4 | qa-tester | MENOR | Restaurar DAX e formato juntos leva só a Formato e descrição | aceito: a ferramenta não cria backup misto, só um editado à mão |
+| D13 | T4 | dev-senior | MENOR | Comentário repetido no DAX não contava como perda; backup de 1.000 medidas demorava a abrir | corrigido (rodada 1) |
+| D14 | T4 | designer-ui | MENOR | Valor vazio parecia texto; tabela sem rótulo; confirmação repetida; texto cortado sem dica | corrigido (rodada 1) |
 
 ## Validação
 

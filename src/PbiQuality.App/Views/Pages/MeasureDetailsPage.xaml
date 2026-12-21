@@ -30,6 +30,8 @@
             <ui:TextBlock Style="{StaticResource PageSubtitle}" Margin="0,0,0,12" Text="{Binding Subtitle}" Typography.NumeralAlignment="Tabular"
                           Visibility="{Binding Subtitle, Converter={StaticResource EmptyToCollapsed}}" />
             <DockPanel Margin="0,0,0,12">
+                <ui:Button DockPanel.Dock="Right" Content="Restaurar de um backup…" Icon="{ui:SymbolIcon History24}" Margin="12,0,0,0"
+                           Command="{Binding DataContext.OpenRestoreFromDetailsCommand, RelativeSource={RelativeSource AncestorType=Page}}" />
                 <ui:Button DockPanel.Dock="Right" Content="Abrir pasta do backup" Icon="{ui:SymbolIcon FolderOpen24}" Margin="12,0,0,0" Command="{Binding OpenBackupFolderCommand}"
                            Visibility="{Binding HasLastWrite, Converter={StaticResource BoolToVisibility}}" />
                 <DockPanel Visibility="{Binding HasList, Converter={StaticResource BoolToVisibility}}">

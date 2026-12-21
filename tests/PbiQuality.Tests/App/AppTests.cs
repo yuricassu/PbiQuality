@@ -158,6 +158,39 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public async Task Restoring_goes_back_to_the_page_that_shows_the_result_and_its_undo()
+    {
+        var model = Rules.M.Model([Rules.M.Measure("a", "SUM ( vendas[valor] )", format: "#,0")]);
+        var change = new MeasureChange("medidas", "a", "", "#,0", MeasureProperty.FormatString);
+        var services = new YesAndBackup
+        {
+            List = new([new("b.json", new MeasureBackup("f", "s", "d", DateTime.Now, "1.4.0", [change]), BackupOrigin.ThisFile)], 0),
+        };
+        var models = new FakeModels(_ => Task.FromResult(model), Desktop);
+        var vm = new MainViewModel(models, new NoStore(), _ => { }, new NoReport(), new NoFiles(), services, services);
+        var pages = new List<string>();
+        vm.RestorePageRequested += () => pages.Add("restore");
+        vm.DetailsPageRequested += () => pages.Add("details");
+        vm.FormatPageRequested += () => pages.Add("dax");
+        vm.OpenRestoreFromDaxCommand.Execute(null); // no model yet: nothing to open
+        await vm.StartAsync(null);
+
+        vm.OpenRestoreFromDaxCommand.Execute(null);
+        Assert.Equal("Voltar para Formatar DAX", vm.CloseRestoreText);
+        vm.CloseRestoreCommand.Execute(null);
+        vm.OpenRestoreFromDetailsCommand.Execute(null);
+        Assert.Equal(["restore", "dax", "restore"], pages);
+
+        await vm.Model!.Restore!.LoadAsync();
+        var before = models.Reads;
+        await vm.Model.Restore.RestoreCommand.ExecuteAsync(null);
+
+        Assert.Equal("details", pages[^1]);
+        Assert.Equal(before + 1, models.Reads); // the restored value is on screen
+        Assert.NotNull(vm.Edits.LastWrite(MeasureProperty.FormatString)); // Desfazer
+    }
+
+    [Fact]
     public async Task Writing_from_the_format_page_blocks_the_window_then_reads_the_model_again()
     {
         var model = Rules.M.Model([Rules.M.Measure("feia", "sum(vendas[valor])")]);
@@ -353,8 +386,9 @@ public class MainViewModelTests
     private sealed class YesAndBackup : IBackupStore, IConfirmationService
     {
         public string Folder => "x";
+        public PbiQuality.App.Services.BackupList List { get; init; } = new([], 0);
         public Task<string> SaveAsync(MeasureBackup backup) => Task.FromResult("b.json");
-        public Task<PbiQuality.App.Services.BackupList> ListAsync(string? modelPath, string databaseId) => Task.FromResult(new PbiQuality.App.Services.BackupList([], 0));
+        public Task<PbiQuality.App.Services.BackupList> ListAsync(string? modelPath, string databaseId) => Task.FromResult(List);
         public void OpenFolder(string? selectFile = null) { }
         public Task<bool> ConfirmAsync(string title, string message, string primary, string cancel) => Task.FromResult(true);
     }

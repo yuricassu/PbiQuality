@@ -170,6 +170,9 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     /// <summary>The format and description page; null as above.</summary>
     public MeasureDetailsViewModel? Details { get; }
 
+    /// <summary>The page that restores a backup; null as above.</summary>
+    public RestoreViewModel? Restore { get; init; }
+
     public string FileName => Instance.DisplayName;
     public string Server => Instance.Server;
     public bool HasObservations => Observations.Count > 0;
