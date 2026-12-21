@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 21/12/2026)
-- **Em andamento agora:** fechamento
-- **Próximo passo:** reinstalar (⛳), conferir pelo botão e criar a tag `v1.5.0` (⛳); depois a 1.5.1
+- **Etapa da fase:** 1.5.0 concluída em 21/12/2026 (tag `v1.5.0`); 1.5.1 não iniciada
+- **Em andamento agora:** nada
+- **Próximo passo:** quadro de tarefas da 1.5.1 (⛳ aprovação do usuário): trocar o que já existe e formato próprio
 
 ## Objetivo
 
@@ -141,4 +141,5 @@ uma, o modelo foi lido por fora da ferramenta: só mudou o valor escolhido.
 No fim, os formatos, as descrições e o DAX das 8 medidas ficaram iguais aos do começo, e a pasta tem quatro backups novos (três de
 restauração e um de Desfazer). O arquivo não foi salvo no Power BI Desktop.
 
-Falta instalar e conferir pelo botão do Power BI.
+Instalada em 21/12/2026. O programa instalado abriu na cópia de teste com a nota 94, a cobertura e a lista de backups. O usuário
+recebeu o roteiro de conferência pelo botão do Power BI e deu o OK para a tag `v1.5.0`.
