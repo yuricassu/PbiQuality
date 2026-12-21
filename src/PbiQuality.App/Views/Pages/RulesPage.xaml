@@ -156,8 +156,9 @@
                     <WrapPanel Margin="0,0,0,4">
                         <WrapPanel.Resources>
                             <Style TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
-                                <Setter Property="Margin" Value="0,0,8,4" />
-                                <Setter Property="Padding" Value="10,2" />
+                                <!-- Tight: with "Novos" the five must fit in one line at the default width. -->
+                                <Setter Property="Margin" Value="0,0,4,4" />
+                                <Setter Property="Padding" Value="8,2" />
                             </Style>
                         </WrapPanel.Resources>
                         <ToggleButton Content="DAX" IsChecked="{Binding OnlyDax}" />
@@ -365,7 +366,7 @@
                                     Visibility="{Binding DataContext.ShowObjectSearch, ElementName=Root, Converter={StaticResource BoolToVisibility}}" />
                         <ui:TextBlock Style="{StaticResource Caption}" Margin="0,0,0,4" Text="{Binding SharedDetail, StringFormat=Em todos: {0}}"
                                       Visibility="{Binding SharedDetail, Converter={StaticResource EmptyToCollapsed}}" />
-                        <ui:ListView x:Name="ObjectList" ItemsSource="{Binding DataContext.SelectedObjects, ElementName=Root}" AutomationProperties.Name="Objetos afetados"
+                        <ui:ListView x:Name="ObjectList" ItemsSource="{Binding DataContext.SelectedObjects, ElementName=Root}" AutomationProperties.Name="{Binding DataContext.ObjectListName, ElementName=Root}"
                                      SelectionMode="Extended" SelectionChanged="OnObjectSelectionChanged" MaxHeight="360" PreviewMouseWheel="OnInnerListWheel"
                                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
                                      ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled">

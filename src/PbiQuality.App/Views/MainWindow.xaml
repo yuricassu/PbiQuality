@@ -12,6 +12,7 @@
     mc:Ignorable="d"
     d:DataContext="{d:DesignInstance vm:MainViewModel}"
     Title="{Binding WindowTitle}"
+    Icon="/Assets/PbiQuality.ico"
     Width="1200" Height="780" MinWidth="960" MinHeight="640"
     WindowStartupLocation="CenterScreen"
     ExtendsContentIntoTitleBar="True"
@@ -25,7 +26,11 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ui:TitleBar Grid.Row="0" Title="{Binding WindowTitle}" />
+        <ui:TitleBar Grid.Row="0" Title="{Binding WindowTitle}">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon Source="/Assets/icon-32.png" Width="16" Height="16" RenderOptions.BitmapScalingMode="HighQuality" />
+            </ui:TitleBar.Icon>
+        </ui:TitleBar>
 
         <!-- 1. Searching -->
         <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"

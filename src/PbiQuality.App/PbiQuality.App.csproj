@@ -18,12 +18,19 @@
     <PackageReference Include="WPF-UI" Version="4.3.0" />
   </ItemGroup>
 
+  <!-- Drawn by tools\make-icon.ps1 -->
+  <ItemGroup>
+    <Resource Include="Assets\PbiQuality.ico" />
+    <Resource Include="..\..\tools\icon.png" Link="Assets\icon-32.png" />
+  </ItemGroup>
+
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <AssemblyName>PbiQuality</AssemblyName>
     <RootNamespace>PbiQuality.App</RootNamespace>
+    <ApplicationIcon>Assets\PbiQuality.ico</ApplicationIcon>
   </PropertyGroup>
 
 </Project>

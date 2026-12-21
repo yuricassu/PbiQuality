@@ -47,6 +47,9 @@ public sealed partial class RulesViewModel
     public string ObjectsHeader => SelectedRule is not { } rule ? ""
         : OnlyNew ? $"Objetos novos ({rule.NewCount} de {rule.Count})" : $"Objetos afetados ({rule.Count})";
 
+    /// <summary>What a screen reader calls the list of objects.</summary>
+    public string ObjectListName => OnlyNew ? "Objetos novos" : "Objetos afetados";
+
     /// <summary>The page should show the list of what was resolved; true until it does, because the page may not be open yet.</summary>
     public bool IsResolvedRequested { get; private set; }
 
@@ -110,5 +113,6 @@ public sealed partial class RulesViewModel
         Apply();
         ApplyObjectSearch(); // the rule may stay selected with fewer objects
         OnPropertyChanged(nameof(ObjectsHeader));
+        OnPropertyChanged(nameof(ObjectListName));
     }
 }

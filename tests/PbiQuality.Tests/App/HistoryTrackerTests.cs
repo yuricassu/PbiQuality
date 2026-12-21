@@ -477,10 +477,10 @@ public sealed class HistoryTrackerTests : IDisposable
         Assert.Equal((1, true, ""), (pages, rules.OnlyNew, rules.SearchText));
         Assert.Equal("DOC002", Assert.Single(rules.Items).Id);
         Assert.Equal("[c]", Assert.Single(rules.SelectedObjects).Name);
-        Assert.Equal("Objetos novos (1 de 2)", rules.ObjectsHeader);
+        Assert.Equal(("Objetos novos (1 de 2)", "Objetos novos"), (rules.ObjectsHeader, rules.ObjectListName));
 
         rules.ClearFiltersCommand.Execute(null);
-        Assert.Equal((2, "Objetos afetados (2)"), (rules.SelectedObjects.Count, rules.ObjectsHeader));
+        Assert.Equal((2, "Objetos afetados (2)", "Objetos afetados"), (rules.SelectedObjects.Count, rules.ObjectsHeader, rules.ObjectListName));
     });
 
     [Fact]
