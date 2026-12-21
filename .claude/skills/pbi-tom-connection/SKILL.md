@@ -109,6 +109,10 @@ Como está implementado (`ModelWriter.Apply` em `PbiQuality.Tom`, chamado por `M
 - **Desfazer:** monta as alterações a partir do retrato relido depois da gravação (`Before` = texto atual,
   `After` = original), só para medidas que ainda têm o texto formatado (comparação com `DaxFormatter.Normalize`).
   Passa pela mesma confirmação, backup e `ModelWriter`. Só vale para o mesmo `DatabaseId`.
+- **Restaurar um backup:** `BackupReader` lê e valida o arquivo (recusa o que for estranho), `RestorePlanner` compara com o retrato
+  (`Before` = valor atual, `After` = o `Before` do backup) e `RestoreViewModel` grava pelo mesmo `MeasureWriteFlow`, com
+  `WriteKind.Restore`. DAX só volta se for a mesma fórmula (`DaxFormatter.SameCode`); o que mudou depois vem desmarcado; origem
+  desconhecida exige confirmação do usuário.
 - O Ctrl+Z do Power BI não desfaz gravações feitas por ferramentas externas; por isso o Desfazer existe na tela.
 - Validado no modelo real: o Desktop guarda a expressão exatamente como foi gravada (LF, `\n` inicial).
 - Ao testar abrindo o exe a partir de outro app empacotado (MSIX), `%LOCALAPPDATA%` é redirecionado para a pasta do

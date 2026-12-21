@@ -3,13 +3,14 @@
 Ferramenta externa do Power BI Desktop que avalia a qualidade do modelo e do relatório aberto. Tudo roda na sua
 máquina: nada é enviado para a internet.
 
-Versão atual: **1.4.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
+Versão atual: **1.5.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
 
 ## O que faz
 
 - **Visão geral** do modelo: tabelas, colunas, medidas, relacionamentos, segurança (RLS) e a nota de qualidade
   de 0 a 100, por categoria (Uso no relatório, DAX, Modelo, Documentação). A nota considera o tamanho do modelo e mostra
-  o que mudou desde a última leitura: quanto subiu ou caiu, o que foi resolvido e o que é novo.
+  o que mudou desde a última leitura: quanto subiu ou caiu, o que foi resolvido e o que é novo. Mostra também quantas
+  medidas, tabelas e colunas têm descrição, com a lista do que falta.
 - **Não usados**: tabelas, colunas e medidas que nenhum visual, filtro ou indicador usa, no relatório aberto e nos
   outros que você adicionar (.pbix e PBIP), com o motivo, a cadeia "usado só por" e o tamanho na memória do Power BI
   Desktop; copiar a lista ou exportar CSV.
@@ -21,6 +22,8 @@ Versão atual: **1.4.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limita�
 - **Formato e descrição**: preenche o formato e a descrição das medidas que não têm. O formato pode ir para várias de uma
   vez, com sugestão e exemplo; a descrição é escrita uma por vez, com o DAX à vista. Também com prévia, confirmação,
   backup e Desfazer.
+- **Restaurar de um backup**: volta a valores guardados antes de uma gravação, mesmo depois de fechar a ferramenta. Compara
+  cada valor com o atual e só grava o que você marcar e confirmar.
 - **Relatório HTML**: um arquivo único, que abre sem internet, com a nota e o porquê, o que corrigir primeiro,
   melhorias, pontos bons e a tabela de todos os achados com busca e filtros. Funciona no tema claro, no escuro e
   impresso.
@@ -47,7 +50,8 @@ e use **Ferramentas externas → PbiQuality**. Para remover:
 3. Navegue pelas páginas; em **Visão geral**, use **Gerar relatório** para criar o HTML.
 4. Se gravar alguma alteração, salve o arquivo no Power BI Desktop depois.
 
-A ferramenta só lê o modelo, exceto nas páginas Formatar DAX e Formato e descrição, e só depois da sua confirmação. Ela
+A ferramenta só lê o modelo, exceto nas páginas Formatar DAX, Formato e descrição e Restaurar de um backup, e só depois da
+sua confirmação. Ela
 grava apenas a expressão, o formato e a descrição de medidas.
 
 ## Desenvolver

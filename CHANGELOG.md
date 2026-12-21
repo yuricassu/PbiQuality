@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.5.0] - 2026-12-21
+
+### Adicionado
+- A Visão geral e o relatório HTML mostram quanto do modelo tem descrição: "Com descrição: 7 de 8 medidas · 0 de 4 tabelas ·
+  0 de 9 colunas". "Ver o que falta descrever" abre a lista.
+- Duas regras novas: tabela sem descrição útil (DOC005) e coluna sem descrição útil (DOC006). Repetir o nome não vale. Ficam de
+  fora objetos ocultos, tabelas de data automáticas, parâmetros de campo, chaves de relacionamento e tabelas só de medidas.
+- Na página Regras, a lista do que está sem descrição mostra primeiro o que os relatórios usam e pode ser exportada em CSV, com a
+  descrição atual, para escrever os textos fora da ferramenta.
+- "Restaurar de um backup…", em Formato e descrição e em Formatar DAX: volta a valores guardados antes de uma gravação, mesmo
+  depois de fechar a ferramenta. Mostra o valor atual e o do backup, um por um. O que mudou depois do backup vem desmarcado.
+- Em Configurações, um botão abre a pasta dos backups.
+
+### Alterado
+- **A falta de descrição passou a descontar da nota**, e ela pode cair sem você ter mudado nada: no máximo 7 pontos, ou 9 quando
+  nenhum relatório foi lido. Medidas e tabelas são Atenção; colunas, Leve. A primeira leitura nesta versão avisa que as notas
+  não se comparam. O que você já ignorou continua ignorado.
+
+### Segurança
+- Restaurar passa pela mesma prévia, confirmação e backup novo das outras gravações, e pode ser desfeito.
+- Só voltam o formato, a descrição e a formatação do DAX. Se a fórmula da medida mudou, o DAX do backup só pode ser copiado.
+- Backups de outro arquivo não aparecem. Os que não dizem de que arquivo são (feitos até a 1.1.0, ou de um arquivo renomeado ou
+  movido) só podem ser restaurados depois de você confirmar que são deste modelo.
+
+### Limitações conhecidas
+- A ferramenta mostra o que falta em tabelas e colunas, mas só escreve a descrição de medidas.
+- O PbiQuality não apaga backups. Cada um tem poucos KB.
+
 ## [1.4.0] - 2026-12-21
 
 ### Adicionado

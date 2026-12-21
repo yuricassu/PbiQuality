@@ -15,7 +15,8 @@ as anteriores ensinarem.
 | 8 | 1.2.0 | Lista confiável: ignorar achados, buscas e ajustes | M | não |
 | 9 | 1.3.0 | Nota justa e evolução entre leituras | M | não |
 | 10 | 1.4.0 | Limpar com segurança: vários relatórios e tamanhos | G | não |
-| 11 | 1.5.0 | Metadados na nota e corrigir mais nas medidas | G | sim, as mesmas 3 propriedades |
+| 11 | 1.5.0 | Metadados na nota e restaurar backup | G | sim, as mesmas 3 propriedades |
+| 11 | 1.5.1 | Trocar formato e descrição que já existem; formato próprio | M | sim, as mesmas 3 propriedades |
 | 12 | 1.6.0 | Corrigir colunas, descrever tabelas e colunas e organizar pastas | G | sim, **muda a regra 2** |
 | 13 | 1.7.0 | Regras novas | M | não |
 | 14 | 1.8.0 | Instalador pronto e uso sem janela | M | não |
@@ -98,7 +99,9 @@ uso"; os tamanhos conferem com uma ferramenta de referência.
 **Maior risco:** relatório esquecido na lista. O texto continua "não usado nestes relatórios", nunca "pode apagar".
 **Decisões do usuário:** quais relatórios entram; aceitar um pacote novo, só se o V0 mostrar que é preciso.
 
-## Fase 11: metadados na nota e corrigir mais nas medidas (1.5.0)
+## Fase 11: metadados na nota e corrigir mais nas medidas (1.5.0 e 1.5.1)
+
+Dividida com o OK do usuário: itens 1, 2, 5 e 6 na 1.5.0; itens 3 e 4 na 1.5.1. O detalhe está em `fase-11.md`.
 
 **O que muda para quem usa:** ver tudo o que está sem descrição no modelo (tabelas, colunas e medidas), com a falta descontando da
 nota; e restaurar valores de um backup antigo, trocar formato ou descrição que já existem e usar um
@@ -111,8 +114,8 @@ formato próprio. A regra 2 não muda: são as mesmas três propriedades.
    caminho, pedem confirmação extra.
 3. Trocar o que existe: opção em Formato e descrição, com o valor atual à vista e confirmação própria.
 4. Formato personalizado: **V0 curto** para ver o que o Desktop aceita; validador e exemplo na tela; inválido não grava.
-5. **Mapa dos metadados.** Hoje só existe a DOC001, para medidas, como Melhoria, e ela não desconta. O retrato já lê a descrição de
-   tabelas e colunas, mas nenhuma regra olha para elas.
+5. **Mapa dos metadados.** Até a 1.4.0 só existia a DOC001, para medidas, como Melhoria, e ela não descontava. O retrato já lia a
+   descrição de tabelas e colunas, mas nenhuma regra olhava para elas.
    - Duas regras novas: tabela sem descrição e coluna sem descrição, com o mesmo critério da DOC001 (repetir o nome não vale).
    - Não contam: objetos ocultos, tabelas de data automáticas e colunas internas de parâmetro de campo.
    - Visão geral e HTML mostram a cobertura: "Com descrição: 7 de 8 medidas, 0 de 6 tabelas, 0 de 11 colunas". A lista completa abre em
