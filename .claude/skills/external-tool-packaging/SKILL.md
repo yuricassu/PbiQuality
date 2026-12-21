@@ -29,7 +29,9 @@ Depois de instalar, **reinicie o Power BI Desktop**: a aba Ferramentas Externas 
 ```
 
 - `path` precisa ser absoluto; o `install.ps1` preenche a partir do modelo `tools/PbiQuality.pbitool.json`.
-- `iconData` vazio funciona, mas o botão fica sem ícone. Ícone fonte: `tools/icon.png`.
+- `iconData` vazio funciona, mas o botão fica sem ícone. Ícone do botão: `tools/icon.png`.
+- `tools/make-icon.ps1` desenha os dois ícones, o do botão e o do programa (`src/PbiQuality.App/Assets/PbiQuality.ico`, de 16 a
+  256 px). Não edite os arquivos à mão: mude o script e rode de novo.
 
 ## Publicar
 

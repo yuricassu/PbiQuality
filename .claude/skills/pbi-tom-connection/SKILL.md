@@ -61,6 +61,8 @@ var model = db.Model;
   `DISCOVER_STORAGE_TABLE_COLUMNS` (dicionário) e `DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS` (dados). Conexão própria, só leitura,
   nunca atrasa o retrato. `StorageMapper` é a parte pura: `H$…` é a hierarquia da coluna, `R$…` o relacionamento, `U$…` a
   hierarquia do usuário e `RowNumber-…` a coluna interna; os três últimos só entram no total da tabela.
+  Na tela, `ModelSizes` (App) traduz: DirectQuery "não se aplica", tabela sem linhas "sem dados carregados", medida "—". O
+  tamanho nunca entra na nota, no histórico nem no HTML, e o texto nunca promete quanto vai ser economizado.
 
 ## Testar sem Power BI
 

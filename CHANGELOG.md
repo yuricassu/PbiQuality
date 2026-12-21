@@ -1,5 +1,36 @@
 # Changelog
 
+## [1.4.0] - 2026-12-21
+
+### Adicionado
+- Em Não usados, uma lista de relatórios: além do arquivo aberto, adicione outros .pbix ou .pbip que usam o mesmo modelo. Um
+  objeto só aparece como não usado quando nenhum deles usa. A lista volta quando você reabre o arquivo.
+- Um relatório que não pode ser lido continua na lista, com o motivo. Enquanto isso, a tela avisa que a lista pode estar
+  incompleta e a categoria Uso fica sem nota.
+- Em Não usados e em Tabelas, o tamanho de cada tabela e coluna na memória do Power BI Desktop. Não usados abre com os
+  maiores primeiro, e a cópia e o CSV seguem a mesma ordem. O CSV ganhou a coluna "Tamanho (KB)", no fim.
+- A janela do PbiQuality tem ícone na barra de tarefas, e o botão do Power BI usa o mesmo desenho.
+
+### Alterado
+- O campo usado num visual que não existe mais no modelo (USO005) é procurado em todos os relatórios da lista, e o achado diz
+  em quais ele está.
+- O relatório HTML mostra o nome de cada relatório lido, sem o caminho.
+- Mudar a lista de relatórios não conta como melhora nem piora: a Visão geral diz que a lista mudou, sem marcar "novo" nem
+  "resolvido".
+- Na página Regras, "Novos" fica na primeira linha dos filtros.
+
+### Corrigido
+- O motivo de um relatório não poder ser lido aparece em português e sem o caminho completo do arquivo.
+
+### Privacidade
+- A lista de relatórios de cada arquivo fica só neste computador, com os caminhos. Nada é escrito nos relatórios nem no modelo.
+
+### Limitações conhecidas
+- Relatórios publicados, Analisar no Excel, modelos compostos e consultas externas não são lidos: confira antes de remover algo.
+- Um .pbix não diz qual modelo usa. A tela avisa quando menos da metade dos campos dele existe no modelo aberto.
+- O tamanho é o do Power BI Desktop, com os dados que estão nele; no serviço pode ser outro. Tabelas em DirectQuery não têm
+  tamanho.
+
 ## [1.3.0] - 2026-12-21
 
 ### Adicionado

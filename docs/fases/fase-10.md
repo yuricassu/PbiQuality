@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 21/12/2026)
-- **Em andamento agora:** T4 em reteste; T5 em testes
-- **Próximo passo:** commit da T4 com o revisor-pbi
+- **Em andamento agora:** integração da fase
+- **Próximo passo:** validação com um modelo grande e dois relatórios do usuário (CA1, CA9), reinstalar e tag
 
 ## Objetivo
 
@@ -61,23 +61,23 @@ Feita na cópia de teste aberta no Power BI Desktop, só com consultas.
 
 | Id | Critério | Como verificar | Resultado |
 |---|---|---|---|
-| CA1 | Coluna usada só no relatório B some de Não usados ao adicionar B e volta ao removê-lo | teste automático e tela | pendente |
-| CA2 | Adicionar ou remover relatório: nenhum "resolvido" e nenhum "novo" de USO001 a USO003, e a tela diz que a lista mudou | teste automático e tela | pendente |
-| CA3 | Relatório ilegível ou ausente fica na lista com o motivo; Uso sai da nota; aviso no app e no HTML | teste automático e tela | pendente |
-| CA4 | O mesmo relatório pelo `.pbip`, pela pasta `.Report` ou pela pasta do projeto conta uma vez | teste automático | pendente |
-| CA5 | PBIP ligado a outra pasta de modelo é recusado, com o motivo | teste automático e tela | pendente |
-| CA6 | USO005 nomeia os relatórios; medida própria de um relatório não desculpa campo ausente em outro | teste automático | pendente |
-| CA7 | A lista de relatórios volta ao reabrir o arquivo; sem caminho conhecido, vale só na sessão, com aviso | teste automático e tela | pendente |
-| CA8 | Com um só relatório, nota, achados e histórico iguais aos da 1.3.0 | teste automático e cópia de teste | pendente |
+| CA1 | Coluna usada só no relatório B some de Não usados ao adicionar B e volta ao removê-lo | teste automático e tela | aprovado na cópia de teste; falta com relatórios do usuário |
+| CA2 | Adicionar ou remover relatório: nenhum "resolvido" e nenhum "novo" de USO001 a USO003, e a tela diz que a lista mudou | teste automático e tela | aprovado |
+| CA3 | Relatório ilegível ou ausente fica na lista com o motivo; Uso sai da nota; aviso no app e no HTML | teste automático e tela | aprovado |
+| CA4 | O mesmo relatório pelo `.pbip`, pela pasta `.Report` ou pela pasta do projeto conta uma vez | teste automático | aprovado |
+| CA5 | PBIP ligado a outra pasta de modelo é recusado, com o motivo | teste automático e tela | aprovado |
+| CA6 | USO005 nomeia os relatórios; medida própria de um relatório não desculpa campo ausente em outro | teste automático | aprovado |
+| CA7 | A lista de relatórios volta ao reabrir o arquivo; sem caminho conhecido, vale só na sessão, com aviso | teste automático e tela | aprovado |
+| CA8 | Com um só relatório, nota, achados e histórico iguais aos da 1.3.0 | teste automático e cópia de teste | aprovado |
 | CA9 | Tamanhos batem com uma ferramenta de referência, com até 2% de diferença, num modelo grande | usuário, no modelo real | pendente |
-| CA10 | DirectQuery: "não se aplica"; tabela sem dados: "sem dados carregados"; medida: "—"; falha não impede a leitura | teste automático | pendente |
-| CA11 | Adicionar e remover enquanto lê, trocar de modelo ou ler de novo: vale sempre o último pedido | teste automático | pendente |
-| CA12 | O HTML lista os relatórios lidos só pelo nome, nunca pelo caminho | teste automático | pendente |
-| CA13 | Nenhum texto diz "pode apagar", "seguro", "liberar" ou "economiza" | busca no código | pendente |
-| CA14 | Não usados em 960x640 e 1200x780, nos dois temas: sem rolagem horizontal, com faixa, total e filtros visíveis | capturas | pendente |
-| CA15 | Ícone na barra de tarefas, na janela, no Alt+Tab e no executável, legível a 16 px nos dois temas | capturas | pendente |
-| CA16 | "Novos" na primeira linha dos filtros a 1200x780; com ele ligado, a lista se chama "Objetos novos" | captura e teste | pendente |
-| CA17 | Adicionar, remover e ordenar só com o teclado; o foco não se perde e o Narrador ouve o resultado uma vez | qa-tester | pendente |
+| CA10 | DirectQuery: "não se aplica"; tabela sem dados: "sem dados carregados"; medida: "—"; falha não impede a leitura | teste automático | aprovado com dados falsos; falta um modelo DirectQuery real |
+| CA11 | Adicionar e remover enquanto lê, trocar de modelo ou ler de novo: vale sempre o último pedido | teste automático | aprovado |
+| CA12 | O HTML lista os relatórios lidos só pelo nome, nunca pelo caminho | teste automático | aprovado |
+| CA13 | Nenhum texto diz "pode apagar", "seguro", "liberar" ou "economiza" | busca no código | aprovado: nenhuma ocorrência |
+| CA14 | Não usados em 960x640 e 1200x780, nos dois temas: sem rolagem horizontal, com faixa, total e filtros visíveis | capturas | aprovado |
+| CA15 | Ícone na barra de tarefas, na janela, no Alt+Tab e no executável, legível a 16 px nos dois temas | capturas | aprovado; Alt+Tab não capturado |
+| CA16 | "Novos" na primeira linha dos filtros a 1200x780; com ele ligado, a lista se chama "Objetos novos" | captura e teste | aprovado |
+| CA17 | Adicionar, remover e ordenar só com o teclado; o foco não se perde e o Narrador ouve o resultado uma vez | qa-tester | foco e textos aprovados; falta ouvir com o Narrador |
 
 ## Riscos
 
@@ -97,9 +97,9 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T1 | Leitura dos tamanhos | novos: `StorageReader.cs` (Tom), `Storage.cs` (Core), `StorageService.cs` (App) | — | esteira | Integrada | 81078b1 |
 | T2 | Ícone e ajustes do "Novos" | `.ico`, `PbiQuality.App.csproj`, `MainWindow.xaml`, `tools/icon.png`, `RulesPage.xaml`, `RulesViewModel.History.cs`, `tools/make-icon.ps1` | — | esteira | Integrada | c8f4787 |
 | T3 | Histórico e HTML com a lista de relatórios | `ReadingBuilder.cs`, `ReadingComparer.cs`, `HistoryLine.cs`, `HtmlReportWriter.cs` | T0 | esteira | Integrada | 14ff54e |
-| T4 | Lista de relatórios na tela | novos: `ReportListStore.cs`, `ReportList.cs`, `ReportsViewModel.cs`; `UsageViewModel.cs`, `ModelViewModel.cs`, `MainViewModel.cs`, `EditSession.cs`, `ReportService.cs`, `UnusedPage.xaml` | T0 | esteira | Ajustes (rodada 1/3) | |
-| T5 | Tamanho em Não usados e em Tabelas | `UsageViewModel.cs`, `ModelViewModel.cs`, `UnusedPage.xaml`, `TablesPage.xaml` | T1, T4 | esteira | Testes | |
-| T6 | Fechamento: textos, skills, CHANGELOG, 1.4.0 | docs, skills, `Directory.Build.props` | todas | esteira | Pendente | |
+| T4 | Lista de relatórios na tela | novos: `ReportListStore.cs`, `ReportList.cs`, `ReportsViewModel.cs`; `UsageViewModel.cs`, `ModelViewModel.cs`, `MainViewModel.cs`, `EditSession.cs`, `ReportService.cs`, `UnusedPage.xaml` | T0 | esteira | Integrada | |
+| T5 | Tamanho em Não usados e em Tabelas | `UsageViewModel.cs`, `ModelViewModel.cs`, `UnusedPage.xaml`, `TablesPage.xaml` | T1, T4 | esteira | Integrada | |
+| T6 | Fechamento: textos, skills, CHANGELOG, 1.4.0 | docs, skills, `Directory.Build.props` | todas | esteira | Integrada | |
 
 Ordem: T0, depois T1 e T2 enquanto os agentes testam; T3 e T4; T5; T6.
 
@@ -132,6 +132,9 @@ Ordem: T0, depois T1 e T2 enquanto os agentes testam; T3 e T4; T5; T6.
 | D13 | T4 | designer-ui | IMPORTANTE | A 960x640 com aviso, nenhuma linha da lista aparecia; o aviso não levava ao relatório com problema | corrigido (rodada 1): "Ver relatórios" e aviso fixo dentro da faixa |
 | D14 | T4 | designer-ui, qa-tester | MENOR | Remover sem volta; partes não lidas sem o nome do relatório; relatório com pouquíssimos campos acusado de ser de outro modelo | corrigido (rodada 1) |
 | D15 | T4 | dev-senior | MENOR | Projeto PBIP cujo `.pbip` declara a pasta com barra no fim ou `..`: uma comparação do histórico diz "outro relatório" ao vir da 1.3.0 | pendência aceita: acontece uma vez só |
+| D16 | T5 | designer-ui | MENOR | Pediu KB abaixo de 1 MB: num modelo pequeno, tudo aparece como "< 0,1 MB" | mantida a decisão aprovada no plano; a ordem usa o valor exato e o CSV traz KB |
+| D17 | T5 | designer-ui | MENOR | "Sem uso" repetido na segunda linha de todos os objetos | corrigido (rodada 1): só aparece "em cadeia" ou "ignorado" |
+| D18 | T5 | qa-tester | MENOR | Tabelas a 960x640: a grade de colunas rola na horizontal e corta "Tipo de dado" | aceito (designer-ui): Nome e Tamanho ficam à vista |
 
 ## Validação no modelo real
 
