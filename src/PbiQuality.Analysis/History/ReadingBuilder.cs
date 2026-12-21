@@ -33,8 +33,8 @@ public static class ReadingBuilder
             Categories = score.Categories.Select(c => new CategoryReading(c.Category, c.Score)).ToList(),
             Rules = rules.Select(r => new RuleReading(r.Id, r.Revision,
                 run.Populations?.TryGetValue(r.Id, out var count) == true ? count : null)).ToList(),
-            ReportPath = context.Usage?.Report.Path,
-            ReportUnreadableParts = context.Usage?.Report is { } report ? report.UnreadableParts + (report.MeasuresUnreadable ? 1 : 0) : 0,
+            ReportPath = context.Usage?.Reports.FirstOrDefault()?.Path,
+            ReportUnreadableParts = context.Usage?.Reports.Sum(r => r.UnreadableParts + (r.MeasuresUnreadable ? 1 : 0)) ?? 0,
             Findings = Keys(run.Findings),
             Ignored = Keys(run.Ignored.Select(i => i.Finding)),
         };

@@ -11,7 +11,7 @@ description: Catálogo das regras de qualidade de DAX e de modelo do PbiQuality 
 - **Um `Finding` por objeto afetado**, sempre com `Target` (medida, coluna, tabela, relacionamento ou `Model` para achados do modelo inteiro). A UI agrupa por regra com `RuleSummary` ("6 medidas sem formato").
 - `RuleContext` tem o retrato, o `UsageAnalysis` (null quando o relatório não foi lido), o `ModelIndex` (busca por nome, sem diferenciar maiúsculas; lado "muitos" dos relacionamentos) e `Dax(texto)`, que tokeniza **uma vez por texto** e guarda em cache (`ConcurrentDictionary` compartilhado por `WithUsage`: rodadas com e sem relatório podem se sobrepor). O cache guarda só tokens e chamadas; a resolução de nomes depende de onde a expressão está e é feita pela regra.
 - DAX é lido por **tokens** (`PbiQuality.Dax`), nunca com regex: comentários, strings e nomes entre colchetes já vêm separados. `DaxExpression` dá as chamadas de função com pai e argumentos (`CallsTo`, `Parent`, `HasAncestor`, `Arg`). Não é um parser completo: sem precedência de operadores. Expressão com parênteses desbalanceados tem `IsWellFormed = false` e regras de padrão não disparam nela.
-- `RuleEngine.Run` captura exceção de cada regra (`RuleFailure`): uma regra com bug não derruba as outras. Regras `NeedsReport` só rodam com `Usage`.
+- `RuleEngine.Run` captura exceção de cada regra (`RuleFailure`): uma regra com bug não derruba as outras. Regras `NeedsReport` só rodam com `Usage`; as `NeedsAllReports` (USO001 a USO003) também não rodam enquanto um relatório da lista não puder ser lido.
 - Os achados de uma regra só entram no resultado se ela terminar sem exceção (o motor materializa antes de juntar).
 - **População** (`Population`, enum `RulePopulation` em `Rules/RulePopulation.cs`): o conjunto de objetos onde o problema da regra poderia aparecer. **Toda regra do catálogo declara** (`Unspecified` só existe para regras de teste e conta como desconhecida). O `RuleEngine` conta a população de cada regra avaliada com o mesmo contexto e cache de DAX (`PopulationCounter.Count`) e guarda em `RuleRun.Populations`; se a contagem lançar exceção, a população fica desconhecida e a regra não falha (os achados ficam).
 - **Ponto bom só com população > 0**: regra sem achados vira ponto bom ("O que já está bom" no HTML, grupo "regras sem problema" na página Regras) só se a população é maior que zero e a categoria pôde ser avaliada (`QualityReportBuilder.SplitOk`, usado pelo app e pelo HTML). Com população 0 ou desconhecida, ela entra em "N regras não se aplicam a este modelo" (linha discreta da página Regras). `RuleRun` montado à mão (sem `Populations`) trata toda regra como aplicável.
@@ -78,10 +78,10 @@ Adiadas: MOD005 (data com hora; precisa de cardinalidade).
 
 | Id | Gravidade | População | Detecta |
 |---|---|---|---|
-| USO001 | Warning | `Columns`: colunas | Coluna não usada neste relatório |
-| USO002 | Info | `Measures`: medidas | Medida não usada neste relatório (Info desde a fase 5: medida não ocupa memória e costuma servir a relatórios finos) |
-| USO003 | Warning | `Tables`: tabelas | Tabela não usada neste relatório |
-| USO005 | Error | `ReportFields`: campos distintos usados no relatório | Campo usado num visual que não existe mais no modelo (visual quebrado). Medida criada no próprio relatório não conta |
+| USO001 | Warning | `Columns`: colunas | Coluna não usada nos relatórios lidos |
+| USO002 | Info | `Measures`: medidas | Medida não usada nos relatórios lidos (Info desde a fase 5: medida não ocupa memória e costuma servir a relatórios finos) |
+| USO003 | Warning | `Tables`: tabelas | Tabela não usada nos relatórios lidos |
+| USO005 | Error | `ReportFields`: campos distintos usados no relatório | Campo usado num visual que não existe mais no modelo (visual quebrado). Um achado por campo, que nomeia todos os relatórios. Medida criada no próprio relatório não conta, mas só para esse relatório |
 
 USO001 a USO003 são só a tradução do `UsageAnalyzer` (`src/PbiQuality.Analysis/Usage`, fase 2): a lista completa e os motivos ficam na página "Não usados". Como o analisador decide:
 
@@ -91,7 +91,8 @@ USO001 a USO003 são só a tradução do `UsageAnalyzer` (`src/PbiQuality.Analys
 - Referência sem tabela: medida pelo nome; senão coluna da própria tabela; senão qualquer coluna com esse nome (conservador: prefere marcar usado). Campo do relatório com tabela não resolvida conta para qualquer objeto com esse nome.
 - "Em cadeia" (UnusedChain): citado apenas por objetos também não usados.
 - Não entram: tabelas de data automática (MOD003) e tabela só de medidas (julgada pelas medidas).
-- Sem o arquivo do relatório, nada é listado. Texto sempre "não usado neste relatório", nunca "excluir".
+- Sem o arquivo do relatório, nada é listado. Texto sempre "não usado nos relatórios lidos", nunca "excluir".
+- Vários relatórios: basta um usar para o objeto ser usado. Os lugares ganham o nome do relatório (`ReportNames`) só quando há mais de um.
 
 ## Gravidade e nota
 

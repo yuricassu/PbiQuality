@@ -201,7 +201,7 @@ public class ReadingComparerTests
     public void A_report_that_had_no_fields_yet_resolves_nothing()
     {
         var model = M.Model([Fine("m")]);
-        var empty = UsageAnalyzer.Analyze(model, ScoreFixtures.Usage(1).Report with { Path = "x.pbix", Uses = [] });
+        var empty = UsageAnalyzer.Analyze(model, ScoreFixtures.Usage(1).Reports[0] with { Path = "x.pbix", Uses = [] });
         var before = Read(model, empty);
         Assert.DoesNotContain(before.Reading.Rules, r => r.Id.StartsWith("USO"));
         Assert.DoesNotContain(before.Reading.Findings, r => r.RuleId.StartsWith("USO"));
@@ -213,7 +213,7 @@ public class ReadingComparerTests
     public void A_report_read_only_in_part_resolves_nothing()
     {
         var model = M.Model([Fine("m")]);
-        var part = UsageAnalyzer.Analyze(model, ScoreFixtures.Usage(1).Report with { Path = "x.pbix", UnreadableParts = 2 });
+        var part = UsageAnalyzer.Analyze(model, ScoreFixtures.Usage(1).Reports[0] with { Path = "x.pbix", UnreadableParts = 2 });
         var c = Compare(Read(model, part), Read(model, Used(model)));
         Assert.Equal((true, ScoreGap.ReportPartlyRead), (c.SameFindings, c.Gap));
         Assert.Contains("USO002", c.NotCompared);
@@ -275,5 +275,5 @@ public class ReadingComparerTests
 
     /// <summary>A report with one visual, over a field that exists, read from this path.</summary>
     private static UsageAnalysis Used(ModelSnapshot model, string path = "x.pbix") =>
-        UsageAnalyzer.Analyze(model, ScoreFixtures.Usage(1).Report with { Path = path });
+        UsageAnalyzer.Analyze(model, ScoreFixtures.Usage(1).Reports[0] with { Path = path });
 }

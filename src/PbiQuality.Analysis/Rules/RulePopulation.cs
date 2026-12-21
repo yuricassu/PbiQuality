@@ -123,7 +123,7 @@ public static class PopulationCounter
         RulePopulation.Tables => ctx.Index.Tables.Count(),
         RulePopulation.NamedObjects => ctx.Index.Tables.Sum(t => 1 + t.Columns.Count + t.Measures.Count),
         RulePopulation.Columns => ctx.Index.Tables.Sum(t => t.Columns.Count),
-        RulePopulation.ReportFields => ctx.Usage is null ? 0 : ctx.Usage.Report.Uses.Select(u => u.Field).Distinct().Count(),
+        RulePopulation.ReportFields => ctx.Usage is null ? 0 : ctx.Usage.Reports.SelectMany(r => r.Uses).Select(u => u.Field).Distinct().Count(),
         _ => null,
     };
 

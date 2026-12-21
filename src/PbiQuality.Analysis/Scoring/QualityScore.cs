@@ -52,7 +52,14 @@ public sealed record QualityScore(
     ScoreBand? Band,
     bool CappedByError,
     IReadOnlyList<CategoryScore> Categories,
-    IReadOnlyList<RuleDeduction> Reasons);
+    IReadOnlyList<RuleDeduction> Reasons)
+{
+    /// <summary>
+    /// Critical rules of a category left without a score (usage, while a report of the list cannot be read): they hold the
+    /// overall score too, although they take no points of a category. Not in <see cref="Reasons"/>.
+    /// </summary>
+    public IReadOnlyList<RuleDeduction> CriticalWithoutScore { get; init; } = [];
+}
 
 /// <summary>
 /// The scoring rule, as data (documented in the skill quality-report-html). Only Problem findings deduct points;

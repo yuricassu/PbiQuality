@@ -42,10 +42,33 @@ public sealed record ObjectUsage(
     public bool IsUnused => Status is UsageStatus.Unused or UsageStatus.UnusedChain;
 }
 
-/// <param name="MissingFields">Report fields that do not exist in the model (renamed or deleted after the file was saved).</param>
-public sealed class UsageAnalysis(ReportUsage report, IReadOnlyList<ObjectUsage> objects, IReadOnlyList<FieldUse> missingFields)
+/// <summary>A report of the user's list that could not be read: what only it uses looks unused.</summary>
+/// <param name="Problem">Why (pt-BR, shown to the user).</param>
+public sealed record ReportFailure(string Path, string Problem);
+
+/// <param name="reports">The reports that were read, in the order of the user's list.</param>
+/// <param name="failed">The ones that could not be read.</param>
+/// <param name="missingFields">Report fields that do not exist in the model (renamed or deleted after the file was saved).</param>
+public sealed class UsageAnalysis(
+    IReadOnlyList<ReportUsage> reports, IReadOnlyList<ReportFailure> failed,
+    IReadOnlyList<ObjectUsage> objects, IReadOnlyList<FieldUse> missingFields)
 {
-    public ReportUsage Report { get; } = report;
+    public IReadOnlyList<ReportUsage> Reports { get; } = reports;
+    public IReadOnlyList<ReportFailure> Failed { get; } = failed;
+
+    private readonly Dictionary<string, string> _names = ReportNames.ByPath([.. reports.Select(r => r.Path), .. failed.Select(f => f.Path)]);
+
+    /// <summary>Short name of a report of the list, read or not; different from the others.</summary>
+    public string NameOf(string path) => _names.GetValueOrDefault(path) ?? ReportNames.Of(path);
+
+    /// <summary>There are reports, and every one of the list was read. When not, "unused" is not known: only "not used in the ones that were read".</summary>
+    public bool IsComplete => Reports.Count > 0 && Failed.Count == 0;
+
+    public int PageCount => Reports.Sum(r => r.PageCount);
+    public int VisualCount => Reports.Sum(r => r.VisualCount);
+    public int FieldUseCount => Reports.Sum(r => r.Uses.Count);
+    public int UnreadableParts => Reports.Sum(r => r.UnreadableParts);
+
     public IReadOnlyList<ObjectUsage> Objects { get; } = objects;
     public IReadOnlyList<FieldUse> MissingFields { get; } = missingFields;
 
@@ -73,8 +96,13 @@ public sealed class UsageAnalysis(ReportUsage report, IReadOnlyList<ObjectUsage>
 /// </summary>
 public static class UsageAnalyzer
 {
-    public static UsageAnalysis Analyze(ModelSnapshot model, ReportUsage report)
+    public static UsageAnalysis Analyze(ModelSnapshot model, ReportUsage report) => Analyze(model, [report], []);
+
+    /// <summary>An object is used when any of the reports uses it.</summary>
+    public static UsageAnalysis Analyze(ModelSnapshot model, IReadOnlyList<ReportUsage> reports, IReadOnlyList<ReportFailure> failed)
     {
+        ArgumentNullException.ThrowIfNull(reports);
+        ArgumentNullException.ThrowIfNull(failed);
         var graph = new Graph(model);
 
         var status = new Dictionary<ObjectRef, UsageStatus>();
@@ -84,27 +112,35 @@ public static class UsageAnalyzer
 
         // 1. Report fields.
         var reportRoots = new List<ObjectRef>();
-        var ownMeasures = report.Measures.Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         void UsedIn(ObjectRef target, UsageLocation location)
         {
             if (!locations.TryGetValue(target, out var list)) locations[target] = list = [];
             if (!list.Contains(location)) list.Add(location);
             reportRoots.Add(target);
         }
-        foreach (var use in report.Uses)
+        // With more than one in the list, even if only one was read, every place says its report.
+        var names = reports.Count + failed.Count > 1 ? ReportNames.ByPath([.. reports.Select(r => r.Path), .. failed.Select(f => f.Path)]) : null;
+        foreach (var report in reports)
         {
-            var targets = graph.ResolveField(use.Field);
-            // A measure created in the report is not in the model, and nothing is broken. When those could not be read, do not guess.
-            var isOwnMeasure = (use.Field.Kind == FieldKind.Measure || use.Field.IsUnresolved) && (report.MeasuresUnreadable || ownMeasures.Contains(use.Field.Name));
-            if (targets.Count == 0 && !isOwnMeasure) missing.Add(use);
-            foreach (var target in targets) UsedIn(target, use.Location);
-        }
+            // One report at a time: its own measures say nothing about a field missing in another report.
+            var reportName = names?[report.Path];
+            var ownMeasures = report.Measures.Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var read in report.Uses)
+            {
+                var use = reportName is null ? read : read with { Location = read.Location with { Report = reportName } };
+                var targets = graph.ResolveField(use.Field);
+                // A measure created in the report is not in the model, and nothing is broken. When those could not be read, do not guess.
+                var isOwnMeasure = (use.Field.Kind == FieldKind.Measure || use.Field.IsUnresolved) && (report.MeasuresUnreadable || ownMeasures.Contains(use.Field.Name));
+                if (targets.Count == 0 && !isOwnMeasure) missing.Add(use);
+                foreach (var target in targets) UsedIn(target, use.Location);
+            }
 
-        // What those measures refer to is needed by the report, even when no visual shows them.
-        foreach (var measure in report.Measures)
-        {
-            var location = new UsageLocation(UsageSource.ReportMeasure, null, measure.Name);
-            foreach (var target in graph.Resolve(measure.Expression, measure.Table)) UsedIn(target, location);
+            // What those measures refer to is needed by the report, even when no visual shows them.
+            foreach (var measure in report.Measures)
+            {
+                var location = new UsageLocation(UsageSource.ReportMeasure, null, measure.Name, reportName);
+                foreach (var target in graph.Resolve(measure.Expression, measure.Table)) UsedIn(target, location);
+            }
         }
 
         foreach (var root in reportRoots) status[root] = UsageStatus.InReport;
@@ -145,7 +181,7 @@ public static class UsageAnalyzer
                 Reason(obj, s, referencedBy.FirstOrDefault(status.ContainsKey), byModelReason.GetValueOrDefault(obj))));
         }
 
-        return new UsageAnalysis(report, result, missing);
+        return new UsageAnalysis(reports, failed, result, missing);
     }
 
     private static void Spread(Graph graph, IEnumerable<ObjectRef> roots, Dictionary<ObjectRef, UsageStatus> status, UsageStatus reached)

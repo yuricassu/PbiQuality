@@ -43,16 +43,19 @@ public static class ScoreCalculator
         }).ToList();
 
         var evaluated = categories.Where(c => c.Score is not null).ToList();
-        if (evaluated.Count == 0) return new QualityScore(null, null, false, categories, []);
+        // Broken visuals of the reports that were read count even while another report leaves the usage without a score.
+        List<RuleDeduction> holding = usage is { IsComplete: false }
+            ? deductions.Where(d => d.Category == Categories.Usage && d.Severity == Severity.Error).ToList() : [];
+        if (evaluated.Count == 0) return new QualityScore(null, null, false, categories, []) { CriticalWithoutScore = holding };
 
         var overall = WeightedAverage(evaluated.Select(c => (c.Weight, c.Score!.Value)));
 
-        var hasError = evaluated.Any(c => errorCategories.Contains(c.Category));
+        var hasError = holding.Count > 0 || evaluated.Any(c => errorCategories.Contains(c.Category));
         var capped = hasError && overall > ScoreRules.ErrorCap;
         if (capped) overall = ScoreRules.ErrorCap;
 
         var reasons = evaluated.SelectMany(c => c.Deductions).OrderBy(d => d, ReasonOrder).ToList();
-        return new QualityScore(overall, ScoreRules.BandOf(overall), capped, categories, reasons);
+        return new QualityScore(overall, ScoreRules.BandOf(overall), capped, categories, reasons) { CriticalWithoutScore = holding };
     }
 
     /// <summary>Whether a category has anything to evaluate in this model (otherwise it would read as a perfect 100).</summary>
@@ -62,7 +65,8 @@ public static class ScoreCalculator
         return category switch
         {
             // A report made only of text boxes and images has visuals but no fields: everything would read as unused.
-            Categories.Usage => usage is not null && usage.Report.VisualCount > 0 && usage.Report.Uses.Count > 0,
+            // With a report of the list unread, what is unused is not known.
+            Categories.Usage => usage is { IsComplete: true, VisualCount: > 0, FieldUseCount: > 0 },
             Categories.Dax => tables.Any(t => t.Measures.Count > 0
                 || t.Kind is TableKind.Calculated or TableKind.CalculationGroup
                 || t.CalculationItems.Count > 0

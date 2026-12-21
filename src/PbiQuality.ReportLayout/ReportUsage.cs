@@ -43,10 +43,14 @@ public enum UsageSource
 
 /// <param name="Page">Page display name; null for report-level filters.</param>
 /// <param name="Visual">Visual title or type; for bookmarks and report measures, their name.</param>
-public sealed record UsageLocation(UsageSource Source, string? Page, string? Visual)
+/// <param name="Report">Name of the report, only when several were read together: with one, there is nothing to tell apart.</param>
+public sealed record UsageLocation(UsageSource Source, string? Page, string? Visual, string? Report = null)
 {
-    /// <summary>Short pt-BR description, e.g. "Vendas › Gráfico de linhas" or "Filtro da página Vendas".</summary>
-    public string Describe() => Source switch
+    /// <summary>Short pt-BR description, e.g. "Vendas › Gráfico de linhas", "Filtro da página Vendas" or "Diretoria.pbix: Home › Cartão".</summary>
+    public string Describe() => Report is null ? DescribeInReport() : $"{Report}: {DescribeInReport()}";
+
+    /// <summary>The same, without the name of the report.</summary>
+    public string DescribeInReport() => Source switch
     {
         UsageSource.Visual => $"{Page} › {Visual}",
         UsageSource.VisualFilter => $"Filtro do visual {Page} › {Visual}",

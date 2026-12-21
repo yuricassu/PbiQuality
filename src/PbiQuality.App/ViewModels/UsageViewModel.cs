@@ -162,10 +162,10 @@ public sealed partial class UsageViewModel : ObservableObject
     public bool NoResults => HasUnused && Items.Count == 0;
 
     /// <summary>"Lido de projeto.pbix · salvo em 15/12/2026 21:40 · 2 páginas, 9 visuais".</summary>
-    public string ReportInfo => Analysis is not { } a ? "" : string.Join(" · ",
-        $"Lido de {Path.GetFileName(a.Report.Path.TrimEnd('\\', '/'))}",
-        $"salvo em {a.Report.SavedAt.ToString("dd/MM/yyyy HH:mm", CultureInfo.CurrentCulture)}",
-        $"{TableItem.Plural(a.Report.PageCount, "página", "páginas")}, {TableItem.Plural(a.Report.VisualCount, "visual", "visuais")}");
+    public string ReportInfo => Analysis is not { Reports: [var report, ..] } a ? "" : string.Join(" · ",
+        $"Lido de {Path.GetFileName(report.Path.TrimEnd('\\', '/'))}",
+        $"salvo em {report.SavedAt.ToString("dd/MM/yyyy HH:mm", CultureInfo.CurrentCulture)}",
+        $"{TableItem.Plural(a.PageCount, "página", "páginas")}, {TableItem.Plural(a.VisualCount, "visual", "visuais")}");
 
     /// <summary>
     /// Why the list may be incomplete: fields the model no longer has (file older than the model)
@@ -180,8 +180,8 @@ public sealed partial class UsageViewModel : ObservableObject
             if (a.MissingFields.Count > 0)
                 parts.Add($"{TableItem.Plural(a.MissingFields.Select(f => f.Field).Distinct().Count(), "campo do relatório não existe", "campos do relatório não existem")} mais no modelo "
                           + $"({string.Join(", ", a.MissingFields.Select(f => $"{f.Field.Table}[{f.Field.Name}]").Distinct().Take(3))}). O arquivo pode estar desatualizado: salve no Power BI Desktop e leia de novo.");
-            if (a.Report.UnreadableParts > 0)
-                parts.Add($"{TableItem.Plural(a.Report.UnreadableParts, "parte do relatório não pôde ser lida", "partes do relatório não puderam ser lidas")}; campos usados nelas podem aparecer como não usados.");
+            if (a.UnreadableParts > 0)
+                parts.Add($"{TableItem.Plural(a.UnreadableParts, "parte do relatório não pôde ser lida", "partes do relatório não puderam ser lidas")}; campos usados nelas podem aparecer como não usados.");
             return parts.Count == 0 ? null : string.Join(" ", parts);
         }
     }

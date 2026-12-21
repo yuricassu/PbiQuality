@@ -66,10 +66,11 @@ Por categoria: começa em 100 e cada regra com achados `Problem` desconta `min(v
 - `Improvement` e `Good` não mudam a nota. Mínimo 0.
 - Pesos: DAX 30%, Modelo 30%, Uso 25%, Documentação 15%.
 - **Não avaliada** (sem nota, fora da média, pesos redistribuídos): Uso sem layout lido ou sem visuais com campos (só caixas
-  de texto e imagens marcariam tudo como não usado); DAX sem medidas
+  de texto e imagens marcariam tudo como não usado), ou com um relatório da lista que não pôde ser lido; DAX sem medidas
   nem objetos calculados; Modelo e Documentação sem tabelas. Nunca mostrar 100 onde nada foi avaliado.
 - **Parcial**: alguma regra da categoria falhou (a nota pode estar alta demais); mostrar o aviso.
-- Qualquer achado Error numa categoria avaliada limita a nota geral a **74**.
+- Qualquer achado Error numa categoria avaliada limita a nota geral a **74**. A USO005 limita também quando Uso ficou sem nota
+  por causa de outro relatório que não pôde ser lido.
 - Arredondamento: `MidpointRounding.AwayFromZero`, só na nota geral (as das categorias já são inteiras).
 - Faixas: 90+ Excelente, 75-89 Bom, 50-74 Precisa de atenção, <50 Insuficiente (nunca "Crítico", que é gravidade).
 - "Corrigir primeiro": regras Crítico e Atenção; as Info que descontam ficam no subgrupo "Ajustes leves" (`div.subgroup`).

@@ -422,7 +422,7 @@ public class RulePopulationTests
     {
         var model = WithMeasures();
         // A null field use makes the ReportFields count throw (it reads u.Field): the simplest way to break one counter.
-        var usage = new UsageAnalysis(new ReportUsage("x.pbix", ReportFormat.PbixLegacy, DateTime.Now, [null!]), [], []);
+        var usage = new UsageAnalysis([new ReportUsage("x.pbix", ReportFormat.PbixLegacy, DateTime.Now, [null!])], [], [], []);
 
         var run = RuleEngine.Run(new RuleContext(model, usage), [new CountFails(), new Undeclared()]);
 

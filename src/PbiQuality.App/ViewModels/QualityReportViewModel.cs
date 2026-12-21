@@ -257,6 +257,8 @@ public sealed partial class QualityReportViewModel : ObservableObject
     private string NothingToEvaluate(string category) => category switch
     {
         Analysis.Rules.Categories.Usage when _rules.LastRunUsage is null => "O arquivo do relatório não foi lido",
+        Analysis.Rules.Categories.Usage when _rules.LastRunUsage is { Failed.Count: > 0 and var failed } =>
+            failed == 1 ? "1 relatório da lista não pôde ser lido" : $"{failed} relatórios da lista não puderam ser lidos",
         Analysis.Rules.Categories.Usage => "O relatório não tem visuais com campos",
         Analysis.Rules.Categories.Dax => "O modelo não tem medidas nem cálculos",
         _ => "Nada para avaliar neste modelo",

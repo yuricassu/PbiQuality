@@ -23,6 +23,7 @@ public static class Categories
 /// <param name="Fix">What to do (pt-BR).</param>
 /// <param name="Example">Optional DAX example of the fix.</param>
 /// <param name="NeedsReport">Evaluated only when the report usage is known.</param>
+/// <param name="NeedsAllReports">Not evaluated either while a report of the list could not be read: what only that report uses would be a finding.</param>
 /// <param name="Population">The objects the rule examines. <paramref name="Ok"/> is a good point only when there is at least one:
 /// "Todas as medidas têm formato" says nothing in a model without measures. It must have every object a finding can be about:
 /// the score weighs the findings against it.</param>
@@ -41,7 +42,8 @@ public sealed record RuleInfo(
     FindingKind Kind = FindingKind.Problem,
     bool NeedsReport = false,
     RulePopulation Population = RulePopulation.Unspecified,
-    int Revision = 1);
+    int Revision = 1,
+    bool NeedsAllReports = false);
 
 public interface IRule
 {
@@ -203,7 +205,7 @@ public static class RuleEngine
         return string.Compare(a.Target?.ToString(), b.Target?.ToString(), StringComparison.CurrentCultureIgnoreCase);
     });
 
-    /// <summary>Runs the rules; rules that need the report are skipped when the usage is unknown.</summary>
+    /// <summary>Runs the rules; rules that need the report are skipped when the usage is unknown (or, for some, incomplete).</summary>
     public static RuleRun Run(RuleContext context, IEnumerable<IRule>? rules = null)
     {
         var findings = new List<Finding>();
@@ -215,6 +217,7 @@ public static class RuleEngine
         foreach (var rule in rules ?? RuleCatalog.All)
         {
             if (rule.Info.NeedsReport && context.Usage is null) continue;
+            if (rule.Info.NeedsAllReports && context.Usage is not { IsComplete: true }) continue;
             List<Finding> hits;
             try
             {

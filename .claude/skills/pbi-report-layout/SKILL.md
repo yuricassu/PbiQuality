@@ -72,5 +72,5 @@ Formas a reconhecer (em qualquer profundidade, recursivamente):
 - `FieldWalker`: caminhador genérico; abre strings JSON aninhadas (`config`, `query`, `filters`, `dataTransforms`), mantém a pilha de `From[]`.
 - `LegacyLayoutParser` e `PbirParser` devolvem usos com local; `ReportReader.ReadPbix(stream)` e `ReadPbipFolder(arquivos)` escolhem o formato. A E/S (abrir o .pbix com `FileShare.ReadWrite | Delete`, achar a pasta do relatório pelo `artifacts[].report.path` do .pbip, com a pasta irmã `<Nome>.Report` como alternativa) fica no `ReportService` da App. A pasta `.pbi` (configurações locais e cache, regravadas ao abrir) não entra na leitura nem no "salvo em".
 - Saída: `ReportUsage(Path, Format, SavedAt, Uses)`, cada `FieldUse` com `FieldRef` e `UsageLocation` (visual, filtro do visual/página/relatório, indicador) e `Describe()` em pt-BR.
-- A decisão de "não usado" é do `UsageAnalyzer` (`PbiQuality.Analysis/Usage`), que cruza esses usos com o retrato do modelo.
+- A decisão de "não usado" é do `UsageAnalyzer` (`PbiQuality.Analysis/Usage`), que cruza os usos de todos os relatórios lidos (e os que falharam, `ReportFailure`) com o retrato do modelo.
 - Testes em `tests/PbiQuality.Tests/ReportLayout` com layouts montados no próprio teste (legado, PBIR, zip UTF-16, PBIP), sem dados reais.

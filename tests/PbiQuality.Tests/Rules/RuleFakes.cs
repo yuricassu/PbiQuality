@@ -28,7 +28,7 @@ internal static class RuleFakes
     /// pick another broken input: the tests that use this need the count to throw.
     /// </summary>
     internal static UsageAnalysis BrokenUsage() =>
-        new(new ReportUsage("x.pbix", ReportFormat.PbixLegacy, new DateTime(2026, 12, 1), null!) { PageCount = 1, VisualCount = 1 }, [], []);
+        new([new ReportUsage("x.pbix", ReportFormat.PbixLegacy, new DateTime(2026, 12, 1), null!) { PageCount = 1, VisualCount = 1 }], [], [], []);
 
     /// <summary>A catalog rule whose population is the report fields, the one <see cref="BrokenUsage"/> breaks.</summary>
     internal static RuleInfo CountedOnReportFields() =>

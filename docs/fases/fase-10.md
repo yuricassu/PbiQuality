@@ -1,0 +1,127 @@
+# Fase 10: limpar com segurança (1.4.0)
+
+## Status
+
+- **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 21/12/2026)
+- **Em andamento agora:** T0, T1 e T2 em testes; T3 em desenvolvimento
+- **Próximo passo:** commits da T0 à T2 com o revisor-pbi
+
+## Objetivo
+
+"Não usado" passa a valer para todos os relatórios que o usuário listar, e a lista mostra quanto cada tabela e coluna ocupa.
+Com isso dá para decidir o que limpar primeiro, sem confundir "não usado aqui" com "não usado em lugar nenhum".
+
+## Escopo
+
+**Dentro:**
+- Lista de relatórios lidos, guardada por arquivo, com adicionar e remover.
+- Tamanho de tabelas e colunas em Não usados e em Tabelas.
+- Ícone do programa: barra de tarefas, janela, executável e botão do Power BI, tudo do mesmo desenho.
+- Dois ajustes do filtro "Novos" em Regras.
+
+**Fora (e por quê):**
+- Excluir: é a fase 16 e muda uma regra inviolável.
+- Procurar relatórios sozinho, no computador ou no serviço: o serviço exige rede (regra 1), e adivinhar traz relatório errado.
+- "Economia estimada" e total de MB não usados: soma tabela e coluna duas vezes e soa como promessa.
+- Tamanhos na Visão geral, na nota, no HTML e no histórico: mudam a cada atualização de dados e não medem qualidade.
+- Matriz de objeto por relatório e filtro "usado só em 1 relatório": ficam para depois, se fizerem falta.
+
+## Prova dos tamanhos (V0, 21/12/2026)
+
+Feita na cópia de teste aberta no Power BI Desktop, só com consultas.
+- `Server.ExecuteReader`, da biblioteca que já usamos, responde a `DISCOVER_STORAGE_TABLE_COLUMNS`,
+  `DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS` e `DISCOVER_STORAGE_TABLES` em menos de 20 ms. **Não precisa de pacote novo.**
+- A consulta vai dentro de `<Statement xmlns="urn:schemas-microsoft-com:xml-analysis">`.
+- `DIMENSION_NAME` e `ATTRIBUTE_NAME` trazem os nomes atuais, mesmo depois de renomear (`medidas` aparece como `Tabela (1109)` só no `TABLE_ID`).
+- Tabelas internas começam com `H$` (hierarquias da coluna) e `R$` (relacionamentos); a coluna `RowNumber-…` é interna.
+- Uma coluna de texto quase vazia já ocupa cerca de 17 KB de dicionário: número exato para coluna pequena engana.
+- **Falta provar:** modelo grande, DirectQuery e a comparação com uma ferramenta de referência. A maior tabela da cópia tem 49 linhas.
+
+## Decisões
+
+| Decisão | Por quê | Quem sugeriu |
+|---|---|---|
+| O relatório do arquivo aberto entra sozinho na lista e pode ser removido | É o caso comum; no modelo separado, o arquivo aberto pode não ter visuais | analytics-engineer, dev-senior |
+| Relatório que não pôde ser lido fica na lista, com o motivo. Enquanto houver um, USO001 a USO003 não são avaliadas e Uso sai da nota; a lista aparece com "pode estar incompleta" | O que só ele usa apareceria como sem uso. Deixar Uso na nota só com a USO005 daria 100 sem ter avaliado quase nada | analytics-engineer, dev-senior |
+| Mudar a lista nunca gera "resolvido" nem "novo" nas regras de uso | Não foi o modelo que mudou | os dois |
+| O histórico guarda o conjunto de relatórios no campo que já existe; com um só, o valor é igual ao da 1.3.0 | As leituras já guardadas continuam comparáveis | dev-senior |
+| USO005: um achado por campo, com os relatórios no detalhe | Um achado por relatório quebraria os ignorados e o "Novos" de hoje | dev-senior (o analytics-engineer sugeriu um por relatório) |
+| Visual quebrado em qualquer relatório da lista limita a nota a 74, como hoje, e o texto diz qual relatório | É um problema real; o usuário pode tirar o relatório da lista | analytics-engineer |
+| PBIP que aponta para outra pasta de modelo é recusado. Se menos da metade dos campos existe no modelo, só avisa | No primeiro caso há certeza; no segundo, pode ser um relatório antigo | orquestrador, juntando os dois pareceres |
+| Faixa recolhível "Relatórios lidos (3)", com os nomes sempre visíveis, no lugar de "Trocar arquivo" | Diálogo esconde a lista; flyout fecha ao abrir o seletor de arquivo | designer-ui |
+| Colunas da lista: Objeto (tabela, tipo e situação na segunda linha) e Tamanho | Cabe em 960 de largura sem rolagem horizontal | designer-ui |
+| Tamanho = dados + dicionário + hierarquias; na tabela, a soma das colunas e dos relacionamentos | É o critério das ferramentas de referência | analytics-engineer |
+| Uma casa decimal, em MB ou GB; abaixo disso, "< 0,1 MB". Texto: "na memória do Power BI Desktop" | O V0 mostrou o piso de 17 KB; não é o tamanho do arquivo | orquestrador, a partir do V0 |
+| Os tamanhos chegam depois, em paralelo, com limite de 30 s; se falharem, a página funciona sem eles | Não atrasam a leitura | dev-senior |
+| Com tamanhos, a ordem padrão é o maior primeiro, com as medidas no fim | É a pergunta da tela | designer-ui |
+| Ícone amarelo com visto preto e contorno âmbar | O amarelo some na barra de tarefas clara | designer-ui |
+| Tudo na esteira, sem sessão paralela | As tarefas são pequenas e a lista de relatórios concentra os arquivos comuns | orquestrador |
+
+## Critérios de aceite da fase
+
+| Id | Critério | Como verificar | Resultado |
+|---|---|---|---|
+| CA1 | Coluna usada só no relatório B some de Não usados ao adicionar B e volta ao removê-lo | teste automático e tela | pendente |
+| CA2 | Adicionar ou remover relatório: nenhum "resolvido" e nenhum "novo" de USO001 a USO003, e a tela diz que a lista mudou | teste automático e tela | pendente |
+| CA3 | Relatório ilegível ou ausente fica na lista com o motivo; Uso sai da nota; aviso no app e no HTML | teste automático e tela | pendente |
+| CA4 | O mesmo relatório pelo `.pbip`, pela pasta `.Report` ou pela pasta do projeto conta uma vez | teste automático | pendente |
+| CA5 | PBIP ligado a outra pasta de modelo é recusado, com o motivo | teste automático e tela | pendente |
+| CA6 | USO005 nomeia os relatórios; medida própria de um relatório não desculpa campo ausente em outro | teste automático | pendente |
+| CA7 | A lista de relatórios volta ao reabrir o arquivo; sem caminho conhecido, vale só na sessão, com aviso | teste automático e tela | pendente |
+| CA8 | Com um só relatório, nota, achados e histórico iguais aos da 1.3.0 | teste automático e cópia de teste | pendente |
+| CA9 | Tamanhos batem com uma ferramenta de referência, com até 2% de diferença, num modelo grande | usuário, no modelo real | pendente |
+| CA10 | DirectQuery: "não se aplica"; tabela sem dados: "sem dados carregados"; medida: "—"; falha não impede a leitura | teste automático | pendente |
+| CA11 | Adicionar e remover enquanto lê, trocar de modelo ou ler de novo: vale sempre o último pedido | teste automático | pendente |
+| CA12 | O HTML lista os relatórios lidos só pelo nome, nunca pelo caminho | teste automático | pendente |
+| CA13 | Nenhum texto diz "pode apagar", "seguro", "liberar" ou "economiza" | busca no código | pendente |
+| CA14 | Não usados em 960x640 e 1200x780, nos dois temas: sem rolagem horizontal, com faixa, total e filtros visíveis | capturas | pendente |
+| CA15 | Ícone na barra de tarefas, na janela, no Alt+Tab e no executável, legível a 16 px nos dois temas | capturas | pendente |
+| CA16 | "Novos" na primeira linha dos filtros a 1200x780; com ele ligado, a lista se chama "Objetos novos" | captura e teste | pendente |
+| CA17 | Adicionar, remover e ordenar só com o teclado; o foco não se perde e o Narrador ouve o resultado uma vez | qa-tester | pendente |
+
+## Riscos
+
+- **Relatório esquecido na lista.** Os nomes ficam sempre à vista e o texto é sempre "nestes relatórios". Relatórios publicados,
+  Analisar no Excel e modelos compostos continuam invisíveis para a ferramenta, e a tela diz isso.
+- **Relatório de outro modelo** com nomes iguais esconde o que não é usado. Erra para o lado seguro, e há o aviso.
+- **Tamanhos incompletos**, se o Desktop não tiver carregado tudo na memória. Conferir no CA9.
+- **Muitos relatórios grandes:** no máximo duas leituras ao mesmo tempo; remover não lê nada de novo.
+
+## Quadro de tarefas
+
+Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Integrada.
+
+| Id | Tarefa | Arquivos / área | Depende de | Modo | Etapa | Commit |
+|---|---|---|---|---|---|---|
+| T0 | Vários relatórios na análise e nas regras | `ReportUsage.cs`, `UsageAnalyzer.cs`, `RuleEngine.cs`, `DocUsageRules.cs`, `RulePopulation.cs`, `ScoreCalculator.cs`, montagem do relatório | — | esteira | Testes | |
+| T1 | Leitura dos tamanhos | novos: `StorageReader.cs` (Tom), `Storage.cs` (Core), `StorageService.cs` (App) | — | esteira | Testes | |
+| T2 | Ícone e ajustes do "Novos" | `.ico`, `PbiQuality.App.csproj`, `MainWindow.xaml`, `tools/icon.png`, `RulesPage.xaml`, `RulesViewModel.History.cs`, `tools/make-icon.ps1` | — | esteira | Testes | |
+| T3 | Histórico e HTML com a lista de relatórios | `ReadingBuilder.cs`, `ReadingComparer.cs`, `HistoryLine.cs`, `HtmlReportWriter.cs` | T0 | esteira | Pendente | |
+| T4 | Lista de relatórios na tela | novos: `ReportListStore.cs`, `ReportsViewModel.cs`; `UsageViewModel.cs`, `ModelViewModel.cs`, `MainViewModel.cs`, `EditSession.cs`, `ReportService.cs`, `UnusedPage.xaml` | T0 | esteira | Pendente | |
+| T5 | Tamanho em Não usados e em Tabelas | `UsageViewModel.cs`, `ModelViewModel.cs`, `UnusedPage.xaml`, `TablesPage.xaml` | T1, T4 | esteira | Pendente | |
+| T6 | Fechamento: textos, skills, CHANGELOG, 1.4.0 | docs, skills, `Directory.Build.props` | todas | esteira | Pendente | |
+
+Ordem: T0, depois T1 e T2 enquanto os agentes testam; T3 e T4; T5; T6.
+
+### Critérios de aceite por tarefa
+
+- **T0:** CA6 e CA8 na análise; união de dois relatórios; com falha, USO001 a USO003 não rodam nem viram ponto bom.
+- **T1:** CA10 sobre linhas falsas (tabelas internas, `RowNumber`, nomes com acento); só aceita `localhost`; falha não lança para a tela.
+- **T2:** CA15 e CA16.
+- **T3:** CA2, CA12 e leitura dos históricos já gravados pela 1.3.0.
+- **T4:** CA1, CA3, CA4, CA5, CA7, CA11, CA14 e CA17.
+- **T5:** CA10 e CA14; ordenação por tamanho na lista, na cópia e no CSV.
+- **T6:** CA13; skills e catálogo atualizados.
+
+## Defeitos e ajustes
+
+| Id | Tarefa | Origem | Gravidade | Descrição | Situação |
+|---|---|---|---|---|---|
+| D1 | T0 | qa-tester | IMPORTANTE | Relatório não lido junto de achado crítico: nota presa em 74 sem o motivo em "Corrigir primeiro" | corrigido (rodada 1) |
+| D2 | T0 | qa-tester, dev-senior | MENOR | USO005 sem o nome do relatório quando só um da lista foi lido | corrigido (rodada 1) |
+| D3 | T0 | qa-tester | MENOR | Lista vazia tratada como completa: tudo aparecia como sem uso | corrigido (rodada 1) |
+| D4 | T3 | dev-senior | IMPORTANTE | O histórico não guarda a regra crítica que segura a nota quando Uso fica sem nota | a fazer na T3 |
+
+## Validação no modelo real
+
+Pendente. Precisa de: um modelo do usuário com bastante dado (CA9) e pelo menos dois relatórios ligados ao mesmo modelo (CA1).

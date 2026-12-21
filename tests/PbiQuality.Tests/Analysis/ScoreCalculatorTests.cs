@@ -233,7 +233,7 @@ public class ScoreCalculatorTests
     public void Usage_is_not_evaluated_when_no_visual_uses_a_field()
     {
         // Text boxes and images only: visuals, but nothing that could show a column or measure as used.
-        var textOnly = new UsageAnalysis(new ReportUsage("x.pbix", ReportFormat.PbixLegacy, new DateTime(2026, 12, 1), []) { PageCount = 1, VisualCount = 5 }, [], []);
+        var textOnly = new UsageAnalysis([new ReportUsage("x.pbix", ReportFormat.PbixLegacy, new DateTime(2026, 12, 1), []) { PageCount = 1, VisualCount = 5 }], [], [], []);
         var score = ScoreCalculator.Calculate(Run(true, F("USO001", 80)), WithMeasures, textOnly);
 
         Assert.Equal(CategoryStatus.NotEvaluated, score.Cat(Categories.Usage).Status);

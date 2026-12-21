@@ -63,7 +63,7 @@ public class UsageViewModelTests
         first.SetResult(new ReportUsage("lento.pbix", ReportFormat.PbixLegacy, DateTime.Now, []));
 
         Assert.False(await older);
-        Assert.Equal("novo.pbix", vm.Analysis!.Report.Path);
+        Assert.Equal("novo.pbix", vm.Analysis!.Reports[0].Path);
     }
 
     private sealed class Held(Task<ReportUsage> slow) : IReportService
@@ -249,7 +249,7 @@ public class UsageViewModelTests
 
         Assert.False(model.Rules.ReportRulesPending);
         var unused = model.Rules.All.Single(r => r.Id == "USO002");
-        Assert.Equal("1 medida não usada neste relatório", unused.Title);
+        Assert.Equal("1 medida não usada nos relatórios lidos", unused.Title);
         Assert.Contains(model.Observations, o => o.RuleId is not null);
 
         model.Measures.SelectedMeasure = model.Measures.Measures.Single(m => m.Name == "Velha");

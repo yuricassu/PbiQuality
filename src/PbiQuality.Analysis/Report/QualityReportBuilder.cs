@@ -22,7 +22,9 @@ public static class QualityReportBuilder
         // the score and "fix first" must never contradict each other.
         var evaluatedCategories = score.Categories.Where(c => c.Status != CategoryStatus.NotEvaluated)
             .Select(c => c.Category).ToHashSet(StringComparer.Ordinal);
-        var summaries = RuleSummary.From(run).Where(s => evaluatedCategories.Contains(s.Rule.Category)).ToList();
+        // What holds the score without a score of its own must be in "fix first": the score points to that list.
+        var critical = score.CriticalWithoutScore.Select(d => d.RuleId).ToHashSet(StringComparer.Ordinal);
+        var summaries = RuleSummary.From(run).Where(s => evaluatedCategories.Contains(s.Rule.Category) || critical.Contains(s.Rule.Id)).ToList();
 
         var problems = InDisplayOrder(summaries.Where(s => s.Rule.Kind == FindingKind.Problem)).ToList();
         var improvements = InDisplayOrder(summaries.Where(s => s.Rule.Kind == FindingKind.Improvement)).ToList();
@@ -66,10 +68,10 @@ public static class QualityReportBuilder
         return (hits, hits.Count == 0 ? null : ScoreCalculator.Calculate(run.IncludingIgnored(), model, usage));
     }
 
-    private static LayoutSummary? Layout(UsageAnalysis? usage) => usage is null
+    private static LayoutSummary? Layout(UsageAnalysis? usage) => usage is not { Reports: [var first, ..] }
         ? null
-        : new LayoutSummary(usage.Report.Path, usage.Report.Format.ToString(), usage.Report.SavedAt,
-            usage.Report.PageCount, usage.Report.VisualCount, usage.Report.Uses.Count, usage.Report.UnreadableParts, usage.MissingFields.Count);
+        : new LayoutSummary(first.Path, first.Format.ToString(), first.SavedAt,
+            usage.PageCount, usage.VisualCount, usage.FieldUseCount, usage.UnreadableParts, usage.MissingFields.Count);
 
     /// <summary>
     /// The rules that ran and found nothing, split in two. A rule is a good point only when it examined something

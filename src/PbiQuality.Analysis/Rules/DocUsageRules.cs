@@ -117,9 +117,10 @@ public sealed class NotUsedInReport(string id, string objectType, string singula
     public override RuleInfo Info { get; } = new(
         id, Categories.Usage, severity,
         singular, plural, ok,
-        "Objetos sem uso deixam o modelo maior e mais difícil de entender. Atenção: outros relatórios ligados ao mesmo modelo não são lidos.",
+        "Objetos sem uso deixam o modelo maior e mais difícil de entender. Atenção: só contam os relatórios lidos; outros ligados ao mesmo modelo podem usar estes objetos.",
         "Confira na página Não usados e remova no Power BI Desktop o que de fato não for necessário.",
         NeedsReport: true,
+        NeedsAllReports: true,
         Population: objectType switch
         {
             ObjectTypes.Column => RulePopulation.Columns,
@@ -147,7 +148,19 @@ public sealed class MissingReportField : Rule
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         ctx.Usage!.MissingFields
             .GroupBy(f => f.Field)
-            .Select(g => Hit(Target(g.Key), "Usado em " + string.Join("; ", g.Select(f => f.Location.Describe()).Distinct().Take(3)) + "."));
+            .Select(g => Hit(Target(g.Key), $"Usado em {Places(g.Select(f => f.Location).Distinct())}."));
+
+    /// <summary>The first places of one report, or the first one of each report: none of them may be left out.</summary>
+    private static string Places(IEnumerable<UsageLocation> locations)
+    {
+        var byReport = locations.GroupBy(l => l.Report).ToList();
+        if (byReport is [{ Key: null } single]) return string.Join("; ", single.Select(l => l.Describe()).Distinct().Take(3));
+        return string.Join("; ", byReport.Select(r =>
+        {
+            var places = r.Select(l => l.Describe()).Distinct().ToList();
+            return places.Count == 1 ? places[0] : $"{places[0]} e mais {places.Count - 1}";
+        }));
+    }
 
     private static ObjectRef Target(FieldRef f) => new(
         f.Kind == FieldKind.Measure ? ObjectTypes.Measure : ObjectTypes.Column,
@@ -182,9 +195,9 @@ public static class RuleCatalog
         new MeasureWithoutDescription(),
         new MeasuresWithoutFolder(),
         new NameWithOuterSpaces(),
-        new NotUsedInReport("USO001", ObjectTypes.Column, "coluna não usada neste relatório", "colunas não usadas neste relatório", "Todas as colunas são usadas neste relatório"),
-        new NotUsedInReport("USO002", ObjectTypes.Measure, "medida não usada neste relatório", "medidas não usadas neste relatório", "Todas as medidas são usadas neste relatório",
+        new NotUsedInReport("USO001", ObjectTypes.Column, "coluna não usada nos relatórios lidos", "colunas não usadas nos relatórios lidos", "Todas as colunas são usadas nos relatórios lidos"),
+        new NotUsedInReport("USO002", ObjectTypes.Measure, "medida não usada nos relatórios lidos", "medidas não usadas nos relatórios lidos", "Todas as medidas são usadas nos relatórios lidos",
             Severity.Info), // a measure takes no memory and often serves other (thin) reports
-        new NotUsedInReport("USO003", ObjectTypes.Table, "tabela não usada neste relatório", "tabelas não usadas neste relatório", "Todas as tabelas são usadas neste relatório"),
+        new NotUsedInReport("USO003", ObjectTypes.Table, "tabela não usada nos relatórios lidos", "tabelas não usadas nos relatórios lidos", "Todas as tabelas são usadas nos relatórios lidos"),
     ];
 }
