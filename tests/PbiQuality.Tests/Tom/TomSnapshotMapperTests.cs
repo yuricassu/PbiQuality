@@ -22,10 +22,10 @@ public class TomSnapshotMapperTests
         var model = new Model { Name = "Model", Culture = "pt-BR" };
         db.Model = model;
 
-        var sales = new Table { Name = "Sales" };
+        var sales = new Table { Name = "Sales", LineageTag = "tag-sales" };
         sales.Partitions.Add(new Partition { Name = "p", Mode = ModeType.Import, Source = new MPartitionSource { Expression = "let x = 1 in x" } });
         var amount = new DataColumn { Name = "Amount", DataType = DataType.Decimal, SourceColumn = "Amount", SummarizeBy = AggregateFunction.Sum, FormatString = "#,0.00" };
-        var dateKey = new DataColumn { Name = "DateKey", DataType = DataType.Int64, SourceColumn = "DateKey", IsHidden = true };
+        var dateKey = new DataColumn { Name = "DateKey", DataType = DataType.Int64, SourceColumn = "DateKey", IsHidden = true, LineageTag = "tag-key" };
         var margin = new CalculatedColumn { Name = "Margin", DataType = DataType.Decimal, Expression = "Sales[Amount] * 0.1" };
         sales.Columns.Add(amount);
         sales.Columns.Add(dateKey);
@@ -33,6 +33,7 @@ public class TomSnapshotMapperTests
         sales.Measures.Add(new Measure
         {
             Name = "Total Sales",
+            LineageTag = "tag-total",
             Expression = "SUM ( Sales[Amount] )",
             FormatString = "#,0",
             DisplayFolder = "Base",
@@ -75,6 +76,17 @@ public class TomSnapshotMapperTests
         role.TablePermissions.Add(new TablePermission { Table = sales, FilterExpression = "Sales[Amount] > 0" });
 
         return model;
+    }
+
+    [Fact]
+    public void Objects_keep_the_id_that_survives_a_rename()
+    {
+        var sales = TomSnapshotMapper.Map(BuildModel()).FindTable("Sales")!;
+
+        Assert.Equal("tag-sales", sales.LineageTag);
+        Assert.Equal("tag-key", sales.Columns.Single(c => c.Name == "DateKey").LineageTag);
+        Assert.Null(sales.Columns.Single(c => c.Name == "Amount").LineageTag);
+        Assert.Equal("tag-total", sales.Measures.Single(m => m.Name == "Total Sales").LineageTag);
     }
 
     [Fact]

@@ -45,6 +45,9 @@ public sealed record TableSnapshot
     public required string Name { get; init; }
     public TableKind Kind { get; init; }
 
+    /// <summary>Id that Power BI gives the object and keeps when it is renamed; null in older models.</summary>
+    public string? LineageTag { get; init; }
+
     /// <summary>Storage mode of the first partition: Import, DirectQuery, Dual, ...; null for calculated tables.</summary>
     public string? StorageMode { get; init; }
 
@@ -82,6 +85,9 @@ public sealed record ColumnSnapshot
     public ColumnKind Kind { get; init; }
     public required string DataType { get; init; }
 
+    /// <summary>Id that Power BI gives the object and keeps when it is renamed; null in older models.</summary>
+    public string? LineageTag { get; init; }
+
     /// <summary>DAX expression for calculated columns.</summary>
     public string? Expression { get; init; }
 
@@ -103,6 +109,9 @@ public sealed record MeasureSnapshot
     public required string Name { get; init; }
     public required string Expression { get; init; }
     public string? FormatString { get; init; }
+
+    /// <summary>Id that Power BI gives the object and keeps when it is renamed; null in older models.</summary>
+    public string? LineageTag { get; init; }
 
     /// <summary>Result type inferred by the engine: Int64, Double, Decimal, String, Boolean, DateTime, Variant…</summary>
     public string? DataType { get; init; }

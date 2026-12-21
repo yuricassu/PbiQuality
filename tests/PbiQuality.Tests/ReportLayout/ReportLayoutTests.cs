@@ -114,6 +114,53 @@ public class ReportLayoutTests
         Assert.Equal(1, parsed.UnreadableParts);
     }
 
+    private const string Extension = """
+        {"name":"extension","entities":[
+          {"name":"vendas","measures":[{"name":"Margem %","dataType":"Double","expression":"DIVIDE ( [a], [b] )"},{"dataType":"Double"}]},
+          {"name":"sem medidas"},{"measures":[{"name":"sem tabela","expression":"1"}]}]}
+        """;
+
+    [Fact]
+    public void Pbir_report_measures_are_read()
+    {
+        var parsed = PbirParser.Parse([.. PbirFiles(), ("reportExtensions.json", Extension)]);
+
+        Assert.Equal([new ReportMeasure("vendas", "Margem %", "DIVIDE ( [a], [b] )")], parsed.Measures);
+        Assert.Equal(0, parsed.UnreadableParts);
+        Assert.Empty(PbirParser.Parse(PbirFiles()).Measures);
+    }
+
+    [Fact]
+    public void Report_measures_reach_the_usage_through_the_folder()
+    {
+        var files = PbirFiles().Append(("reportExtensions.json", Extension)).Select(f => ("definition\\" + f.Item1, f.Item2));
+
+        Assert.Single(ReportReader.ReadPbipFolder(files, "x", DateTime.Now).Measures);
+    }
+
+    [Theory]
+    [InlineData("nao e json", 1)]
+    [InlineData("[]", 1)]
+    [InlineData("{}", 0)]
+    [InlineData("{\"entities\":{}}", 0)]
+    public void Broken_report_measures_do_not_stop_the_reading(string json, int unreadable)
+    {
+        var parsed = PbirParser.Parse([.. PbirFiles(), ("reportExtensions.json", json)]);
+
+        Assert.Empty(parsed.Measures);
+        Assert.Equal((unreadable, 1), (parsed.UnreadableParts, parsed.VisualCount));
+        Assert.Equal(unreadable > 0, parsed.MeasuresUnreadable);
+    }
+
+    [Fact]
+    public void Legacy_report_measures_are_read()
+    {
+        var config = new System.Text.Json.Nodes.JsonObject { ["modelExtensions"] = new System.Text.Json.Nodes.JsonArray(FieldWalker.TryParse(Extension)) };
+        var layout = new System.Text.Json.Nodes.JsonObject { ["sections"] = new System.Text.Json.Nodes.JsonArray(), ["config"] = config.ToJsonString() };
+
+        Assert.Equal("Margem %", Assert.Single(LegacyLayoutParser.Parse(layout.ToJsonString()).Measures).Name);
+    }
+
     [Fact]
     public void Auto_date_hierarchy_counts_as_the_date_column()
     {

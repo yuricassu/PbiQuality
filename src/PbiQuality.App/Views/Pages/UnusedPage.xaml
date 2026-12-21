@@ -103,13 +103,17 @@
                     </Grid>
                 </Border>
 
-                <DockPanel Grid.Row="2" Grid.ColumnSpan="3" Margin="0,0,0,4">
-                    <CheckBox DockPanel.Dock="Right" Content="Incluir ocultos" IsChecked="{Binding IncludeHidden}" VerticalAlignment="Top" Margin="8,0,0,4" />
+                <!-- Tab follows what is seen: filters, ignored, hidden -->
+                <DockPanel Grid.Row="2" Grid.ColumnSpan="3" Margin="0,0,0,4" KeyboardNavigation.TabNavigation="Local">
+                    <CheckBox DockPanel.Dock="Right" TabIndex="3" Content="Incluir ocultos" IsChecked="{Binding IncludeHidden}" VerticalAlignment="Top" Margin="8,0,0,4" />
+                    <CheckBox DockPanel.Dock="Right" TabIndex="2" Content="Incluir ignorados" IsChecked="{Binding IncludeIgnored}" VerticalAlignment="Top" Margin="8,0,0,4"
+                              Visibility="{Binding HasIgnored, Converter={StaticResource BoolToVisibility}}" />
                     <WrapPanel>
                         <WrapPanel.Resources>
                             <Style TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
                                 <Setter Property="Margin" Value="0,0,8,4" />
                                 <Setter Property="Padding" Value="12,4" />
+                                <Setter Property="TabIndex" Value="1" />
                             </Style>
                         </WrapPanel.Resources>
                         <ToggleButton IsChecked="{Binding OnlyTables}">
@@ -133,7 +137,29 @@
                                 AutomationProperties.Name="Buscar objetos não usados" />
 
                     <StackPanel DockPanel.Dock="Top" Margin="0,8">
-                        <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding CountText}" />
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                                <ui:TextBlock x:Name="OrderLabel" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,8,0" Text="Ordenar por" />
+                                <ComboBox ItemsSource="{Binding Orders}" SelectedValuePath="Order" SelectedValue="{Binding Order}" MinWidth="112"
+                                          AutomationProperties.LabeledBy="{Binding ElementName=OrderLabel}" />
+                                <ui:Button Margin="4,0,0,0" Padding="8" Command="{Binding ReverseOrderCommand}" ToolTip="{Binding DirectionText}"
+                                           AutomationProperties.Name="{Binding DirectionText, StringFormat={}{0}. Inverter}">
+                                    <ui:SymbolIcon>
+                                        <ui:SymbolIcon.Style>
+                                            <Style TargetType="ui:SymbolIcon">
+                                                <Setter Property="Symbol" Value="ArrowSortUp24" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsDescending}" Value="True">
+                                                        <Setter Property="Symbol" Value="ArrowSortDown24" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ui:SymbolIcon.Style>
+                                    </ui:SymbolIcon>
+                                </ui:Button>
+                            </StackPanel>
+                            <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Text="{Binding CountText}" />
+                        </DockPanel>
                         <ui:TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="{Binding ActionMessage}"
                                       Visibility="{Binding ActionMessage, Converter={StaticResource EmptyToCollapsed}}" />
                     </StackPanel>
@@ -143,7 +169,7 @@
                         <ui:HyperlinkButton Content="Limpar busca e filtros" Command="{Binding ClearSearchCommand}" Padding="0,4" />
                     </StackPanel>
 
-                    <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
+                    <DataGrid x:Name="UnusedGrid" ItemsSource="{Binding Items, NotifyOnTargetUpdated=True}" Binding.TargetUpdated="OnItemsUpdated" Sorting="OnSorting" SelectedItem="{Binding SelectedItem}"
                               AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
                               HeadersVisibility="Column" GridLinesVisibility="None" CanUserReorderColumns="False"
                               EnableRowVirtualization="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -164,8 +190,8 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="Tipo" Binding="{Binding Type}" Width="Auto" MinWidth="72" />
-                            <DataGridTextColumn Header="Situação" Binding="{Binding StatusText}" Width="Auto" MinWidth="88" />
+                            <DataGridTextColumn Header="Tipo" Binding="{Binding Type}" SortMemberPath="Type" Width="Auto" MinWidth="72" />
+                            <DataGridTextColumn Header="Situação" Binding="{Binding ShortStatus}" SortMemberPath="Status" Width="Auto" MinWidth="88" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>
@@ -180,6 +206,10 @@
                             <Run Text="{Binding Type, Mode=OneWay}" /> <Run Text="·" /> <Run Text="{Binding Reference, Mode=OneWay}" />
                         </ui:TextBlock>
 
+                        <StackPanel Margin="0,0,0,16" Visibility="{Binding IgnoredText, Converter={StaticResource EmptyToCollapsed}}">
+                            <ui:TextBlock FontTypography="BodyStrong" TextWrapping="Wrap" Text="{Binding IgnoredText}" />
+                            <ui:TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Text="Para voltar a avaliar, abra os achados ignorados na página Regras." />
+                        </StackPanel>
                         <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Por que aparece aqui" />
                         <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Text="{Binding Reason}" />
 

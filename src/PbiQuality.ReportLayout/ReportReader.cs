@@ -57,5 +57,5 @@ public static class ReportReader
     }
 
     private static ReportUsage Build(ParsedLayout parsed, string path, ReportFormat format, DateTime savedAt) =>
-        new(path, format, savedAt, parsed.Uses) { PageCount = parsed.PageCount, VisualCount = parsed.VisualCount, UnreadableParts = parsed.UnreadableParts };
+        new(path, format, savedAt, parsed.Uses) { PageCount = parsed.PageCount, VisualCount = parsed.VisualCount, UnreadableParts = parsed.UnreadableParts, Measures = parsed.Measures, MeasuresUnreadable = parsed.MeasuresUnreadable };
 }

@@ -118,7 +118,7 @@ public sealed class TimeIntelligenceWithoutDateTable : Rule
             .Distinct()
             .ToList();
         if (users.Count == 0) yield break;
-        yield return Hit(WholeModel, $"Usada em {NameList(users)}.");
+        yield return Hit(WholeModel, $"Usada em {NameList(users)}.") with { Members = users };
     }
 }
 

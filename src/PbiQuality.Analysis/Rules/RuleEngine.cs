@@ -59,7 +59,8 @@ public abstract class Rule : IRule
     protected static ObjectRef Measure(MeasureSnapshot m) => new(ObjectTypes.Measure, m.Table, m.Name);
     protected static ObjectRef Column(ColumnSnapshot c) => new(ObjectTypes.Column, c.Table, c.Name);
     protected static ObjectRef Table(TableSnapshot t) => new(ObjectTypes.Table, null, t.Name);
-    protected static ObjectRef Relationship(RelationshipSnapshot r) =>
+    protected static ObjectRef Relationship(RelationshipSnapshot r) => RelationshipRef(r);
+    internal static ObjectRef RelationshipRef(RelationshipSnapshot r) =>
         new(ObjectTypes.Relationship, null, $"{r.FromTable}[{r.FromColumn}] → {r.ToTable}[{r.ToColumn}]");
     protected static ObjectRef WholeModel => new(ObjectTypes.Model, null, "Modelo");
 
@@ -165,6 +166,19 @@ public sealed record RuleRun(
     /// A rule with findings is not listed: it would not be praised anyway.
     /// </summary>
     public IReadOnlyList<RuleFailure> Uncounted { get; init; } = [];
+
+    /// <summary>Findings the user accepted (<see cref="IgnoreFilter"/>): not in <see cref="Findings"/>, not in the score.</summary>
+    public IReadOnlyList<IgnoredHit> Ignored { get; init; } = [];
+
+    /// <summary>Accepted findings about something that changed since (the DAX, or one more object): back in <see cref="Findings"/>, with the old reason here.</summary>
+    public IReadOnlyList<IgnoredHit> Reopened { get; init; } = [];
+
+    /// <summary>Accepted findings that do not show up any more (fixed, renamed without an id or deleted).</summary>
+    public IReadOnlyList<IgnoredFinding> NoLongerFound { get; init; } = [];
+
+    /// <summary>The run as if nothing had been ignored: what the second score is made of (the findings lose their order).</summary>
+    public RuleRun IncludingIgnored() => Ignored.Count == 0 ? this
+        : this with { Findings = [.. Findings, .. Ignored.Select(i => i.Finding)], Ignored = [], Reopened = [], NoLongerFound = [] };
 
     /// <summary>
     /// The rule examined at least one object. Unknown (count failed or population not declared) counts as no:

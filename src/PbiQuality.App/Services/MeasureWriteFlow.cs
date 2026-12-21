@@ -79,7 +79,7 @@ public sealed class MeasureWriteFlow(
             {
                 backupPath = await backups.SaveAsync(new MeasureBackup(
                     instance.FileName ?? snapshot.DatabaseName, instance.Server, snapshot.DatabaseId, DateTime.Now,
-                    BackupStore.ToolVersion, changes));
+                    BackupStore.ToolVersion, changes) { FilePath = ModelIdentity.PathOf(instance) });
             }
             catch (Exception ex)
             {

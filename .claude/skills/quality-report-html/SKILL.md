@@ -38,6 +38,11 @@ description: Estrutura, texto e cálculo da nota do relatório HTML de qualidade
 8. `observacoes`: regras que falharam, categorias não avaliadas, layout não lido, medidas a formatar (só a contagem;
    o antes/depois fica na página "Formatar DAX" do app).
 
+9. `ignorados` (só quando há): achados que o usuário aceitou, com regra, objeto, motivo e data. O cabeçalho da nota diz quantos
+   são e qual seria a nota com eles (`Labels.IgnoredNote`, o mesmo texto do cartão do app), com link para a seção. Os
+   números vêm de `QualityReportBuilder.IgnoredPart`. Regra só com ignorados não é ponto bom (`OkRules.OnlyIgnored`).
+   Sem ignorados, o HTML é igual ao de antes.
+
 ## Na App
 
 - A Visão geral mostra a mesma nota no cartão "Qualidade" (`QualityReportViewModel`, mesmo `RuleRun` das regras) e o

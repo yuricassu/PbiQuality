@@ -3,7 +3,31 @@ using System.Text.Json.Nodes;
 namespace PbiQuality.ReportLayout;
 
 /// <summary>Result of parsing a report definition, before the file information is added.</summary>
-public sealed record ParsedLayout(IReadOnlyList<FieldUse> Uses, int PageCount, int VisualCount, int UnreadableParts = 0);
+public sealed record ParsedLayout(IReadOnlyList<FieldUse> Uses, int PageCount, int VisualCount, int UnreadableParts = 0)
+{
+    public IReadOnlyList<ReportMeasure> Measures { get; init; } = [];
+    public bool MeasuresUnreadable { get; init; }
+}
+
+/// <summary>
+/// Measures created in the report: definition/reportExtensions.json (PBIR) or config.modelExtensions (legacy).
+/// Both have entities[].measures[] with name and expression.
+/// </summary>
+internal static class ReportMeasureParser
+{
+    public static IEnumerable<ReportMeasure> Read(JsonNode? extension)
+    {
+        foreach (var entity in (extension?["entities"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            if (LegacyLayoutParser.Text(entity["name"]) is not { } table) continue;
+            foreach (var measure in (entity["measures"] as JsonArray ?? []).OfType<JsonObject>())
+            {
+                if (LegacyLayoutParser.Text(measure["name"]) is { } name)
+                    yield return new ReportMeasure(table, name, LegacyLayoutParser.Text(measure["expression"]) ?? "");
+            }
+        }
+    }
+}
 
 /// <summary>Legacy layout: Report/Layout in a .pbix (UTF-16) or report.json in a PBIP (UTF-8).</summary>
 public static class LegacyLayoutParser
@@ -43,13 +67,22 @@ public static class LegacyLayoutParser
         }
 
         // Bookmarks live in the report config; their saved state can filter by fields.
+        var measures = new List<ReportMeasure>();
+        var measuresUnreadable = false;
         var rootConfigText = Text(root["config"]);
         if (FieldWalker.TryParse(rootConfigText) is JsonObject reportConfig)
+        {
             AddBookmarks(uses, reportConfig["bookmarks"] as JsonArray);
+            foreach (var extension in (reportConfig["modelExtensions"] as JsonArray ?? []).OfType<JsonObject>())
+                measures.AddRange(ReportMeasureParser.Read(extension));
+        }
         else if (rootConfigText is not null)
+        {
             unreadable++;
+            measuresUnreadable = true;
+        }
 
-        return new ParsedLayout(uses, sections.Count, visualCount, unreadable);
+        return new ParsedLayout(uses, sections.Count, visualCount, unreadable) { Measures = measures, MeasuresUnreadable = measuresUnreadable };
     }
 
     private static void AddBookmarks(List<FieldUse> uses, JsonArray? bookmarks)
@@ -87,7 +120,7 @@ public static class LegacyLayoutParser
 
 /// <summary>
 /// PBIR: definition/report.json, pages/&lt;id&gt;/page.json, pages/&lt;id&gt;/visuals/&lt;id&gt;/visual.json,
-/// bookmarks/*.bookmark.json. Paths are relative to the definition folder, with '/' separators.
+/// bookmarks/*.bookmark.json, reportExtensions.json. Paths are relative to the definition folder, with '/' separators.
 /// </summary>
 public static class PbirParser
 {
@@ -133,6 +166,8 @@ public static class PbirParser
             LegacyLayoutParser.Add(uses, filters, location with { Source = UsageSource.VisualFilter });
         }
 
+        var measures = new List<ReportMeasure>();
+        var measuresUnreadable = false;
         foreach (var (path, json) in all)
         {
             if (path.Equals("report.json", StringComparison.OrdinalIgnoreCase))
@@ -140,6 +175,15 @@ public static class PbirParser
                 var report = FieldWalker.TryParse(json);
                 if (report is null) unreadable++;
                 LegacyLayoutParser.Add(uses, report?["filterConfig"], new UsageLocation(UsageSource.ReportFilter, null, null));
+            }
+            else if (path.Equals("reportExtensions.json", StringComparison.OrdinalIgnoreCase))
+            {
+                if (FieldWalker.TryParse(json) is JsonObject extension) measures.AddRange(ReportMeasureParser.Read(extension));
+                else
+                {
+                    unreadable++;
+                    measuresUnreadable = true;
+                }
             }
             else if (path.StartsWith("bookmarks/", StringComparison.OrdinalIgnoreCase) && path.EndsWith(".bookmark.json", StringComparison.OrdinalIgnoreCase))
             {
@@ -150,7 +194,7 @@ public static class PbirParser
             }
         }
 
-        return new ParsedLayout(uses, pageNames.Count, visualCount, unreadable);
+        return new ParsedLayout(uses, pageNames.Count, visualCount, unreadable) { Measures = measures, MeasuresUnreadable = measuresUnreadable };
     }
 
     private static bool IsPageFile(string path)

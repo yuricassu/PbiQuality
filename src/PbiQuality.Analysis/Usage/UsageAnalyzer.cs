@@ -84,20 +84,27 @@ public static class UsageAnalyzer
 
         // 1. Report fields.
         var reportRoots = new List<ObjectRef>();
+        var ownMeasures = report.Measures.Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        void UsedIn(ObjectRef target, UsageLocation location)
+        {
+            if (!locations.TryGetValue(target, out var list)) locations[target] = list = [];
+            if (!list.Contains(location)) list.Add(location);
+            reportRoots.Add(target);
+        }
         foreach (var use in report.Uses)
         {
             var targets = graph.ResolveField(use.Field);
-            if (targets.Count == 0)
-            {
-                missing.Add(use);
-                continue;
-            }
-            foreach (var target in targets)
-            {
-                if (!locations.TryGetValue(target, out var list)) locations[target] = list = [];
-                if (!list.Contains(use.Location)) list.Add(use.Location);
-                reportRoots.Add(target);
-            }
+            // A measure created in the report is not in the model, and nothing is broken. When those could not be read, do not guess.
+            var isOwnMeasure = (use.Field.Kind == FieldKind.Measure || use.Field.IsUnresolved) && (report.MeasuresUnreadable || ownMeasures.Contains(use.Field.Name));
+            if (targets.Count == 0 && !isOwnMeasure) missing.Add(use);
+            foreach (var target in targets) UsedIn(target, use.Location);
+        }
+
+        // What those measures refer to is needed by the report, even when no visual shows them.
+        foreach (var measure in report.Measures)
+        {
+            var location = new UsageLocation(UsageSource.ReportMeasure, null, measure.Name);
+            foreach (var target in graph.Resolve(measure.Expression, measure.Table)) UsedIn(target, location);
         }
 
         foreach (var root in reportRoots) status[root] = UsageStatus.InReport;
@@ -325,7 +332,7 @@ public static class UsageAnalyzer
             }
         }
 
-        private IEnumerable<ObjectRef> Resolve(string? dax, string ownerTable)
+        public IEnumerable<ObjectRef> Resolve(string? dax, string ownerTable)
         {
             if (string.IsNullOrWhiteSpace(dax)) yield break;
 

@@ -47,6 +47,7 @@ Abra o .pbix com `FileShare.ReadWrite`: o Desktop mantém o arquivo aberto.
 - `visual.json`: `visual.query.queryState.<papel>.projections[].field`, `visual.objects`, `filterConfig.filters[].field`.
 - `page.json`: `filterConfig`; `report.json`: `filterConfig`.
 - `bookmarks/*.bookmark.json`.
+- `reportExtensions.json` (opcional): medidas criadas no próprio relatório, `entities[].measures[]` com `name` e `expression` (esquema público `definition/reportExtension/1.0.0`). No legado, `config.modelExtensions[]` com a mesma forma (ainda sem amostra real). Um visual que usa uma delas não está quebrado (USO005), e o que a DAX delas cita conta como usado no relatório. Se elas não puderem ser lidas (`ReportUsage.MeasuresUnreadable`), nenhuma medida ausente é acusada na USO005.
 
 ## 3. Referências de campo
 

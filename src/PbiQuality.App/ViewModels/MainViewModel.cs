@@ -28,12 +28,15 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IBackupStore? _backups;
     private readonly IConfirmationService? _confirm;
     private readonly IQualityReportStore? _reportStore;
+    private readonly IIgnoreStore? _ignoreStore;
     private CancellationTokenSource? _loadCts;
 
     public MainViewModel(
         IModelService models, ISnapshotStore store, Action<string> copyToClipboard, IReportService reports, IUserFiles files,
-        IBackupStore? backups = null, IConfirmationService? confirm = null, IQualityReportStore? reportStore = null)
+        IBackupStore? backups = null, IConfirmationService? confirm = null, IQualityReportStore? reportStore = null,
+        IIgnoreStore? ignoreStore = null)
     {
+        _ignoreStore = ignoreStore;
         _reportStore = reportStore;
         _backups = backups;
         _confirm = confirm;
@@ -179,7 +182,7 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task RetryAsync()
     {
         if (CurrentInstance is null) await SearchAsync();
-        else await LoadAsync(CurrentInstance);
+        else await LoadAsync(CurrentInstance, identifyAgain: true);
     }
 
     private bool NotWriting() => !IsWriting;
@@ -187,7 +190,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(NotWriting))]
     private async Task ReloadAsync()
     {
-        if (CurrentInstance is not null) await LoadAsync(CurrentInstance, forgetWrites: true);
+        if (CurrentInstance is not null) await LoadAsync(CurrentInstance, forgetWrites: true, identifyAgain: true);
     }
 
     [RelayCommand]
@@ -210,7 +213,7 @@ public sealed partial class MainViewModel : ObservableObject
         // async void (event handler): nothing may escape, or the dispatcher would take the app down.
         try
         {
-            if (CurrentInstance is not null) await LoadAsync(CurrentInstance);
+            if (CurrentInstance is not null) await LoadAsync(CurrentInstance, identifyAgain: true);
         }
         catch (Exception ex)
         {
@@ -256,8 +259,23 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception ex) { SnapshotWarning = $"Não foi possível abrir a pasta: {ex.Message}"; }
     }
 
+    /// <summary>The same Desktop, with the file name its window shows now; as it was when that cannot be known.</summary>
+    private async Task<PowerBiInstance> IdentifyAsync(PowerBiInstance instance)
+    {
+        try
+        {
+            var now = await _models.DescribeAsync(new ToolArguments(instance.Server, null));
+            return now.FileName is null ? instance : now;
+        }
+        catch (Exception)
+        {
+            return instance; // the read that follows says what is wrong, if anything is
+        }
+    }
+
     /// <param name="forgetWrites">Manual reload: the last writes stop being offered for Desfazer, once the read succeeds.</param>
-    private async Task LoadAsync(PowerBiInstance instance, bool forgetWrites = false)
+    /// <param name="identifyAgain">The file may have another name since it was found ("Salvar como").</param>
+    private async Task LoadAsync(PowerBiInstance instance, bool forgetWrites = false, bool identifyAgain = false)
     {
         _loadCts?.Cancel();
         using var cts = new CancellationTokenSource();
@@ -273,6 +291,12 @@ public sealed partial class MainViewModel : ObservableObject
         ModelViewModel model;
         try
         {
+            if (identifyAgain)
+            {
+                var now = await IdentifyAsync(instance).WaitAsync(cts.Token);
+                CurrentInstance = instance = now;
+                FileName = instance.DisplayName;
+            }
             var snapshot = await _models.ReadAsync(instance, cts.Token);
             cts.Token.ThrowIfCancellationRequested(); // cancelled just as the read ended: keep what was on screen
             if (forgetWrites) Edits.ClearWrites();
@@ -288,7 +312,12 @@ public sealed partial class MainViewModel : ObservableObject
                 format = new FormatViewModel(snapshot, writes, Edits.LastWrite(MeasureProperty.Expression));
                 details = new MeasureDetailsViewModel(snapshot, writes, Edits);
             }
-            model = new ModelViewModel(snapshot, instance, DateTime.Now, _copy, _reports, _files, format, _reportStore, details);
+            var path = ModelIdentity.PathOf(instance);
+            // After "Salvar como" the path is no longer known: what was accepted stays, for this session.
+            if (path is null && Edits.SessionIgnores.Count == 0 && Model?.Snapshot.DatabaseId == snapshot.DatabaseId)
+                Edits.KeepIgnores(Model.Ignores.Entries);
+            var ignores = new IgnoreList(_ignoreStore, path, Edits.SessionIgnores, Edits.KeepIgnores, Edits.DeclinedLists);
+            model = new ModelViewModel(snapshot, instance, DateTime.Now, _copy, _reports, _files, format, _reportStore, details, ignores);
             model.Usage.ReportChosen += path => Edits.SetChosenReport(snapshot, instance, path);
             Model = model;
             State = ShellState.Ready;

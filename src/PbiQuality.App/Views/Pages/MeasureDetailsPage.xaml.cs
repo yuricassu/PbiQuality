@@ -1,6 +1,5 @@
 using System.Collections.Specialized;
 using System.Windows;
-using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
@@ -13,7 +12,6 @@ namespace PbiQuality.App.Views.Pages;
 /// <summary>View-only concerns: the list selection (virtualized, so it cannot be bound), the keyboard focus and screen reader notices.</summary>
 public partial class MeasureDetailsPage : Page
 {
-    private readonly Dictionary<TextBlock, string> _announced = []; // one entry per notice: typing updates several of them
     private bool _updatingSelectAll;
 
     public MeasureDetailsPage()
@@ -87,13 +85,9 @@ public partial class MeasureDetailsPage : Page
             new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = box });
     }
 
-    /// <summary>WPF does not announce live regions by itself. The binding also updates when the text is the same.</summary>
     private void OnLiveTextUpdated(object? sender, DataTransferEventArgs e)
     {
-        if (sender is not TextBlock text || text.Text == _announced.GetValueOrDefault(text, "")) return;
-        _announced[text] = text.Text;
-        if (text.Text.Length > 0 && AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged))
-            UIElementAutomationPeer.CreatePeerForElement(text)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        if (sender is TextBlock text) LiveText.Announce(text);
     }
 
     private static T? Find<T>(DependencyObject parent) where T : DependencyObject

@@ -8,7 +8,11 @@ namespace PbiQuality.App.Services;
 
 /// <summary>What a backup file holds: the original values (one per measure and property), enough to restore them by hand or with Desfazer.</summary>
 public sealed record MeasureBackup(
-    string File, string Server, string DatabaseId, DateTime CreatedAt, string ToolVersion, IReadOnlyList<MeasureChange> Changes);
+    string File, string Server, string DatabaseId, DateTime CreatedAt, string ToolVersion, IReadOnlyList<MeasureChange> Changes)
+{
+    /// <summary>Full path of the Power BI file, when known: the DatabaseId changes each time it is opened. Missing before 1.2.0.</summary>
+    public string? FilePath { get; init; }
+}
 
 /// <summary>Saves the original values before anything is written to the model. Old backups are never deleted.</summary>
 public interface IBackupStore

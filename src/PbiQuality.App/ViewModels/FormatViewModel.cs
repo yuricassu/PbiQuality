@@ -286,8 +286,8 @@ public sealed partial class FormatViewModel : ObservableObject
         if (i.Status != status) return false;
         var q = SearchText.Trim();
         return q.Length == 0
-            || i.Name.Contains(q, StringComparison.CurrentCultureIgnoreCase)
-            || i.Table.Contains(q, StringComparison.CurrentCultureIgnoreCase);
+            || i.Name.ContainsText(q)
+            || i.Table.ContainsText(q);
     }
 
     private void OnItemChanged(object? sender, PropertyChangedEventArgs e)

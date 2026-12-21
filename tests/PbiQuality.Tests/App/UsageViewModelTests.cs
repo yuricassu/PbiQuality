@@ -143,7 +143,7 @@ public class UsageViewModelTests
 
         await vm.LoadAsync("x.pbix");
 
-        Assert.Equal(["obs; nota", "Velha"], vm.Items.Select(i => i.Name));
+        Assert.Equal(["Velha", "obs; nota"], vm.Items.Select(i => i.Name)); // by table: medidas, vendas
         Assert.Equal("1 coluna e 1 medida", vm.Summary);
         Assert.StartsWith("Lido de projeto.pbix · salvo em 15/12/2026", vm.ReportInfo);
 
@@ -153,6 +153,59 @@ public class UsageViewModelTests
         vm.IncludeHidden = true;
         vm.OnlyColumns = true;
         Assert.Equal(["obs; nota"], vm.Items.Select(i => i.Name));
+    }
+
+    [Fact]
+    public async Task The_order_is_chosen_reversed_and_followed_by_the_copy_and_the_csv()
+    {
+        string? copied = null;
+        var files = new FakeFiles();
+        var vm = new UsageViewModel(Model, new FakeReports(UsesTotal() with { Uses = [], VisualCount = 1 }), files, t => copied = t);
+        await vm.LoadAsync("x.pbix");
+        string[] Names() => vm.Items.Select(i => i.Name).ToArray();
+
+        // The table itself comes before what is in it.
+        Assert.Equal(["Total", "Velha", "vendas", "obs; nota", "valor"], Names());
+        vm.ReverseOrderCommand.Execute(null);
+        Assert.Equal(["vendas", "obs; nota", "valor", "Total", "Velha"], Names());
+
+        vm.SelectedItem = vm.Items.Single(i => i.Name == "valor");
+        vm.OrderBy(UnusedOrder.Name); // a click on another header starts ascending
+        Assert.Equal((UnusedOrder.Name, false, "valor"), (vm.Order, vm.IsDescending, vm.SelectedItem!.Name));
+        Assert.Equal(["obs; nota", "Total", "valor", "Velha", "vendas"], Names());
+        vm.OrderBy(UnusedOrder.Name);
+        Assert.Equal("vendas", Names()[0]);
+
+        vm.CopyListCommand.Execute(null);
+        Assert.StartsWith("'vendas'", copied);
+        await vm.ExportCsvCommand.ExecuteAsync(null);
+        Assert.StartsWith("Tabela;vendas;vendas;", files.Written!.Split(Environment.NewLine)[1]);
+    }
+
+    [Fact]
+    public async Task Ignored_objects_stay_in_the_list_marked_and_counted_apart()
+    {
+        var model = new ModelViewModel(Model, new PowerBiInstance(1, "projeto", null), DateTime.Now, _ => { }, new FakeReports(UsesTotal()), new FakeFiles());
+        await model.Usage.LoadAsync("x.pbix");
+        await model.AnalyzeAsync();
+        model.Rules.Select("USO002");
+        model.Rules.SetSelection(model.Rules.SelectedObjects);
+        model.Rules.StartIgnoreCommand.Execute(null);
+        model.Rules.Reason = "Usado em outro relatório";
+        await model.Rules.ConfirmIgnoreCommand.ExecuteAsync(null);
+
+        var vm = model.Usage;
+        var item = vm.Items.Single(i => i.Name == "Velha");
+        Assert.Equal(("Ignorado", "Ignorado: Usado em outro relatório"), (item.ShortStatus, item.StatusText));
+        Assert.Equal((1, 0, 1), (vm.TotalUnused, vm.UnusedMeasures, vm.IgnoredCount));
+        Assert.Equal("não usado neste relatório · 1 ignorado", vm.TotalCaption);
+        Assert.Equal("2 objetos, 1 ignorado", vm.CountText);
+        Assert.Contains("Ignorado: Usado em outro relatório", UsageViewModel.ToCsv(vm.Items));
+        vm.IncludeIgnored = false;
+        Assert.DoesNotContain(vm.Items, i => i.IsIgnored);
+
+        await model.Rules.UndoIgnoreCommand.ExecuteAsync(null);
+        Assert.Equal((2, 0), (vm.TotalUnused, vm.IgnoredCount));
     }
 
     [Fact]
@@ -166,7 +219,7 @@ public class UsageViewModelTests
 
         var lines = files.Written!.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal("Tipo;Tabela;Nome;Oculto;Situação;Motivo;Usado por", lines[0]);
-        Assert.StartsWith("Coluna;vendas;\"obs; nota\";Sim;Sem uso;", lines[1]);
+        Assert.StartsWith("Coluna;vendas;\"obs; nota\";Sim;Sem uso;", lines[2]);
         Assert.Equal("Exportado para saida.csv.", vm.ActionMessage);
     }
 

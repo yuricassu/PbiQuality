@@ -27,8 +27,8 @@ public enum RulePopulation
     /// <summary>Tables with more than <see cref="MeasuresWithoutFolder.MinMeasures"/> visible measures.</summary>
     TablesWithManyMeasures,
 
-    /// <summary>Measures and calculation items.</summary>
-    MeasureLike,
+    /// <summary>Measure-like objects that refer to a measure or column of the model.</summary>
+    MeasureLikeWithReferences,
 
     /// <summary>Measures, calculation items, calculated columns and calculated tables with some DAX.</summary>
     DaxObjects,
@@ -91,7 +91,7 @@ public static class PopulationCounter
         RulePopulation.VisibleMeasures => ctx.Measures.Count(m => !m.IsHidden),
         RulePopulation.VisibleNumericMeasures => ctx.Measures.Count(m => !m.IsHidden && !MeasureWithoutFormat.IsTextOrBoolean(m)),
         RulePopulation.TablesWithManyMeasures => ctx.Index.Tables.Count(t => t.Measures.Count(m => !m.IsHidden) > MeasuresWithoutFolder.MinMeasures),
-        RulePopulation.MeasureLike => Objects(DaxSources.MeasureLike(ctx), ctx, _ => true),
+        RulePopulation.MeasureLikeWithReferences => Objects(DaxSources.MeasureLike(ctx), ctx, d => AmbiguousReference.HasReferences(ctx, d)),
         RulePopulation.DaxObjects => Objects(DaxSources.All(ctx), ctx, _ => true),
         RulePopulation.DaxObjectsWithVariables => Objects(DaxSources.All(ctx), ctx, DeclaresVariable),
         RulePopulation.MeasureLikeWithCalculate => Objects(DaxSources.MeasureLike(ctx), ctx, d => d.CallsTo("CALCULATE").Any()),

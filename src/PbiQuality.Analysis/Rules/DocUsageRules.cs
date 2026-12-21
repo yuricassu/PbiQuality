@@ -73,8 +73,8 @@ public sealed class MeasuresWithoutFolder : Rule
         {
             var visible = t.Measures.Where(m => !m.IsHidden).ToList();
             if (visible.Count <= MinMeasures) continue;
-            var loose = visible.Count(m => string.IsNullOrWhiteSpace(m.DisplayFolder));
-            if (loose > 0) yield return Hit(Table(t), $"{loose} de {visible.Count} medidas sem pasta.");
+            var loose = visible.Where(m => string.IsNullOrWhiteSpace(m.DisplayFolder)).Select(m => m.Name).ToList();
+            if (loose.Count > 0) yield return Hit(Table(t), $"{loose.Count} de {visible.Count} medidas sem pasta.") with { Members = loose };
         }
     }
 }

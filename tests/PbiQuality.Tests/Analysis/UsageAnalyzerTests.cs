@@ -61,6 +61,30 @@ public class UsageAnalyzerTests
     }
 
     [Fact]
+    public void Measure_created_in_the_report_is_not_missing_and_keeps_what_it_refers_to()
+    {
+        var model = Model([M("Total", "SUM ( vendas[valor] )"), M("Solta", "1")]);
+        var report = Report(
+            new FieldRef("vendas", "Margem %", FieldKind.Measure),
+            new FieldRef("vendas", "apagada", FieldKind.Measure),
+            new FieldRef("vendas", "Margem %", FieldKind.Column)) with
+        {
+            Measures = [new("vendas", "Margem %", "DIVIDE ( [Total], [Outra do relatório] )"), new("vendas", "Outra do relatório", "COUNTROWS ( produto ) + MAX ( vendas[obs] )")],
+        };
+
+        var a = UsageAnalyzer.Analyze(model, report);
+
+        // Only what really does not exist: a measure nobody has, and a column that only shares the name.
+        Assert.Equal([("apagada", FieldKind.Measure), ("Margem %", FieldKind.Column)], a.MissingFields.Select(f => (f.Field.Name, f.Field.Kind)));
+        Assert.Equal(UsageStatus.InReport, StatusOf(a, ObjectTypes.Measure, "medidas", "Total"));
+        Assert.Equal("Medida do relatório Margem %", Assert.Single(a.Find(ObjectTypes.Measure, null, "Total")!.Locations).Describe());
+        Assert.Equal(UsageStatus.Indirect, StatusOf(a, ObjectTypes.Column, "vendas", "valor"));
+        Assert.Equal(UsageStatus.InReport, StatusOf(a, ObjectTypes.Column, "vendas", "obs"));
+        Assert.Equal(UsageStatus.InReport, StatusOf(a, ObjectTypes.Table, null, "produto"));
+        Assert.Equal(UsageStatus.Unused, StatusOf(a, ObjectTypes.Measure, "medidas", "Solta"));
+    }
+
+    [Fact]
     public void Measure_used_only_by_an_unused_measure_is_an_unused_chain()
     {
         var model = Model([M("Base", "SUM ( vendas[valor] )"), M("Antiga", "[Base] + 1")]);
@@ -166,6 +190,15 @@ public class UsageAnalyzerTests
         var a = UsageAnalyzer.Analyze(Model(), Report(new FieldRef("vendas", "margem", FieldKind.Column)));
 
         Assert.Equal(UsageStatus.Indirect, StatusOf(a, ObjectTypes.Column, "vendas", "valor"));
+    }
+
+    [Fact]
+    public void When_the_report_measures_cannot_be_read_a_missing_measure_is_not_accused()
+    {
+        var report = Report(new FieldRef("medidas", "Margem %", FieldKind.Measure), new FieldRef("vendas", "apagada", FieldKind.Column));
+
+        Assert.Equal(2, UsageAnalyzer.Analyze(Model(), report).MissingFields.Count);
+        Assert.Equal("apagada", Assert.Single(UsageAnalyzer.Analyze(Model(), report with { MeasuresUnreadable = true }).MissingFields).Field.Name);
     }
 
     [Fact]

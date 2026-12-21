@@ -89,7 +89,7 @@
             <StackPanel Margin="0,0,0,12" Visibility="{Binding NothingPending, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel Orientation="Horizontal">
                     <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="20" Margin="0,0,8,0" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
-                    <ui:TextBlock FontTypography="Body" VerticalAlignment="Center" Text="Nenhuma medida precisa de formato nem de descrição." />
+                    <ui:TextBlock FontTypography="Body" VerticalAlignment="Center" Text="{Binding NothingPendingText}" />
                 </StackPanel>
                 <ui:TextBlock Style="{StaticResource Caption}" Margin="28,4,0,0"
                               Text="Medidas ocultas não entram nesta conta. Para o formato, também não entram as de texto, de verdadeiro/falso ou com formato dinâmico." />

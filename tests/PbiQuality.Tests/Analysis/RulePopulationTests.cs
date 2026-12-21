@@ -240,6 +240,8 @@ public class RulePopulationTests
         foreach (var c in BaseCases()) yield return ((string)c[0], (string)c[0], (ModelSnapshot)c[1], (ModelSnapshot)c[2]);
 
         // Nothing the rule judges, even though something similar is there.
+        yield return ("DAX005 só conta linhas", "DAX005", WithMeasures(M.Measure("s", "COUNTROWS ( vendas )")), WithMeasures(M.Measure("s", "[b] + 1")));
+        yield return ("DAX005 só coluna virtual", "DAX005", WithMeasures(M.Measure("s", "SUMX ( ADDCOLUMNS ( vendas, \"@x\", 1 ), [@x] )")), null);
         yield return ("DAX002 só divide por número", "DAX002", WithMeasures(M.Measure("p", "[b] / 100"), M.Measure("q", "VAR n = 12 RETURN [b] / n")), null);
         yield return ("MOD007 só soma a chave estrangeira", "MOD007", VisibleForeignKey(M.Measure("s", "SUM ( vendas[id produto] )")), null);
         yield return ("MOD007 coluna visível sem resumo", "MOD007",

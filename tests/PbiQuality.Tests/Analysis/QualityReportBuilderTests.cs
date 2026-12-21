@@ -122,12 +122,12 @@ public class QualityReportBuilderTests
     [Fact]
     public void Good_points_follow_the_population_of_a_real_run()
     {
-        // One measure "1": nothing divides, aggregates, uses CALCULATE or time intelligence, no inactive relationship.
+        // One measure "1": nothing refers to anything, divides, aggregates, uses CALCULATE or time intelligence, no inactive relationship.
         var report = Build(WithMeasures);
 
-        foreach (var id in new[] { "DAX001", "DAX002", "DAX004", "DAX007", "DAX009", "MOD007", "MOD008", "MOD009", "DOC003" })
+        foreach (var id in new[] { "DAX001", "DAX002", "DAX004", "DAX005", "DAX007", "DAX009", "MOD007", "MOD008", "MOD009", "DOC003" })
             Assert.DoesNotContain(Info(id).Ok, report.GoodPoints);
-        foreach (var id in new[] { "DAX003", "DAX005", "DAX008", "MOD001", "MOD003", "DOC001", "DOC002", "DOC004" })
+        foreach (var id in new[] { "DAX003", "DAX008", "MOD001", "MOD003", "DOC001", "DOC002", "DOC004" })
             Assert.Contains(Info(id).Ok, report.GoodPoints);
     }
 

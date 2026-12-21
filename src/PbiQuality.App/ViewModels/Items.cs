@@ -101,10 +101,10 @@ public sealed class MeasureItem(MeasureSnapshot m)
     public override string ToString() => $"{Name}, tabela {Table}{(HasError ? ", com erro" : "")}{(IsHidden ? ", oculta" : "")}";
 
     public bool Matches(string term) =>
-        Name.Contains(term, StringComparison.OrdinalIgnoreCase)
-        || Table.Contains(term, StringComparison.OrdinalIgnoreCase)
-        || Folder.Contains(term, StringComparison.OrdinalIgnoreCase)
-        || Expression.Contains(term, StringComparison.OrdinalIgnoreCase);
+        Name.ContainsText(term)
+        || Table.ContainsText(term)
+        || Folder.ContainsText(term)
+        || Expression.ContainsText(term);
 }
 
 public sealed class HierarchyItem(HierarchySnapshot h)
@@ -157,9 +157,9 @@ public sealed class TableItem
     public override string ToString() => $"{Name}, {Summary}{(IsHidden ? ", oculta" : "")}";
 
     public bool Matches(string term) =>
-        Name.Contains(term, StringComparison.OrdinalIgnoreCase)
-        || Columns.Any(c => c.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
-        || Measures.Any(m => m.Name.Contains(term, StringComparison.OrdinalIgnoreCase));
+        Name.ContainsText(term)
+        || Columns.Any(c => c.Name.ContainsText(term))
+        || Measures.Any(m => m.Name.ContainsText(term));
 
     internal static string Plural(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
 }

@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Concluída em 19/12/2026 (falta reinstalar)
+- **Etapa da fase:** Concluída em 19/12/2026 (commit `68e7cf4`, tag `v1.1.0`, instalada e conferida pelo usuário)
 - **Em andamento agora:** nada
-- **Próximo passo:** reinstalar a 1.1.0, validar pelo botão do Power BI e criar a tag `v1.1.0` com o OK do usuário.
+- **Próximo passo:** nenhum; as melhorias seguintes estão em [roteiro.md](roteiro.md).
 
 ## Objetivo
 

@@ -79,6 +79,9 @@ public sealed partial class QualityReportViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasScore), nameof(ScoreText), nameof(BandText), nameof(CappedText), nameof(PartialText), nameof(ScoreName), nameof(Band))]
     private QualityScore? _score;
 
+    /// <summary>"3 achados ignorados não entram na nota. Com eles, ela seria 71."; null when nothing was ignored.</summary>
+    [ObservableProperty] private string? _ignoredText;
+
     [ObservableProperty] private IReadOnlyList<CategoryLine> _categories = [];
 
     /// <summary>The score calculation itself threw: no score, and no report with a score nobody saw.</summary>
@@ -219,6 +222,8 @@ public sealed partial class QualityReportViewModel : ObservableObject
         try
         {
             var score = _calculate(run, _snapshot, _rules.LastRunUsage);
+            var ignored = QualityReportBuilder.IgnoredPart(run, _snapshot, _rules.LastRunUsage);
+            IgnoredText = Labels.IgnoredNote(ignored.Hits.Count, score.Overall, ignored.Score?.Overall);
             Categories = score.Categories.Select(Line).ToList();
             Score = score;
             ScoreError = null;
@@ -228,6 +233,7 @@ public sealed partial class QualityReportViewModel : ObservableObject
         {
             // Other subscribers of Rules.Completed (overview, measures) must still run; the card says the score failed.
             Score = null;
+            IgnoredText = null;
             Categories = [];
             ScoreError = $"{ex.GetType().Name}: {ex.Message}";
             ScoreFailed = true;

@@ -140,7 +140,7 @@ public sealed class AmbiguousReference : Rule
         "Na convenção do DAX, coluna leva o nome da tabela e medida não. Assim quem lê sabe na hora o que é cálculo e o que é dado, e renomear uma medida não confunde com uma coluna.",
         "Escreva colunas como Tabela[Coluna] e medidas como [Medida].",
         "SUM ( vendas[valor] )   -- coluna com tabela\n[soma_venda]           -- medida sem tabela",
-        Population: RulePopulation.MeasureLike);
+        Population: RulePopulation.MeasureLikeWithReferences);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         DaxSources.OncePerTarget(
@@ -152,10 +152,7 @@ public sealed class AmbiguousReference : Rule
     private static List<string> Problems(RuleContext ctx, DaxExpression dax)
     {
         var problems = new List<string>();
-
-        // Names created as text (ADDCOLUMNS, SELECTCOLUMNS, SUMMARIZE, GROUPBY, ROW) are virtual columns,
-        // even when a real column has the same name.
-        var created = dax.Tokens.Where(t => t.Kind == DaxTokenKind.String).Select(t => t.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var created = CreatedNames(dax);
 
         foreach (var r in dax.References)
         {
@@ -178,6 +175,26 @@ public sealed class AmbiguousReference : Rule
         }
         return problems;
     }
+
+    /// <summary>The expression refers to a measure or column of the model, well or badly written: what the rule judges.
+    /// A virtual column, a name that does not exist or a table alone is none of its business.</summary>
+    internal static bool HasReferences(RuleContext ctx, DaxExpression dax)
+    {
+        var created = CreatedNames(dax);
+        return dax.References.Any(r => r.Kind switch
+        {
+            DaxReferenceKind.Unqualified => ctx.Index.FindMeasure(r.Name) is not null
+                || (!created.Contains(r.Name!) && ctx.Index.Tables.Any(t => ctx.Index.FindColumn(t.Name, r.Name) is not null)),
+            DaxReferenceKind.Qualified => ctx.Index.FindTable(r.Table) is not null
+                && (ctx.Index.FindColumn(r.Table, r.Name) is not null || ctx.Index.FindMeasure(r.Name) is not null),
+            _ => false,
+        });
+    }
+
+    /// <summary>Names created as text (ADDCOLUMNS, SELECTCOLUMNS, SUMMARIZE, GROUPBY, ROW): virtual columns,
+    /// even when a real column has the same name.</summary>
+    private static HashSet<string> CreatedNames(DaxExpression dax) =>
+        dax.Tokens.Where(t => t.Kind == DaxTokenKind.String).Select(t => t.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     private static void Add(List<string> list, string text)
     {

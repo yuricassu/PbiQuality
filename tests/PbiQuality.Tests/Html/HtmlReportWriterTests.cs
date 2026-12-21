@@ -22,6 +22,35 @@ public class HtmlReportWriterTests
     private static string Script(string html) =>
         Regex.Match(html, "<script>(.*?)</script>", RegexOptions.Singleline).Groups[1].Value;
 
+    // ---- Ignored findings ----
+
+    [Fact]
+    public void Ignored_findings_are_listed_with_the_reason_and_both_scores()
+    {
+        var rule = Rule("DOC002", Categories.Documentation, Severity.Warning);
+        var finding = Finding(rule, ObjectTypes.Measure, "Vendas", "Margem");
+        var entry = new IgnoredFinding("DOC002", finding.Target!, "<b>É intencional</b>", new DateTime(2026, 12, 19));
+        var html = HtmlReportWriter.Write(Typical() with { Ignored = [new IgnoredHit(finding, entry)], ScoreWithIgnored = Score(71), RulesOnlyIgnored = 1 });
+
+        Assert.Contains("1 achado ignorado não entra na nota. Com ele, ela seria 71.", html);
+        Assert.Contains("href=\"#ignorados\"", html);
+        Assert.Contains("id=\"ignorados\"", html);
+        Assert.Contains("(DOC002). Motivo: &lt;b&gt;É intencional&lt;/b&gt; (19/12/2026)", html);
+        Assert.Contains("1 regra só tem achados ignorados: não conta como ponto bom.", html);
+    }
+
+    [Fact]
+    public void Without_ignored_findings_nothing_is_said_about_them() =>
+        Assert.DoesNotContain("ignorado", HtmlReportWriter.Write(Typical(), new HtmlReportOptions(InlineAssets: false)));
+
+    [Theory]
+    [InlineData(0, 90, 80, null)]
+    [InlineData(1, 90, 80, "1 achado ignorado não entra na nota. Com ele, ela seria 80.")]
+    [InlineData(3, 90, 90, "3 achados ignorados não entram na nota. Com eles, ela seria a mesma.")]
+    [InlineData(2, null, null, "2 achados ignorados não entram na nota.")]
+    public void The_note_about_ignored_findings(int count, int? score, int? with, string? expected) =>
+        Assert.Equal(expected, Labels.IgnoredNote(count, score, with));
+
     // ---- Escaping ----
 
     [Fact]

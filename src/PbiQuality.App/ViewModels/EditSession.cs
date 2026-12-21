@@ -19,10 +19,11 @@ public sealed class EditSession
     private readonly Dictionary<string, string> _reports = [];
     private readonly List<(string Model, LostDraft Draft)> _lost = [];
     private string _model = "";
+    private string? _databaseId;
 
-    /// <summary>The file when known: the Desktop gives a new DatabaseId each time the same file is opened.</summary>
+    /// <summary>The file when known (<see cref="ModelIdentity"/>); otherwise only this opening of it.</summary>
     private static string KeyOf(ModelSnapshot snapshot, PowerBiInstance instance) =>
-        instance.FilePath?.ToUpperInvariant() ?? snapshot.DatabaseId;
+        ModelIdentity.PathOf(instance) is { } path ? ModelIdentity.Normalize(path) : snapshot.DatabaseId;
 
     /// <summary>The last write of this property, whole even when others were written after it.</summary>
     public WriteBatch? LastWrite(MeasureProperty property) => _writes.GetValueOrDefault(property);
@@ -63,7 +64,9 @@ public sealed class EditSession
     /// </summary>
     public void OpenModel(ModelSnapshot snapshot, PowerBiInstance instance)
     {
-        _model = KeyOf(snapshot, instance);
+        var opened = KeyOf(snapshot, instance);
+        if (opened != _model && snapshot.DatabaseId == _databaseId) MoveTo(opened); // "Salvar como": same model, other name
+        (_model, _databaseId) = (opened, snapshot.DatabaseId);
         foreach (var (property, _) in _writes.Where(w => w.Value.DatabaseId != snapshot.DatabaseId).ToList()) _writes.Remove(property);
         if (_writes.Count == 0) LastBackupPath = null;
 
@@ -74,6 +77,20 @@ public sealed class EditSession
             else if (!MeasureWriteFlow.SameValue(key.Property, draft, MeasureChange.ValueOf(m, key.Property))) continue;
             _drafts.Remove(key);
         }
+    }
+
+    /// <summary>The open model is now known by another key: everything kept for it goes along.</summary>
+    private void MoveTo(string key)
+    {
+        foreach (var (old, draft) in _drafts.Where(d => d.Key.Model == _model).ToList())
+        {
+            _drafts.Remove(old);
+            _drafts[old with { Model = key }] = draft;
+        }
+        for (var i = 0; i < _lost.Count; i++)
+            if (_lost[i].Model == _model) _lost[i] = (key, _lost[i].Draft);
+        if (_reports.Remove(_model, out var report)) _reports[key] = report;
+        if (_ignores.Remove(_model, out var ignores)) _ignores[key] = ignores;
     }
 
     /// <summary>Drafts of the open model whose measure is gone, kept until the user dismisses the notice.</summary>
@@ -90,6 +107,16 @@ public sealed class EditSession
         if (path is null) _reports.Remove(KeyOf(snapshot, instance));
         else _reports[KeyOf(snapshot, instance)] = path;
     }
+
+    private readonly Dictionary<string, IReadOnlyList<IgnoredFinding>> _ignores = [];
+
+    /// <summary>Findings accepted for the open model when its path is unknown: they last as long as this session.</summary>
+    public IReadOnlyList<IgnoredFinding> SessionIgnores => _ignores.GetValueOrDefault(_model) ?? [];
+
+    /// <summary>Lists of other files that the user chose not to copy.</summary>
+    public ISet<string> DeclinedLists { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    public void KeepIgnores(IReadOnlyList<IgnoredFinding> entries) => _ignores[_model] = entries;
 
     /// <summary>The value chosen for this measure of the open model and not written yet, or null.</summary>
     public string? Draft(MeasureSnapshot measure, MeasureProperty property) =>

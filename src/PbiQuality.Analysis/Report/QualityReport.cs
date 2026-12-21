@@ -43,6 +43,15 @@ public sealed record QualityReport(
 
     /// <summary>Rules whose population count failed: not praised, listed in the observations.</summary>
     public IReadOnlyList<RuleFailure> Uncounted { get; init; } = [];
+
+    /// <summary>Findings the user accepted, with the reason, in evaluated categories. They are in no other list and not in the score.</summary>
+    public IReadOnlyList<IgnoredHit> Ignored { get; init; } = [];
+
+    /// <summary>The score as if nothing had been ignored; null when <see cref="Ignored"/> is empty.</summary>
+    public QualityScore? ScoreWithIgnored { get; init; }
+
+    /// <summary>Rules whose findings were all ignored: neither problems nor good points.</summary>
+    public int RulesOnlyIgnored { get; init; }
 }
 
 
@@ -75,6 +84,18 @@ public static class Labels
         Core.Severity.Warning => 2,
         _ => 1,
     };
+
+    /// <summary>
+    /// "3 achados ignorados não entram na nota. Com eles, ela seria 71.": the app and the HTML say the same. Null when
+    /// nothing was ignored.
+    /// </summary>
+    public static string? IgnoredNote(int count, int? score, int? withIgnored)
+    {
+        if (count == 0) return null;
+        var text = count == 1 ? "1 achado ignorado não entra na nota." : $"{count} achados ignorados não entram na nota.";
+        if (score is null || withIgnored is null) return text;
+        return $"{text} {(count == 1 ? "Com ele" : "Com eles")}, ela seria {(score == withIgnored ? "a mesma" : withIgnored)}.";
+    }
 
     /// <summary>"3 regras não se aplicam a este modelo": rules without findings that had nothing to examine.</summary>
     public static string NotApplicable(int count) => count == 1

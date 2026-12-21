@@ -190,6 +190,46 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public async Task Saving_with_another_name_is_noticed_on_reload_and_the_ignored_findings_stay()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "pbiq-app-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var model = Rules.M.Model([Rules.M.Measure("a", "IFERROR ( 1, 0 )")]);
+            var title = "vendas";
+            var desktop = new PowerBiInstance(50000, title, @"C:\x\vendas.pbix");
+            var models = new FakeModels(_ => Task.FromResult(model), desktop) { Describe = _ => Task.FromResult(desktop with { FileName = title }) };
+            var store = new IgnoreStore(folder);
+            var vm = new MainViewModel(models, new NoStore(), _ => { }, new NoReport(), new NoFiles(), ignoreStore: store);
+            await vm.StartAsync(null);
+            await IgnoreFirst(vm, "DAX003");
+            Assert.Single(await store.LoadAsync(desktop.FilePath!));
+
+            title = "vendas 2026"; // the path is still the one the Desktop was started with
+            await vm.ReloadCommand.ExecuteAsync(null);
+            await vm.Model!.Rules.RunAsync(null);
+
+            Assert.Equal("vendas 2026", vm.FileName);
+            Assert.False(vm.Model.Ignores.IsKept);
+            Assert.Equal(1, vm.Model.Rules.IgnoredCount);
+            await vm.Model.Rules.RestoreCommand.ExecuteAsync(vm.Model.Rules.IgnoredRows[0]);
+            Assert.Single(await store.LoadAsync(desktop.FilePath!)); // the list of the old file is not touched
+        }
+        finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+
+        static async Task IgnoreFirst(MainViewModel vm, string rule)
+        {
+            var rules = vm.Model!.Rules;
+            await rules.RunAsync(null);
+            rules.Select(rule);
+            rules.SetSelection(rules.SelectedObjects.Take(1));
+            rules.StartIgnoreCommand.Execute(null);
+            rules.Reason = "motivo";
+            await rules.ConfirmIgnoreCommand.ExecuteAsync(null);
+        }
+    }
+
+    [Fact]
     public async Task The_report_picked_by_hand_is_read_again_until_it_cannot_be_read()
     {
         var reports = new LoggingReports();
@@ -309,7 +349,8 @@ public class MainViewModelTests
     {
         public int Reads { get; private set; }
         public Func<Task>? BeforeApply { get; init; }
-        public Func<ToolArguments, Task<PowerBiInstance>> Describe { get; init; } = a => Task.FromResult(new PowerBiInstance(a.Port, "f", null));
+        public Func<ToolArguments, Task<PowerBiInstance>> Describe { get; init; } =
+            a => Task.FromResult(instances.FirstOrDefault(i => i.Port == a.Port) ?? new PowerBiInstance(a.Port, "f", null));
 
         public Task<IReadOnlyList<PowerBiInstance>> FindInstancesAsync() => Task.FromResult<IReadOnlyList<PowerBiInstance>>(instances);
         public Task<PowerBiInstance> DescribeAsync(ToolArguments args) => Describe(args);

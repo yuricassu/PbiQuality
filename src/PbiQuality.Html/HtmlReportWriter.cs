@@ -56,11 +56,12 @@ public static class HtmlReportWriter
         h.Open("main").Line();
         WriteScore(h, report);
         WriteSummary(h, report);
-        WriteProblems(h, report.Problems);
+        WriteProblems(h, report.Problems, report.Ignored.Count > 0);
         WriteRules(h, "melhorias", "Melhorias sugeridas",
             "Não descontam da nota, mas deixam o modelo mais fácil de manter.", report.Improvements, "Nenhuma melhoria sugerida.");
         WriteGoodPoints(h, report);
         WriteDetail(h, report);
+        WriteIgnored(h, report);
         WriteObservations(h, report);
         h.Close("main").Line();
 
@@ -164,13 +165,16 @@ public static class HtmlReportWriter
         }
         if (score.CappedByError)
             Notice(h, "crit", $"A nota foi limitada a {N(ScoreRules.ErrorCap)} porque há achados críticos. Corrija-os primeiro: estão em \"Corrigir primeiro\".");
+        if (Labels.IgnoredNote(report.Ignored.Count, score.Overall, report.ScoreWithIgnored?.Overall) is { } ignored)
+            h.Open("p").Text(ignored + " ").Element("a", "Ver os ignorados", new Attr("href", "#ignorados")).Close("p").Line();
         h.Close("div").Line();
         h.Close("div").Line();
 
         h.Element("h3", "Por que esta nota").Line();
         if (score.Reasons.Count == 0)
         {
-            h.Element("p", "Nenhum desconto: as regras avaliadas não encontraram problemas.").Line();
+            h.Element("p", report.Ignored.Count == 0 ? "Nenhum desconto: as regras avaliadas não encontraram problemas."
+                : "Nenhum desconto: os problemas encontrados foram ignorados ou não descontam.").Line();
         }
         else
         {
@@ -310,7 +314,7 @@ public static class HtmlReportWriter
     /// "Corrigir primeiro": critical and attention rules, then the light ones (Info problems, which take little off the
     /// score) in their own subgroup, so they never sit among the serious ones.
     /// </summary>
-    private static void WriteProblems(HtmlBuilder h, IReadOnlyList<RuleSummary> problems)
+    private static void WriteProblems(HtmlBuilder h, IReadOnlyList<RuleSummary> problems, bool hasIgnored)
     {
         OpenSection(h, "ruins", "Corrigir primeiro");
         var main = problems.Where(p => p.Rule.Severity != Severity.Info).ToList();
@@ -319,7 +323,7 @@ public static class HtmlReportWriter
         var lightCost = $"{N(per)} {(per == 1 ? "ponto" : "pontos")} por objeto, até {N(cap)} por regra";
         if (problems.Count == 0)
         {
-            h.Element("p", "Nenhum problema encontrado.").Line();
+            h.Element("p", hasIgnored ? "Nenhum problema pendente." : "Nenhum problema encontrado.").Line();
         }
         else if (main.Count == 0)
         {
@@ -427,6 +431,11 @@ public static class HtmlReportWriter
             h.Element("p", $"{Labels.NotApplicable(report.RulesNotApplicable)}: não havia o que examinar, então "
                 + (report.RulesNotApplicable == 1 ? "não conta como ponto bom." : "não contam como ponto bom."),
                 new Attr("class", "muted")).Line();
+        if (report.RulesOnlyIgnored > 0)
+            h.Element("p", report.RulesOnlyIgnored == 1
+                ? "1 regra só tem achados ignorados: não conta como ponto bom."
+                : $"{N(report.RulesOnlyIgnored)} regras só têm achados ignorados: não contam como ponto bom.",
+                new Attr("class", "muted")).Line();
     }
 
     // ---- All findings ----
@@ -525,6 +534,31 @@ public static class HtmlReportWriter
     private static void Header(HtmlBuilder h, string text, string sort) =>
         h.Open("th", new Attr("scope", "col"), new Attr("data-sort", sort))
             .Element("button", text, new Attr("type", "button"), new Attr("disabled")).Close("th").Line();
+
+    // ---- Ignored findings ----
+
+    /// <summary>What the author accepted, with the reason: whoever receives the report sees that it was not hidden.</summary>
+    private static void WriteIgnored(HtmlBuilder h, QualityReport report)
+    {
+        if (report.Ignored.Count == 0) return;
+        OpenSection(h, "ignorados", "Achados ignorados");
+        h.Element("p", "Quem avaliou o modelo decidiu não tratar estes achados. Eles não descontam da nota.", new Attr("class", "muted")).Line();
+        h.Open("details", new Attr("class", "more")).Line();
+        h.Element("summary", Count(report.Ignored.Count, "achado ignorado", "achados ignorados")).Line();
+        h.Open("ul", new Attr("class", "objects")).Line();
+        foreach (var (f, entry) in report.Ignored)
+        {
+            h.Open("li").Element("span", ObjectName(f.Target), new Attr("class", "name"));
+            var where = ObjectWhere(f.Target);
+            if (where.Length > 0) h.Text(" ").Element("span", where, new Attr("class", "type"));
+            h.Text(" ").Element("span", $"— {Capitalize(f.Title)} ({f.RuleId}). Motivo: {entry.Reason} ({entry.IgnoredAt.ToString("dd/MM/yyyy", PtBr)})",
+                new Attr("class", "detail"));
+            h.Close("li").Line();
+        }
+        h.Close("ul").Line();
+        h.Close("details").Line();
+        h.Close("section").Line();
+    }
 
     // ---- Observations ----
 

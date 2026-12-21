@@ -48,6 +48,7 @@ var model = db.Model;
   e parâmetro de campo (coluna com extended property `ParameterMetadata`).
 - `Partition.Mode = Default` significa "herda `model.DefaultMode`": o retrato guarda o modo efetivo.
 - No Desktop, `Database.Name` é um GUID, não o nome do .pbix. O nome do arquivo vem da skill `pbi-report-layout`.
+- Tabelas, colunas e medidas guardam o `LineageTag` (não muda ao renomear), usado para reconhecer achados ignorados.
 - Converta tudo para o **retrato** em `PbiQuality.Core` e feche a conexão. A análise nunca recebe objetos TOM.
 
 ## Onde está no código
@@ -97,7 +98,7 @@ Como está implementado (`ModelWriter.Apply` em `PbiQuality.Tom`, chamado por `M
 - **Concorrência:** cada mudança só é gravada se o valor daquela propriedade ainda for igual (ordinal) ao `Before` lido no
   retrato; em formato e descrição, vazio e só espaços são equivalentes. Se não for, vira `ChangedSinceRead`; se a medida
   sumiu, `NotFound`; formato em medida com formato dinâmico (`FormatStringDefinition`), `DynamicFormat`. Nada aplicado → nenhum `SaveChanges`.
-- **Backup:** cada item traz `Property`; arquivo anterior à 1.1.0 não tem o campo e vale `Expression`.
+- **Backup:** guarda o caminho do arquivo do Power BI (`FilePath`), quando conhecido. Cada item traz `Property`; arquivo anterior à 1.1.0 não tem o campo e vale `Expression`.
 - **Ordem:** backup gravado e fechado no disco (`.tmp` + flush + move) → `SaveChanges`. Se o backup falhar, nada é gravado.
 - **Desfazer:** monta as alterações a partir do retrato relido depois da gravação (`Before` = texto atual,
   `After` = original), só para medidas que ainda têm o texto formatado (comparação com `DaxFormatter.Normalize`).

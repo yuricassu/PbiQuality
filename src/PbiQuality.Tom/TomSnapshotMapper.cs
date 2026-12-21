@@ -58,6 +58,7 @@ public static class TomSnapshotMapper
         return new TableSnapshot
         {
             Name = table.Name,
+            LineageTag = Blank(table.LineageTag),
             Kind = kind,
             StorageMode = storageMode,
             IsHidden = table.IsHidden,
@@ -92,6 +93,7 @@ public static class TomSnapshotMapper
     {
         Table = table,
         Name = column.Name,
+        LineageTag = Blank(column.LineageTag),
         Kind = column switch
         {
             CalculatedColumn => ColumnKind.Calculated,
@@ -113,6 +115,7 @@ public static class TomSnapshotMapper
     {
         Table = table,
         Name = measure.Name,
+        LineageTag = Blank(measure.LineageTag),
         Expression = measure.Expression ?? "",
         FormatString = Blank(measure.FormatString),
         DataType = measure.DataType.ToString(),

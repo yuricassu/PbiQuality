@@ -73,6 +73,49 @@ public class MeasureDetailsViewModelTests
 
     private static Task<MeasureDetailsViewModel> Open(params MeasureSnapshot[] measures) => Open(M.Model(measures));
 
+    private static IgnoredHit Ignored(string rule, string measure)
+    {
+        var target = new ObjectRef("Measure", "medidas", measure);
+        return new(new Finding(rule, Categories.Documentation, FindingKind.Problem, Severity.Warning, "t", "d", target, "f"),
+            new IgnoredFinding(rule, target, "motivo", DateTime.Now));
+    }
+
+    [Fact]
+    public async Task Measures_ignored_on_the_rules_page_are_not_pending_but_a_draft_is_never_hidden()
+    {
+        var vm = await Open(M0("a") with { Description = null }, M0("b") with { Description = null });
+        Assert.Equal(2, vm.WithoutFormatCount);
+
+        var said = new List<string?>();
+        vm.Visible.Single(i => i.Name == "a").PropertyChanged += (_, e) => said.Add(e.PropertyName);
+        vm.ApplyIgnored([Ignored("DOC002", "a")]);
+        Assert.Equal([""], said); // the row on screen changes too
+        Assert.Equal((1, 1), (vm.WithoutFormatCount, vm.IgnoredCount));
+        Assert.Equal(["b"], vm.Visible.Select(i => i.Name));
+        Assert.EndsWith("1 ignorada em Regras", vm.Subtitle);
+
+        vm.ApplyIgnored([]);
+        Assert.Equal(["a", "b"], vm.Visible.Select(i => i.Name));
+
+        vm.SetSelection(vm.Visible.Where(i => i.Name == "a"));
+        vm.Single!.Description = "Soma das vendas do mês corrente";
+        vm.ApplyIgnored([Ignored("DOC002", "a"), Ignored("DOC002", "b"), Ignored("DOC001", "a"), Ignored("DOC001", "b")]);
+        Assert.True(vm.HasList); // what was typed is still there to be written
+        Assert.Equal((DetailsFilter.ToWrite, 1), (vm.Filter, vm.Visible.Count));
+        Assert.False(vm.NothingPending);
+    }
+
+    [Fact]
+    public async Task With_everything_ignored_the_page_says_so()
+    {
+        var vm = await Open(M0("a"));
+
+        vm.ApplyIgnored([Ignored("DOC002", "a"), Ignored("DOC001", "a")]);
+
+        Assert.True(vm.NothingPending);
+        Assert.Equal("Nenhuma medida pendente. 1 medida foi ignorada na página Regras.", vm.NothingPendingText);
+    }
+
     private static DetailsItem Item(MeasureDetailsViewModel vm, string name) => vm.Visible.Single(i => i.Name == name);
 
     private static void Choose(MeasureDetailsViewModel vm, string format, params string[] names)

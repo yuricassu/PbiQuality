@@ -33,7 +33,18 @@ public sealed class BackupStoreTests : IDisposable
         Assert.Contains("\"Property\": \"FormatString\"", json);
         Assert.Contains("\"Property\": \"Description\"", json);
         Assert.Contains("\"Property\": \"Expression\"", json);
+        Assert.DoesNotContain("FilePath", json); // not known
         Assert.Equal(changes, JsonSerializer.Deserialize<MeasureBackup>(json, JsonFiles.Options)!.Changes);
+    }
+
+    [Fact]
+    public async Task A_backup_says_which_power_bi_file_it_came_from()
+    {
+        var backup = Backup([new MeasureChange("vendas", "total", "sum(x)", "SUM ( x )")]) with { FilePath = @"C:\x\vendas.pbix" };
+
+        var path = await new BackupStore(_folder).SaveAsync(backup);
+
+        Assert.Equal(@"C:\x\vendas.pbix", JsonSerializer.Deserialize<MeasureBackup>(await File.ReadAllTextAsync(path), JsonFiles.Options)!.FilePath);
     }
 
     [Fact]

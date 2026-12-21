@@ -70,6 +70,23 @@ public sealed partial class DetailsItem(
     public string Expression { get; } = Display.Dax(measure.Expression);
     public bool NeedsFormat { get; } = MeasureWithoutFormat.IsPending(measure);
     public bool NeedsDescription { get; } = MeasureWithoutDescription.PendingReason(measure) is not null;
+
+    /// <summary>The user accepted the measure as it is on the rules page: it leaves the pending lists, but can still be filled in.</summary>
+    public bool IsFormatIgnored { get; private set; }
+    public bool IsDescriptionIgnored { get; private set; }
+
+    /// <returns>True when something changed.</returns>
+    public bool SetIgnored(bool format, bool description)
+    {
+        if (format == IsFormatIgnored && description == IsDescriptionIgnored) return false;
+        (IsFormatIgnored, IsDescriptionIgnored) = (format, description);
+        OnPropertyChanged(string.Empty);
+        return true;
+    }
+
+    public bool IsFormatPending => NeedsFormat && !IsFormatIgnored;
+    public bool IsDescriptionPending => NeedsDescription && !IsDescriptionIgnored;
+
     /// <summary>A text that will not be written can be copied or discarded, not edited.</summary>
     public bool IsDescriptionReadOnly => !NeedsDescription;
     public bool IsDate { get; } = MeasureFormats.IsDate(measure.DataType);
@@ -188,7 +205,7 @@ public sealed partial class DetailsItem(
         _ => Missing,
     };
 
-    private string Missing => (NeedsFormat, NeedsDescription) switch
+    private string Missing => (IsFormatPending, IsDescriptionPending) switch
     {
         (true, true) => "sem formato e sem descrição útil",
         (true, false) => "sem formato",

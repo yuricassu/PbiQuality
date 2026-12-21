@@ -32,6 +32,7 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
     private readonly MeasureWriteFlow _writes;
     private readonly EditSession _edits;
     private List<DetailsItem> _all = [];
+    private HashSet<(string RuleId, string Table, string Name)> _ignored = [];
     private int _measureCount;
     private bool _loadFailed;
     private bool _refreshing;
@@ -81,8 +82,11 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
 
     // ---- Counts and states ----
 
-    public int WithoutFormatCount => _all.Count(i => i.NeedsFormat);
-    public int WithoutDescriptionCount => _all.Count(i => i.NeedsDescription);
+    public int WithoutFormatCount => _all.Count(i => i.IsFormatPending);
+    public int WithoutDescriptionCount => _all.Count(i => i.IsDescriptionPending);
+
+    /// <summary>Measures ignored on the rules page that would be in one of the two lists.</summary>
+    public int IgnoredCount => _all.Count(i => (i.NeedsFormat && i.IsFormatIgnored) || (i.NeedsDescription && i.IsDescriptionIgnored));
     public int ToWriteCount => _all.Count(i => i.WillWrite);
     public int BlockedCount => _all.Count(i => i.BlockedReason is not null);
     public bool HasWithoutFormat => WithoutFormatCount > 0;
@@ -91,13 +95,16 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
     public bool HasBlocked => BlockedCount > 0;
 
     public bool NoMeasures => !IsLoading && !_loadFailed && _measureCount == 0;
-    public bool NothingPending => !IsLoading && _measureCount > 0 && !HasWithoutFormat && !HasWithoutDescription;
-    public bool HasList => !IsLoading && (HasWithoutFormat || HasWithoutDescription || HasBlocked);
+    public bool NothingPending => !IsLoading && _measureCount > 0 && !HasWithoutFormat && !HasWithoutDescription && !HasToWrite;
+
+    public string NothingPendingText => IgnoredCount == 0 ? "Nenhuma medida precisa de formato nem de descrição."
+        : $"Nenhuma medida pendente. {TableItem.Plural(IgnoredCount, "medida foi ignorada", "medidas foram ignoradas")} na página Regras.";
+    public bool HasList => !IsLoading && (HasWithoutFormat || HasWithoutDescription || HasBlocked || HasToWrite);
     public bool NoResults => HasList && Visible.Count == 0;
     public bool CanEdit => !IsWriting;
 
     public string WithoutFormatText => TableItem.Plural(WithoutFormatCount, "medida sem formato", "medidas sem formato");
-    public string Subtitle => HasList ? $"{WithoutFormatText} · {WithoutDescriptionCount} sem descrição útil" : "";
+    public string Subtitle => HasList ? $"{WithoutFormatText} · {WithoutDescriptionCount} sem descrição útil{(IgnoredCount == 0 ? "" : $" · {TableItem.Plural(IgnoredCount, "ignorada em Regras", "ignoradas em Regras")}")}" : "";
 
     public string WithoutFormatChip => $"Sem formato {WithoutFormatCount}";
     public string WithoutDescriptionChip => $"Sem descrição {WithoutDescriptionCount}";
@@ -219,10 +226,29 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
             ShowError("Não foi possível procurar as medidas sem formato ou descrição", "O resto da análise não foi afetado.", ex);
         }
 
+        MarkIgnored();
         IsLoading = false;
         Filter = DefaultFilter;
         Refresh();
         if (_requested is { } requested) Show(requested);
+    }
+
+    /// <summary>Called after each run of the rules, so the numbers here match the rules page.</summary>
+    public void ApplyIgnored(IEnumerable<IgnoredHit> ignored)
+    {
+        _ignored = ignored.Where(i => i.Finding.RuleId is "DOC001" or "DOC002" && i.Finding.Target is not null)
+            .Select(i => (i.Finding.RuleId, i.Finding.Target!.Table ?? "", i.Finding.Target.Name)).ToHashSet();
+        if (IsLoading || !MarkIgnored()) return;
+        if (!_all.Any(Matches)) Filter = DefaultFilter;
+        Refresh();
+    }
+
+    private bool MarkIgnored()
+    {
+        var changed = false;
+        foreach (var i in _all)
+            changed |= i.SetIgnored(_ignored.Contains(("DOC002", i.Table, i.Name)), _ignored.Contains(("DOC001", i.Table, i.Name)));
+        return changed;
     }
 
     /// <summary>Opens the page on one filter (from a rule); falls back to the usual one when it has nothing.</summary>
@@ -255,6 +281,7 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
         HasWithoutFormat ? DetailsFilter.WithoutFormat
         : HasWithoutDescription ? DetailsFilter.WithoutDescription
         : HasBlocked ? DetailsFilter.Blocked
+        : HasToWrite ? DetailsFilter.ToWrite
         : DetailsFilter.WithoutFormat;
 
     partial void OnFilterChanged(DetailsFilter value) => Refresh();
@@ -296,15 +323,15 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
     {
         var inFilter = Filter switch
         {
-            DetailsFilter.WithoutFormat => i.NeedsFormat,
-            DetailsFilter.WithoutDescription => i.NeedsDescription,
+            DetailsFilter.WithoutFormat => i.IsFormatPending,
+            DetailsFilter.WithoutDescription => i.IsDescriptionPending,
             DetailsFilter.ToWrite => i.WillWrite,
             _ => i.BlockedReason is not null,
         };
         var q = SearchText.Trim();
         return inFilter && (q.Length == 0
-            || i.Name.Contains(q, StringComparison.CurrentCultureIgnoreCase)
-            || i.Table.Contains(q, StringComparison.CurrentCultureIgnoreCase));
+            || i.Name.ContainsText(q)
+            || i.Table.ContainsText(q));
     }
 
     [RelayCommand]

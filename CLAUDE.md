@@ -89,3 +89,4 @@ Fluxo de uma fase (detalhes na skill `fluxo-de-fase`; registro e quadro de taref
 5. Relatório HTML com nota ← concluída (nota no app e relatório HTML), validada com o modelo real pelo botão
 6. Acabamento para a 1.0.0 (população por regra, Leve/Melhoria, faixa "Insuficiente", PBIP, cartão Qualidade) ← concluída, validada com o modelo real (.pbix) e com um projeto PBIP (PBIR) real
 7. Formato e descrição das medidas, para a 1.1.0 ← concluída, validada numa cópia de um projeto PBIP real (registro em `docs/fases/fase-7.md`)
+8 a 15. Melhorias depois da 1.1.0, propostas em `docs/fases/roteiro.md` (fase 8, "lista confiável", em `docs/fases/fase-8.md`) ← roteiro aprovado; fase 8 em andamento

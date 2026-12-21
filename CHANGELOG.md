@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.2.0] - 2026-12-21
+
+### Adicionado
+- Na página Regras, ignore um ou vários achados que você decidiu aceitar, com o motivo. Eles saem da nota, ficam numa lista
+  própria e podem voltar a ser avaliados. Os críticos não podem ser ignorados. Nada muda no modelo: a lista fica só neste
+  computador e vale também depois de fechar e reabrir o arquivo.
+- O achado volta sozinho, com o motivo antigo à vista, quando o DAX muda ou um objeto novo entra nele. Renomear um objeto
+  não perde a decisão.
+- Com achados ignorados, a Visão geral e o relatório HTML dizem quantos são e qual seria a nota com eles. O HTML lista os motivos.
+- Em Não usados, "Ordenar por" tabela, nome, tipo ou situação, nos dois sentidos. A cópia e o CSV seguem a mesma ordem.
+
+### Alterado
+- Não usados abre ordenado por tabela. Os objetos ignorados continuam na lista, marcados e contados à parte.
+- As medidas ignoradas em Regras saem dos pendentes de Formato e descrição.
+- As buscas não diferenciam mais acentos: "media" acha "média".
+- O backup guarda também o caminho do arquivo do Power BI.
+
+### Corrigido
+- Uma medida criada só no relatório não é mais apontada como campo que não existe no modelo (USO005).
+- "Referências com nome completo" (DAX005) só vira ponto bom quando há alguma referência a coluna ou medida.
+- "Ler de novo" percebe que o arquivo foi salvo com outro nome.
+- No tema claro, os textos secundários (dicas, legendas e motivos) ficaram mais escuros e fáceis de ler.
+
+### Limitações conhecidas
+- Quando o caminho do arquivo não é conhecido (por exemplo, logo depois de "Salvar como"), os achados ignorados valem só até
+  fechar o PbiQuality, e a página avisa.
+
 ## [1.1.0] - 2026-12-19
 
 ### Adicionado

@@ -120,6 +120,21 @@ public class EditSessionTests
     }
 
     [Fact]
+    public void Saving_with_another_name_keeps_drafts_report_and_ignored_findings()
+    {
+        var session = Open(A);
+        session.SetDraft(A, Format, "#,0");
+        session.SetChosenReport(M.Model([A]), File, "r.pbix");
+        session.KeepIgnores([new("DOC002", new ObjectRef("Measure", "medidas", "a"), "motivo", DateTime.Now)]);
+
+        session.OpenModel(M.Model([A]), File with { FileName = "vendas 2026" }); // same model, the path is of the old file
+
+        Assert.Equal("#,0", session.Draft(A, Format));
+        Assert.Equal("r.pbix", session.ChosenReport);
+        Assert.Single(session.SessionIgnores);
+    }
+
+    [Fact]
     public void Without_a_file_path_models_are_told_apart_by_database()
     {
         var unsaved = new PowerBiInstance(1, null, null);

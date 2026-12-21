@@ -11,8 +11,13 @@ using Wpf.Ui.Controls;
 namespace PbiQuality.App.ViewModels;
 
 /// <summary>One affected object of a rule.</summary>
-public sealed class FindingRow(Finding finding)
+/// <param name="reopened">The decision that no longer holds, when the user had ignored it before something changed.</param>
+public sealed class FindingRow(Finding finding, IgnoredFinding? reopened = null)
 {
+    /// <summary>"Ignorado antes (É intencional). O DAX mudou desde então."</summary>
+    public string? ReopenedText => reopened is null ? null
+        : $"Ignorado antes ({reopened.Reason}). {(reopened.Members is null ? "O DAX mudou desde então." : "Há objetos novos ou renomeados desde então.")}";
+
     public Finding Finding => finding;
     public string Name => Observations.Display(finding.Target);
     public string Type => finding.Target?.ObjectType switch
@@ -27,19 +32,21 @@ public sealed class FindingRow(Finding finding)
     };
     public string Detail => finding.Detail;
 
-    public override string ToString() => Type.Length == 0 ? Name : $"{Name}, {Type}";
+    public string AccessibleName => ToString();
+
+    public override string ToString() => (Type.Length == 0 ? Name : $"{Name}, {Type}") + (ReopenedText is null ? "" : $". {ReopenedText}");
 
     public bool Matches(string term) =>
-        Name.Contains(term, StringComparison.OrdinalIgnoreCase) || Detail.Contains(term, StringComparison.OrdinalIgnoreCase);
+        Name.ContainsText(term) || Detail.ContainsText(term);
 }
 
 /// <summary>A rule with findings, as a row of the rules page.</summary>
 public sealed class RuleRow
 {
-    public RuleRow(RuleSummary summary)
+    public RuleRow(RuleSummary summary, IReadOnlyDictionary<Finding, IgnoredFinding>? reopened = null)
     {
         Summary = summary;
-        Objects = summary.Findings.Select(f => new FindingRow(f)).ToList();
+        Objects = summary.Findings.Select(f => new FindingRow(f, reopened?.GetValueOrDefault(f))).ToList();
         var details = Objects.Select(o => o.Detail).Distinct().ToList();
         SharedDetail = Objects.Count > 1 && details.Count == 1 ? details[0] : null;
     }
@@ -59,6 +66,9 @@ public sealed class RuleRow
     public string Fix => Rule.Fix;
     public string Example => Rule.Example ?? "";
     public bool HasExample => Rule.Example is not null;
+
+    /// <summary>Critical findings are facts: they cannot be accepted.</summary>
+    public bool CanIgnore => Objects.Count > 0 && Objects.All(o => IgnoreFilter.CanIgnore(o.Finding));
 
     /// <summary>Where this tool can help to fix the rule ("Formato e descrição", already filtered), or null.</summary>
     public DetailsFilter? FixFilter => Id switch
@@ -88,8 +98,8 @@ public sealed class RuleRow
     public override string ToString() => $"{Title}, {DetailCaption}";
 
     public bool Matches(string term) =>
-        Title.Contains(term, StringComparison.OrdinalIgnoreCase)
-        || Id.Contains(term, StringComparison.OrdinalIgnoreCase)
+        Title.ContainsText(term)
+        || Id.ContainsText(term)
         || Objects.Any(o => o.Matches(term));
 }
 
@@ -113,8 +123,10 @@ public sealed partial class RulesViewModel : ObservableObject
     private int _version;
 
     /// <param name="rules">Rules to run; null for the whole catalog (tests pass their own).</param>
-    public RulesViewModel(ModelSnapshot snapshot, Action<string> copyToClipboard, IReadOnlyList<IRule>? rules = null)
+    /// <param name="ignores">The findings the user accepted; null keeps them only in memory.</param>
+    public RulesViewModel(ModelSnapshot snapshot, Action<string> copyToClipboard, IReadOnlyList<IRule>? rules = null, IgnoreList? ignores = null)
     {
+        _ignores = ignores ?? new IgnoreList();
         _baseContext = new RuleContext(snapshot);
         _copy = copyToClipboard;
         _rules = rules;
@@ -166,7 +178,10 @@ public sealed partial class RulesViewModel : ObservableObject
     public int LightCount => _all.Count(r => r.Group == RuleGroup.Light);
     public int ImprovementCount => _all.Count(r => r.Group == RuleGroup.Improvement);
     public int OkCount => OkRules.Count;
-    public int EvaluatedCount => _all.Count + OkRules.Count + NotApplicableCount;
+    public int EvaluatedCount => _all.Count + OkRules.Count + NotApplicableCount + _onlyIgnoredCount;
+
+    /// <summary>Rules whose findings were all ignored: in no other group.</summary>
+    private int _onlyIgnoredCount;
 
     /// <summary>Rules with a problem (critical + attention): the number on the menu badge.</summary>
     public int ProblemCount => CriticalCount + AttentionCount;
@@ -197,7 +212,9 @@ public sealed partial class RulesViewModel : ObservableObject
     public string NotApplicableText => Labels.NotApplicable(NotApplicableCount);
 
     /// <summary>No finding: says what was checked, without praising a model where no rule applies.</summary>
-    public string NoFindingsText => HasOk
+    public string NoFindingsText => IgnoredCount > 0
+        ? $"Nenhum problema pendente. {TableItem.Plural(IgnoredCount, "achado foi ignorado", "achados foram ignorados")}."
+        : HasOk
         ? $"Nenhum problema encontrado nas {EvaluatedCount} regras."
         : "Nenhuma regra se aplica a este modelo.";
 
@@ -224,6 +241,7 @@ public sealed partial class RulesViewModel : ObservableObject
     public string Subtitle => IsLoading ? "Avaliando as regras…" : IsRefreshing ? "Atualizando as regras…"
         : $"{TableItem.Plural(EvaluatedCount, "regra avaliada", "regras avaliadas")} · "
           + $"{TableItem.Plural(ProblemCount, "problema", "problemas")}, {TableItem.Plural(LightCount, "ajuste leve", "ajustes leves")} e {ImprovementChip}"
+          + (IgnoredCount == 0 ? "" : $" · {TableItem.Plural(IgnoredCount, "achado ignorado", "achados ignorados")}")
           + (ReportRulesPending ? " · regras do relatório não avaliadas" : "");
 
     public string OkHeader => TableItem.Plural(OkCount, "regra sem problema", "regras sem problema");
@@ -248,16 +266,29 @@ public sealed partial class RulesViewModel : ObservableObject
         var version = ++_version;
         if (!IsLoading) IsRefreshing = true;
         var context = _baseContext.WithUsage(usage);
-        RuleRun run;
+        RuleRun raw, run;
+        string? filterError = null;
         try
         {
-            run = await Task.Run(() => RuleEngine.Run(context, _rules));
+            await _ignores.EnsureLoadedAsync();
+            raw = await Task.Run(() => RuleEngine.Run(context, _rules));
         }
         catch (Exception ex)
         {
-            run = new RuleRun([], [new RuleFailure(EngineFailure, ex.Message)], []);
+            raw = new RuleRun([], [new RuleFailure(EngineFailure, ex.Message)], []);
+        }
+        try
+        {
+            run = await FilterAsync(raw);
+        }
+        catch (Exception ex) // better everything with a warning than nothing
+        {
+            run = raw;
+            filterError = $"Não foi possível separar os achados ignorados ({ex.Message}). Todos os achados aparecem.";
         }
         if (version != _version) return;
+        _raw = raw;
+        _filterError = filterError;
 
         try
         {
@@ -277,7 +308,7 @@ public sealed partial class RulesViewModel : ObservableObject
         }
     }
 
-    /// <summary>The last run shown and the report usage it ran with: the quality report reuses them instead of running the rules again.</summary>
+    /// <summary>The last run shown, without what the user ignored, and the report usage it ran with: the quality report reuses them instead of running the rules again.</summary>
     public RuleRun? LastRun { get; private set; }
 
     /// <inheritdoc cref="LastRun"/>
@@ -288,12 +319,15 @@ public sealed partial class RulesViewModel : ObservableObject
         LastRun = run;
         LastRunUsage = usage;
         var summaries = RuleSummary.From(run);
+        var reopened = run.Reopened.ToDictionary(h => h.Finding, h => h.Entry, (IEqualityComparer<Finding>)ReferenceEqualityComparer.Instance);
         // Same order as the HTML report: most serious group first, then what takes more off the score.
-        _all = QualityReportBuilder.InDisplayOrder(summaries).Select(s => new RuleRow(s)).ToList();
+        _all = QualityReportBuilder.InDisplayOrder(summaries).Select(s => new RuleRow(s, reopened)).ToList();
         // Same split as the HTML report: a rule with nothing to examine in this model is not a good point.
         var ok = QualityReportBuilder.SplitOk(run, _baseContext.Model, usage);
         OkRules = ok.Good.Select(r => r.Ok).ToList();
         NotApplicableCount = ok.NothingToEvaluate.Count;
+        _onlyIgnoredCount = ok.OnlyIgnored.Count;
+        ShowIgnores(run);
         FailuresText = run.Failures.Count == 0 ? null
             : run.Failures.Any(f => f.RuleId == EngineFailure) ? "Não foi possível avaliar as regras. Use Ler de novo para tentar outra vez."
             : "Não foi possível avaliar: " + string.Join(", ", run.Failures.Select(f => f.RuleId)) + ". As demais regras aparecem normalmente.";
@@ -309,9 +343,12 @@ public sealed partial class RulesViewModel : ObservableObject
         ReportRulesPending = usage is null;
         IsLoading = false;
 
-        var keep = SelectedRule?.Id;
-        Apply();
-        if (keep is not null) Select(keep);
+        KeepSelection(() =>
+        {
+            var keep = SelectedRule?.Id;
+            Apply();
+            if (keep is not null) Select(keep);
+        });
         foreach (var name in new[] { nameof(CriticalCount), nameof(AttentionCount), nameof(LightCount), nameof(ImprovementCount), nameof(OkCount), nameof(EvaluatedCount),
                      nameof(ProblemCount), nameof(HasProblems), nameof(All), nameof(HasFindings), nameof(NoFindings), nameof(HasOk), nameof(Subtitle), nameof(OkHeader), nameof(OkGroupAccessibleName), nameof(NoFindingsText),
                      nameof(HasCritical), nameof(HasAttention), nameof(HasLight), nameof(HasImprovement), nameof(CriticalChip), nameof(AttentionChip), nameof(LightChip), nameof(ImprovementChip), nameof(BadgeSeverity) })
@@ -384,10 +421,16 @@ public sealed partial class RulesViewModel : ObservableObject
 
     partial void OnSelectedRuleChanged(RuleRow? value)
     {
+        if (!_isRestoring)
+        {
+            IsAskingReason = false;
+            IgnoreError = null;
+        }
         ObjectSearch = "";
         ActionMessage = null;
         ApplyObjectSearch();
         OnPropertyChanged(nameof(ShowObjectSearch));
+        OnPropertyChanged(nameof(IgnoredInRuleText));
     }
 
     partial void OnObjectSearchChanged(string value) => ApplyObjectSearch();
@@ -398,6 +441,7 @@ public sealed partial class RulesViewModel : ObservableObject
         SelectedObjects = SelectedRule is null ? []
             : term.Length == 0 ? SelectedRule.Objects
             : SelectedRule.Objects.Where(o => o.Matches(term)).ToList();
+        SetSelection([]); // a new list starts with nothing selected
     }
 
     private void Apply()

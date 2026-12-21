@@ -19,9 +19,10 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     public ModelViewModel(
         ModelSnapshot snapshot, PowerBiInstance instance, DateTime readAt, Action<string> copyToClipboard,
         IReportService reports, IUserFiles files, FormatViewModel? format = null, IQualityReportStore? reportStore = null,
-        MeasureDetailsViewModel? details = null)
+        MeasureDetailsViewModel? details = null, IgnoreList? ignores = null)
     {
         Snapshot = snapshot;
+        Ignores = ignores ?? new IgnoreList();
         Format = format;
         Details = details;
         Instance = instance;
@@ -33,7 +34,7 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         Relationships = new RelationshipsViewModel(snapshot);
         Security = new SecurityViewModel(snapshot);
         Usage = new UsageViewModel(snapshot, reports, files, copyToClipboard);
-        Rules = new RulesViewModel(snapshot, copyToClipboard);
+        Rules = new RulesViewModel(snapshot, copyToClipboard, ignores: Ignores);
         Report = new QualityReportViewModel(snapshot, instance.DisplayName, readAt, Rules, Usage, format, reportStore);
 
         Usage.AnalysisChanged += Measures.ApplyUsage;
@@ -47,6 +48,9 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         {
             _summaries = summaries;
             Measures.ApplyFindings(summaries);
+            var ignored = Rules.LastRun?.Ignored ?? [];
+            Usage.ApplyIgnored(ignored);
+            Details?.ApplyIgnored(ignored);
             RebuildObservations();
         };
     }
@@ -73,7 +77,12 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     }
 
     /// <summary>"Ver as 5 regras com achados": the link promises what the rules page opens with.</summary>
-    public string MoreRulesText => Rules.All.Count == 0 ? $"Ver as {Rules.EvaluatedCount} regras" : $"Ver as {TableItem.Plural(Rules.All.Count, "regra com achados", "regras com achados")}";
+    public string MoreRulesText => Rules.All.Count switch
+    {
+        0 => $"Ver as {Rules.EvaluatedCount} regras",
+        1 => "Ver a regra com achados",
+        var n => $"Ver as {n} regras com achados",
+    };
 
     public ModelSnapshot Snapshot { get; }
     public PowerBiInstance Instance { get; }
@@ -86,6 +95,9 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     public SecurityViewModel Security { get; }
     public UsageViewModel Usage { get; }
     public RulesViewModel Rules { get; }
+
+    /// <summary>The findings the user accepted in this file.</summary>
+    public IgnoreList Ignores { get; }
 
     /// <summary>The quality score and the "Gerar relatório" button.</summary>
     public QualityReportViewModel Report { get; }

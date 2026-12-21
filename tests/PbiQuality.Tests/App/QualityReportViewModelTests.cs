@@ -70,11 +70,33 @@ public class QualityReportViewModelTests
         public Task WriteTextAsync(string path, string content) => Task.CompletedTask;
     }
 
-    /// <summary>A loaded model (rules done, report not found) and a report view model with a fixed clock.</summary>
-    private static async Task<(ModelViewModel Model, QualityReportViewModel Report)> Loaded(FakeStore? store)
+    [Fact]
+    public async Task The_card_and_the_html_say_the_same_about_ignored_findings()
     {
-        var model = new ModelViewModel(Model, new PowerBiInstance(1, "projeto", null), Now, _ => { }, new NoReport(), new NoFiles());
-        var report = new QualityReportViewModel(Model, "projeto", Now, model.Rules, model.Usage, null, store, () => Now, "9.9.9");
+        var store = new FakeStore();
+        var (model, report) = await Loaded(store, M.Model([M.Measure("a", "1", format: null), M.Measure("b", "1", format: null)]));
+        Assert.Null(report.IgnoredText);
+        var before = report.Score!.Overall;
+
+        model.Rules.Select("DOC002");
+        model.Rules.SetSelection(model.Rules.SelectedObjects);
+        model.Rules.StartIgnoreCommand.Execute(null);
+        model.Rules.Reason = "motivo";
+        await model.Rules.ConfirmIgnoreCommand.ExecuteAsync(null);
+        await report.GenerateCommand.ExecuteAsync(null);
+
+        Assert.True(report.Score!.Overall > before);
+        Assert.Contains($"seria {before}.", report.IgnoredText);
+        Assert.Contains(report.IgnoredText!, store.Html);
+        Assert.Contains($"A nota passou de {before} para {report.Score.Overall}.", model.Rules.IgnoreNotice);
+    }
+
+    /// <summary>A loaded model (rules done, report not found) and a report view model with a fixed clock.</summary>
+    private static async Task<(ModelViewModel Model, QualityReportViewModel Report)> Loaded(FakeStore? store, ModelSnapshot? snapshot = null)
+    {
+        snapshot ??= Model;
+        var model = new ModelViewModel(snapshot, new PowerBiInstance(1, "projeto", null), Now, _ => { }, new NoReport(), new NoFiles());
+        var report = new QualityReportViewModel(snapshot, "projeto", Now, model.Rules, model.Usage, null, store, () => Now, "9.9.9");
         await model.AnalyzeAsync();
         await model.Usage.LoadAsync(null);
         return (model, report);

@@ -30,4 +30,8 @@ public sealed record Finding(
     string Title,
     string Detail,
     ObjectRef? Target = null,
-    string? Recommendation = null);
+    string? Recommendation = null)
+{
+    /// <summary>Names of every object behind a finding about several of them at once; null when the target says it all.</summary>
+    public IReadOnlyList<string>? Members { get; init; }
+}

@@ -205,6 +205,8 @@
                                 </Grid>
                                 <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding Model.Report.PartialText}" TextWrapping="Wrap"
                                               Visibility="{Binding Model.Report.PartialText, Converter={StaticResource EmptyToCollapsed}}" />
+                                <ui:TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="{Binding Model.Report.IgnoredText}" TextWrapping="Wrap"
+                                              Visibility="{Binding Model.Report.IgnoredText, Converter={StaticResource EmptyToCollapsed}}" />
 
                                 <ItemsControl ItemsSource="{Binding Model.Report.Categories}" Focusable="False" Margin="0,8,0,0">
                                     <ItemsControl.ItemTemplate>
@@ -279,12 +281,11 @@
                                 </StackPanel>
                             </WrapPanel>
 
-                            <StackPanel Visibility="{Binding Model.HasObservations, Converter={StaticResource InverseBoolToVisibility}}"
-                                        Orientation="Horizontal" Margin="0,4">
+                            <DockPanel Visibility="{Binding Model.HasObservations, Converter={StaticResource InverseBoolToVisibility}}" Margin="0,4">
                                 <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="20" Margin="0,0,8,0"
                                                Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
-                                <ui:TextBlock FontTypography="Body" VerticalAlignment="Center" Text="Nenhum problema encontrado pelas regras." />
-                            </StackPanel>
+                                <ui:TextBlock FontTypography="Body" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Model.Rules.NoFindingsText}" />
+                            </DockPanel>
 
                             <ItemsControl ItemsSource="{Binding Model.Observations}" Focusable="False">
                                 <ItemsControl.ItemTemplate>

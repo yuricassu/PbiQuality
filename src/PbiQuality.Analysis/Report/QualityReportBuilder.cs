@@ -30,6 +30,8 @@ public static class QualityReportBuilder
         var ok = SplitOk(run, model, usage);
         var goodPoints = ok.Good.Select(r => r.Ok).ToList();
 
+        var ignored = IgnoredPart(run, model, usage);
+
         return new QualityReport(
             meta,
             ModelOverview.From(model),
@@ -41,7 +43,27 @@ public static class QualityReportBuilder
             run.Failures,
             run.Evaluated.Count,
             RuleCatalog.All.Count,
-            measuresToFormat) { RulesNotApplicable = ok.NothingToEvaluate.Count, Uncounted = run.Uncounted };
+            measuresToFormat)
+        {
+            RulesNotApplicable = ok.NothingToEvaluate.Count,
+            Uncounted = run.Uncounted,
+            Ignored = ignored.Hits,
+            ScoreWithIgnored = ignored.Score,
+            RulesOnlyIgnored = ok.OnlyIgnored.Count,
+        };
+    }
+
+    /// <summary>
+    /// What the user ignored, in categories that were evaluated, and the score without ignoring anything (null when
+    /// there is nothing to say). The app and the HTML report both use this, so they always show the same two scores.
+    /// </summary>
+    public static (IReadOnlyList<IgnoredHit> Hits, QualityScore? Score) IgnoredPart(RuleRun run, ModelSnapshot model, UsageAnalysis? usage)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(model);
+        var can = run.Ignored.Select(i => i.Finding.Category).Distinct().Where(c => ScoreCalculator.CanEvaluate(c, model, usage)).ToHashSet(StringComparer.Ordinal);
+        var hits = run.Ignored.Where(i => can.Contains(i.Finding.Category)).ToList();
+        return (hits, hits.Count == 0 ? null : ScoreCalculator.Calculate(run.IncludingIgnored(), model, usage));
     }
 
     private static LayoutSummary? Layout(UsageAnalysis? usage) => usage is null
@@ -52,7 +74,8 @@ public static class QualityReportBuilder
     /// <summary>
     /// The rules that ran and found nothing, split in two. A rule is a good point only when it examined something
     /// (its population is above zero) and its category had something to evaluate: "Todas as medidas têm formato" means
-    /// nothing in a model without measures. The others had nothing to evaluate in this model.
+    /// nothing in a model without measures. The others had nothing to evaluate in this model. A rule whose findings were
+    /// all ignored is neither: the problem is there, the user only accepted it.
     /// The app (page Regras) and the HTML report both use this, so they show the same good points, in the same order.
     /// </summary>
     public static OkRules SplitOk(RuleRun run, ModelSnapshot model, UsageAnalysis? usage)
@@ -61,16 +84,20 @@ public static class QualityReportBuilder
         ArgumentNullException.ThrowIfNull(model);
 
         var withFindings = run.Findings.Select(f => f.RuleId).ToHashSet(StringComparer.Ordinal);
+        var ignored = run.Ignored.Select(i => i.Finding.RuleId).ToHashSet(StringComparer.Ordinal);
         var evaluable = new Dictionary<string, bool>(StringComparer.Ordinal);
         bool CanEvaluate(string category) =>
             evaluable.TryGetValue(category, out var can) ? can : evaluable[category] = ScoreCalculator.CanEvaluate(category, model, usage);
 
-        var clean = run.Evaluated.Where(r => !withFindings.Contains(r.Id))
+        var clean = run.Evaluated.Where(r => !withFindings.Contains(r.Id) && !ignored.Contains(r.Id))
             .OrderBy(r => Rank(r.Category))
             .ThenBy(r => r.Id, StringComparer.Ordinal)
             .ToList();
         var split = clean.ToLookup(r => run.HasSomethingToEvaluate(r.Id) && CanEvaluate(r.Category));
-        return new OkRules(split[true].ToList(), split[false].ToList());
+        return new OkRules(split[true].ToList(), split[false].ToList())
+        {
+            OnlyIgnored = run.Evaluated.Where(r => ignored.Contains(r.Id) && !withFindings.Contains(r.Id)).ToList(),
+        };
     }
 
     /// <summary>
@@ -89,5 +116,9 @@ public static class QualityReportBuilder
         ScoreRules.Weights.Select(w => w.Category).ToList().IndexOf(category) is var i and >= 0 ? i : int.MaxValue;
 }
 
-/// <summary>Rules that found nothing: good points, and rules that had nothing to evaluate in this model.</summary>
-public sealed record OkRules(IReadOnlyList<RuleInfo> Good, IReadOnlyList<RuleInfo> NothingToEvaluate);
+/// <summary>Rules with nothing left to show: good points, and rules that had nothing to evaluate in this model.</summary>
+public sealed record OkRules(IReadOnlyList<RuleInfo> Good, IReadOnlyList<RuleInfo> NothingToEvaluate)
+{
+    /// <summary>Rules whose findings were all accepted by the user: never praised.</summary>
+    public IReadOnlyList<RuleInfo> OnlyIgnored { get; init; } = [];
+}
