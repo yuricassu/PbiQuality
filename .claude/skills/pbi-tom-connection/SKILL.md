@@ -57,6 +57,10 @@ var model = db.Model;
 - `PbiQuality.Tom.TomSnapshotMapper.Map(Model)`: conversão pura TOM → `PbiQuality.Core.Model.ModelSnapshot`.
   Toda propriedade nova do retrato entra aqui e ganha teste em `tests/PbiQuality.Tests/Tom/`.
 - Erros de conexão viram `ModelConnectionException` com mensagem para o usuário.
+- `PbiQuality.Tom.StorageReader.Read`: memória de tabelas e colunas, por `Server.ExecuteReader` com
+  `DISCOVER_STORAGE_TABLE_COLUMNS` (dicionário) e `DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS` (dados). Conexão própria, só leitura,
+  nunca atrasa o retrato. `StorageMapper` é a parte pura: `H$…` é a hierarquia da coluna, `R$…` o relacionamento, `U$…` a
+  hierarquia do usuário e `RowNumber-…` a coluna interna; os três últimos só entram no total da tabela.
 
 ## Testar sem Power BI
 
