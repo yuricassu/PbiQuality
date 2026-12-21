@@ -49,7 +49,7 @@ public sealed class IgnoreList(
             else Entries = saved;
             if (Entries.Count == 0 && await store.FindMovedAsync(path) is { } moved && declined?.Contains(moved.File) != true) Moved = moved;
         }
-        catch (UnreadableIgnoreFileException ex)
+        catch (UnreadableModelFileException ex)
         {
             Warning = $"Não foi possível usar os achados ignorados deste arquivo: {ex.Message}. Todos os achados aparecem, e a lista não foi apagada.";
         }

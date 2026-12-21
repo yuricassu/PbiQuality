@@ -1,0 +1,47 @@
+using PbiQuality.Analysis.Report;
+using PbiQuality.Analysis.Rules;
+using PbiQuality.Analysis.Scoring;
+using PbiQuality.Analysis.Usage;
+using PbiQuality.Core;
+
+namespace PbiQuality.Analysis.History;
+
+/// <summary>Turns the final rule run of a reading into what is kept of it.</summary>
+public static class ReadingBuilder
+{
+    /// <param name="run">The run on screen, with the ignored findings already apart.</param>
+    /// <param name="context">The model and the report usage the run came from.</param>
+    public static Reading Build(RuleRun run, RuleContext context, string toolVersion, string session, DateTime readAt)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(context);
+
+        var score = ScoreCalculator.Calculate(run, context.Model, context.Usage);
+        var scored = score.Categories.Where(c => c.Score is not null).Select(c => c.Category).ToHashSet(StringComparer.Ordinal);
+        // A report without fields makes everything look unused: the score leaves that out, and so does the comparison.
+        var rules = run.Evaluated.Where(r => r.Kind == FindingKind.Problem && scored.Contains(r.Category)).ToList();
+        var kept = rules.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+        var objects = new ModelObjects(context);
+        return new Reading
+        {
+            ReadAt = readAt,
+            Session = session,
+            ToolVersion = toolVersion,
+            ScoreVersion = ScoreRules.Version,
+            Score = score.Overall,
+            ScoreWithIgnored = QualityReportBuilder.IgnoredPart(run, context.Model, context.Usage).Score?.Overall,
+            Categories = score.Categories.Select(c => new CategoryReading(c.Category, c.Score)).ToList(),
+            Rules = rules.Select(r => new RuleReading(r.Id, r.Revision,
+                run.Populations?.TryGetValue(r.Id, out var count) == true ? count : null)).ToList(),
+            ReportPath = context.Usage?.Report.Path,
+            ReportUnreadableParts = context.Usage?.Report is { } report ? report.UnreadableParts + (report.MeasuresUnreadable ? 1 : 0) : 0,
+            Findings = Keys(run.Findings),
+            Ignored = Keys(run.Ignored.Select(i => i.Finding)),
+        };
+
+        List<FindingKey> Keys(IEnumerable<Finding> findings) => findings.Where(f => kept.Contains(f.RuleId))
+            .Select(f => (f.RuleId, Target: f.Target ?? new ObjectRef(ObjectTypes.Model, null, "Modelo")))
+            .Select(f => new FindingKey(f.RuleId, f.Target, objects.IdOf(f.Target)))
+            .Distinct().ToList();
+    }
+}

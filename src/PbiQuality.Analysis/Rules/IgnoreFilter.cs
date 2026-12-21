@@ -1,9 +1,5 @@
-using System.Security.Cryptography;
-using System.Text;
 using PbiQuality.Analysis.Overview;
-using PbiQuality.Analysis.Usage;
 using PbiQuality.Core;
-using PbiQuality.Dax;
 
 namespace PbiQuality.Analysis.Rules;
 
@@ -122,52 +118,5 @@ public static class IgnoreFilter
 
         private static (string, string, string, string) NameKey(string rule, ObjectRef o) =>
             (rule, o.ObjectType, (o.Table ?? "").ToUpperInvariant(), o.Name.ToUpperInvariant());
-    }
-
-    /// <summary>
-    /// Ids of the objects of one model (the lineage tag, or the name of a relationship: a GUID the user never sees)
-    /// and the DAX each one has. Built once per call: there may be thousands of findings.
-    /// </summary>
-    private sealed class ModelObjects
-    {
-        private readonly RuleContext _context;
-        private readonly Dictionary<ObjectRef, string> _ids = [];
-        private readonly Lazy<ILookup<ObjectRef, string?>> _dax;
-
-        public ModelObjects(RuleContext context)
-        {
-            _context = context;
-            _dax = new(() => DaxSources.All(context).ToLookup(s => s.Target, s => s.Dax));
-            foreach (var t in context.Model.UserTables())
-            {
-                Add(new ObjectRef(ObjectTypes.Table, null, t.Name), t.LineageTag);
-                foreach (var c in t.Columns) Add(new ObjectRef(ObjectTypes.Column, t.Name, c.Name), c.LineageTag);
-                foreach (var m in t.Measures) Add(new ObjectRef(ObjectTypes.Measure, t.Name, m.Name), m.LineageTag);
-            }
-            foreach (var r in context.Model.UserRelationships()) Add(Rule.RelationshipRef(r), r.Name);
-        }
-
-        public string? IdOf(ObjectRef target) => _ids.GetValueOrDefault(target);
-
-        public string? SignatureFor(Finding finding)
-        {
-            if (finding.Category != Categories.Dax || finding.Target is null) return null;
-            var text = new StringBuilder();
-            foreach (var dax in _dax.Value[finding.Target])
-            {
-                foreach (var token in _context.Dax(dax).Tokens)
-                {
-                    // As the formatter compares: the case of functions and keywords means nothing, the rest does.
-                    text.Append(token.Kind == DaxTokenKind.Identifier ? token.Text.ToUpperInvariant() : token.Text).Append('\u0001');
-                }
-                text.Append('\u0002');
-            }
-            return text.Length == 0 ? null : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
-        }
-
-        private void Add(ObjectRef target, string? id)
-        {
-            if (!string.IsNullOrWhiteSpace(id)) _ids.TryAdd(target, id);
-        }
     }
 }

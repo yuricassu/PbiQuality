@@ -198,7 +198,7 @@ public class RulesIgnoringTests
     [Fact]
     public async Task A_list_that_cannot_be_read_warns_and_shows_everything()
     {
-        var vm = await Open(new MemoryStore { Error = new UnreadableIgnoreFileException("a lista guardada está danificada") });
+        var vm = await Open(new MemoryStore { Error = new UnreadableModelFileException("a lista guardada está danificada") });
 
         Assert.Contains("danificada", vm.IgnoreWarning);
         Assert.Equal(3, vm.Items.Count);

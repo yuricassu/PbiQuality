@@ -17,6 +17,9 @@ public static class JsonFiles
         Converters = { new JsonStringEnumConverter() },
     };
 
+    /// <summary>Same, in one line: for files nobody edits and that may have thousands of entries.</summary>
+    public static JsonSerializerOptions Compact { get; } = new(Options) { WriteIndented = false };
+
     public static string SafeFileName(string name)
     {
         var invalid = Path.GetInvalidFileNameChars();

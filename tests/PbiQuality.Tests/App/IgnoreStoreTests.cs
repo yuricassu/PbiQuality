@@ -71,7 +71,7 @@ public sealed class IgnoreStoreTests : IDisposable
         await Add(Model, Entry("a"));
         await File.WriteAllTextAsync(SavedFile, text);
 
-        await Assert.ThrowsAsync<UnreadableIgnoreFileException>(() => _store.LoadAsync(Model));
+        await Assert.ThrowsAsync<UnreadableModelFileException>(() => _store.LoadAsync(Model));
         Assert.Equal(text, await File.ReadAllTextAsync(SavedFile));
 
         await Add(Model, Entry("b"));
@@ -86,8 +86,8 @@ public sealed class IgnoreStoreTests : IDisposable
         await Add(Model, Entry("a"));
         await File.WriteAllTextAsync(SavedFile, newer);
 
-        await Assert.ThrowsAsync<NewerIgnoreFileException>(() => _store.LoadAsync(Model));
-        await Assert.ThrowsAsync<NewerIgnoreFileException>(() => Add(Model, Entry("b")));
+        await Assert.ThrowsAsync<NewerModelFileException>(() => _store.LoadAsync(Model));
+        await Assert.ThrowsAsync<NewerModelFileException>(() => Add(Model, Entry("b")));
         Assert.Equal(newer, await File.ReadAllTextAsync(SavedFile));
     }
 
@@ -99,7 +99,7 @@ public sealed class IgnoreStoreTests : IDisposable
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => _store.ChangeAsync(Model, _ => throw new InvalidOperationException()));
 
-        await Assert.ThrowsAsync<UnreadableIgnoreFileException>(() => _store.LoadAsync(Model));
+        await Assert.ThrowsAsync<UnreadableModelFileException>(() => _store.LoadAsync(Model));
     }
 
     [Fact]
