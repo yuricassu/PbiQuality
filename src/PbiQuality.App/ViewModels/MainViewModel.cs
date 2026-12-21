@@ -34,8 +34,9 @@ public sealed partial class MainViewModel : ObservableObject
     public MainViewModel(
         IModelService models, ISnapshotStore store, Action<string> copyToClipboard, IReportService reports, IUserFiles files,
         IBackupStore? backups = null, IConfirmationService? confirm = null, IQualityReportStore? reportStore = null,
-        IIgnoreStore? ignoreStore = null)
+        IIgnoreStore? ignoreStore = null, INarrator? narrator = null)
     {
+        Narrator = narrator is null ? null : new NarratorViewModel(narrator);
         _ignoreStore = ignoreStore;
         _reportStore = reportStore;
         _backups = backups;
@@ -48,6 +49,9 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     public ObservableCollection<PowerBiInstance> Instances { get; } = [];
+
+    /// <summary>Settings page: the screen reader of Windows.</summary>
+    public NarratorViewModel? Narrator { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSearching), nameof(IsChoosing), nameof(IsNoInstance), nameof(IsLoading), nameof(IsError), nameof(IsReady), nameof(IsBusy))]

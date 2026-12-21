@@ -4,7 +4,7 @@
 
 - **Etapa da fase:** Tarefas em andamento
 - **Em andamento agora:** T8 e integração da fase (T0 a T7 prontas)
-- **Próximo passo:** reinstalar com o ajuste D16, ouvir com o Narrador (CA14) e tag `v1.2.0`, com o usuário. Quadro aprovado pelo usuário em 19/12/2026. Próximas fases em [roteiro.md](roteiro.md).
+- **Próximo passo:** reinstalar com D16 e D17, ouvir com o Narrador (CA14) e tag `v1.2.0`, com o usuário. Quadro aprovado pelo usuário em 19/12/2026. Próximas fases em [roteiro.md](roteiro.md).
 
 ## Objetivo
 
@@ -123,6 +123,7 @@ Nenhuma tarefa é grande e isolada o bastante para valer uma sessão paralela.
 | D14 | T5 | qa-tester | MENOR | Em relatório sem visuais, Regras conta também os ignorados de uso; a nota e o HTML, só os das categorias avaliadas | aceito: a categoria não tem nota nesse caso |
 | D15 | T5 | qa-tester | MENOR | Renomear uma medida citada na MOD008 traz o achado de volta | aceito: a tela diz "objetos novos ou renomeados" |
 | D16 | T8 | teste da versão instalada | IMPORTANTE | Os botões que abrem os grupos de Regras e de Segurança e o do menu lateral não tinham nome para o leitor de tela | corrigido: `ToggleName` dá nome ao botão interno; conferido na tela em Regras e no menu, e por teste no cartão (Segurança usa o mesmo) |
+| D17 | T8 | usuário | pedido | Botão em Configurações para ligar e desligar o Narrador do Windows | feito: liga pelo `Narrator.exe` e desliga pelo atalho do Windows (Ctrl+Win+Enter), porque não há outra forma oficial; ligado e desligado de verdade em 21/12/2026 |
 
 ## Validação no modelo real
 

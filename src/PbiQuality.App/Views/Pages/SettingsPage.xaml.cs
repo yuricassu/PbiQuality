@@ -1,6 +1,9 @@
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Threading;
+using PbiQuality.App.ViewModels;
 using Wpf.Ui.Appearance;
 
 namespace PbiQuality.App.Views.Pages;
@@ -19,6 +22,19 @@ public partial class SettingsPage : Page
 
         ThemeSystem.IsChecked = true;
         _initializing = false;
+
+        // Narrator can also be turned on or off outside the app; only checked while the page is open.
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        timer.Tick += (_, _) => RefreshNarrator();
+        Loaded += (_, _) => { RefreshNarrator(); timer.Start(); };
+        Unloaded += (_, _) => timer.Stop();
+    }
+
+    private void RefreshNarrator() => (DataContext as MainViewModel)?.Narrator?.Refresh();
+
+    private void OnLiveTextUpdated(object? sender, DataTransferEventArgs e)
+    {
+        if (sender is System.Windows.Controls.TextBlock text) LiveText.Announce(text);
     }
 
     private void OnThemeChecked(object sender, RoutedEventArgs e)

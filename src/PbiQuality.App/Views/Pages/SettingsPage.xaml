@@ -5,9 +5,10 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="Configurações">
 
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="{StaticResource PageMargin}" MaxWidth="720" HorizontalAlignment="Left">
         <ui:TextBlock Style="{StaticResource PageTitle}" Text="Configurações" />
-        <ui:TextBlock Style="{StaticResource PageSubtitle}" Text="Aparência e informações da ferramenta." />
+        <ui:TextBlock Style="{StaticResource PageSubtitle}" Text="Aparência, acessibilidade e informações da ferramenta." />
 
         <ui:Card Padding="{StaticResource CardPadding}" Margin="{StaticResource CardSpacing}">
             <StackPanel>
@@ -15,6 +16,20 @@
                 <RadioButton x:Name="ThemeSystem" GroupName="Theme" Content="Igual ao Windows" Checked="OnThemeChecked" Margin="0,4" />
                 <RadioButton x:Name="ThemeLight" GroupName="Theme" Content="Claro" Checked="OnThemeChecked" Margin="0,4" />
                 <RadioButton x:Name="ThemeDark" GroupName="Theme" Content="Escuro" Checked="OnThemeChecked" Margin="0,4" />
+            </StackPanel>
+        </ui:Card>
+
+        <ui:Card Padding="{StaticResource CardPadding}" Margin="{StaticResource CardSpacing}"
+                 Visibility="{Binding Narrator, Converter={StaticResource EmptyToCollapsed}}">
+            <StackPanel>
+                <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Narrador do Windows" />
+                <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Text="Lê a tela em voz alta. Vale para o Windows todo, não só para o PbiQuality. O atalho é Ctrl+Win+Enter." />
+                <ui:TextBlock FontTypography="Body" Margin="0,8,0,12" Text="{Binding Narrator.StateText, NotifyOnTargetUpdated=True}"
+                              AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="OnLiveTextUpdated" />
+                <ui:Button Content="{Binding Narrator.ButtonText}" Icon="{ui:SymbolIcon Speaker224}" Command="{Binding Narrator.ToggleCommand}" />
+                <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                              Text="{Binding Narrator.Error, NotifyOnTargetUpdated=True}" Visibility="{Binding Narrator.Error, Converter={StaticResource EmptyToCollapsed}}"
+                              AutomationProperties.LiveSetting="Assertive" Binding.TargetUpdated="OnLiveTextUpdated" />
             </StackPanel>
         </ui:Card>
 
@@ -36,4 +51,5 @@
             </StackPanel>
         </ui:Card>
     </StackPanel>
+    </ScrollViewer>
 </Page>

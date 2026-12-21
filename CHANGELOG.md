@@ -9,6 +9,7 @@
 - O achado volta sozinho, com o motivo antigo à vista, quando o DAX muda ou um objeto novo entra nele. Renomear um objeto
   não perde a decisão.
 - Com achados ignorados, a Visão geral e o relatório HTML dizem quantos são e qual seria a nota com eles. O HTML lista os motivos.
+- Em Configurações, um botão liga e desliga o Narrador do Windows e mostra se ele está ligado.
 - Em Não usados, "Ordenar por" tabela, nome, tipo ou situação, nos dois sentidos. A cópia e o CSV seguem a mesma ordem.
 
 ### Alterado
