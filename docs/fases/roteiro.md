@@ -1,6 +1,7 @@
 # Roteiro de melhorias (depois da 1.1.0)
 
 Planejado em 19/12/2026 com analytics-engineer, designer-ui e dev-senior. **Situação: aprovado pelo usuário em 19/12/2026.**
+As fases 16 a 18, o ícone na fase 10 e os metadados completos (fases 11 e 12) foram pedidos pelo usuário em 21/12/2026.
 
 Cada fase ainda passa pelo seu próprio planejamento (skill `fluxo-de-fase`): aqui ficam a ordem, o conteúdo, a abordagem
 e os riscos. Só a fase 8 já está dividida em tarefas ([fase-8.md](fase-8.md)), porque o detalhe das outras depende do que
@@ -14,11 +15,14 @@ as anteriores ensinarem.
 | 8 | 1.2.0 | Lista confiável: ignorar achados, buscas e ajustes | M | não |
 | 9 | 1.3.0 | Nota justa e evolução entre leituras | M | não |
 | 10 | 1.4.0 | Limpar com segurança: vários relatórios e tamanhos | G | não |
-| 11 | 1.5.0 | Corrigir mais nas medidas | M | sim, as mesmas 3 propriedades |
-| 12 | 1.6.0 | Corrigir colunas e organizar pastas | G | sim, **muda a regra 2** |
+| 11 | 1.5.0 | Metadados na nota e corrigir mais nas medidas | G | sim, as mesmas 3 propriedades |
+| 12 | 1.6.0 | Corrigir colunas, descrever tabelas e colunas e organizar pastas | G | sim, **muda a regra 2** |
 | 13 | 1.7.0 | Regras novas | M | não |
 | 14 | 1.8.0 | Instalador pronto e uso sem janela | M | não |
 | 15 | 2.0.0 | Power Query | G | não |
+| 16 | 2.1.0 | Excluir colunas não usadas | G | sim, **muda a regra 2** |
+| 17 | 2.2.0 | Versões do relatório e comparação, local ou no GitHub | G | não; **muda a regra 1** (e a 2, se der para voltar a uma versão) |
+| 18 | 3.0.0 | Claude conectado ao relatório (MCP) | G | sim, **muda as regras 1 e 2** |
 
 Tamanho relativo entre as fases: P (pequena), M (média), G (grande).
 
@@ -30,10 +34,14 @@ Tamanho relativo entre as fases: P (pequena), M (média), G (grande).
   relatório usa.
 - **Medidas antes de colunas.** A fase 11 usa só o que já pode ser gravado; a 12 precisa de regra nova e mais cuidado.
 - **Regras novas depois dos tamanhos.** "Coluna calculada que poderia ser medida" só faz sentido em tabela grande.
-- **Power Query por último.** É independente das outras e exige ler uma segunda linguagem.
+- **Power Query por último, entre as que só analisam.** É independente das outras e exige ler uma segunda linguagem.
+- **Excluir só depois de saber o que é usado e de saber restaurar.** A 16 depende da lista da fase 10 e do backup da 11.
+- **Versões antes do Claude.** Com uma versão guardada, qualquer mudança feita com o Claude pode ser comparada e revertida.
 
 Dependências: 8 → 9 (identidade do arquivo, ignorados) · 8 → 10 e 11 (identidade; caminho no backup) · 9 → 13 (versão da nota) ·
-10 → 13 (tamanhos) · 11 → 12 (gravação genérica) · 9 → 14 (sequência de leitura num serviço). A 15 pode ser adiantada.
+10 → 13 (tamanhos) · 11 → 12 (gravação genérica; o que falta descrever) · 9 → 14 (sequência de leitura num serviço) · 10, 11 e 12 → 16 (vários relatórios,
+restaurar, alteração genérica) · 15 → 17 (senhas nas consultas) · 9 → 11 (versão da nota) ·
+12 → 18 (alteração genérica) · 15 → 18 (leitura das consultas) · 17 → 18 (versão guardada antes de cada mudança). A 15 pode ser adiantada.
 
 ## Antes da fase 8: cópia do código
 
@@ -78,15 +86,22 @@ que mais pesa.
 4. Não usados: "Trocar arquivo" vira "Relatórios lidos (3)", com adicionar e remover. Coluna de tamanho; o tipo desce para a
    linha da tabela para caber na janela mínima.
 5. Validar com um PBIP ligado a um modelo separado (a leitura dele começa na fase 8).
+6. **Ícone do programa**, na barra de tarefas, na janela e no executável. Hoje o projeto não define nenhum: só o botão do Power BI tem
+   imagem (`tools/icon.png`, pequena). Criar um `.ico` com vários tamanhos a partir do mesmo desenho, legível no tema claro e no escuro.
+7. Ajustes da fase 9: "Novos" cabe na primeira linha dos filtros na largura padrão; com ele ligado, o leitor de tela ouve
+   "Objetos novos".
+
+**Fora desta fase:** excluir. Aqui a ferramenta só mostra; a exclusão é a fase 16.
 
 **Critérios principais:** a lista de relatórios lidos fica sempre à vista; relatório ilegível é avisado e não conta como "sem
 uso"; os tamanhos conferem com uma ferramenta de referência.
 **Maior risco:** relatório esquecido na lista. O texto continua "não usado nestes relatórios", nunca "pode apagar".
 **Decisões do usuário:** quais relatórios entram; aceitar um pacote novo, só se o V0 mostrar que é preciso.
 
-## Fase 11: corrigir mais nas medidas (1.5.0)
+## Fase 11: metadados na nota e corrigir mais nas medidas (1.5.0)
 
-**O que muda para quem usa:** restaurar valores de um backup antigo, trocar formato ou descrição que já existem e usar um
+**O que muda para quem usa:** ver tudo o que está sem descrição no modelo (tabelas, colunas e medidas), com a falta descontando da
+nota; e restaurar valores de um backup antigo, trocar formato ou descrição que já existem e usar um
 formato próprio. A regra 2 não muda: são as mesmas três propriedades.
 
 **Como implementar**
@@ -96,17 +111,32 @@ formato próprio. A regra 2 não muda: são as mesmas três propriedades.
    caminho, pedem confirmação extra.
 3. Trocar o que existe: opção em Formato e descrição, com o valor atual à vista e confirmação própria.
 4. Formato personalizado: **V0 curto** para ver o que o Desktop aceita; validador e exemplo na tela; inválido não grava.
+5. **Mapa dos metadados.** Hoje só existe a DOC001, para medidas, como Melhoria, e ela não desconta. O retrato já lê a descrição de
+   tabelas e colunas, mas nenhuma regra olha para elas.
+   - Duas regras novas: tabela sem descrição e coluna sem descrição, com o mesmo critério da DOC001 (repetir o nome não vale).
+   - Não contam: objetos ocultos, tabelas de data automáticas e colunas internas de parâmetro de campo.
+   - Visão geral e HTML mostram a cobertura: "Com descrição: 7 de 8 medidas, 0 de 6 tabelas, 0 de 11 colunas". A lista completa abre em
+     Regras e pode ser copiada.
+6. **Descontar da nota.** A DOC001 e as duas novas passam a descontar em Documentação; a versão do cálculo sobe, e o cartão avisa que
+   as notas não se comparam. Ignorar com motivo continua valendo. Contas para o projeto de teste, hoje com 97:
 
-**Maior risco:** restaurar no modelo errado.
-**Decisões do usuário:** permitir a troca em lote; por quanto tempo guardar backups.
+   | Gravidade das três regras | Máximo que tiram da nota geral | Projeto de teste |
+   |---|---|---|
+   | Leve | 2 pontos | cerca de 95 |
+   | Medidas e tabelas em Atenção, colunas em Leve (sugerida) | 7 pontos | cerca de 93 |
+   | Atenção | 9 pontos | cerca de 90 |
 
-## Fase 12: corrigir colunas e organizar pastas (1.6.0)
+**Maior risco:** restaurar no modelo errado; e descrições vazias de sentido, escritas só para subir a nota.
+**Decisões do usuário:** a gravidade da falta de descrição (tabela acima); permitir a troca em lote; por quanto tempo guardar backups.
 
-**O que muda para quem usa:** corrigir MOD004, MOD010 e DOC003 pela ferramenta, e dar formato a colunas.
+## Fase 12: corrigir colunas, descrever tabelas e colunas e organizar pastas (1.6.0)
+
+**O que muda para quem usa:** corrigir MOD004, MOD010 e DOC003 pela ferramenta, dar formato a colunas e escrever a descrição de tabelas
+e colunas, para deixar o modelo inteiro com metadados.
 
 **Como implementar**
-1. ⛳ **Aprovar a nova regra 2, propriedade por propriedade:** `Column.IsHidden`, `Column.SummarizeBy`, `Column.FormatString` e
-   `Measure.DisplayFolder`. Sem esse OK a fase não começa. Muda junto: CLAUDE.md, `revisor-pbi` e a skill de gravação.
+1. ⛳ **Aprovar a nova regra 2, propriedade por propriedade:** `Column.IsHidden`, `Column.SummarizeBy`, `Column.FormatString`,
+   `Column.Description`, `Table.Description` e `Measure.DisplayFolder`. Sem esse OK a fase não começa. Muda junto: CLAUDE.md, `revisor-pbi` e a skill de gravação.
 2. **V0 numa cópia:** gravar, salvar, reabrir e atualizar os dados. O Desktop pode desfazer a soma automática se a anotação
    `SummarizationSetBy` não acompanhar; se exigir gravar a anotação, isso também vai para a aprovação.
 3. Trocar `MeasureChange` por uma alteração genérica, com lista fechada de objeto e propriedade; continuar lendo os backups antigos.
@@ -118,7 +148,7 @@ formato próprio. A regra 2 não muda: são as mesmas três propriedades.
 
 ## Fase 13: regras novas (1.7.0)
 
-Todas começam como **Melhoria** (não descontam). Limites propostos, a calibrar no modelo real:
+Todas começam como **Melhoria** (não descontam); as de descrição, da fase 11, são a exceção pedida pelo usuário. Limites propostos, a calibrar no modelo real:
 
 | Regra | Dispara | Não dispara |
 |---|---|---|
@@ -151,6 +181,85 @@ demais" exige que o `ReportReader` guarde a contagem por página.
 **Maior risco:** afirmar algo sobre desempenho ("query folding") só pelo texto; a ferramenta não vai afirmar.
 **Decisões do usuário:** se Power Query entra na nota.
 
+## Fase 16: excluir colunas não usadas (2.1.0)
+
+**O que muda para quem usa:** em Não usados, escolher colunas e excluí-las pela ferramenta, com verificação antes, aprovação, backup e
+Restaurar.
+
+**Como implementar**
+1. ⛳ **Aprovar a nova regra 2:** excluir `Column` e recriar o que foi excluído. Sem esse OK a fase não começa. Muda junto: CLAUDE.md,
+   `revisor-pbi` e a skill de gravação.
+2. **V0 numa cópia:** excluir, salvar, reabrir e atualizar os dados, com coluna de consulta, coluna calculada e PBIP. Pergunta principal:
+   a coluna que vem do Power Query volta na atualização? Se voltar, a ferramenta explica como tirá-la da consulta e não promete o
+   que não consegue. A Microsoft aceita gravação por ferramentas externas, mas avisa que pode haver inconsistências.
+3. **Verificação "nada vai quebrar", antes de deixar confirmar.** Bloqueia se a coluna aparece em: visual, filtro ou indicador de
+   qualquer relatório da lista (fase 10); DAX de medida, coluna, tabela, item de cálculo ou RLS; relacionamento, hierarquia,
+   ordenação, parâmetro de campo ou atualização incremental. Também bloqueia se algum relatório da lista não pôde ser lido.
+   Parte do `UsageAnalyzer` e acrescenta o que ele não aponta hoje: atualização incremental e coluna que só faz parte de uma
+   hierarquia, sem uso no relatório.
+4. **Aprovação:** a prévia lista cada coluna, o tamanho, o que foi verificado e o que a ferramenta não consegue ver (relatórios
+   publicados ou fora da lista). O usuário marca as colunas e confirma. Nada vem marcado.
+5. **Backup** com a definição completa da coluna e do que depende dela, mais uma cópia dos arquivos do projeto. Sem backup, não exclui.
+6. **Conferência depois:** ler o modelo de novo; se alguma medida passou a ter erro, oferecer Restaurar na hora.
+7. **Restaurar** recria a coluna e as propriedades. Os dados só voltam depois de atualizar no Power BI, e a tela diz isso.
+
+**Critérios principais:** nenhuma coluna com uso conhecido pode ser excluída; excluir e restaurar deixa o modelo igual, comparado
+propriedade por propriedade; falha no meio não deixa exclusão pela metade.
+**Maior risco:** um relatório que a ferramenta não conhece. A tela nunca afirma "seguro": diz o que foi verificado.
+**Decisões do usuário:** a regra 2 nova; se medidas e tabelas não usadas entram junto (as medidas são o caso mais simples).
+
+## Fase 17: versões do relatório e comparação (2.2.0)
+
+**O que muda para quem usa:** guardar versões do relatório com um comentário, no computador ou no GitHub, e comparar duas versões vendo o
+que mudou no modelo e nas páginas.
+
+**Como implementar**
+1. ⛳ **Aprovar a nova regra 1.** Hoje a ferramenta não faz nenhuma chamada de rede. A exceção seria só o GitHub, desligada de fábrica, só
+   quando o usuário conecta e clica em enviar ou baixar. Sem conexão, tudo local continua funcionando.
+   Sem esse OK, só a parte local é feita.
+2. **V0:** usar o Git instalado ou uma biblioteca própria; e como entrar no GitHub sem a ferramenta ver nem guardar senha ou token.
+3. **Local primeiro.** Guardar versão, listar, comparar. No PBIP, os arquivos já são texto. No `.pbix`, guardar a cópia do arquivo e o
+   que a ferramenta lê dele (modelo e páginas), porque o arquivo em si não dá para comparar.
+4. **Comparar pelo significado, não por linha de arquivo:** medidas, colunas, relacionamentos, RLS, consultas, páginas e visuais novos,
+   alterados e removidos, com o DAX lado a lado. A mesma tela serve para versões locais e do GitHub.
+5. **GitHub depois**, com repositório privado sugerido e o nome da conta e do repositório à vista antes de enviar.
+6. **O que não vai:** dados do modelo (`cache.abf`) e configurações locais. Um `.pbix` contém os dados: enviá-lo exige aviso próprio.
+   Senhas e caminhos achados nas consultas (fase 15) são avisados antes do envio.
+
+**Critérios principais:** nada sai do computador sem clique e confirmação; duas versões iguais dão "nenhuma diferença"; renomear aparece
+como renomeado, não como removido e novo, quando há identificador.
+**Maior risco:** enviar dados ou senhas da empresa para um repositório público.
+**Decisões do usuário:** a regra 1 nova; se também dá para voltar a uma versão anterior (grava no projeto e muda a regra 2); por quanto tempo guardar versões locais.
+
+## Fase 18: Claude conectado ao relatório (3.0.0)
+
+**O que muda para quem usa:** pedir ao Claude, em português, melhorias no relatório aberto: medidas novas, organização em pastas, Power
+Query, gráficos, botões e layout. Tudo passa pela prévia e aprovação da ferramenta.
+
+**Limites conhecidos** (documentação da Microsoft e da SQLBI, conferida em 21/12/2026)
+- O modelo aberto pode ser alterado ao vivo. **Páginas e visuais, não:** só pelos arquivos de um projeto PBIP no formato PBIR.
+- O Desktop de agosto de 2026 em diante aplica mudanças nesses arquivos sem reiniciar, num recurso em prévia que precisa ser ligado. O que
+  não foi salvo se perde ao aplicar. Não vale para `.pbix`, e alguns arquivos ficam de fora (`report.json`, entre outros).
+- A Microsoft já tem um servidor MCP para o modelo, que não edita visuais.
+- São recursos novos e que mudam rápido: conferir tudo de novo no V0.
+
+**Como implementar**
+1. ⛳ **Aprovar as novas regras 1 e 2.** Sem esse OK a fase não começa. Nomes, DAX e o que mais o Claude ler são enviados à Anthropic pelo aplicativo do Claude. A
+   ferramenta precisa dizer o que vai, e os dados das tabelas ficam de fora, salvo autorização à parte.
+2. **V0:** o PbiQuality como servidor MCP local, ao qual o Claude se conecta; e comparar fazer a parte do modelo com aproveitar o
+   servidor da Microsoft. Um segundo V0 cria um visual num PBIP de teste e o aplica no Desktop.
+3. **O Claude propõe, a ferramenta grava.** As ferramentas do MCP leem o modelo, os achados das regras e o layout, e só criam
+   **propostas**. Elas aparecem numa página nova, com antes e depois, e só o usuário aprova, na janela do PbiQuality.
+4. **Antes de gravar:** backup, versão guardada (fase 17) e verificação: o DAX compila, as regras não pioram, nenhum visual quebra.
+5. **Em três entregas, cada uma com sua versão:** (a) medidas, descrições (de medidas, colunas e tabelas), formatos e pastas; (b) Power Query; (c) páginas e visuais,
+   só em PBIP.
+
+**Critérios principais:** nenhuma ferramenta do MCP grava sem aprovação na janela; recusar não deixa rastro; toda mudança pode ser
+desfeita ou comparada; textos dentro do modelo nunca valem como ordem para o Claude.
+**Maior risco:** aprovar em lote sem ler; e um visual mal escrito impedir o relatório de abrir. Por isso a versão guardada vem antes.
+**Decisões do usuário:** as regras novas; quais dados o Claude pode ver; se a conversa fica no aplicativo do Claude ou dentro da
+ferramenta (dentro exige uma chave de API, cobrada à parte).
+
 ## Onde foi parar cada item da lista
 
 | Item | Fase |
@@ -160,7 +269,13 @@ demais" exige que o `ReportReader` guarde a contagem por página.
 | Vários relatórios; tamanho das colunas e tabelas; validação do PBIP com modelo separado | 10 |
 | Restaurar backup; trocar o que já existe; formato personalizado | 11 |
 | Colunas-chave; pastas; formato de colunas | 12 |
+| Tabelas, colunas e medidas sem descrição, descontando da nota | 11 |
+| Escrever a descrição de tabelas e colunas | 12 |
 | Regras novas | 13 |
 | Instalador; uso sem janela | 14 |
 | Power Query | 15 |
+| Ícone na barra de tarefas; ajustes do filtro "Novos" | 10 |
+| Excluir colunas não usadas, com verificação, backup e restaurar | 16 |
+| Versões e comparação, local e no GitHub | 17 |
+| Claude por MCP: medidas, organização, Power Query e visuais | 18 |
 | Cópia do código | antes da 8 |
