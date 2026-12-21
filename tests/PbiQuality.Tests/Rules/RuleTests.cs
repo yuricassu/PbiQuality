@@ -54,8 +54,15 @@ internal static class M
         Relationships = relationships ?? [Rel()],
     };
 
-    public static IReadOnlyList<Finding> Run(IRule rule, ModelSnapshot model, UsageAnalysis? usage = null) =>
-        rule.Evaluate(new RuleContext(model, usage)).ToList();
+    /// <summary>Also checks, in every scenario, that the rule never points at more objects than it says it examines: the score divides one by the other.</summary>
+    public static IReadOnlyList<Finding> Run(IRule rule, ModelSnapshot model, UsageAnalysis? usage = null)
+    {
+        var context = new RuleContext(model, usage);
+        var findings = rule.Evaluate(context).ToList();
+        if (rule.Info.Population != RulePopulation.Unspecified && findings.All(f => f.Target?.ObjectType != ObjectTypes.Model))
+            Assert.True(findings.Count <= PopulationCounter.Count(rule.Info.Population, context), $"{rule.Info.Id}: more findings than objects examined");
+        return findings;
+    }
 
     public static IReadOnlyList<string> Names(IEnumerable<Finding> findings) => findings.Select(f => f.Target!.Name).ToList();
 }
@@ -768,5 +775,22 @@ public class SecondWaveFollowUpTests
 
         var f = Assert.Single(M.Run(new NameWithOuterSpaces(), model));
         Assert.Equal(("Metas ", "Espaço no fim do nome."), (f.Target!.Name, f.Detail));
+    }
+
+    /// <summary>Rules whose population used to count something else than what they point at.</summary>
+    [Fact]
+    public void Populations_count_the_same_objects_the_rules_point_at()
+    {
+        // One measure over two columns, two relationships over the same key, and spaces in three names of one table.
+        var model = M.Model(
+            [M.Measure(" total ", "SUM ( vendas[a ] ) + SUM ( vendas[ b] )")],
+            [M.Rel(), M.Rel(toTable: "outra", active: false)],
+            [M.Col("vendas", "a "), M.Col("vendas", " b")],
+            [new TableSnapshot { Name = "outra", Columns = [M.Col("outra", "id", "Int64", hidden: true, summarize: "None")] }]);
+        var run = RuleEngine.Run(new RuleContext(model));
+
+        Assert.Equal((2, 2), (run.Findings.Count(f => f.RuleId == "MOD007"), run.Populations!["MOD007"]));
+        Assert.Equal(1, run.Populations["MOD010"]);
+        Assert.Equal((3, 4 + 9 + 1), (run.Findings.Count(f => f.RuleId == "DOC004"), run.Populations["DOC004"]));
     }
 }

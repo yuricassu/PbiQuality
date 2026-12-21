@@ -24,7 +24,10 @@ public static class Categories
 /// <param name="Example">Optional DAX example of the fix.</param>
 /// <param name="NeedsReport">Evaluated only when the report usage is known.</param>
 /// <param name="Population">The objects the rule examines. <paramref name="Ok"/> is a good point only when there is at least one:
-/// "Todas as medidas têm formato" says nothing in a model without measures.</param>
+/// "Todas as medidas têm formato" says nothing in a model without measures. It must have every object a finding can be about:
+/// the score weighs the findings against it.</param>
+/// <param name="Revision">Raised when the rule starts to find something else or changes severity or kind: findings of two
+/// revisions are not compared.</param>
 public sealed record RuleInfo(
     string Id,
     string Category,
@@ -37,7 +40,8 @@ public sealed record RuleInfo(
     string? Example = null,
     FindingKind Kind = FindingKind.Problem,
     bool NeedsReport = false,
-    RulePopulation Population = RulePopulation.Unspecified);
+    RulePopulation Population = RulePopulation.Unspecified,
+    int Revision = 1);
 
 public interface IRule
 {
@@ -247,6 +251,9 @@ public sealed record RuleSummary(RuleInfo Rule, IReadOnlyList<Finding> Findings)
 {
     public int Count => Findings.Count;
 
+    /// <summary>What the rule examined, for the size of the problem; null when not known.</summary>
+    public int? Population { get; init; }
+
     public string Title => Count == 1 && Findings[0].Target?.ObjectType == ObjectTypes.Model
         ? Capitalize(Rule.Singular)
         : $"{Count} {(Count == 1 ? Rule.Singular : Rule.Plural)}";
@@ -256,7 +263,7 @@ public sealed record RuleSummary(RuleInfo Rule, IReadOnlyList<Finding> Findings)
         var byRule = run.Findings.GroupBy(f => f.RuleId).ToDictionary(g => g.Key, g => (IReadOnlyList<Finding>)g.ToList());
         return run.Evaluated
             .Where(r => byRule.ContainsKey(r.Id))
-            .Select(r => new RuleSummary(r, byRule[r.Id]))
+            .Select(r => new RuleSummary(r, byRule[r.Id]) { Population = run.Populations?.TryGetValue(r.Id, out var all) == true ? all : null })
             .OrderByDescending(s => s.Rule.Kind == FindingKind.Problem)
             .ThenByDescending(s => s.Rule.Severity)
             .ThenByDescending(s => s.Count)

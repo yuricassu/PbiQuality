@@ -108,8 +108,9 @@ public static class ScoreCalculator
             .Where(s => s.Rule.Kind == FindingKind.Problem)
             .Select(s =>
             {
-                var (raw, cap) = RawPoints(s);
-                return new RuleDeduction(s.Rule.Id, s.Rule.Category, s.Rule.Severity, s.Title, s.Count, Math.Min(cap, raw), raw >= cap);
+                var points = Points(s);
+                return new RuleDeduction(s.Rule.Id, s.Rule.Category, s.Rule.Severity, s.Title, s.Count, points,
+                    points >= ScoreRules.Deduction(s.Rule.Severity).Cap, Share(s));
             })
             .OrderBy(d => d, ReasonOrder)
             .ToList();
@@ -118,16 +119,13 @@ public static class ScoreCalculator
     public static int Points(RuleSummary s)
     {
         if (s.Rule.Kind != FindingKind.Problem) return 0;
-        var (raw, cap) = RawPoints(s);
-        return Math.Min(cap, raw);
+        return IsWholeModel(s) ? ScoreRules.Deduction(s.Rule.Severity).Cap : ScoreRules.PointsFor(s.Rule.Severity, s.Count, s.Population);
     }
 
-    private static (int Raw, int Cap) RawPoints(RuleSummary s)
-    {
-        var (perFinding, cap) = ScoreRules.Deduction(s.Rule.Severity);
-        var wholeModel = s.Findings.Any(f => f.Target?.ObjectType == ObjectTypes.Model);
-        return (wholeModel ? cap : perFinding * s.Count, cap);
-    }
+    private static double? Share(RuleSummary s) =>
+        IsWholeModel(s) || s.Population is not int all ? null : (double)s.Count / Math.Max(all, s.Count);
+
+    private static bool IsWholeModel(RuleSummary s) => s.Findings.Any(f => f.Target?.ObjectType == ObjectTypes.Model);
 
     private static readonly IComparer<RuleDeduction> ReasonOrder = Comparer<RuleDeduction>.Create((a, b) =>
     {

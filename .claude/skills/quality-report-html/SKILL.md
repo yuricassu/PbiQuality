@@ -54,7 +54,7 @@ description: Estrutura, texto e cálculo da nota do relatório HTML de qualidade
 Fonte única: `ScoreCalculator.Calculate` (`src/PbiQuality.Analysis/Scoring/`), com a regra como dados em `ScoreRules`.
 O app e o HTML usam o mesmo cálculo sobre o mesmo `RuleRun`.
 
-Por categoria: começa em 100 e cada regra com achados `Problem` desconta `min(teto, valor × achados)`:
+Por categoria: começa em 100 e cada regra com achados `Problem` desconta `min(valor × achados, teto × raiz(achados ÷ população))`, arredondado, com mínimo de 1 (`ScoreRules.PointsFor`). Assim um modelo grande é julgado pela parte que tem o problema e nunca perde mais que pela contagem. Crítico só conta; sem população conhecida, idem. `ScoreRules.Version` sobe quando a fórmula, os pesos ou uma população mudam: notas de versões diferentes não se comparam.
 
 | Gravidade | Por achado | Teto por regra |
 |---|---|---|
@@ -76,7 +76,7 @@ Por categoria: começa em 100 e cada regra com achados `Problem` desconta `min(t
 - "Por que esta nota" (`QualityScore.Reasons`): os descontos das categorias avaliadas, do maior para o menor.
 - Pontos bons: texto `Ok` das regras avaliadas sem achado, só em categorias avaliadas e com algo a avaliar
   (nada de "todas as medidas têm formato" sem medidas).
-- Exemplos com valores exatos nos testes (`ScoreCalculatorTests`): modelo real sem layout 96 Excelente; modelo grande 63;
+- Exemplos com valores exatos nos testes (`ScoreCalculatorTests`): modelo real sem layout 96 Excelente; 1.000 medidas com 10% de problemas em cinco regras 89 (só por contagem, sem população conhecida, seria 70);
   modelo limpo com uma medida com erro 74.
 - Qualquer mudança aqui exige atualizar `ScoreRules`, os testes da nota e esta skill.
 

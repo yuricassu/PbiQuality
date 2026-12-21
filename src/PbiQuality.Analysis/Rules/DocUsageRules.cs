@@ -88,7 +88,7 @@ public sealed class NameWithOuterSpaces : Rule
         "Nenhum nome com espaço no começo ou no fim",
         "Um espaço invisível no começo ou no fim do nome faz duas medidas parecerem iguais e quebra referências digitadas à mão ('Vendas ' não é 'Vendas').",
         "Renomeie o objeto sem os espaços nas pontas. As referências no DAX são atualizadas pelo Power BI.",
-        Population: RulePopulation.Tables);
+        Population: RulePopulation.NamedObjects);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx)
     {

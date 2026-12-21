@@ -57,7 +57,7 @@
 <span class="val b-good"><strong>80</strong> · Bom</span>
 </li>
 </ul>
-<p class="muted">Como a nota é calculada: cada categoria começa em 100 e cada regra desconta por objeto afetado (Crítico 10, Atenção 3, Leve 1) até um teto por regra (40, 20 e 5); um achado sobre o modelo inteiro desconta o teto de uma vez. A nota geral é a média ponderada das categorias avaliadas (Uso no relatório 25%, DAX 30%, Modelo 30%, Documentação 15%). Qualquer achado crítico limita a nota a 74. Melhorias sugeridas não descontam. Faixas: 90 a 100 Excelente, 75 a 89 Bom, 50 a 74 Precisa de atenção, abaixo de 50 Insuficiente.</p>
+<p class="muted">Como a nota é calculada: cada categoria começa em 100 e cada regra desconta por objeto afetado (Crítico 10, Atenção 3, Leve 1) até um teto por regra (40, 20 e 5). Em modelos maiores, conta a parte com o problema: o desconto é no máximo o teto vezes a raiz quadrada dessa parte (e no mínimo 1 ponto), e os críticos sempre contam um a um. Um achado sobre o modelo inteiro desconta o teto de uma vez. A nota geral é a média ponderada das categorias avaliadas (Uso no relatório 25%, DAX 30%, Modelo 30%, Documentação 15%). Qualquer achado crítico limita a nota a 74. Melhorias sugeridas não descontam. Faixas: 90 a 100 Excelente, 75 a 89 Bom, 50 a 74 Precisa de atenção, abaixo de 50 Insuficiente. Versão do cálculo: 2.</p>
 </section>
 <section id="resumo" aria-labelledby="resumo-titulo">
 <h2 id="resumo-titulo">Resumo do modelo</h2>
@@ -112,7 +112,7 @@
 </details>
 <div class="subgroup" role="group" aria-labelledby="ruins-leves">
 <h3 id="ruins-leves">Ajustes leves <span class="count">1 regra</span></h3>
-<p class="muted">Descontam pouco: 1 ponto por objeto, até 5 por regra. Resolva depois dos itens acima.</p>
+<p class="muted">Descontam pouco: 1 ponto por objeto, até 5 por regra, e menos em modelos grandes. Resolva depois dos itens acima.</p>
 <details class="rule" id="r-MOD010">
 <summary><span class="sev s-light"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M10.6 1.8a3.4 3.4 0 0 0-3.3 4.4L2.2 11.3a1.6 1.6 0 0 0 2.3 2.3l5.1-5.1a3.4 3.4 0 0 0 4.4-3.3l-2 2-2-.6-.6-2z"/></svg>Leve</span><span class="cat">Modelo</span><span class="title">2 medidas sem formato</span><span class="id">MOD010</span></summary>
 <div class="body">

@@ -51,9 +51,12 @@ public enum RulePopulation
     /// <summary>Measure-like objects that call a time intelligence function; none while automatic date/time is what serves them.</summary>
     MeasureLikeWithTimeIntelligence,
 
-    /// <summary>Measures where SUM, AVERAGE, MIN or MAX aggregates exactly one column the rule judges (not a key or date part)
-    /// that is hidden or summed by default.</summary>
-    MeasuresAggregatingAColumn,
+    /// <summary>Columns a measure aggregates with SUM, AVERAGE, MIN or MAX, that the rule judges (not a key or date part) and
+    /// are hidden or summed by default.</summary>
+    AggregatedColumns,
+
+    /// <summary>Columns on the "many" side of a relationship.</summary>
+    ForeignKeys,
 
     /// <summary>Relationships between user tables.</summary>
     Relationships,
@@ -72,6 +75,9 @@ public enum RulePopulation
 
     /// <summary>User tables.</summary>
     Tables,
+
+    /// <summary>User tables with their columns and measures: everything that has a name.</summary>
+    NamedObjects,
 
     /// <summary>Columns of user tables.</summary>
     Columns,
@@ -105,15 +111,17 @@ public static class PopulationCounter
         RulePopulation.MeasureLikeWithTimeIntelligence => TimeIntelligenceWithoutDateTable.CoveredByAutoDate(ctx) ? 0
             : Objects(DaxSources.MeasureLike(ctx), ctx, d => d.CallsTo(TimeIntelligenceWithoutDateTable.Functions).Any()),
         // A visible column left unsummarized is neither a problem nor "hidden": it does not count.
-        RulePopulation.MeasuresAggregatingAColumn => ColumnWithMeasureVisible.AggregatedColumns(ctx)
+        RulePopulation.AggregatedColumns => ColumnWithMeasureVisible.AggregatedColumns(ctx)
             .Where(x => ColumnWithMeasureVisible.IsCandidate(ctx, x.Column) && (x.Column.IsHidden || Columns.SumsByItself(x.Column)))
-            .Select(x => x.Measure).Distinct().Count(),
+            .Select(x => x.Column).Distinct().Count(),
+        RulePopulation.ForeignKeys => ctx.Index.Tables.SelectMany(t => t.Columns).Count(ctx.Index.IsManySideKey),
         RulePopulation.Relationships => ctx.Model.UserRelationships().Count(),
         RulePopulation.InactiveRelationships => ctx.Model.UserRelationships().Count(r => !r.IsActive),
         RulePopulation.DataTablesToRelate => TableWithoutRelationship.DataTables(ctx) is { Count: >= 2 } data ? data.Count : 0,
         RulePopulation.KeyOrDatePartNumericColumns => ctx.Index.Tables.SelectMany(t => t.Columns).Count(c => KeyColumnSummarized.IsCandidate(ctx, c)),
         RulePopulation.DateColumns => ctx.Index.Tables.SelectMany(t => t.Columns).Count(Columns.IsDate),
         RulePopulation.Tables => ctx.Index.Tables.Count(),
+        RulePopulation.NamedObjects => ctx.Index.Tables.Sum(t => 1 + t.Columns.Count + t.Measures.Count),
         RulePopulation.Columns => ctx.Index.Tables.Sum(t => t.Columns.Count),
         RulePopulation.ReportFields => ctx.Usage is null ? 0 : ctx.Usage.Report.Uses.Select(u => u.Field).Distinct().Count(),
         _ => null,

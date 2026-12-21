@@ -171,7 +171,7 @@ public sealed class VisibleForeignKey : Rule
         "Chaves de relacionamento ocultas",
         "A coluna do lado \"muitos\" só serve para ligar tabelas. Visível, ela convida a filtrar pela tabela de fatos em vez da dimensão, o que dá resultados diferentes.",
         "Oculte a coluna e use os campos da tabela de dimensão nos visuais.",
-        Population: RulePopulation.Relationships);
+        Population: RulePopulation.ForeignKeys);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         ctx.Index.Tables.SelectMany(t => t.Columns)
@@ -219,7 +219,7 @@ public sealed class ColumnWithMeasureVisible : Rule
         "Colunas com medida estão ocultas",
         "Com a coluna visível, quem monta o relatório pode arrastá-la e o Power BI soma por conta própria, ignorando a regra de negócio da medida.",
         "Oculte a coluna e use a medida nos visuais.",
-        Population: RulePopulation.MeasuresAggregatingAColumn);
+        Population: RulePopulation.AggregatedColumns);
 
     /// <summary>
     /// Each measure with each column of the model it aggregates on its own. Only a column that is the whole argument

@@ -27,7 +27,9 @@ public enum CategoryStatus
 /// <summary>Points one rule took from its category ("−20: 7 medidas sem formato").</summary>
 /// <param name="Title">Same title as the UI: "7 medidas sem formato".</param>
 /// <param name="Capped">The rule reached the ceiling of its severity.</param>
-public sealed record RuleDeduction(string RuleId, string Category, Severity Severity, string Title, int Findings, int Points, bool Capped);
+/// <param name="Share">Part (0-1) of what the rule examined that has the problem; null when it is not known or does not apply.</param>
+public sealed record RuleDeduction(
+    string RuleId, string Category, Severity Severity, string Title, int Findings, int Points, bool Capped, double? Share = null);
 
 /// <param name="Category">Category code (<see cref="Categories"/>).</param>
 /// <param name="Weight">Nominal weight (0-1), before redistribution among evaluated categories.</param>
@@ -54,11 +56,18 @@ public sealed record QualityScore(
 
 /// <summary>
 /// The scoring rule, as data (documented in the skill quality-report-html). Only Problem findings deduct points;
-/// Improvement and Good never do. A rule deducts min(cap, perFinding × findings), and a finding about the whole model
-/// (ObjectType Model) deducts the whole cap of its severity at once.
+/// Improvement and Good never do. A rule deducts min(perFinding × findings, cap × √(findings ÷ population)): a large model
+/// is judged by how much of it has the problem, and never loses more than by counting. A Critical rule only counts, and a
+/// finding about the whole model (ObjectType Model) deducts the whole cap of its severity at once.
 /// </summary>
 public static class ScoreRules
 {
+    /// <summary>
+    /// Version of the calculation: scores of different versions cannot be compared. Raise it when the formula, the weights
+    /// or a population changes. 1: by count only (up to 1.2.0). 2: proportional to the size of the model (1.3.0).
+    /// </summary>
+    public const int Version = 2;
+
     /// <summary>Category weights; the weights of categories not evaluated are spread over the others.</summary>
     public static readonly IReadOnlyList<(string Category, double Weight)> Weights =
     [
@@ -75,6 +84,21 @@ public static class ScoreRules
         Severity.Warning => (3, 20),
         _ => (1, 5),
     };
+
+    /// <summary>Points a rule takes for these findings, before the 100 points of its category.</summary>
+    /// <param name="population">What the rule examined; null when not known (then only the count matters).</param>
+    /// <returns>At least 1 for any finding: a problem never disappears from "why this score".</returns>
+    public static int PointsFor(Severity severity, int findings, int? population)
+    {
+        if (findings <= 0) return 0;
+        var (perFinding, cap) = Deduction(severity);
+        var byCount = (int)Math.Min((long)perFinding * findings, cap);
+        if (severity == Severity.Error || population is not int all) return byCount;
+        // Never a share above 1, whatever the count of the population says.
+        var share = (double)findings / Math.Max(all, findings);
+        var byShare = (int)Math.Round(cap * Math.Sqrt(share), MidpointRounding.AwayFromZero);
+        return Math.Max(1, Math.Min(byCount, byShare));
+    }
 
     /// <summary>Highest overall score while any Error (Critical) finding exists.</summary>
     public const int ErrorCap = 74;

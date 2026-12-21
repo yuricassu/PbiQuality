@@ -112,6 +112,86 @@ public class ScoreCalculatorTests
         Assert.Equal(100 - points, score.Cat(Categories.Dax).Score);
     }
 
+    [Theory]
+    [InlineData(1, 1, 3)]
+    [InlineData(6, 6, 18)]
+    [InlineData(4, 8, 12)]
+    [InlineData(10, 100, 6)]
+    [InlineData(100, 1000, 6)]
+    [InlineData(500, 1000, 14)]
+    [InlineData(10, 1000, 2)]
+    [InlineData(1, 100_000, 1)] // never disappears from "why this score"
+    [InlineData(9, 3, 20)]      // a population smaller than the findings never gives a share above 1
+    public void Attention_points_depend_on_the_part_of_the_model_with_the_problem(int findings, int population, int points) =>
+        Assert.Equal(points, ScoreRules.PointsFor(Severity.Warning, findings, population));
+
+    [Fact]
+    public void No_rule_loses_more_than_by_counting_and_more_findings_never_cost_less()
+    {
+        foreach (var severity in Enum.GetValues<Severity>())
+            foreach (var population in new[] { 1, 2, 7, 10, 60, 100, 1000 })
+            {
+                var before = 0;
+                for (var n = 1; n <= population; n++)
+                {
+                    var points = ScoreRules.PointsFor(severity, n, population);
+                    Assert.InRange(points, Math.Max(1, before), ScoreRules.PointsFor(severity, n, null));
+                    before = points;
+                }
+            }
+    }
+
+    [Theory]
+    [InlineData(1, 10)]
+    [InlineData(3, 30)]
+    [InlineData(9, 40)]
+    public void Critical_findings_only_count_whatever_the_size(int findings, int points) =>
+        Assert.Equal(points, ScoreRules.PointsFor(Severity.Error, findings, 100_000));
+
+    [Theory] // the table of docs/fases/fase-9.md: 10% in five rules and 50% of the visible keys
+    [InlineData(10, 10, 94)]
+    [InlineData(100, 20, 89)]
+    [InlineData(1000, 50, 89)]
+    public void Same_problems_in_a_larger_model_give_a_similar_score(int measures, int relationships, int expected)
+    {
+        var tenth = measures / 10;
+        var run = Run(false, new[]
+        {
+            F("DAX003", tenth), F("DAX005", tenth), F("DAX004", tenth), F("DOC002", tenth), F("MOD001", relationships / 10), F("MOD010", relationships / 2),
+        }.SelectMany(f => f)) with
+        {
+            Populations = new Dictionary<string, int>
+            {
+                ["DAX003"] = measures, ["DAX005"] = measures, ["DAX004"] = measures, ["DOC002"] = measures, ["MOD001"] = relationships, ["MOD010"] = relationships,
+            },
+        };
+        Assert.Equal(expected, ScoreCalculator.Calculate(run, WithMeasures, null).Overall);
+    }
+
+    [Theory] // the user's own model, as it is and 10 or 50 times larger
+    [InlineData(1, 97)]
+    [InlineData(10, 95)]
+    [InlineData(50, 95)]
+    public void Real_model_keeps_its_score(int times, int expected)
+    {
+        var run = Run(false, [.. F("DOC002", 4 * times), .. F("MOD007", times), .. F("MOD010", times)]) with
+        {
+            Populations = new Dictionary<string, int> { ["DOC002"] = 8 * times, ["MOD007"] = 3 * times, ["MOD010"] = 3 * times },
+        };
+        var score = ScoreCalculator.Calculate(run, WithMeasures, null);
+        Assert.Equal(expected, score.Overall);
+        Assert.Equal(0.5, score.Reasons.Single(r => r.RuleId == "DOC002").Share);
+        foreach (var c in score.Categories.Where(c => c.Score is not null)) Assert.Equal(100 - c.Score!.Value, c.Deductions.Sum(d => d.Points));
+    }
+
+    [Fact]
+    public void Ignored_findings_stay_in_the_population()
+    {
+        var all = F("DOC002", 100, ObjectTypes.Measure);
+        var run = Run(false, all.Take(25)) with { Populations = new Dictionary<string, int> { ["DOC002"] = 100 } };
+        Assert.Equal(10, ScoreCalculator.Calculate(run, WithMeasures, null).Reasons.Single().Points); // 20 × √0.25
+    }
+
     [Fact]
     public void A_whole_model_finding_of_any_severity_takes_its_cap()
     {

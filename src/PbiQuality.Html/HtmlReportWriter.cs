@@ -204,11 +204,16 @@ public static class HtmlReportWriter
         foreach (var r in reasons)
         {
             h.Open("li").Element("span", $"−{N(r.Points)}", new Attr("class", "pts"))
-                .Text($" {Labels.Category(r.Category)} · {r.Title}{(r.Capped ? " (teto da regra)" : "")}")
+                .Text($" {Labels.Category(r.Category)} · {r.Title}{ShareText(r)}{(r.Capped ? " (teto da regra)" : "")}")
                 .Close("li").Line();
         }
         h.Close("ol").Line();
     }
+
+    /// <summary>" · 10% do que foi avaliado": why the same count weighs less in a larger model.</summary>
+    private static string ShareText(RuleDeduction r) => r.Severity == Severity.Error || r.Share is not { } share ? ""
+        : share < 0.01 ? " · menos de 1% do que foi avaliado"
+        : $" · {Percent(Math.Floor(Math.Round(share * 100, 6)) / 100)} do que foi avaliado";
 
     /// <summary>Decorative: the paragraph next to it says the same in words.</summary>
     private static void WriteRing(HtmlBuilder h, int? overall, ScoreBand? band)
@@ -279,10 +284,11 @@ public static class HtmlReportWriter
         var bands = string.Join(", ", Enum.GetValues<ScoreBand>().Select(b => $"{BandSpan(b)} {Labels.Band(b)}"));
         return $"Como a nota é calculada: cada categoria começa em 100 e cada regra desconta por objeto afetado "
             + $"({Labels.Severity(Severity.Error)} {N(e)}, {Labels.Severity(Severity.Warning)} {N(w)}, {Labels.Severity(Severity.Info)} {N(i)}) "
-            + $"até um teto por regra ({N(ec)}, {N(wc)} e {N(ic)}); um achado sobre o modelo inteiro desconta o teto de uma vez. "
+            + $"até um teto por regra ({N(ec)}, {N(wc)} e {N(ic)}). "
+            + $"Em modelos maiores, conta a parte com o problema: o desconto é no máximo o teto vezes a raiz quadrada dessa parte (e no mínimo 1 ponto), e os críticos sempre contam um a um. Um achado sobre o modelo inteiro desconta o teto de uma vez. "
             + $"A nota geral é a média ponderada das categorias avaliadas ({weights}). "
             + $"Qualquer achado crítico limita a nota a {N(ScoreRules.ErrorCap)}. Melhorias sugeridas não descontam. "
-            + $"Faixas: {bands}.";
+            + $"Faixas: {bands}. Versão do cálculo: {N(ScoreRules.Version)}.";
     }
 
     // ---- Model summary ----
@@ -320,7 +326,7 @@ public static class HtmlReportWriter
         var main = problems.Where(p => p.Rule.Severity != Severity.Info).ToList();
         var light = problems.Where(p => p.Rule.Severity == Severity.Info).ToList();
         var (per, cap) = ScoreRules.Deduction(Severity.Info);
-        var lightCost = $"{N(per)} {(per == 1 ? "ponto" : "pontos")} por objeto, até {N(cap)} por regra";
+        var lightCost = $"{N(per)} {(per == 1 ? "ponto" : "pontos")} por objeto, até {N(cap)} por regra, e menos em modelos grandes";
         if (problems.Count == 0)
         {
             h.Element("p", hasIgnored ? "Nenhum problema pendente." : "Nenhum problema encontrado.").Line();

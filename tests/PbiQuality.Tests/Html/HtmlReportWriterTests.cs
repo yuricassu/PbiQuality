@@ -419,6 +419,18 @@ public class HtmlReportWriterTests
     private static string GoldenPath([CallerFilePath] string source = "") =>
         Path.Combine(Path.GetDirectoryName(source)!, "..", "Fixtures", "html", "report-small.golden.html");
 
+    [Theory]
+    [InlineData(29, 100, " · 29% do que foi avaliado")] // 0.29 * 100 is 28.999… in double
+    [InlineData(999, 1000, " · 99% do que foi avaliado")]
+    [InlineData(3, 1000, " · menos de 1% do que foi avaliado")]
+    public void Reasons_say_the_part_of_the_model_with_the_problem(int count, int all, string expected)
+    {
+        var typical = Typical(Layout);
+        var reason = new RuleDeduction("DOC002", Categories.Documentation, Severity.Warning, "medidas sem formato", count, 5, false, (double)count / all);
+        Assert.Contains("medidas sem formato" + expected, HtmlReportWriter.Write(typical with { Score = typical.Score with { Reasons = [reason] } }));
+        Assert.DoesNotContain("do que foi avaliado<", HtmlReportWriter.Write(typical with { Score = typical.Score with { Reasons = [reason with { Severity = Severity.Error }] } }));
+    }
+
     [Fact]
     public void Five_thousand_findings_take_less_than_two_seconds()
     {
@@ -668,7 +680,7 @@ public class HtmlReportWriterTests
         var ruins = Section(HtmlReportWriter.Write(report), "ruins");
         Assert.Contains("<div class=\"subgroup\" role=\"group\" aria-labelledby=\"ruins-leves\">", ruins);
         Assert.Contains("<h3 id=\"ruins-leves\">Ajustes leves <span class=\"count\">1 regra</span></h3>", ruins);
-        Assert.Contains("Descontam pouco: 1 ponto por objeto, até 5 por regra.", ruins);
+        Assert.Contains("Descontam pouco: 1 ponto por objeto, até 5 por regra, e menos em modelos grandes.", ruins);
         var group = ruins.IndexOf("class=\"subgroup\"", StringComparison.Ordinal);
         Assert.True(ruins.IndexOf("id=\"r-DOC001\"", StringComparison.Ordinal) < group);
         Assert.True(ruins.IndexOf("id=\"r-MOD010\"", StringComparison.Ordinal) > group);
