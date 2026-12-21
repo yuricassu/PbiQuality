@@ -96,14 +96,30 @@ public static class HtmlReportWriter
         var usageName = Labels.Category(Categories.Usage);
         if (report.Layout is { } layout)
         {
-            h.Element("p", $"Layout lido: {LayoutName(layout.Path)} · {Labels.LayoutFormat(layout.Format)}"
-                + (layout.SavedAt == default ? "" : $" · salvo em {layout.SavedAt.ToString("dd/MM/yyyy HH:mm", PtBr)}")
-                + $" · {Count(layout.Pages, "página", "páginas")} · "
-                + Count(layout.Visuals, "visual", "visuais"), new Attr("class", "meta")).Line();
-            if (usage?.Status == CategoryStatus.NotEvaluated)
+            if (layout.Reports.Count == 0)
+            {
+                h.Element("p", "Layout lido: " + ReportLine(LayoutName(layout.Path), layout.Format, layout.SavedAt, layout.Pages, layout.Visuals),
+                    new Attr("class", "meta")).Line();
+            }
+            else
+            {
+                h.Element("p", $"{Count(layout.Reports.Count, "relatório lido", "relatórios lidos")} · {Count(layout.Pages, "página", "páginas")} · "
+                    + $"{Count(layout.Visuals, "visual", "visuais")}:", new Attr("class", "meta")).Line();
+                h.Open("ul", new Attr("class", "meta")).Line();
+                foreach (var r in layout.Reports) h.Element("li", ReportLine(r.Name, r.Format, r.SavedAt, r.Pages, r.Visuals)).Line();
+                h.Close("ul").Line();
+            }
+            if (layout.NotRead.Count > 0)
+            {
+                Notice(h, "warn", (layout.NotRead.Count == 1
+                    ? $"O relatório {layout.NotRead[0]} não pôde ser lido, e o que só ele usa pareceria sem uso"
+                    : $"Os relatórios {JoinPt(layout.NotRead)} não puderam ser lidos, e o que só eles usam pareceria sem uso")
+                    + $": a categoria {usageName} não entra na nota.");
+            }
+            else if (usage?.Status == CategoryStatus.NotEvaluated)
             {
                 Notice(h, "warn", NothingToRead(layout)
-                    ? $"O relatório lido não tem visuais com campos: a categoria {usageName} não entra na nota."
+                    ? $"{NoFields(layout)}: a categoria {usageName} não entra na nota."
                     : $"As regras de {usageName} não puderam rodar (veja Observações): a categoria não entra na nota.");
             }
             if (layout.UnreadableParts > 0)
@@ -268,10 +284,19 @@ public static class HtmlReportWriter
     /// <summary>Same test as <c>ScoreCalculator.CanEvaluate</c>: a layout with no visuals or no fields has nothing to evaluate.</summary>
     private static bool NothingToRead(LayoutSummary layout) => layout.Visuals == 0 || layout.FieldUses == 0;
 
+    private static string NoFields(LayoutSummary layout) => layout.Reports.Count > 1
+        ? "Os relatórios lidos não têm visuais com campos" : "O relatório lido não tem visuais com campos";
+
+    /// <summary>"Vendas.pbix · .pbix (layout antigo) · salvo em 01/12/2026 09:05 · 3 páginas · 42 visuais".</summary>
+    private static string ReportLine(string name, string format, DateTime savedAt, int pages, int visuals) =>
+        $"{name} · {Labels.LayoutFormat(format)}" + (savedAt == default ? "" : $" · salvo em {savedAt.ToString("dd/MM/yyyy HH:mm", PtBr)}")
+        + $" · {Count(pages, "página", "páginas")} · {Count(visuals, "visual", "visuais")}";
+
     private static string NotEvaluatedReason(CategoryScore c, QualityReport report) => c.Category switch
     {
         Categories.Usage when report.Layout is null => "Os visuais do relatório não foram analisados; fica fora da média.",
-        Categories.Usage when NothingToRead(report.Layout) => "O relatório lido não tem visuais com campos; fica fora da média.",
+        Categories.Usage when report.Layout.NotRead.Count > 0 => "Nem todos os relatórios da lista puderam ser lidos; fica fora da média.",
+        Categories.Usage when NothingToRead(report.Layout) => $"{NoFields(report.Layout)}; fica fora da média.",
         _ => "Nada a avaliar nesta categoria neste modelo, ou nenhuma das suas regras pôde rodar; fica fora da média.",
     };
 

@@ -51,6 +51,21 @@ public class HistoryLineTests
     public void Scores_that_cannot_be_compared_say_why(ScoreGap gap, string detail) =>
         Says(Line(80, 90, resolved: 1, gap: gap, notCompared: ["DAX001"]), "Nota não comparada com a de 12/12/2026.", detail, canShow: true);
 
+    [Theory]
+    [InlineData("A.pbix", "A.pbix|B.pbix", "Os relatórios lidos naquela vez não eram os mesmos.")]
+    [InlineData("A.pbix|B.pbix", "?B.pbix|A.pbix", "Nem todos os relatórios da lista puderam ser lidos nas duas vezes.")]
+    [InlineData("A.pbix", "B.pbix", "O relatório lido naquela vez era outro.")]
+    public void Another_list_of_reports_is_said_as_such(string then, string now, string expected)
+    {
+        var before = new Reading { ReadAt = new DateTime(2026, 12, 12), Session = "s", ToolVersion = "1.4.0", ScoreVersion = 2, Score = 80, ReportPath = then };
+        var c = new ReadingComparison(before, before with { ReportPath = now })
+        {
+            Gap = ScoreGap.OtherReport, New = [], Resolved = [], Removed = [], Ignored = [], Restored = [], NotCompared = ["USO001"],
+        };
+
+        Assert.StartsWith(expected, HistoryLine.From(new(HistoryState.Compared, c), Now)!.Detail);
+    }
+
     [Fact]
     public void Another_calculation()
     {

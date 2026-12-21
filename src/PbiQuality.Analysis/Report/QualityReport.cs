@@ -13,7 +13,20 @@ public sealed record ReportMetadata(string FileName, DateTime GeneratedAt, strin
 
 /// <summary>The report layout that was read; null in <see cref="QualityReport.Layout"/> when visuals were not analysed.</summary>
 /// <param name="FieldUses">Fields the visuals, filters and bookmarks use; 0 means nothing could show a column or measure as used.</param>
-public sealed record LayoutSummary(string Path, string Format, DateTime SavedAt, int Pages, int Visuals, int FieldUses, int UnreadableParts, int MissingFields);
+public sealed record LayoutSummary(string Path, string Format, DateTime SavedAt, int Pages, int Visuals, int FieldUses, int UnreadableParts, int MissingFields)
+{
+    /// <summary>
+    /// Each report that was read, when the list of the user has more than one: then <c>Path</c>, <c>Format</c> and <c>SavedAt</c>
+    /// are only about the first, and the counts are about all of them. Empty with a single report.
+    /// </summary>
+    public IReadOnlyList<LayoutReport> Reports { get; init; } = [];
+
+    /// <summary>Names of the reports of the list that could not be read: the usage has no score because of them.</summary>
+    public IReadOnlyList<string> NotRead { get; init; } = [];
+}
+
+/// <param name="Name">Never the path: the HTML file is sent to other people.</param>
+public sealed record LayoutReport(string Name, string Format, DateTime SavedAt, int Pages, int Visuals);
 
 /// <summary>
 /// Everything the HTML report shows, already decided and ordered. The HTML writer gets only this (never the model

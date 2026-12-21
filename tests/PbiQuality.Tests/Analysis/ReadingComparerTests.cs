@@ -6,6 +6,7 @@ using PbiQuality.Analysis.Usage;
 using PbiQuality.App.Services;
 using PbiQuality.Core;
 using PbiQuality.Core.Model;
+using PbiQuality.ReportLayout;
 using PbiQuality.Tests.Rules;
 
 namespace PbiQuality.Tests.Analysis;
@@ -271,6 +272,69 @@ public class ReadingComparerTests
         Assert.DoesNotContain("SEGREDO", json);
         Assert.DoesNotContain("intencional", json);
         Assert.True(ReadingComparer.SameContent(reading, JsonSerializer.Deserialize<Reading>(json, JsonFiles.Options)!));
+    }
+
+    /// <summary>Reading of a model with these reports, one of them maybe not readable.</summary>
+    private static (Reading Reading, RuleContext Context) ReadSet(ModelSnapshot model, ReportUsage[] reports, params string[] failed)
+    {
+        var context = new RuleContext(model, UsageAnalyzer.Analyze(model, reports, failed.Select(f => new ReportFailure(f, "x")).ToList()));
+        return (ReadingBuilder.Build(RuleEngine.Run(context), context, "1.4.0", "s", new DateTime(2026, 12, 21)), context);
+    }
+
+    private static ReportUsage Visual(string path, string measure) => new(path, ReportFormat.PbixLegacy, new DateTime(2026, 12, 1),
+        [new FieldUse(new FieldRef("medidas", measure, FieldKind.Measure), new UsageLocation(UsageSource.Visual, "Home", "card"))]) { VisualCount = 1 };
+
+    private static readonly ModelSnapshot TwoMeasures = M.Model([M.Measure("a", "1"), M.Measure("b", "2")]);
+
+    [Fact]
+    public void One_report_keeps_the_key_of_earlier_versions_and_the_order_of_several_does_not_matter()
+    {
+        string? Key(ReportUsage[] reports, params string[] failed) => ReadSet(TwoMeasures, reports, failed).Reading.ReportPath;
+        var (a, b) = (Visual(@"C:\r\A.pbix", "a"), Visual(@"C:\r\B.pbix", "b"));
+
+        Assert.Equal(@"C:\r\A.pbix", Key([a]));
+        Assert.Equal(Key([a, b]), Key([b, a]));
+        Assert.NotEqual(Key([a, b]), Key([a], @"C:\r\B.pbix"));
+        Assert.Null(Key([], @"C:\r\B.pbix"));
+    }
+
+    [Fact]
+    public void Another_list_of_reports_neither_resolves_nor_creates_findings()
+    {
+        var one = ReadSet(TwoMeasures, [Visual("A.pbix", "a")]);
+        var two = ReadSet(TwoMeasures, [Visual("A.pbix", "a"), Visual("B.pbix", "b")]);
+        Assert.NotEqual(one.Reading.Findings.Count, two.Reading.Findings.Count); // b is unused only without its report
+
+        foreach (var (before, after) in new[] { (one, two), (two, one) })
+        {
+            var c = ReadingComparer.Compare(before.Reading, after.Reading, after.Context);
+            Assert.Equal((0, 0, 0), (c.New.Count, c.Resolved.Count, c.Removed.Count));
+            Assert.Equal(ScoreGap.OtherReport, c.Gap);
+            Assert.Contains("USO001", c.NotCompared);
+        }
+    }
+
+    [Fact]
+    public void A_broken_visual_that_holds_the_score_is_in_the_reading_even_with_another_report_unread()
+    {
+        var before = ReadSet(TwoMeasures, [Visual("A.pbix", "a")], "B.pbix");
+        var after = ReadSet(TwoMeasures, [Visual("A.pbix", "apagada")], "B.pbix");
+
+        var c = ReadingComparer.Compare(before.Reading, after.Reading, after.Context);
+
+        Assert.Equal(ScoreGap.None, c.Gap);
+        Assert.True(c.ScoreChange < 0);
+        Assert.Equal("USO005", Assert.Single(c.New).RuleId); // and not "the findings are the same"
+        Assert.DoesNotContain(after.Reading.Rules, r => r.Id is "USO001" or "USO002" or "USO003");
+    }
+
+    [Fact]
+    public void A_report_that_stops_being_readable_does_not_resolve_its_broken_visuals()
+    {
+        var before = ReadSet(TwoMeasures, [Visual("A.pbix", "a"), Visual("B.pbix", "apagada")]);
+        var after = ReadSet(TwoMeasures, [Visual("A.pbix", "a")], "B.pbix");
+
+        Assert.Empty(ReadingComparer.Compare(before.Reading, after.Reading, after.Context).Resolved);
     }
 
     /// <summary>A report with one visual, over a field that exists, read from this path.</summary>

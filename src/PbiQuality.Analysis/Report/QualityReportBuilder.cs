@@ -71,7 +71,12 @@ public static class QualityReportBuilder
     private static LayoutSummary? Layout(UsageAnalysis? usage) => usage is not { Reports: [var first, ..] }
         ? null
         : new LayoutSummary(first.Path, first.Format.ToString(), first.SavedAt,
-            usage.PageCount, usage.VisualCount, usage.FieldUseCount, usage.UnreadableParts, usage.MissingFields.Count);
+            usage.PageCount, usage.VisualCount, usage.FieldUseCount, usage.UnreadableParts, usage.MissingFields.Count)
+        {
+            Reports = usage.Reports.Count + usage.Failed.Count == 1 ? []
+                : usage.Reports.Select(r => new LayoutReport(usage.NameOf(r.Path), r.Format.ToString(), r.SavedAt, r.PageCount, r.VisualCount)).ToList(),
+            NotRead = usage.Failed.Count == 0 ? [] : usage.Failed.Select(f => usage.NameOf(f.Path)).ToList(),
+        };
 
     /// <summary>
     /// The rules that ran and found nothing, split in two. A rule is a good point only when it examined something

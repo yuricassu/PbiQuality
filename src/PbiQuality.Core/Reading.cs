@@ -22,11 +22,11 @@ public sealed record Reading
 
     /// <summary>
     /// The rules behind the score, each with what it examined. Left out, and so never compared: improvements, which take no
-    /// points; rules that failed; and those of a category that had nothing to evaluate.
+    /// points; rules that failed; and those of a category without a score, except the critical ones, which hold the overall score.
     /// </summary>
     public IReadOnlyList<RuleReading> Rules { get; init; } = [];
 
-    /// <summary>The report the usage came from; null when no report was read.</summary>
+    /// <summary>The report the usage came from, or all of them in one text; null when none was read. Written by the analysis (ReportSet).</summary>
     public string? ReportPath { get; init; }
 
     /// <summary>Parts of the report that could not be read: the fields used in them look unused.</summary>

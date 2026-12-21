@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 21/12/2026)
-- **Em andamento agora:** T0, T1 e T2 em testes; T3 em desenvolvimento
-- **Próximo passo:** commits da T0 à T2 com o revisor-pbi
+- **Em andamento agora:** T0 a T3 em testes; T4 em desenvolvimento
+- **Próximo passo:** commits da T0 à T3 com o revisor-pbi
 
 ## Objetivo
 
@@ -96,7 +96,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T0 | Vários relatórios na análise e nas regras | `ReportUsage.cs`, `UsageAnalyzer.cs`, `RuleEngine.cs`, `DocUsageRules.cs`, `RulePopulation.cs`, `ScoreCalculator.cs`, montagem do relatório | — | esteira | Testes | |
 | T1 | Leitura dos tamanhos | novos: `StorageReader.cs` (Tom), `Storage.cs` (Core), `StorageService.cs` (App) | — | esteira | Testes | |
 | T2 | Ícone e ajustes do "Novos" | `.ico`, `PbiQuality.App.csproj`, `MainWindow.xaml`, `tools/icon.png`, `RulesPage.xaml`, `RulesViewModel.History.cs`, `tools/make-icon.ps1` | — | esteira | Testes | |
-| T3 | Histórico e HTML com a lista de relatórios | `ReadingBuilder.cs`, `ReadingComparer.cs`, `HistoryLine.cs`, `HtmlReportWriter.cs` | T0 | esteira | Pendente | |
+| T3 | Histórico e HTML com a lista de relatórios | `ReadingBuilder.cs`, `ReadingComparer.cs`, `HistoryLine.cs`, `HtmlReportWriter.cs` | T0 | esteira | Testes | |
 | T4 | Lista de relatórios na tela | novos: `ReportListStore.cs`, `ReportsViewModel.cs`; `UsageViewModel.cs`, `ModelViewModel.cs`, `MainViewModel.cs`, `EditSession.cs`, `ReportService.cs`, `UnusedPage.xaml` | T0 | esteira | Pendente | |
 | T5 | Tamanho em Não usados e em Tabelas | `UsageViewModel.cs`, `ModelViewModel.cs`, `UnusedPage.xaml`, `TablesPage.xaml` | T1, T4 | esteira | Pendente | |
 | T6 | Fechamento: textos, skills, CHANGELOG, 1.4.0 | docs, skills, `Directory.Build.props` | todas | esteira | Pendente | |
@@ -120,7 +120,9 @@ Ordem: T0, depois T1 e T2 enquanto os agentes testam; T3 e T4; T5; T6.
 | D1 | T0 | qa-tester | IMPORTANTE | Relatório não lido junto de achado crítico: nota presa em 74 sem o motivo em "Corrigir primeiro" | corrigido (rodada 1) |
 | D2 | T0 | qa-tester, dev-senior | MENOR | USO005 sem o nome do relatório quando só um da lista foi lido | corrigido (rodada 1) |
 | D3 | T0 | qa-tester | MENOR | Lista vazia tratada como completa: tudo aparecia como sem uso | corrigido (rodada 1) |
-| D4 | T3 | dev-senior | IMPORTANTE | O histórico não guarda a regra crítica que segura a nota quando Uso fica sem nota | a fazer na T3 |
+| D4 | T3 | dev-senior | IMPORTANTE | O histórico não guarda a regra crítica que segura a nota quando Uso fica sem nota | corrigido na T3 |
+| D5 | T1 | dev-senior | MENOR | Tempos-limite não batiam: a consulta podia seguir depois da desistência; dicionário somado sem conferir o tipo da linha | corrigido (rodada 1) |
+| D6 | T2 | designer-ui | MENOR | Visto borrado a 16 px; barra de título usava um PNG de 64 px | corrigido (rodada 1) |
 
 ## Validação no modelo real
 

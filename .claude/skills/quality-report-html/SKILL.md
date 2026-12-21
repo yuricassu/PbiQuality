@@ -70,7 +70,9 @@ Por categoria: começa em 100 e cada regra com achados `Problem` desconta `min(v
   nem objetos calculados; Modelo e Documentação sem tabelas. Nunca mostrar 100 onde nada foi avaliado.
 - **Parcial**: alguma regra da categoria falhou (a nota pode estar alta demais); mostrar o aviso.
 - Qualquer achado Error numa categoria avaliada limita a nota geral a **74**. A USO005 limita também quando Uso ficou sem nota
-  por causa de outro relatório que não pôde ser lido.
+  por causa de outro relatório que não pôde ser lido (`CriticalWithoutScore`), e continua em "Corrigir primeiro".
+- Vários relatórios: o cabeçalho lista cada um só pelo nome (`ReportNames`) e diz quais não puderam ser lidos.
+- Histórico: `ReportSet.KeyOf` guarda o conjunto de relatórios; conjuntos diferentes não comparam as regras de uso.
 - Arredondamento: `MidpointRounding.AwayFromZero`, só na nota geral (as das categorias já são inteiras).
 - Faixas: 90+ Excelente, 75-89 Bom, 50-74 Precisa de atenção, <50 Insuficiente (nunca "Crítico", que é gravidade).
 - "Corrigir primeiro": regras Crítico e Atenção; as Info que descontam ficam no subgrupo "Ajustes leves" (`div.subgroup`).

@@ -116,6 +116,8 @@ public class SeveralReportsTests
         QualityReport Html(UsageAnalysis usage) => QualityReportBuilder.Build(Model, usage, RunAll(usage), 0, new ReportMetadata("x", new DateTime(2026, 12, 21), "1"));
         Assert.Equal("USO005", Html(broken).Problems[0].Rule.Id);
         Assert.DoesNotContain(Html(healthy).Problems, p => p.Rule.Category == Categories.Usage);
+        Assert.Equal(["Financeiro.pbix"], Html(broken).Layout!.NotRead);
+        Assert.Equal("a.pbix", Assert.Single(Html(broken).Layout!.Reports).Name);
     }
 
     [Fact]

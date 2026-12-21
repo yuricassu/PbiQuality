@@ -95,6 +95,10 @@ public sealed record HistoryLine(string Headline, string? Detail = null, History
     {
         ScoreGap.ReportNotReadNow => "O relatório não foi lido desta vez.",
         ScoreGap.ReportNotReadThen => "O relatório não tinha sido lido naquela vez.",
+        ScoreGap.OtherReport when ReportSet.IsSameList(c.Previous.ReportPath, c.Current.ReportPath) =>
+            "Nem todos os relatórios da lista puderam ser lidos nas duas vezes.",
+        ScoreGap.OtherReport when ReportSet.IsSeveral(c.Previous.ReportPath) || ReportSet.IsSeveral(c.Current.ReportPath) =>
+            "Os relatórios lidos naquela vez não eram os mesmos.",
         ScoreGap.OtherReport => "O relatório lido naquela vez era outro.",
         ScoreGap.ReportPartlyRead => "Nem todas as partes do relatório puderam ser lidas nas duas vezes.",
         ScoreGap.NoScore => "Uma das leituras não teve nota.",

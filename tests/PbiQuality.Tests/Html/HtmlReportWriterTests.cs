@@ -183,6 +183,46 @@ public class HtmlReportWriterTests
     }
 
     [Fact]
+    public void Several_reports_are_listed_by_name()
+    {
+        var at = new DateTime(2026, 12, 1, 9, 5, 0);
+        var html = HtmlReportWriter.Write(Typical(Layout with
+        {
+            Pages = 5, Visuals = 43,
+            Reports = [new("Vendas.pbix", "PbixLegacy", at, 3, 42), new("<b>Diretoria</b>", "PbipPbir", default, 2, 1)],
+        }));
+
+        Assert.Contains("<p class=\"meta\">2 relatórios lidos · 5 páginas · 43 visuais:</p>", html);
+        Assert.Contains("<li>Vendas.pbix · .pbix (layout antigo) · salvo em 01/12/2026 09:05 · 3 páginas · 42 visuais</li>", html);
+        Assert.Contains("<li>&lt;b&gt;Diretoria&lt;/b&gt; · ", html);
+        Assert.DoesNotContain(@"C:\Relatórios", html);
+        Assert.DoesNotContain("Layout lido", html);
+        Assert.DoesNotContain("não pôde ser lido", html);
+    }
+
+    [Theory]
+    [InlineData(new[] { "Financeiro.pbix" }, "O relatório Financeiro.pbix não pôde ser lido, e o que só ele usa pareceria sem uso: a categoria Uso no relatório não entra na nota.")]
+    [InlineData(new[] { "A.pbix", "B.pbix" }, "Os relatórios A.pbix e B.pbix não puderam ser lidos, e o que só eles usam pareceria sem uso: a categoria Uso no relatório não entra na nota.")]
+    public void A_report_that_could_not_be_read_explains_why_usage_has_no_score(string[] notRead, string expected)
+    {
+        var report = Typical(Layout with { Reports = [new("Vendas.pbix", "PbixLegacy", default, 3, 42)], NotRead = notRead });
+        report = report with
+        {
+            Score = report.Score with
+            {
+                Categories = [.. report.Score.Categories.Select(c => c.Category == Categories.Usage
+                    ? Category(Categories.Usage, null, CategoryStatus.NotEvaluated) : c)],
+            },
+        };
+        var html = HtmlReportWriter.Write(report);
+
+        Assert.Contains(expected, html);
+        Assert.Contains("1 relatório lido · ", html);
+        Assert.Contains("Nem todos os relatórios da lista puderam ser lidos; fica fora da média.", html);
+        Assert.DoesNotContain("não puderam rodar", html);
+    }
+
+    [Fact]
     public void Without_layout_the_header_warns_that_usage_is_out_of_the_score()
     {
         var html = HtmlReportWriter.Write(Typical());
