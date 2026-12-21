@@ -101,8 +101,8 @@ public sealed class ReportService : IReportService
             return ReportReader.ReadPbix(stream, path, File.GetLastWriteTime(path), cancellationToken);
         }
 
-        if (File.Exists(path) && !path.EndsWith(".pbip", StringComparison.OrdinalIgnoreCase))
-            throw new ReportFileException("Este tipo de arquivo não é um relatório do Power BI. Escolha um .pbix, .pbit ou .pbip.");
+        if (File.Exists(path) && !path.EndsWith(".pbip", StringComparison.OrdinalIgnoreCase) && !path.EndsWith(".pbir", StringComparison.OrdinalIgnoreCase))
+            throw new ReportFileException("Este tipo de arquivo não é um relatório do Power BI. Escolha um .pbix, .pbit, .pbip ou .pbir.");
 
         var folder = ReportFolder(path)
             ?? throw new ReportFileException("Não encontramos a pasta .Report do projeto. Escolha o arquivo .pbix ou .pbip.", isMissing: true);
@@ -122,7 +122,7 @@ public sealed class ReportService : IReportService
 
     /// <summary>
     /// The report folder of a project: the one a .pbip names in <c>artifacts[].report.path</c>, else the
-    /// "&lt;Name&gt;.Report" folder next to it; a .Report folder itself; or a folder that contains one.
+    /// "&lt;Name&gt;.Report" folder next to it; the one a definition.pbir is in (a project in git may have no .pbip); a .Report folder itself; or a folder that contains one.
     /// </summary>
     internal static string? ReportFolder(string path)
     {
@@ -134,6 +134,8 @@ public sealed class ReportService : IReportService
             var sibling = Path.ChangeExtension(path, null) + ".Report";
             return Directory.Exists(sibling) ? sibling : null;
         }
+
+        if (File.Exists(path) && path.EndsWith(".pbir", StringComparison.OrdinalIgnoreCase)) return Path.GetDirectoryName(Path.GetFullPath(path));
 
         if (!Directory.Exists(path)) return null;
         if (path.TrimEnd('\\', '/').EndsWith(".Report", StringComparison.OrdinalIgnoreCase)) return path;

@@ -3,7 +3,7 @@
 ## [1.4.0] - 2026-12-21
 
 ### Adicionado
-- Em Não usados, uma lista de relatórios: além do arquivo aberto, adicione outros .pbix ou .pbip que usam o mesmo modelo. Um
+- Em Não usados, uma lista de relatórios: além do arquivo aberto, adicione outros .pbix, .pbip ou .pbir que usam o mesmo modelo. Um
   objeto só aparece como não usado quando nenhum deles usa. A lista volta quando você reabre o arquivo.
 - Um relatório que não pode ser lido continua na lista, com o motivo. Enquanto isso, a tela avisa que a lista pode estar
   incompleta e a categoria Uso fica sem nota.

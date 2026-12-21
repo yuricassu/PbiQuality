@@ -20,12 +20,13 @@ public class ModelSizesTests
         [
             new() { Name = "vendas", StorageMode = "Import", Columns = [Column("vendas", "pequena"), Column("vendas", "grande")], Measures = [new() { Table = "vendas", Name = "Total", Expression = "1" }] },
             new() { Name = "vazia", StorageMode = "Import", Columns = [Column("vazia", "x")] },
+            new() { Name = "só medidas", StorageMode = "Import" },
             new() { Name = "ao vivo", StorageMode = "DirectQuery", Columns = [Column("ao vivo", "y")] },
         ],
     };
 
     private static readonly StorageSnapshot Storage = new(
-        [new("vendas", 1000, 20 * Mb), new("vazia", 0, 500), new("ao vivo", 0, 100)],
+        [new("vendas", 1000, 20 * Mb), new("só medidas", 0, 472), new("vazia", 0, 500), new("ao vivo", 0, 100)],
         [new("vendas", "pequena", 100, 200, 0), new("VENDAS", "Grande", 10 * Mb, 2 * Mb, Mb / 2), new("vazia", "x", 100, 0, 0), new("ao vivo", "y", 50, 0, 0)]);
 
     private static readonly ModelSizes Sizes = new(Model, Storage);
@@ -47,6 +48,7 @@ public class ModelSizesTests
         Assert.Equal("< 0,1 MB na memória do Power BI Desktop, menos de 0,1% do modelo", Sizes.OfColumn("vendas", "pequena").Detail);
         Assert.Equal("Tamanho: sem dados carregados", Sizes.OfTable("vazia").Detail);
         Assert.Equal(((long?)null, "Tamanho: não se aplica"), (Sizes.OfColumn("ao vivo", "y").Bytes, Sizes.OfColumn("ao vivo", "y").Detail));
+        Assert.Equal(("—", ""), (Sizes.OfTable("só medidas").Text, Sizes.OfTable("só medidas").Detail)); // "no data loaded" would worry for nothing
         Assert.Equal(("—", ""), (Sizes.OfTable("nova").Text, Sizes.OfTable("nova").Detail)); // created after the sizes were read
     }
 
@@ -82,8 +84,8 @@ public class ModelSizesTests
         Assert.Equal((UnusedOrder.Size, true, true), (vm.Order, vm.IsDescending, vm.HasSizes));
         Assert.Equal(["vendas", "grande"], [vm.Items[0].Name, vm.Items[1].Name]);
         Assert.Same(vm.Items[0], vm.SelectedItem);
-        string[] withoutSize = ["ao vivo", "y", "Total"];
-        Assert.Equal(withoutSize.Order(), vm.Items.TakeLast(3).Select(i => i.Name).Order());
+        string[] withoutSize = ["ao vivo", "y", "Total", "só medidas"];
+        Assert.Equal(withoutSize.Order(), vm.Items.TakeLast(4).Select(i => i.Name).Order());
         Assert.Equal(("Coluna · vendas", "grande, Coluna da tabela vendas, Sem uso, 12,5 MB"), (vm.Items[1].SecondLine, vm.Items[1].ToString()));
 
         vm.CopyListCommand.Execute(null);
@@ -95,8 +97,8 @@ public class ModelSizesTests
         Assert.EndsWith(";", csv.Single(l => l.StartsWith("Tabela;vazia;"))); // as on screen: no data, no number
 
         vm.ReverseOrderCommand.Execute(null);
-        Assert.Equal("vendas", vm.Items[^4].Name);
-        Assert.Equal(withoutSize.Order(), vm.Items.TakeLast(3).Select(i => i.Name).Order());
+        Assert.Equal("vendas", vm.Items[^5].Name);
+        Assert.Equal(withoutSize.Order(), vm.Items.TakeLast(4).Select(i => i.Name).Order());
     }
 
     [Fact]

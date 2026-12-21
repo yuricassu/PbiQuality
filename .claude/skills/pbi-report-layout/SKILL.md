@@ -28,7 +28,7 @@ Abra o .pbix com `FileShare.ReadWrite`: o Desktop mantém o arquivo aberto.
 
 O arquivo aberto entra sozinho; o usuário acrescenta outros em Não usados (`ReportsViewModel`).
 
-- `ReportService.ResolveAsync` reduz `.pbip`, pasta `.Report` e pasta do projeto ao mesmo caminho e recusa um PBIP cujo
+- `ReportService.ResolveAsync` reduz `.pbip`, `definition.pbir`, pasta `.Report` e pasta do projeto ao mesmo caminho e recusa um PBIP cujo
   `definition.pbir` (`byPath`) aponta para outra pasta de modelo. Um .pbix não diz qual modelo usa: só há o aviso
   `UsageAnalysis.LooksForeign` (menos da metade dos campos existe, com 5 campos ou mais).
 - A lista fica em `%LOCALAPPDATA%\PbiQuality\report-lists`, um arquivo por arquivo do Power BI (`ReportListStore`). A pasta

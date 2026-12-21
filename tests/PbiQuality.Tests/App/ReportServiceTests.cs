@@ -42,10 +42,12 @@ public sealed class ReportServiceTests : IDisposable
         PbirReport(@"p\Vendas.Report");
         var pbip = Write(@"p\Vendas.pbip", "{}");
         var folder = Path.Combine(_root, "p", "Vendas.Report");
+        var pbir = Write(@"p\Vendas.Report\definition.pbir", "{}");
         var service = new ReportService();
 
-        foreach (var path in new[] { pbip, folder, folder + Path.DirectorySeparatorChar, Path.Combine(_root, "p") })
+        foreach (var path in new[] { pbip, pbir, folder, folder + Path.DirectorySeparatorChar, Path.Combine(_root, "p") })
             Assert.Equal(new ReportTarget(folder), await service.ResolveAsync(path, null));
+        Assert.Equal(folder, (await service.ReadAsync(pbir)).Path);
         Assert.Equal(new ReportTarget("nao existe.pbix"), await service.ResolveAsync("nao existe.pbix", pbip));
     }
 

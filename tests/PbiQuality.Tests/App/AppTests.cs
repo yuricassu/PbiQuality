@@ -394,7 +394,7 @@ public class MainViewModelTests
     [Fact]
     public Task Nothing_waits_for_the_sizes_and_only_one_query_runs_at_a_time() => UiThread.Run(async () =>
     {
-        var model = Empty with { Tables = [new() { Name = "t" }] };
+        var model = Empty with { Tables = [new() { Name = "t", Columns = [new() { Table = "t", Name = "c", DataType = "String" }] }] };
         var found = new StorageSnapshot([new("t", 1, 5 * 1024 * 1024)], []);
         var sizes = new Sizes();
         var vm = new MainViewModel(new FakeModels(_ => Task.FromResult(model), Desktop), new NoStore(), _ => { }, new NoReport(), new NoFiles(), storage: sizes);
@@ -412,7 +412,7 @@ public class MainViewModelTests
         Assert.False(first.Tables.HasSizes); // its page is gone
         sizes.Reads[1].SetResult(found);
         while (!vm.Model!.Tables.HasSizes) await Task.Delay(1);
-        Assert.Equal((2, "0 colunas · 5,0 MB"), (sizes.Reads.Count, vm.Model.Tables.Tables[0].Summary));
+        Assert.Equal((2, "1 coluna · 5,0 MB"), (sizes.Reads.Count, vm.Model.Tables.Tables[0].Summary));
 
         await vm.ReloadCommand.ExecuteAsync(null);
         sizes.Reads[2].SetException(new InvalidOperationException("caiu"));

@@ -33,6 +33,8 @@ public sealed class ModelSizes(ModelSnapshot model, StorageSnapshot storage)
 
     private ObjectSize Of(string table, long? bytes)
     {
+        // Only measures: there is no data to load.
+        if (_tables.GetValueOrDefault(table) is { Columns.Count: 0 }) return ObjectSize.None;
         // Its data stays in the source.
         if (_tables.GetValueOrDefault(table)?.StorageMode == "DirectQuery") return new(null, "não se aplica");
         if (bytes is not { } size) return ObjectSize.None;

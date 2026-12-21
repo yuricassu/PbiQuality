@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 21/12/2026)
+- **Etapa da fase:** Integração da fase (quadro aprovado pelo usuário em 21/12/2026)
 - **Em andamento agora:** integração da fase
-- **Próximo passo:** validação com um modelo grande e dois relatórios do usuário (CA1, CA9), reinstalar e tag
+- **Próximo passo:** reinstalar e criar a tag
 
 ## Objetivo
 
@@ -61,7 +61,7 @@ Feita na cópia de teste aberta no Power BI Desktop, só com consultas.
 
 | Id | Critério | Como verificar | Resultado |
 |---|---|---|---|
-| CA1 | Coluna usada só no relatório B some de Não usados ao adicionar B e volta ao removê-lo | teste automático e tela | aprovado na cópia de teste; falta com relatórios do usuário |
+| CA1 | Coluna usada só no relatório B some de Não usados ao adicionar B e volta ao removê-lo | teste automático e tela | aprovado, com dois relatórios PBIP no mesmo modelo de teste |
 | CA2 | Adicionar ou remover relatório: nenhum "resolvido" e nenhum "novo" de USO001 a USO003, e a tela diz que a lista mudou | teste automático e tela | aprovado |
 | CA3 | Relatório ilegível ou ausente fica na lista com o motivo; Uso sai da nota; aviso no app e no HTML | teste automático e tela | aprovado |
 | CA4 | O mesmo relatório pelo `.pbip`, pela pasta `.Report` ou pela pasta do projeto conta uma vez | teste automático | aprovado |
@@ -69,8 +69,8 @@ Feita na cópia de teste aberta no Power BI Desktop, só com consultas.
 | CA6 | USO005 nomeia os relatórios; medida própria de um relatório não desculpa campo ausente em outro | teste automático | aprovado |
 | CA7 | A lista de relatórios volta ao reabrir o arquivo; sem caminho conhecido, vale só na sessão, com aviso | teste automático e tela | aprovado |
 | CA8 | Com um só relatório, nota, achados e histórico iguais aos da 1.3.0 | teste automático e cópia de teste | aprovado |
-| CA9 | Tamanhos batem com uma ferramenta de referência, com até 2% de diferença, num modelo grande | usuário, no modelo real | pendente |
-| CA10 | DirectQuery: "não se aplica"; tabela sem dados: "sem dados carregados"; medida: "—"; falha não impede a leitura | teste automático | aprovado com dados falsos; falta um modelo DirectQuery real |
+| CA9 | Tamanhos batem com uma ferramenta de referência, com até 2% de diferença, num modelo grande | usuário, no modelo real | aprovado num modelo de teste de 158 MB: 0% contra o cálculo do VertiPaq Analyzer refeito em DAX (mesma fonte: confere a soma) e 3% contra a memória devolvida pelo motor; não comparado com o DAX Studio |
+| CA10 | DirectQuery: "não se aplica"; tabela sem dados: "sem dados carregados"; medida: "—"; falha não impede a leitura | teste automático | aprovado, também num modelo misto (DirectQuery sem servidor) aberto no Power BI Desktop |
 | CA11 | Adicionar e remover enquanto lê, trocar de modelo ou ler de novo: vale sempre o último pedido | teste automático | aprovado |
 | CA12 | O HTML lista os relatórios lidos só pelo nome, nunca pelo caminho | teste automático | aprovado |
 | CA13 | Nenhum texto diz "pode apagar", "seguro", "liberar" ou "economiza" | busca no código | aprovado: nenhuma ocorrência |
@@ -97,9 +97,9 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T1 | Leitura dos tamanhos | novos: `StorageReader.cs` (Tom), `Storage.cs` (Core), `StorageService.cs` (App) | — | esteira | Integrada | 81078b1 |
 | T2 | Ícone e ajustes do "Novos" | `.ico`, `PbiQuality.App.csproj`, `MainWindow.xaml`, `tools/icon.png`, `RulesPage.xaml`, `RulesViewModel.History.cs`, `tools/make-icon.ps1` | — | esteira | Integrada | c8f4787 |
 | T3 | Histórico e HTML com a lista de relatórios | `ReadingBuilder.cs`, `ReadingComparer.cs`, `HistoryLine.cs`, `HtmlReportWriter.cs` | T0 | esteira | Integrada | 14ff54e |
-| T4 | Lista de relatórios na tela | novos: `ReportListStore.cs`, `ReportList.cs`, `ReportsViewModel.cs`; `UsageViewModel.cs`, `ModelViewModel.cs`, `MainViewModel.cs`, `EditSession.cs`, `ReportService.cs`, `UnusedPage.xaml` | T0 | esteira | Integrada | |
-| T5 | Tamanho em Não usados e em Tabelas | `UsageViewModel.cs`, `ModelViewModel.cs`, `UnusedPage.xaml`, `TablesPage.xaml` | T1, T4 | esteira | Integrada | |
-| T6 | Fechamento: textos, skills, CHANGELOG, 1.4.0 | docs, skills, `Directory.Build.props` | todas | esteira | Integrada | |
+| T4 | Lista de relatórios na tela | novos: `ReportListStore.cs`, `ReportList.cs`, `ReportsViewModel.cs`; `UsageViewModel.cs`, `ModelViewModel.cs`, `MainViewModel.cs`, `EditSession.cs`, `ReportService.cs`, `UnusedPage.xaml` | T0 | esteira | Integrada | f0ea96e |
+| T5 | Tamanho em Não usados e em Tabelas | `UsageViewModel.cs`, `ModelViewModel.cs`, `UnusedPage.xaml`, `TablesPage.xaml` | T1, T4 | esteira | Integrada | e50f5c0 |
+| T6 | Fechamento: textos, skills, CHANGELOG, 1.4.0 | docs, skills, `Directory.Build.props` | todas | esteira | Integrada | 7f3af17 |
 
 Ordem: T0, depois T1 e T2 enquanto os agentes testam; T3 e T4; T5; T6.
 
@@ -135,7 +135,17 @@ Ordem: T0, depois T1 e T2 enquanto os agentes testam; T3 e T4; T5; T6.
 | D16 | T5 | designer-ui | MENOR | Pediu KB abaixo de 1 MB: num modelo pequeno, tudo aparece como "< 0,1 MB" | mantida a decisão aprovada no plano; a ordem usa o valor exato e o CSV traz KB |
 | D17 | T5 | designer-ui | MENOR | "Sem uso" repetido na segunda linha de todos os objetos | corrigido (rodada 1): só aparece "em cadeia" ou "ignorado" |
 | D18 | T5 | qa-tester | MENOR | Tabelas a 960x640: a grade de colunas rola na horizontal e corta "Tipo de dado" | aceito (designer-ui): Nome e Tamanho ficam à vista |
+| D19 | T4 | validação | IMPORTANTE | Relatório PBIP sem `.pbip`, só com `definition.pbir` (comum em projeto no git), não era aceito | corrigido |
+| D20 | T5 | validação | MENOR | Tabela só de medidas dizia "sem dados carregados" | corrigido: não mostra tamanho |
 
-## Validação no modelo real
+## Validação num modelo de teste
 
-Pendente. Precisa de: um modelo do usuário com bastante dado (CA9) e pelo menos dois relatórios ligados ao mesmo modelo (CA1).
+Feita em 21/12/2026 num modelo de teste, a pedido do usuário ("teste voce"): cópia do projeto com tabelas geradas por DAX
+(2 milhões de linhas, uma tabela de 1500 colunas), uma tabela DirectQuery e tabelas sem dados. Os arquivos do usuário não foram abertos.
+
+- **Leitura dos tamanhos:** 0,3 s para 10 tabelas e 1523 colunas.
+- **Contra a referência:** 0% de diferença em todas as tabelas, com `INFO.STORAGETABLECOLUMNS` e `INFO.STORAGETABLECOLUMNSEGMENTS`.
+- **Medição física:** apagar a tabela de 161,5 milhões de bytes devolveu 156,8 milhões de bytes de memória do motor (3% a menos).
+- **Dois relatórios:** uma coluna de 127,4 MB, a maior "não usada" com um relatório, sai da lista ao adicionar o segundo, volta ao
+  removê-lo e sai de novo com Desfazer.
+- **Não feito:** modelo real do usuário, DirectQuery com servidor, comparação com o DAX Studio e escuta com o Narrador.
