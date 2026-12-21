@@ -6,6 +6,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:vm="clr-namespace:PbiQuality.App.ViewModels"
+    xmlns:views="clr-namespace:PbiQuality.App.Views"
     xmlns:pages="clr-namespace:PbiQuality.App.Views.Pages"
     xmlns:core="clr-namespace:PbiQuality.Core;assembly=PbiQuality.Core"
     mc:Ignorable="d"
@@ -134,6 +135,7 @@
             PaneDisplayMode="Left"
             IsBackButtonVisible="Collapsed"
             IsPaneToggleVisible="True"
+            views:ToggleName.Text="Menu de navegação"
             OpenPaneLength="232"
             FrameMargin="0"
             Visibility="{Binding IsReady, Converter={StaticResource BoolToVisibility}}">

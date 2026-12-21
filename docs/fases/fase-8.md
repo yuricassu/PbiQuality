@@ -4,7 +4,7 @@
 
 - **Etapa da fase:** Tarefas em andamento
 - **Em andamento agora:** T8 e integração da fase (T0 a T7 prontas)
-- **Próximo passo:** revisor-pbi, commit; depois reinstalar, Narrador (CA14) e tag `v1.2.0`, com o usuário. Quadro aprovado pelo usuário em 19/12/2026. Próximas fases em [roteiro.md](roteiro.md).
+- **Próximo passo:** reinstalar com o ajuste D16, ouvir com o Narrador (CA14) e tag `v1.2.0`, com o usuário. Quadro aprovado pelo usuário em 19/12/2026. Próximas fases em [roteiro.md](roteiro.md).
 
 ## Objetivo
 
@@ -54,7 +54,7 @@ conhecidos deixam de aparecer. Nada é gravado no modelo nesta fase.
 | CA3 | Havendo ignorados, app e HTML mostram as mesmas duas notas e a mesma quantidade; o HTML lista os motivos | teste automático + captura | ok |
 | CA4 | Regra com todos os achados ignorados nunca aparece como ponto bom | teste automático | ok |
 | CA5 | DAX008 e USO005 não oferecem Ignorar | teste automático | ok |
-| CA6 | Ignorados sobrevivem a fechar e reabrir o Desktop e a renomear um objeto com `LineageTag` | teste automático + cópia real | ok nos testes; falta reabrir no Desktop |
+| CA6 | Ignorados sobrevivem a fechar e reabrir o Desktop e a renomear um objeto com `LineageTag` | teste automático + cópia real | ok: testes e cópia real reaberta no Desktop pelo botão (21/12/2026) |
 | CA7 | Mudar o DAX traz o achado de volta com o motivo antigo; só formatar, não | teste automático | ok |
 | CA8 | Um objeto novo com o mesmo problema aparece, mesmo depois de ignorar todos os atuais | teste automático | ok |
 | CA9 | Arquivo de ignorados ilegível: aviso, nada fica ignorado e o arquivo não é sobrescrito. Duas janelas não perdem dados uma da outra | teste automático | ok |
@@ -62,7 +62,7 @@ conhecidos deixam de aparecer. Nada é gravado no modelo nesta fase.
 | CA11 | Não usados ordena por tabela nos dois sentidos, também pelo teclado e na janela mínima; copiar e CSV seguem a ordem | teste automático + captura | ok |
 | CA12 | DAX005: modelo só com constantes ou `COUNTROWS ( Vendas )` dá "não se aplica"; com `SUM ( Vendas[Valor] )`, ponto bom | teste automático | ok |
 | CA13 | Medida definida só no relatório não gera USO005; um campo que não existe de verdade continua gerando | teste automático | ok |
-| CA14 | O Narrador lê nome, motivo e avisos da parte nova e das listas | usuário com o Narrador ligado | pendente |
+| CA14 | O Narrador lê nome, motivo e avisos da parte nova e das listas | usuário com o Narrador ligado | textos e avisos conferidos pela automação da interface (21/12/2026); falta ouvir com o Narrador |
 
 ## Riscos
 
@@ -122,7 +122,10 @@ Nenhuma tarefa é grande e isolada o bastante para valer uma sessão paralela.
 | D13 | T5 | dev-senior e qa-tester | MENOR | Lista danificada posta de lado ao só abrir o arquivo; Esc não cancelava a partir dos botões; seleção não reaparecia ao voltar à página | corrigido (rodada 1) |
 | D14 | T5 | qa-tester | MENOR | Em relatório sem visuais, Regras conta também os ignorados de uso; a nota e o HTML, só os das categorias avaliadas | aceito: a categoria não tem nota nesse caso |
 | D15 | T5 | qa-tester | MENOR | Renomear uma medida citada na MOD008 traz o achado de volta | aceito: a tela diz "objetos novos ou renomeados" |
+| D16 | T8 | teste da versão instalada | IMPORTANTE | Os botões que abrem os grupos de Regras e de Segurança e o do menu lateral não tinham nome para o leitor de tela | corrigido: `ToggleName` dá nome ao botão interno; conferido na tela em Regras e no menu, e por teste no cartão (Segurança usa o mesmo) |
 
 ## Validação no modelo real
 
-(pendente)
+Em 21/12/2026, com a 1.2.0 instalada e uma cópia de um projeto PBIP real, aberta pelo botão do Desktop: ignorar com motivo,
+fechar e reabrir os dois programas (o achado continuou ignorado), voltar a avaliar pelo teclado e Esc no painel do motivo.
+Nada foi gravado no modelo.

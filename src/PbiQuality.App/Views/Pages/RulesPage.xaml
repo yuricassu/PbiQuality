@@ -6,6 +6,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:vm="clr-namespace:PbiQuality.App.ViewModels"
+    xmlns:views="clr-namespace:PbiQuality.App.Views"
     mc:Ignorable="d"
     d:DataContext="{d:DesignInstance vm:MainViewModel}"
     Title="Regras">
@@ -205,7 +206,7 @@
                 <!-- Rules that passed; below the header, the rules with nothing to evaluate in this model (no list) -->
                 <ui:CardExpander Margin="0,16,0,0" IsExpanded="False"
                                  Icon="{ui:SymbolIcon CheckmarkCircle24}"
-                                 AutomationProperties.Name="{Binding OkGroupAccessibleName}"
+                                 AutomationProperties.Name="{Binding OkGroupAccessibleName}" views:ToggleName.Text="{Binding OkGroupAccessibleName}"
                                  Visibility="{Binding HasOk, Converter={StaticResource BoolToVisibility}}">
                     <ui:CardExpander.Header>
                         <StackPanel>
@@ -235,7 +236,7 @@
 
                 <!-- What the user accepted, with the way back -->
                 <ui:CardExpander x:Name="IgnoredExpander" Margin="0,12,0,0" IsExpanded="{Binding IsIgnoredExpanded, Mode=TwoWay}"
-                                 Icon="{ui:SymbolIcon AlertOff24}" AutomationProperties.Name="{Binding IgnoredHeader}"
+                                 Icon="{ui:SymbolIcon AlertOff24}" AutomationProperties.Name="{Binding IgnoredHeader}" views:ToggleName.Text="{Binding IgnoredHeader}"
                                  Visibility="{Binding HasIgnored, Converter={StaticResource BoolToVisibility}}">
                     <ui:CardExpander.Header>
                         <ui:TextBlock FontTypography="BodyStrong" TextWrapping="Wrap" Text="{Binding IgnoredHeader}" />

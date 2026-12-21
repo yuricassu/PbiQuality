@@ -6,6 +6,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:vm="clr-namespace:PbiQuality.App.ViewModels"
+    xmlns:views="clr-namespace:PbiQuality.App.Views"
     mc:Ignorable="d"
     d:DataContext="{d:DesignInstance vm:MainViewModel}"
     Title="Segurança">
@@ -25,7 +26,8 @@
             <ItemsControl ItemsSource="{Binding Roles}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:RoleItem}">
-                        <ui:CardExpander Margin="{StaticResource CardSpacing}" Icon="{ui:SymbolIcon ShieldLock24}">
+                        <ui:CardExpander Margin="{StaticResource CardSpacing}" Icon="{ui:SymbolIcon ShieldLock24}"
+                                         AutomationProperties.Name="{Binding Name}" views:ToggleName.Text="{Binding Name}">
                             <ui:CardExpander.Header>
                                 <StackPanel>
                                     <ui:TextBlock FontTypography="BodyStrong" Text="{Binding Name}" />

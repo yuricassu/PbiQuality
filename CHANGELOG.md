@@ -22,6 +22,7 @@
 - "Referências com nome completo" (DAX005) só vira ponto bom quando há alguma referência a coluna ou medida.
 - "Ler de novo" percebe que o arquivo foi salvo com outro nome.
 - No tema claro, os textos secundários (dicas, legendas e motivos) ficaram mais escuros e fáceis de ler.
+- O leitor de tela diz o nome dos botões que abrem os grupos de Regras e as funções de Segurança, e o do menu lateral.
 
 ### Limitações conhecidas
 - Quando o caminho do arquivo não é conhecido (por exemplo, logo depois de "Salvar como"), os achados ignorados valem só até
