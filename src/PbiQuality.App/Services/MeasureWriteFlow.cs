@@ -5,14 +5,29 @@ using PbiQuality.Tom;
 
 namespace PbiQuality.App.Services;
 
+/// <summary>Why something was written: the texts and Desfazer depend on it.</summary>
+public enum WriteKind
+{
+    /// <summary>New values, from the format page or from "Formato e descrição".</summary>
+    Write,
+
+    /// <summary>Desfazer: there is nothing more to undo.</summary>
+    Undo,
+
+    /// <summary>The values of a backup. Can be undone.</summary>
+    Restore,
+}
+
 /// <summary>
 /// What was written in this session. Lives in MainViewModel so it survives the reload that follows a write,
 /// and drives the success message, Desfazer and the footer.
 /// </summary>
 /// <param name="Changes">What was applied, in the direction it was applied.</param>
-/// <param name="IsUndo">True when this write restored the originals (then there is nothing more to undo).</param>
 public sealed record WriteBatch(
-    string DatabaseId, IReadOnlyList<MeasureChange> Changes, IReadOnlyList<SkippedChange> Skipped, string BackupPath, bool IsUndo);
+    string DatabaseId, IReadOnlyList<MeasureChange> Changes, IReadOnlyList<SkippedChange> Skipped, string BackupPath, WriteKind Kind)
+{
+    public bool IsUndo => Kind == WriteKind.Undo;
+}
 
 /// <summary>The question asked before writing. Texts in pt-BR, from the page that writes.</summary>
 public sealed record WriteConfirmation(string Title, string Message, string Primary);
@@ -44,10 +59,14 @@ public sealed class MeasureWriteFlow(
 
     /// <returns>Null when it was written or the user cancelled; otherwise the reason nothing was written.</returns>
     public async Task<WriteFailure?> RunAsync(
-        IReadOnlyList<MeasureChange> changes, WriteConfirmation question, bool isUndo)
+        IReadOnlyList<MeasureChange> changes, WriteConfirmation question, WriteKind kind)
     {
         if (changes.Count == 0) return null;
-        if (_busy) return new(isUndo ? "Nada foi restaurado" : "Nada foi gravado", "Outra gravação ainda está em andamento.", null);
+        var nothing = kind == WriteKind.Write ? "Nada foi gravado" : "Nada foi restaurado";
+        // The last guard of rule 2, whoever asks: DAX is only written as another layout of the same formula.
+        if (changes.Any(c => c.Property == MeasureProperty.Expression && !DaxFormatter.SameCode(c.Before, c.After)))
+            return new(nothing, "O DAX novo não é a mesma fórmula do atual. A ferramenta só grava a formatação.", null);
+        if (_busy) return new(nothing, "Outra gravação ainda está em andamento.", null);
         _busy = true;
         try
         {
@@ -58,9 +77,9 @@ public sealed class MeasureWriteFlow(
             }
             catch (Exception ex)
             {
-                return new(isUndo ? "Nada foi restaurado" : "Nada foi gravado", "Não foi possível abrir a confirmação.", ex);
+                return new(nothing, "Não foi possível abrir a confirmação.", ex);
             }
-            return ok ? await WriteAsync(changes, isUndo) : null;
+            return ok ? await WriteAsync(changes, kind) : null;
         }
         finally
         {
@@ -68,7 +87,7 @@ public sealed class MeasureWriteFlow(
         }
     }
 
-    private async Task<WriteFailure?> WriteAsync(IReadOnlyList<MeasureChange> changes, bool isUndo)
+    private async Task<WriteFailure?> WriteAsync(IReadOnlyList<MeasureChange> changes, WriteKind kind)
     {
         WritingChanged?.Invoke(true);
         try
@@ -79,14 +98,14 @@ public sealed class MeasureWriteFlow(
             {
                 backupPath = await backups.SaveAsync(new MeasureBackup(
                     instance.FileName ?? snapshot.DatabaseName, instance.Server, snapshot.DatabaseId, DateTime.Now,
-                    BackupStore.ToolVersion, changes) { FilePath = ModelIdentity.PathOf(instance) });
+                    BackupStore.ToolVersion, changes) { FilePath = ModelIdentity.PathOf(instance), Kind = kind });
             }
             catch (Exception ex)
             {
                 return new("Nada foi gravado", $"Não foi possível salvar o backup ({ex.Message}). O modelo continua como estava.", ex);
             }
 
-            ProgressChanged?.Invoke(isUndo ? "Restaurando no modelo…" : "Gravando no modelo…");
+            ProgressChanged?.Invoke(kind != WriteKind.Write ? "Restaurando no modelo…" : "Gravando no modelo…");
             ApplyResult result;
             try
             {
@@ -102,7 +121,7 @@ public sealed class MeasureWriteFlow(
             }
 
             ProgressChanged?.Invoke("Lendo o modelo de novo…");
-            Written?.Invoke(new WriteBatch(snapshot.DatabaseId, result.Applied, result.Skipped, backupPath, isUndo));
+            Written?.Invoke(new WriteBatch(snapshot.DatabaseId, result.Applied, result.Skipped, backupPath, kind));
             return null;
         }
         finally

@@ -12,7 +12,20 @@ public sealed record MeasureBackup(
 {
     /// <summary>Full path of the Power BI file, when known: the DatabaseId changes each time it is opened. Missing before 1.2.0.</summary>
     public string? FilePath { get; init; }
+
+    /// <summary>What the write was. The backup of an undo or of a restore has the values the other way around. Missing before 1.5.0.</summary>
+    public WriteKind? Kind { get; init; }
 }
+
+/// <param name="Backups">Newest first, without the ones of another file.</param>
+/// <param name="Unreadable">Files of the folder that are not a backup or are damaged.</param>
+public sealed record BackupList(IReadOnlyList<BackupEntry> Backups, int Unreadable)
+{
+    /// <summary>Left out because they are of another file, which still exists.</summary>
+    public int OfOtherFiles { get; init; }
+}
+
+public sealed record BackupEntry(string Path, MeasureBackup Backup, BackupOrigin Origin);
 
 /// <summary>Saves the original values before anything is written to the model. Old backups are never deleted.</summary>
 public interface IBackupStore
@@ -21,6 +34,10 @@ public interface IBackupStore
 
     /// <summary>The path of the saved file. Throws when it cannot be saved: then nothing may be written to the model.</summary>
     Task<string> SaveAsync(MeasureBackup backup);
+
+    /// <summary>The backups that may be of the open file.</summary>
+    /// <param name="modelPath">The open file, or null when not known.</param>
+    Task<BackupList> ListAsync(string? modelPath, string databaseId);
 
     void OpenFolder(string? selectFile = null);
 }
@@ -42,6 +59,31 @@ public sealed class BackupStore(string? folder = null) : IBackupStore
 
         JsonFiles.WriteAllTextDurably(path, JsonSerializer.Serialize(backup, JsonFiles.Options));
         return path;
+    });
+
+    public Task<BackupList> ListAsync(string? modelPath, string databaseId) => Task.Run(() =>
+    {
+        if (!Directory.Exists(Folder)) return new BackupList([], 0);
+        var entries = new List<BackupEntry>();
+        int unreadable = 0, others = 0;
+        foreach (var path in Directory.EnumerateFiles(Folder, "*.json"))
+        {
+            try
+            {
+                var backup = BackupReader.Read(path);
+                var origin = BackupReader.OriginOf(backup, modelPath, databaseId);
+                if (origin == BackupOrigin.OtherFile) others++;
+                else if (backup.Changes.Count > 0) entries.Add(new(path, backup, origin));
+            }
+            catch (BackupFileException)
+            {
+                unreadable++;
+            }
+        }
+        return new BackupList(entries.OrderByDescending(e => e.Backup.CreatedAt).ThenByDescending(e => e.Path, StringComparer.OrdinalIgnoreCase).ToList(), unreadable)
+        {
+            OfOtherFiles = others,
+        };
     });
 
     public void OpenFolder(string? selectFile = null)

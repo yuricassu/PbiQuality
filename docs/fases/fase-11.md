@@ -94,7 +94,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Etapa | Commit |
 |---|---|---|---|---|---|---|
-| T1 | Regras de descrição e nota (M) | `DescriptionText.cs`, `DocUsageRules.cs`, `RulePopulation.cs`, `QualityScore.cs`, skill `dax-quality-rules` | — | esteira | Testes | |
+| T1 | Regras de descrição e nota (M) | `DescriptionText.cs`, `DocUsageRules.cs`, `RulePopulation.cs`, `QualityScore.cs`, skill `dax-quality-rules` | — | esteira | Integrada | `52330b2` |
 | T2 | Cobertura e lista (M) | novo `Overview/MetadataCoverage.cs`; Visão geral, Regras (Copiar e CSV), `Html`, skill `quality-report-html` | T1 | esteira | Desenvolvimento | |
 | T3 | Ler o backup e comparar (G) | novos `BackupReader.cs` e `RestorePlanner.cs`; `BackupStore.cs`, `MeasureWriteFlow.cs`, `WriteNotice.cs`, `DaxFormatter.cs` | — | esteira | Testes | |
 | T4 | Tela de restaurar (M) | novos `RestorePage.xaml` e `RestoreViewModel.cs`; entradas em Formato e descrição e em Formatar DAX; Configurações | T3 | esteira | Pendente | |
@@ -109,6 +109,10 @@ podem correr juntas.
 |---|---|---|---|---|---|
 | D1 | T1 | qa-tester | MENOR | O quadro dizia "no máximo 7 pontos", mas sem relatório lido são 9 | corrigido no texto |
 | D2 | T1 | dev-senior | MENOR | Dimensão digitada em DAX (`DATATABLE`) e relacionada ficava fora da conta | corrigido (rodada 1) |
+| D3 | T3 | qa-tester | MENOR | Medida cujo nome só mudou de maiúscula para minúscula aparecia como "não existe mais" | corrigido (rodada 1) |
+| D4 | T3 | qa-tester | MENOR | Backup editado com dois valores para a mesma medida era aceito, com o primeiro | corrigido (rodada 1): recusado, como sem data |
+| D5 | T3 | dev-senior | MENOR | Desfazer uma restauração dizia "como antes da gravação" | corrigido (rodada 1) |
+| D6 | T3 | dev-senior | MENOR | Descrição de backup editado à mão com caractere de controle faz o Desktop recusar o lote, sem dizer qual | aceito: nada é gravado, e limpar mudaria um valor que veio do modelo |
 
 ## Validação
 

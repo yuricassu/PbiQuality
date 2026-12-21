@@ -99,7 +99,7 @@ public class MainViewModelTests
         var models = new FakeModels(_ => Task.FromResult(Empty), Desktop);
         var vm = Vm(models);
         await vm.StartAsync(null);
-        var batch = new WriteBatch("id", [new MeasureChange("t", "m", "a", "b")], [], "b.json", IsUndo: false);
+        var batch = new WriteBatch("id", [new MeasureChange("t", "m", "a", "b")], [], "b.json", Kind: WriteKind.Write);
 
         vm.Edits.AddWrite(batch);
         await vm.RetryCommand.ExecuteAsync(null);
@@ -286,7 +286,7 @@ public class MainViewModelTests
         var vm = Vm(new FakeModels(ct => read(ct), Desktop));
         await vm.StartAsync(null);
         vm.Edits.SetDraft(m, MeasureProperty.FormatString, "#,0");
-        vm.Edits.AddWrite(new WriteBatch("id", [new MeasureChange("medidas", "m", "a", "b")], [], "b.json", IsUndo: false));
+        vm.Edits.AddWrite(new WriteBatch("id", [new MeasureChange("medidas", "m", "a", "b")], [], "b.json", Kind: WriteKind.Write));
 
         read = _ => throw new InvalidOperationException("caiu");
         await vm.ReloadCommand.ExecuteAsync(null);
@@ -354,6 +354,7 @@ public class MainViewModelTests
     {
         public string Folder => "x";
         public Task<string> SaveAsync(MeasureBackup backup) => Task.FromResult("b.json");
+        public Task<PbiQuality.App.Services.BackupList> ListAsync(string? modelPath, string databaseId) => Task.FromResult(new PbiQuality.App.Services.BackupList([], 0));
         public void OpenFolder(string? selectFile = null) { }
         public Task<bool> ConfirmAsync(string title, string message, string primary, string cancel) => Task.FromResult(true);
     }

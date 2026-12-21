@@ -36,6 +36,7 @@ public class FormatViewModelTests
             return Task.FromResult($@"C:\backups\b{Saved.Count}.json");
         }
 
+        public Task<PbiQuality.App.Services.BackupList> ListAsync(string? modelPath, string databaseId) => Task.FromResult(new PbiQuality.App.Services.BackupList([], 0));
         public void OpenFolder(string? selectFile = null) { }
     }
 
@@ -160,7 +161,7 @@ public class FormatViewModelTests
         Assert.Equal(new MeasureChange("medidas", "feia", "sum(vendas[valor])", "SUM ( vendas[valor] )"), change);
         Assert.Equal([change], Assert.Single(writer.Applied));
         Assert.Equal("id", writer.DatabaseId);
-        Assert.Equal(new WriteBatch("id", [change], [], @"C:\backups\b1.json", IsUndo: false), written! with { Changes = [.. written.Changes], Skipped = [.. written.Skipped] }, WriteBatchComparer.Instance);
+        Assert.Equal(new WriteBatch("id", [change], [], @"C:\backups\b1.json", Kind: WriteKind.Write), written! with { Changes = [.. written.Changes], Skipped = [.. written.Skipped] }, WriteBatchComparer.Instance);
         Assert.Equal([true, false], writing);
         Assert.Null(vm.ErrorTitle);
     }
@@ -186,7 +187,7 @@ public class FormatViewModelTests
         var skipped = new SkippedChange(new MeasureChange("medidas", "x", "a", "b"), SkipReason.ChangedSinceRead);
         var writer = new FakeWriter();
         var backups = new FakeBackups();
-        var (vm, writes) = await LoadedWithFlow(writer, backups, last: new WriteBatch("id", [change], [skipped], "b.json", IsUndo: false));
+        var (vm, writes) = await LoadedWithFlow(writer, backups, last: new WriteBatch("id", [change], [skipped], "b.json", Kind: WriteKind.Write));
         WriteBatch? written = null;
         writes.Written += b => written = b;
 
@@ -205,7 +206,7 @@ public class FormatViewModelTests
     [Fact]
     public async Task After_an_undo_there_is_nothing_more_to_undo()
     {
-        var vm = await Loaded(last: new WriteBatch("id", [new MeasureChange("medidas", "ok", "a", "b")], [], "b.json", IsUndo: true));
+        var vm = await Loaded(last: new WriteBatch("id", [new MeasureChange("medidas", "ok", "a", "b")], [], "b.json", Kind: WriteKind.Undo));
 
         Assert.False(vm.UndoCommand.CanExecute(null));
         Assert.Equal("1 medida restaurada", vm.LastWriteTitle);
@@ -219,7 +220,7 @@ public class FormatViewModelTests
         Assert.False(vm.IsLoading);
         Assert.Equal("Não foi possível preparar a formatação", vm.ErrorTitle);
         Assert.False(vm.NoMeasures); // not "this model has no measures"
-        await writes.RunAsync([new MeasureChange("t", "m", "a", "b")], new("x", "x", "x"), isUndo: false); // another page writes
+        await writes.RunAsync([new MeasureChange("t", "m", "a", "b")], new("x", "x", "x"), WriteKind.Write); // another page writes
         Assert.NotNull(vm.ErrorTitle);
         Assert.False(vm.HasList);
         Assert.False(vm.ApplyCommand.CanExecute(null));
@@ -240,7 +241,7 @@ public class FormatViewModelTests
     [Fact]
     public async Task A_write_to_another_model_is_not_offered()
     {
-        var vm = await Loaded(last: new WriteBatch("outro", [new MeasureChange("medidas", "ok", "sum(vendas[valor])", "SUM ( vendas[valor] )")], [], "b.json", IsUndo: false));
+        var vm = await Loaded(last: new WriteBatch("outro", [new MeasureChange("medidas", "ok", "sum(vendas[valor])", "SUM ( vendas[valor] )")], [], "b.json", Kind: WriteKind.Write));
 
         Assert.False(vm.HasLastWrite);
         Assert.False(vm.UndoCommand.CanExecute(null));
@@ -252,7 +253,7 @@ public class FormatViewModelTests
         var writer = new FakeWriter();
         // "ok" is read back with CRLF: still the formatted text. "feia" no longer holds what was written.
         var (vm, _) = await LoadedWithFlow(writer, model: M.Model([M.Measure("ok", "\r\nSUM ( vendas[valor] )  "), M.Measure("feia", "1 + 1")]),
-            last: new WriteBatch("id", [new MeasureChange("medidas", "ok", "sum(vendas[valor])", "SUM ( vendas[valor] )"), new MeasureChange("medidas", "feia", "x", "X")], [], "b.json", IsUndo: false));
+            last: new WriteBatch("id", [new MeasureChange("medidas", "ok", "sum(vendas[valor])", "SUM ( vendas[valor] )"), new MeasureChange("medidas", "feia", "x", "X")], [], "b.json", Kind: WriteKind.Write));
 
         await vm.UndoCommand.ExecuteAsync(null);
 
@@ -263,7 +264,7 @@ public class FormatViewModelTests
     public async Task Undo_with_nothing_left_explains_instead_of_writing()
     {
         var writer = new FakeWriter();
-        var vm = await Loaded(writer, last: new WriteBatch("id", [new MeasureChange("medidas", "feia", "a", "A ( )")], [], "b.json", IsUndo: false));
+        var vm = await Loaded(writer, last: new WriteBatch("id", [new MeasureChange("medidas", "feia", "a", "A ( )")], [], "b.json", Kind: WriteKind.Write));
 
         await vm.UndoCommand.ExecuteAsync(null);
 
@@ -277,7 +278,7 @@ public class FormatViewModelTests
 
         public bool Equals(WriteBatch? x, WriteBatch? y) =>
             x is not null && y is not null && x.DatabaseId == y.DatabaseId && x.Changes.SequenceEqual(y.Changes) && x.Skipped.SequenceEqual(y.Skipped)
-            && x.BackupPath == y.BackupPath && x.IsUndo == y.IsUndo;
+            && x.BackupPath == y.BackupPath && x.Kind == y.Kind;
 
         public int GetHashCode(WriteBatch obj) => obj.BackupPath.GetHashCode();
     }
@@ -315,6 +316,7 @@ public class FormatViewModelSelectionTests
     {
         public string Folder => "x";
         public Task<string> SaveAsync(PbiQuality.App.Services.MeasureBackup backup) => throw new NotSupportedException();
+        public Task<PbiQuality.App.Services.BackupList> ListAsync(string? modelPath, string databaseId) => Task.FromResult(new PbiQuality.App.Services.BackupList([], 0));
         public void OpenFolder(string? selectFile = null) { }
     }
 

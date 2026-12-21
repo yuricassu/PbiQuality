@@ -40,6 +40,7 @@ public class MeasureWriteFlowTests
             return WriteError is null ? Task.FromResult(new ApplyResult(changes, [])) : throw WriteError;
         }
 
+        public Task<BackupList> ListAsync(string? modelPath, string databaseId) => Task.FromResult(new BackupList([], 0));
         public void OpenFolder(string? selectFile = null) { }
         public Task<IReadOnlyList<PowerBiInstance>> FindInstancesAsync() => throw new NotSupportedException();
         public Task<PowerBiInstance> DescribeAsync(ToolArguments args) => throw new NotSupportedException();
@@ -55,7 +56,7 @@ public class MeasureWriteFlowTests
         var s = new Steps();
         var flow = Flow(s);
         flow.Written += _ => s.Log.Add("written");
-        var run = flow.RunAsync([Change], Question, isUndo: false);
+        var run = flow.RunAsync([Change], Question, WriteKind.Write);
         Assert.Equal(["confirm"], s.Log);
 
         s.Answer.SetResult(true);
@@ -69,16 +70,16 @@ public class MeasureWriteFlowTests
     {
         var s = new Steps();
         var flow = Flow(s);
-        var first = flow.RunAsync([Change], Question, isUndo: false);
+        var first = flow.RunAsync([Change], Question, WriteKind.Write);
 
-        var second = await flow.RunAsync([Change], Question, isUndo: false);
+        var second = await flow.RunAsync([Change], Question, WriteKind.Write);
 
         Assert.Equal("Outra gravação ainda está em andamento.", second?.Message);
         Assert.Equal(["confirm"], s.Log);
 
         s.Answer.SetResult(false); // cancelled: the lock is released and nothing was written
         Assert.Null(await first);
-        Assert.Null(await flow.RunAsync([Change], Question, isUndo: false));
+        Assert.Null(await flow.RunAsync([Change], Question, WriteKind.Write));
         Assert.Equal(["confirm", "confirm"], s.Log);
     }
 
@@ -91,8 +92,8 @@ public class MeasureWriteFlowTests
         var writing = new List<bool>();
         flow.WritingChanged += writing.Add;
 
-        Assert.Contains("disco cheio", (await flow.RunAsync([Change], Question, isUndo: false))?.Message);
-        Assert.Contains("disco cheio", (await flow.RunAsync([Change], Question, isUndo: false))?.Message);
+        Assert.Contains("disco cheio", (await flow.RunAsync([Change], Question, WriteKind.Write))?.Message);
+        Assert.Contains("disco cheio", (await flow.RunAsync([Change], Question, WriteKind.Write))?.Message);
 
         Assert.Equal(["confirm", "backup", "confirm", "backup"], s.Log);
         Assert.Equal([true, false, true, false], writing);
@@ -106,19 +107,35 @@ public class MeasureWriteFlowTests
         var flow = Flow(s);
         flow.Written += _ => s.Log.Add("written");
 
-        Assert.Equal("Erro inesperado ao gravar. O modelo continua como estava.", (await flow.RunAsync([Change], Question, isUndo: false))?.Message);
-        Assert.NotNull(await flow.RunAsync([Change], Question, isUndo: false)); // the lock was released
+        Assert.Equal("Erro inesperado ao gravar. O modelo continua como estava.", (await flow.RunAsync([Change], Question, WriteKind.Write))?.Message);
+        Assert.NotNull(await flow.RunAsync([Change], Question, WriteKind.Write)); // the lock was released
         Assert.Equal(["confirm", "backup", "write", "confirm", "backup", "write"], s.Log);
     }
 
     [Theory]
-    [InlineData(false, "Nada foi gravado")]
-    [InlineData(true, "Nada foi restaurado")]
-    public async Task A_confirmation_that_cannot_open_writes_nothing(bool isUndo, string title)
+    [InlineData(WriteKind.Write, "Nada foi gravado")]
+    [InlineData(WriteKind.Undo, "Nada foi restaurado")]
+    [InlineData(WriteKind.Restore, "Nada foi restaurado")]
+    public async Task A_confirmation_that_cannot_open_writes_nothing(WriteKind kind, string title)
     {
         var s = new Steps { ConfirmError = new InvalidOperationException("x") };
-        Assert.Equal(title, (await Flow(s).RunAsync([Change], Question, isUndo))?.Title);
+        Assert.Equal(title, (await Flow(s).RunAsync([Change], Question, kind))?.Title);
         Assert.Equal(["confirm"], s.Log);
+    }
+
+    [Theory]
+    [InlineData("sum(vendas[valor])", "SUM ( vendas[valor] )", true)]
+    [InlineData("SUM ( vendas[valor] )", "SUM ( vendas[qtd] )", false)]
+    [InlineData("1", "", false)]
+    public async Task Another_formula_is_never_written(string before, string after, bool written)
+    {
+        var s = new Steps();
+        s.Answer.SetResult(true);
+
+        var failure = await Flow(s).RunAsync([Change, new("medidas", "m", before, after)], Question, WriteKind.Restore);
+
+        Assert.Equal(written, failure is null);
+        Assert.Equal(written ? ["confirm", "backup", "write"] : [], s.Log); // refused before anything is asked or saved
     }
 
     [Fact]
@@ -134,7 +151,7 @@ public class MeasureWriteFlowTests
         bool? during = null;
         flow.Written += _ => during = page.ApplyCommand.CanExecute(null);
 
-        await flow.RunAsync([Change], Question, isUndo: false);
+        await flow.RunAsync([Change], Question, WriteKind.Write);
 
         Assert.False(during);
         Assert.True(page.ApplyCommand.CanExecute(null));
@@ -153,7 +170,7 @@ public class MeasureWriteFlowTests
             new("medidas", "editada", "", "#,0", MeasureProperty.FormatString),
             new("medidas", "editada", "", "minha", MeasureProperty.Description),
             new("medidas", "apagada", "", "#,0", MeasureProperty.FormatString),
-        ], [], "b.json", IsUndo: false);
+        ], [], "b.json", Kind: WriteKind.Write);
 
         Assert.Equal(
         [

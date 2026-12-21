@@ -61,23 +61,32 @@ public static class DaxFormatter
     {
         var a = DaxTokenizer.Tokenize(before);
         var b = DaxTokenizer.Tokenize(after);
-        if (b.Any(t => t.Kind == DaxTokenKind.Unknown)) return VerificationReason;
-
-        var sa = a.Where(t => !t.IsTrivia).ToList();
-        var sb = b.Where(t => !t.IsTrivia).ToList();
-        if (sa.Count != sb.Count) return VerificationReason;
-        for (var i = 0; i < sa.Count; i++)
-        {
-            if (sa[i].Kind != sb[i].Kind) return VerificationReason;
-            var comparison = sa[i].Kind == DaxTokenKind.Identifier ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-            if (!string.Equals(sa[i].Text, sb[i].Text, comparison)) return VerificationReason;
-        }
+        if (!SameCode(a, b)) return VerificationReason;
 
         static IEnumerable<string> Comments(IEnumerable<DaxToken> tokens) =>
             tokens.Where(t => t.Kind is DaxTokenKind.LineComment or DaxTokenKind.BlockComment).Select(t => t.Text.TrimEnd());
         if (!Comments(a).SequenceEqual(Comments(b))) return VerificationReason;
 
         return FormatCore(after, options ?? DaxFormatOptions.Default) == after ? null : VerificationReason;
+    }
+
+    /// <summary>The two texts are the same formula: only the layout, the comments and the case of the names differ.</summary>
+    public static bool SameCode(string a, string b) => SameCode(DaxTokenizer.Tokenize(a), DaxTokenizer.Tokenize(b));
+
+    private static bool SameCode(IReadOnlyList<DaxToken> a, IReadOnlyList<DaxToken> b)
+    {
+        if (b.Any(t => t.Kind == DaxTokenKind.Unknown)) return false;
+
+        var sa = a.Where(t => !t.IsTrivia).ToList();
+        var sb = b.Where(t => !t.IsTrivia).ToList();
+        if (sa.Count != sb.Count) return false;
+        for (var i = 0; i < sa.Count; i++)
+        {
+            if (sa[i].Kind != sb[i].Kind) return false;
+            var comparison = sa[i].Kind == DaxTokenKind.Identifier ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            if (!string.Equals(sa[i].Text, sb[i].Text, comparison)) return false;
+        }
+        return true;
     }
 
     /// <summary>For comparing expressions: line endings unified, spaces at line ends and around the whole text ignored.</summary>

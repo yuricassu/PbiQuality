@@ -74,6 +74,7 @@ public sealed class HistoryTrackerTests : IDisposable
         public void OpenFolder() { }
         string IBackupStore.Folder => "";
         Task<string> IBackupStore.SaveAsync(MeasureBackup backup) => Task.FromResult("b.json");
+        Task<BackupList> IBackupStore.ListAsync(string? modelPath, string databaseId) => Task.FromResult(new BackupList([], 0));
         void IBackupStore.OpenFolder(string? selectFile) { }
         public Task<bool> ConfirmAsync(string title, string message, string primary, string cancel) => Task.FromResult(true);
         public string Pick { get; set; } = "x.pbix";

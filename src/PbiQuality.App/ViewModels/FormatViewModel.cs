@@ -135,6 +135,7 @@ public sealed partial class FormatViewModel : ObservableObject
     public string LastWriteTitle => LastWrite switch
     {
         null => "",
+        { Kind: WriteKind.Restore, Changes.Count: > 0 } w => $"{TableItem.Plural(w.Changes.Count, "medida voltou", "medidas voltaram")} ao DAX do backup",
         { IsUndo: true } w => $"{TableItem.Plural(w.Changes.Count, "medida restaurada", "medidas restauradas")}",
         { Changes.Count: 0 } => "Nenhuma medida foi gravada",
         var w => $"{TableItem.Plural(w.Changes.Count, "medida formatada", "medidas formatadas")}",
@@ -320,7 +321,7 @@ public sealed partial class FormatViewModel : ObservableObject
         if (changes.Count == 0) return;
 
         var n = TableItem.Plural(changes.Count, "medida", "medidas");
-        await RunAsync(changes, isUndo: false, new(
+        await RunAsync(changes, WriteKind.Write, new(
             $"Gravar a formatação de {n}?",
             $"{Names(changes)}\n\n" +
             "Só o texto DAX muda; o cálculo continua igual. Antes de gravar, as expressões originais vão para um backup.\n\n" +
@@ -337,21 +338,21 @@ public sealed partial class FormatViewModel : ObservableObject
         var changes = _writes.UndoChanges(last);
         if (changes.Count == 0)
         {
-            ShowError("Nada a desfazer", "As medidas formatadas mudaram no Power BI depois da gravação. Os originais continuam no backup.", null);
+            ShowError("Nada a desfazer", "As medidas mudaram no Power BI depois da gravação. Os originais continuam no backup.", null);
             return;
         }
 
         var n = TableItem.Plural(changes.Count, "medida", "medidas");
-        await RunAsync(changes, isUndo: true, new(
+        await RunAsync(changes, WriteKind.Undo, new(
             $"Restaurar as expressões originais de {n}?",
-            "As medidas voltam ao texto que tinham antes da formatação. Medidas alteradas no Power BI desde então ficam como estão.\n\n" +
+            $"As medidas voltam ao texto que tinham antes {(last.Kind == WriteKind.Restore ? "de você restaurar o backup" : "da formatação")}. Medidas alteradas no Power BI desde então ficam como estão.\n\n" +
             $"Antes de restaurar, o texto atual é salvo em:\n{_writes.BackupFolder}",
             $"Restaurar {n}"));
     }
 
-    private async Task RunAsync(IReadOnlyList<MeasureChange> changes, bool isUndo, WriteConfirmation question)
+    private async Task RunAsync(IReadOnlyList<MeasureChange> changes, WriteKind kind, WriteConfirmation question)
     {
-        var failure = await _writes.RunAsync(changes, question, isUndo);
+        var failure = await _writes.RunAsync(changes, question, kind);
         if (failure is not null) ShowError(failure.Title, failure.Message, failure.Detail);
     }
 

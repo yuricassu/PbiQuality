@@ -23,7 +23,7 @@ public class EditSessionTests
         return session;
     }
 
-    private static WriteBatch Batch(params MeasureChange[] changes) => new("id", changes, [], "b.json", IsUndo: false);
+    private static WriteBatch Batch(params MeasureChange[] changes) => new("id", changes, [], "b.json", Kind: WriteKind.Write);
 
     [Fact]
     public void Formats_can_still_be_undone_after_descriptions_are_written()
@@ -49,7 +49,7 @@ public class EditSessionTests
         var format = MeasureChange.ForFormat(A, "#,0");
         var skipped = new SkippedChange(MeasureChange.ForDescription(B, "x"), SkipReason.ChangedSinceRead);
 
-        session.AddWrite(new WriteBatch("id", [format], [skipped], "b.json", IsUndo: false));
+        session.AddWrite(new WriteBatch("id", [format], [skipped], "b.json", Kind: WriteKind.Write));
 
         Assert.Equal([format], session.LastWrite(Format)!.Changes);
         Assert.Empty(session.LastWrite(Format)!.Skipped);
@@ -79,7 +79,7 @@ public class EditSessionTests
         var session = Open(A, B);
         session.SetDraft(A, Format, "#,0");
         session.SetDraft(B, Format, "#,0");
-        session.AddWrite(new WriteBatch("id", [], [new SkippedChange(MeasureChange.ForFormat(A, "#,0"), SkipReason.ChangedSinceRead)], "b.json", IsUndo: false));
+        session.AddWrite(new WriteBatch("id", [], [new SkippedChange(MeasureChange.ForFormat(A, "#,0"), SkipReason.ChangedSinceRead)], "b.json", Kind: WriteKind.Write));
         session.OpenModel(M.Model([A with { FormatString = "0" }]), File);
 
         Assert.Equal("#,0", session.Draft(A, Format));

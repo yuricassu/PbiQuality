@@ -52,6 +52,7 @@ public class MeasureDetailsViewModelTests
             return result;
         }
 
+        public Task<PbiQuality.App.Services.BackupList> ListAsync(string? modelPath, string databaseId) => Task.FromResult(new PbiQuality.App.Services.BackupList([], 0));
         public void OpenFolder(string? selectFile = null) => Opened = selectFile;
         public Task<IReadOnlyList<PowerBiInstance>> FindInstancesAsync() => throw new NotSupportedException();
         public Task<PowerBiInstance> DescribeAsync(ToolArguments args) => throw new NotSupportedException();
@@ -500,6 +501,26 @@ public class MeasureDetailsViewModelTests
         Assert.Contains("Ela voltou a ficar sem formato", vm.LastWrites[0].Message);
         Assert.False(vm.LastWrites[0].CanUndo);
         Assert.Equal(2, vm.WithoutFormatCount);
+    }
+
+    [Fact]
+    public async Task Undoing_a_restore_says_which_format_comes_back()
+    {
+        var edits = new EditSession();
+        var model = M.Model([M0("a") with { FormatString = "0.0" }, M0("b")]);
+        edits.OpenModel(model, Pbi);
+        edits.AddWrite(new WriteBatch("id", [new("medidas", "a", "#,0", "0.0", Format), new("medidas", "b", "0.0", "", Format)], [], "b.json", WriteKind.Restore));
+        var s = new Services();
+        var vm = await Open(model, edits, s);
+
+        await vm.LastWrites[0].UndoCommand.ExecuteAsync(null);
+
+        var question = Assert.Single(s.Questions);
+        Assert.StartsWith("Desfazer o formato gravado em 2 medidas?", question);
+        Assert.Contains("[a] (medidas): volta a Número inteiro", question);
+        Assert.Contains("[b] (medidas): volta a \"0.0\"", question);
+        Assert.DoesNotContain("sem formato", question);
+        Assert.Equal(WriteKind.Undo, Assert.Single(s.Backups).Kind);
     }
 
     [Fact]
@@ -956,7 +977,7 @@ public class MeasureDetailsViewModelTests
         vm.Show(DetailsFilter.WithoutFormat); // before the failure
         await vm.LoadAsync();
         vm.Show(DetailsFilter.WithoutDescription); // and after it
-        await writes.RunAsync([new MeasureChange("t", "m", "a", "b")], new("x", "x", "x"), isUndo: false);
+        await writes.RunAsync([new MeasureChange("t", "m", "a", "b")], new("x", "x", "x"), WriteKind.Write);
         Assert.NotNull(vm.ErrorTitle);
         Assert.False(vm.NoMeasures);
     }

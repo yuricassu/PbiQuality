@@ -24,21 +24,26 @@ public sealed class WriteNotice(WriteBatch batch, MeasureProperty property, Func
     public string UndoText => _isFormat ? "Desfazer formatos" : "Desfazer descrições";
     public InfoBarSeverity Severity => Batch is { Changes.Count: > 0, Skipped.Count: 0 } ? InfoBarSeverity.Success : InfoBarSeverity.Warning;
 
+    /// <summary>The write left every measure without a value: before it, none of them had one.</summary>
+    private bool RemovedAll => Batch.Changes.All(c => c.After.Length == 0);
+
     public string Title
     {
         get
         {
             var n = TableItem.Plural(Batch.Changes.Count, "medida", "medidas");
-            return (Batch.Changes.Count, Batch.IsUndo, _isFormat) switch
+            return (Batch.Changes.Count, Batch.Kind, _isFormat) switch
             {
-                (0, true, true) => "Nenhum formato foi restaurado",
-                (0, true, false) => "Nenhuma descrição foi restaurada",
-                (0, false, true) => "Nenhum formato foi gravado",
-                (0, false, false) => "Nenhuma descrição foi gravada",
-                (_, true, true) => $"Formato removido de {n}",
-                (_, true, false) => $"Descrição desfeita em {n}",
-                (_, false, true) => $"Formato gravado em {n}",
-                (_, false, false) => $"Descrição gravada em {n}",
+                (0, WriteKind.Write, true) => "Nenhum formato foi gravado",
+                (0, WriteKind.Write, false) => "Nenhuma descrição foi gravada",
+                (0, _, true) => "Nenhum formato foi restaurado",
+                (0, _, false) => "Nenhuma descrição foi restaurada",
+                (_, WriteKind.Undo, true) => RemovedAll ? $"Formato removido de {n}" : $"Formato desfeito em {n}",
+                (_, WriteKind.Undo, false) => $"Descrição desfeita em {n}",
+                (_, WriteKind.Restore, true) => $"Formato restaurado do backup em {n}",
+                (_, WriteKind.Restore, false) => $"Descrição restaurada do backup em {n}",
+                (_, _, true) => $"Formato gravado em {n}",
+                (_, _, false) => $"Descrição gravada em {n}",
             };
         }
     }
@@ -51,10 +56,10 @@ public sealed class WriteNotice(WriteBatch batch, MeasureProperty property, Func
             var one = Batch.Changes.Count == 1;
             // The footer already asks to save the file in Power BI Desktop.
             if (Batch is { IsUndo: true, Changes.Count: > 0 })
-                parts.Add(_isFormat ? (one ? "Ela voltou a ficar sem formato." : "Elas voltaram a ficar sem formato.")
-                    : (one ? "Ela voltou a ficar como antes da gravação." : "Elas voltaram a ficar como antes da gravação."));
+                parts.Add(_isFormat && RemovedAll ? (one ? "Ela voltou a ficar sem formato." : "Elas voltaram a ficar sem formato.")
+                    : (one ? "Ela voltou ao valor de antes." : "Elas voltaram ao valor de antes."));
             parts.AddRange(Skipped());
-            if (Batch is { IsUndo: false, Changes.Count: 0 }) parts.Add("Se havia uma gravação anterior, os valores originais dela continuam na pasta do backup.");
+            if (Batch is { Kind: WriteKind.Write, Changes.Count: 0 }) parts.Add("Se havia uma gravação anterior, os valores originais dela continuam na pasta do backup.");
             return string.Join(" ", parts);
         }
     }

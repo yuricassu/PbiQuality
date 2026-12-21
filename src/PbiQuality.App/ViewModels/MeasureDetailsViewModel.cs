@@ -444,7 +444,7 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
         await RunAsync(
             formats.Select(i => MeasureChange.ForFormat(i.Measure, i.Choice!.FormatString))
                 .Concat(descriptions.Select(i => MeasureChange.ForDescription(i.Measure, i.DescriptionToWrite))).ToList(),
-            isUndo: false, new(title, string.Join("\n\n", parts), primary));
+            WriteKind.Write, new(title, string.Join("\n\n", parts), primary));
     }
 
     private async Task UndoAsync(WriteNotice notice)
@@ -458,28 +458,32 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
         }
 
         var one = changes.Count == 1;
+        var removes = isFormat && changes.All(c => c.After.Length == 0);
         var n = TableItem.Plural(changes.Count, "medida", "medidas");
         var parts = new List<string>
         {
-            string.Join("\n", Lines(changes.Select(c => $"[{c.Name}] ({c.Table})" + (isFormat ? "" : c.After.Length == 0 ? ": volta a ficar sem descrição" : $": volta a \"{Short(c.After)}\"")).ToList(), "")),
-            isFormat
-                ? (one ? "Ela volta" : "Elas voltam") + " a ficar sem formato, e os visuais voltam a mostrar os valores como antes. O DAX e as descrições não mudam."
+            string.Join("\n", Lines(changes.Select(c => $"[{c.Name}] ({c.Table})" + (removes ? "" : c.After.Length == 0 ? $": volta a ficar sem {(isFormat ? "formato" : "descrição")}" : $": volta a {(isFormat ? FormatName(c.After) : $"\"{Short(c.After)}\"")}")).ToList(), "")),
+            isFormat && !removes ? "Os visuais voltam a mostrar os valores como antes. O DAX e as descrições não mudam."
+                : isFormat ? (one ? "Ela volta" : "Elas voltam") + " a ficar sem formato, e os visuais voltam a mostrar os valores como antes. O DAX e as descrições não mudam."
                 : "O DAX e os formatos não mudam.",
         };
         if (notice.Batch.Changes.Count - changes.Count is > 0 and var kept)
             parts.Add(TableItem.Plural(kept, "medida fica como está porque mudou", "medidas ficam como estão porque mudaram") + " no Power BI depois da gravação.");
         parts.Add($"Antes, {(isFormat ? "o formato atual é salvo" : "a descrição atual é salva")} em:\n{_writes.BackupFolder}");
 
-        await RunAsync(changes, isUndo: true, isFormat
+        await RunAsync(changes, WriteKind.Undo, removes
             ? new($"Remover o formato gravado em {n}?", string.Join("\n\n", parts), $"Remover de {n}")
-            : new($"Desfazer a descrição gravada em {n}?", string.Join("\n\n", parts), $"Desfazer em {n}"));
+            : new($"Desfazer {(isFormat ? "o formato gravado" : "a descrição gravada")} em {n}?", string.Join("\n\n", parts), $"Desfazer em {n}"));
     }
 
-    private async Task RunAsync(IReadOnlyList<MeasureChange> changes, bool isUndo, WriteConfirmation question)
+    private async Task RunAsync(IReadOnlyList<MeasureChange> changes, WriteKind kind, WriteConfirmation question)
     {
-        var failure = await _writes.RunAsync(changes, question, isUndo);
+        var failure = await _writes.RunAsync(changes, question, kind);
         if (failure is not null) ShowError(failure.Title, failure.Message, failure.Detail);
     }
+
+    /// <summary>The name in the list of formats, or the text itself.</summary>
+    internal static string FormatName(string formatString) => MeasureFormats.Find(formatString)?.Name ?? $"\"{formatString}\"";
 
     /// <summary>The first lines and "e mais N".</summary>
     private static IEnumerable<string> Lines(IReadOnlyList<string> all, string hint) =>
