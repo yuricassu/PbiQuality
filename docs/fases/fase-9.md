@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Tarefas
-- **Em andamento agora:** T0 a T6 em Ajustes (rodada 2/3)
-- **Próximo passo:** revisor-pbi e commits; depois instalar e validar pelo botão. Planejado com analytics-engineer, designer-ui e dev-senior; quadro e fórmula
+- **Etapa da fase:** Concluída em 21/12/2026
+- **Resultado:** 1.3.0 instalada e validada pelo botão, numa cópia de um projeto PBIP real
+- **Próximo passo:** tag `v1.3.0`, só com o OK do usuário. Planejado com analytics-engineer, designer-ui e dev-senior; quadro e fórmula
   aprovados pelo usuário em 21/12/2026.
 
 ## Objetivo
@@ -81,15 +81,15 @@ A nota deixa de castigar um modelo só por ser grande, e a Visão geral mostra o
 | CA3 | Críticos e achados do modelo inteiro descontam como hoje; o limite de 74 continua | teste automático | passou |
 | CA4 | Os motivos somam o que a categoria perdeu; todo problema aparece com ao menos 1 ponto, salvo o corte nos 100 da categoria | teste automático | passou |
 | CA5 | Nenhuma regra do catálogo aponta mais objetos do que examina | teste automático | passou |
-| CA6 | Corrigir, ignorar, apagar e renomear dão resolvido, ignorado, removido e nenhuma mudança | teste automático + cópia real | passou nos testes; falta o botão |
+| CA6 | Corrigir, ignorar, apagar e renomear dão resolvido, ignorado, removido e nenhuma mudança | teste automático + cópia real | passou nos testes; na cópia real, só corrigir |
 | CA7 | Relatório lido antes e não agora, relatório trocado ou regra que falhou: nada vira "resolvido", a nota geral não é comparada e o motivo aparece | teste automático + captura | passou |
 | CA8 | Só ignorar achados: 0 resolvidos, e a tela diz que a nota subiu por ignorar | teste automático + captura | passou |
-| CA9 | Reabrir sem mudar nada não cria registro e mantém a mesma comparação | teste automático + botão do Power BI | passou nos testes; falta o botão |
-| CA10 | Duas gravações na mesma janela somam na comparação; desfazer as duas volta a "sem mudança" | teste automático + cópia real | passou nos testes; falta o botão |
+| CA9 | Reabrir sem mudar nada não cria registro e mantém a mesma comparação | teste automático + botão do Power BI | passou |
+| CA10 | Duas gravações na mesma janela somam na comparação; desfazer as duas volta a "sem mudança" | teste automático + cópia real | passou (desfazer tudo: só nos testes) |
 | CA11 | Nada é registrado antes da rodada final das regras nem por leitura cancelada | teste automático | passou |
 | CA12 | Histórico ilegível ou de versão mais nova: aviso, não é sobrescrito e a análise segue. Duas janelas não perdem dados | teste automático | passou |
 | CA13 | O arquivo do histórico não contém DAX nem o motivo dos ignorados | teste automático | passou |
-| CA14 | O filtro "Novos" bate com o número do cartão, funciona pelo teclado e na janela mínima; o leitor de tela recebe a linha de evolução uma vez | teste automático + captura | passou nos testes; falta o botão |
+| CA14 | O filtro "Novos" bate com o número do cartão, funciona pelo teclado e na janela mínima; o leitor de tela recebe a linha de evolução uma vez | teste automático + captura | passou; número e janela mínima vistos com histórico simulado |
 | CA15 | A Visão geral não mostra "Nenhuma regra se aplica" enquanto as regras rodam | teste automático + captura | passou |
 
 ## Riscos
@@ -105,13 +105,13 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Commit |
 |---|---|---|---|---|---|---|---|
-| T0 | Nota proporcional, populações, versão do cálculo | Analysis `Scoring/*`, `RulePopulation.cs`, `RuleEngine.cs`, `ModelRules.cs`, `DocUsageRules.cs`; Html `HtmlReportWriter.cs`; skills de regras e do HTML | — | esteira | — | Ajustes (2/3) | |
-| T1 | Leitura, chave dos achados e comparação | Core `Reading.cs`; Analysis `History/*`, `IgnoreFilter.cs` | — | esteira | — | Ajustes (2/3) | |
-| T2 | Guardar o histórico | App `Services/ModelFileStore.cs`, `HistoryStore.cs`, `IgnoreStore.cs` | T1 | esteira | — | Ajustes (2/3) | |
-| T3 | Registrar na hora certa | App `HistoryTracker.cs`, `MainViewModel.cs`, `ModelViewModel.cs`, `EditSession.cs`, `App.xaml.cs` | T0, T1, T2 | esteira | — | Ajustes (2/3) | |
-| T4 | Evolução no cartão Qualidade; aviso que pisca | App `QualityReportViewModel.cs`, `OverviewPage.xaml` | T3 | esteira | — | Ajustes (2/3) | |
-| T5 | "Novos" e "Resolvidos" em Regras | App `RulesViewModel.cs`, `RulesViewModel.Ignoring.cs`, `RulesPage.xaml` | T3 | esteira | — | Ajustes (2/3) | |
-| T6 | Textos, leitor de tela, versão 1.3.0 | `CHANGELOG.md`, `README.md`, `CLAUDE.md`, versão | todas | esteira | — | Ajustes (2/3) | |
+| T0 | Nota proporcional, populações, versão do cálculo | Analysis `Scoring/*`, `RulePopulation.cs`, `RuleEngine.cs`, `ModelRules.cs`, `DocUsageRules.cs`; Html `HtmlReportWriter.cs`; skills de regras e do HTML | — | esteira | — | Integrada | bc526bc |
+| T1 | Leitura, chave dos achados e comparação | Core `Reading.cs`; Analysis `History/*`, `IgnoreFilter.cs` | — | esteira | — | Integrada | d2e2c42 |
+| T2 | Guardar o histórico | App `Services/ModelFileStore.cs`, `HistoryStore.cs`, `IgnoreStore.cs` | T1 | esteira | — | Integrada | d2e2c42 |
+| T3 | Registrar na hora certa | App `HistoryTracker.cs`, `MainViewModel.cs`, `ModelViewModel.cs`, `EditSession.cs`, `App.xaml.cs` | T0, T1, T2 | esteira | — | Integrada | bb675e7 |
+| T4 | Evolução no cartão Qualidade; aviso que pisca | App `QualityReportViewModel.cs`, `OverviewPage.xaml` | T3 | esteira | — | Integrada | bb675e7 |
+| T5 | "Novos" e "Resolvidos" em Regras | App `RulesViewModel.cs`, `RulesViewModel.Ignoring.cs`, `RulesPage.xaml` | T3 | esteira | — | Integrada | bb675e7 |
+| T6 | Textos, leitor de tela, versão 1.3.0 | `CHANGELOG.md`, `README.md`, `CLAUDE.md`, versão | todas | esteira | — | Integrada | bb675e7 |
 
 Juntas, sem tocar os mesmos arquivos: **T0 + T1**; depois T2; T3 sozinha; **T4 + T5**; por fim T6.
 Nenhuma tarefa é grande e isolada o bastante para valer uma sessão paralela.
@@ -159,4 +159,29 @@ Aceitos como estão (qa-tester, MENOR):
 
 ## Validação no modelo real
 
-(pendente)
+Pelo botão do Power BI, com a 1.3.0 instalada, numa cópia do projeto PBIP real, em 21/12/2026. Gravações autorizadas pelo usuário.
+
+| O que foi feito | O que a tela disse |
+|---|---|
+| Abrir pela primeira vez | "Primeira leitura deste arquivo." |
+| Fechar e abrir de novo, sem mudar nada | "Sem mudança desde hoje às 18:07."; o arquivo do histórico ficou igual |
+| Gravar o formato de uma medida e depois o de outra | "Subiu 1 desde hoje às 18:07 · 2 resolvidos", num só registro da janela |
+| Desfazer a segunda | "Mesma nota de hoje às 18:07 · 1 resolvido" |
+| Fechar o Power BI sem salvar e abrir de novo | "Mesma nota de hoje às 18:15 · 1 novo": o formato descartado voltou a faltar |
+| "Novos" pelo teclado, com histórico simulado | Tab chega nele, o leitor de tela recebe "1 achado novo desde…" e Espaço liga e desliga |
+| "Ler de novo" com Regras aberta, ouvindo os avisos ao leitor de tela | nada é anunciado |
+| Tema claro, com histórico simulado | Visão geral e Regras legíveis |
+
+O que foi visto de outro jeito:
+- Ignorar, apagar e renomear (CA6) foram conferidos só nos testes automáticos.
+- O filtro "Novos" pelo teclado, o tema claro, a janela mínima e os estados com data de 12/12/2026 foram vistos com um histórico
+  simulado. Neles, o cartão dizia "1 novo" e o filtro, "Novos (1)". A janela mínima foi vista na versão de desenvolvimento.
+- O anúncio único da evolução na Visão geral também foi conferido na versão de desenvolvimento, pelos avisos que o Windows entrega
+  ao leitor de tela, sem o Narrador ligado.
+
+O histórico real não tem DAX. A volta a "Sem mudança" ao desfazer tudo (CA10) foi conferida só nos testes automáticos: o app
+desfaz apenas a última gravação de cada tipo.
+
+Pequenos ajustes para a fase 10:
+- Na largura padrão da janela, "Novos" cai sozinho para a segunda linha dos filtros.
+- Com "Novos" ligado, a lista ainda se chama "Objetos afetados" para o leitor de tela, embora o título diga "Objetos novos".

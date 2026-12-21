@@ -378,6 +378,25 @@ public sealed class HistoryTrackerTests : IDisposable
         Assert.Equal((false, 3, true, "é intencional"), (rules.OnlyNew, rules.SelectedObjects.Count, rules.IsAskingReason, rules.Reason));
     });
 
+    [Theory]
+    [InlineData(1, 0, "1 achado resolvido desde ")]
+    [InlineData(0, 1, "1 achado de objeto removido desde ")]
+    [InlineData(2, 1, "2 achados resolvidos e 1 de objeto removido desde ")]
+    [InlineData(1, 2, "1 achado resolvido e 2 de objetos removidos desde ")]
+    [InlineData(0, 0, "")]
+    public Task The_list_of_what_is_gone_says_what_went_away(int resolved, int removed, string title) => UiThread.Run(async () =>
+    {
+        var window = await Opened(Model("a", "b", "c"));
+        var rules = window.Vm.Model!.Rules;
+        var reading = Assert.Single(await window.Kept());
+        var keys = reading.Findings.Where(f => f.RuleId == "DOC002").ToList();
+        rules.ApplyComparison(new(reading, reading)
+        {
+            New = [], Resolved = keys.Take(resolved).ToList(), Ignored = [], Removed = keys.Take(removed).ToList(), Restored = [], NotCompared = [], Gap = ScoreGap.None,
+        }, reading.ReadAt.AddDays(1));
+        Assert.Equal(title.Length == 0 ? "" : title + reading.ReadAt.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture), rules.ResolvedHeader);
+    });
+
     private sealed class DamagedIgnores : IIgnoreStore
     {
         public Task<IReadOnlyList<IgnoredFinding>> LoadAsync(string modelPath) => throw new UnreadableModelFileException("a lista guardada está danificada");
