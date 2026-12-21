@@ -26,7 +26,7 @@ public partial class App : Application
 
         var confirm = new ConfirmationService();
         var vm = new MainViewModel(new ModelService(), new SnapshotStore(), text => Clipboard.SetText(text), new ReportService(), new UserFiles(),
-            new BackupStore(), confirm, new QualityReportStore(), new IgnoreStore(), new Narrator());
+            new BackupStore(), confirm, new QualityReportStore(), new IgnoreStore(), new Narrator(), new HistoryStore());
         var window = new MainWindow(vm);
         confirm.SetHost(window.DialogHost);
         MainWindow = window;

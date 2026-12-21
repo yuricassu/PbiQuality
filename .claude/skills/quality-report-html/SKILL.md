@@ -86,3 +86,14 @@ Por categoria: começa em 100 e cada regra com achados `Problem` desconta `min(v
 - `Detail` explica por que importa (tamanho do modelo, desempenho, manutenção).
 - `Recommendation` diz o que fazer, com DAX de exemplo quando for regra de DAX.
 - Nada de jargão sem explicação; o leitor pode ser analista de negócio.
+
+## Evolução entre leituras (só no app)
+
+- Cada leitura **final** (regras com o uso definitivo) vira um `Reading` (Core), montado por `ReadingBuilder` e comparado por
+  `ReadingComparer` (Analysis/History). O HTML não mostra a evolução.
+- Guardado por `HistoryStore` em `%LOCALAPPDATA%\PbiQuality\history`, um arquivo por .pbix/.pbip: até 10 leituras (menos quando
+  são enormes), sem DAX, sem motivos dos ignorados e sem melhorias. Leitura igual à anterior não é guardada.
+- Ordem da classificação: não comparado → ignorado → removido com o objeto → resolvido. **Só é "resolvido" o que foi procurado
+  de novo e não foi achado**: regra ausente, com outra `Revision`, sem população ou de uso com outro relatório não é comparada.
+- A nota só é comparada com as mesmas regras, o mesmo relatório e a mesma `ScoreRules.Version` (`ScoreGap` diz o motivo).
+- A base é escolhida uma vez por janela (`HistorySession`), para várias correções somarem. Textos em `HistoryLine`.

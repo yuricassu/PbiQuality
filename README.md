@@ -3,12 +3,13 @@
 Ferramenta externa do Power BI Desktop que avalia a qualidade do modelo e do relatório aberto. Tudo roda na sua
 máquina: nada é enviado para a internet.
 
-Versão atual: **1.2.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
+Versão atual: **1.3.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
 
 ## O que faz
 
 - **Visão geral** do modelo: tabelas, colunas, medidas, relacionamentos, segurança (RLS) e a nota de qualidade
-  de 0 a 100, por categoria (Uso no relatório, DAX, Modelo, Documentação).
+  de 0 a 100, por categoria (Uso no relatório, DAX, Modelo, Documentação). A nota considera o tamanho do modelo e mostra
+  o que mudou desde a última leitura: quanto subiu ou caiu, o que foi resolvido e o que é novo.
 - **Não usados**: tabelas, colunas e medidas que nenhum visual, filtro ou indicador do relatório usa (.pbix e PBIP),
   com o motivo e a cadeia "usado só por"; copiar a lista ou exportar CSV.
 - **Regras**: 25 regras de DAX, modelo, documentação e uso, agrupadas em Crítico, Atenção, Leve (desconta pouco da

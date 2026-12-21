@@ -118,6 +118,12 @@ public sealed class EditSession
 
     public void KeepIgnores(IReadOnlyList<IgnoredFinding> entries) => _ignores[_model] = entries;
 
+    private readonly Dictionary<string, HistorySession> _histories = [];
+
+    /// <summary>The comparison of the open model with its earlier readings: the same one each time it is read again.
+    /// Not carried along by "Salvar como": the new file has readings of its own.</summary>
+    public HistorySession History => _histories.TryGetValue(_model, out var history) ? history : _histories[_model] = new HistorySession();
+
     /// <summary>The value chosen for this measure of the open model and not written yet, or null.</summary>
     public string? Draft(MeasureSnapshot measure, MeasureProperty property) =>
         _drafts.GetValueOrDefault((_model, measure.Table, measure.Name, property));

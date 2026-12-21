@@ -12,8 +12,13 @@ namespace PbiQuality.App.ViewModels;
 
 /// <summary>One affected object of a rule.</summary>
 /// <param name="reopened">The decision that no longer holds, when the user had ignored it before something changed.</param>
-public sealed class FindingRow(Finding finding, IgnoredFinding? reopened = null)
+public sealed partial class FindingRow(Finding finding, IgnoredFinding? reopened = null) : ObservableObject
 {
+    /// <summary>Not there in the reading it is compared with.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
+    private bool _isNew;
+
     /// <summary>"Ignorado antes (É intencional). O DAX mudou desde então."</summary>
     public string? ReopenedText => reopened is null ? null
         : $"Ignorado antes ({reopened.Reason}). {(reopened.Members is null ? "O DAX mudou desde então." : "Há objetos novos ou renomeados desde então.")}";
@@ -34,14 +39,14 @@ public sealed class FindingRow(Finding finding, IgnoredFinding? reopened = null)
 
     public string AccessibleName => ToString();
 
-    public override string ToString() => (Type.Length == 0 ? Name : $"{Name}, {Type}") + (ReopenedText is null ? "" : $". {ReopenedText}");
+    public override string ToString() => (Type.Length == 0 ? Name : $"{Name}, {Type}") + (IsNew ? ", novo" : "") + (ReopenedText is null ? "" : $". {ReopenedText}");
 
     public bool Matches(string term) =>
         Name.ContainsText(term) || Detail.ContainsText(term);
 }
 
 /// <summary>A rule with findings, as a row of the rules page.</summary>
-public sealed class RuleRow
+public sealed class RuleRow : ObservableObject
 {
     public RuleRow(RuleSummary summary, IReadOnlyDictionary<Finding, IgnoredFinding>? reopened = null)
     {
@@ -58,6 +63,23 @@ public sealed class RuleRow
     public RuleSummary Summary { get; }
     public RuleInfo Rule => Summary.Rule;
     public IReadOnlyList<FindingRow> Objects { get; }
+
+    /// <summary>How many of the objects are new since the earlier reading.</summary>
+    public int NewCount { get; private set; }
+
+    /// <summary>"2 novos", or null.</summary>
+    public string? NewText => NewCount == 0 ? null : TableItem.Plural(NewCount, "novo", "novos");
+
+    internal void MarkNew(IReadOnlySet<(string, ObjectRef)> known)
+    {
+        foreach (var o in Objects) o.IsNew = o.Finding.Target is { } target && known.Contains((Id, target));
+        var count = Objects.Count(o => o.IsNew);
+        if (count == NewCount) return;
+        NewCount = count;
+        foreach (var name in new[] { nameof(NewCount), nameof(NewText), nameof(AccessibleName) }) OnPropertyChanged(name);
+    }
+
+    public string AccessibleName => ToString();
 
     public string Id => Rule.Id;
     public string Title => Summary.Title;
@@ -95,7 +117,7 @@ public sealed class RuleRow
     /// <summary>"DAX003 · DAX · Atenção" in the detail.</summary>
     public string DetailCaption => $"{Caption} · {GroupLabel}";
 
-    public override string ToString() => $"{Title}, {DetailCaption}";
+    public override string ToString() => $"{Title}, {DetailCaption}" + (NewText is null ? "" : $", {NewText}");
 
     public bool Matches(string term) =>
         Title.ContainsText(term)
@@ -314,6 +336,9 @@ public sealed partial class RulesViewModel : ObservableObject
     /// <inheritdoc cref="LastRun"/>
     public UsageAnalysis? LastRunUsage { get; private set; }
 
+    /// <summary>The model and the usage of <see cref="LastRun"/>, to look at its findings again.</summary>
+    public RuleContext LastRunContext => _baseContext.WithUsage(LastRunUsage);
+
     private void Show(RuleRun run, UsageAnalysis? usage)
     {
         LastRun = run;
@@ -342,6 +367,7 @@ public sealed partial class RulesViewModel : ObservableObject
 
         ReportRulesPending = usage is null;
         IsLoading = false;
+        MarkNew(); // what is known until the new comparison arrives
 
         KeepSelection(() =>
         {
@@ -370,6 +396,7 @@ public sealed partial class RulesViewModel : ObservableObject
     private void ClearFilters()
     {
         SearchText = "";
+        OnlyNew = false;
         OnlyCritical = OnlyAttention = OnlyLight = OnlyImprovement = OnlyDax = OnlyModel = OnlyDoc = OnlyUsage = false;
     }
 
@@ -430,6 +457,7 @@ public sealed partial class RulesViewModel : ObservableObject
         ActionMessage = null;
         ApplyObjectSearch();
         OnPropertyChanged(nameof(ShowObjectSearch));
+        OnPropertyChanged(nameof(ObjectsHeader));
         OnPropertyChanged(nameof(IgnoredInRuleText));
     }
 
@@ -439,8 +467,8 @@ public sealed partial class RulesViewModel : ObservableObject
     {
         var term = ObjectSearch.Trim();
         SelectedObjects = SelectedRule is null ? []
-            : term.Length == 0 ? SelectedRule.Objects
-            : SelectedRule.Objects.Where(o => o.Matches(term)).ToList();
+            : term.Length == 0 && !OnlyNew ? SelectedRule.Objects
+            : SelectedRule.Objects.Where(o => (!OnlyNew || o.IsNew) && (term.Length == 0 || o.Matches(term))).ToList();
         SetSelection([]); // a new list starts with nothing selected
     }
 
@@ -451,6 +479,7 @@ public sealed partial class RulesViewModel : ObservableObject
         var anyCategory = OnlyDax || OnlyModel || OnlyDoc || OnlyUsage;
         Items = _all.Where(r =>
                 (term.Length == 0 || r.Matches(term))
+                && (!OnlyNew || r.NewCount > 0)
                 && (!anyGroup || (OnlyCritical && r.Group == RuleGroup.Critical) || (OnlyAttention && r.Group == RuleGroup.Attention)
                     || (OnlyLight && r.Group == RuleGroup.Light) || (OnlyImprovement && r.Group == RuleGroup.Improvement))
                 && (!anyCategory || (OnlyDax && r.Rule.Category == Categories.Dax) || (OnlyModel && r.Rule.Category == Categories.Model)

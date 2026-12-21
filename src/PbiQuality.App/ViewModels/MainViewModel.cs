@@ -29,13 +29,15 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IConfirmationService? _confirm;
     private readonly IQualityReportStore? _reportStore;
     private readonly IIgnoreStore? _ignoreStore;
+    private readonly IHistoryStore? _historyStore;
     private CancellationTokenSource? _loadCts;
 
     public MainViewModel(
         IModelService models, ISnapshotStore store, Action<string> copyToClipboard, IReportService reports, IUserFiles files,
         IBackupStore? backups = null, IConfirmationService? confirm = null, IQualityReportStore? reportStore = null,
-        IIgnoreStore? ignoreStore = null, INarrator? narrator = null)
+        IIgnoreStore? ignoreStore = null, INarrator? narrator = null, IHistoryStore? historyStore = null)
     {
+        _historyStore = historyStore;
         Narrator = narrator is null ? null : new NarratorViewModel(narrator);
         _ignoreStore = ignoreStore;
         _reportStore = reportStore;
@@ -90,6 +92,8 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WindowTitle))]
     private string? _fileName;
+
+    partial void OnModelChanged(ModelViewModel? oldValue, ModelViewModel? newValue) => oldValue?.StopTracking();
 
     public bool IsSearching => State == ShellState.Searching;
     public bool IsChoosing => State == ShellState.Choosing;
@@ -256,6 +260,15 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>"Ver o que mudou": the rules page, on the new findings or on what was resolved.</summary>
+    [RelayCommand]
+    private void ShowChanges()
+    {
+        if (Model is null) return;
+        Model.Rules.ShowChanges();
+        NavigateRequested?.Invoke(Analysis.Overview.ObservationArea.Rules);
+    }
+
     [RelayCommand]
     private void OpenSnapshotFolder()
     {
@@ -321,7 +334,9 @@ public sealed partial class MainViewModel : ObservableObject
             if (path is null && Edits.SessionIgnores.Count == 0 && Model?.Snapshot.DatabaseId == snapshot.DatabaseId)
                 Edits.KeepIgnores(Model.Ignores.Entries);
             var ignores = new IgnoreList(_ignoreStore, path, Edits.SessionIgnores, Edits.KeepIgnores, Edits.DeclinedLists);
-            model = new ModelViewModel(snapshot, instance, DateTime.Now, _copy, _reports, _files, format, _reportStore, details, ignores);
+            var readAt = DateTime.Now;
+            var history = new HistoryTracker(_historyStore, path, Edits.History, readAt);
+            model = new ModelViewModel(snapshot, instance, readAt, _copy, _reports, _files, format, _reportStore, details, ignores, history);
             model.Usage.ReportChosen += path => Edits.SetChosenReport(snapshot, instance, path);
             Model = model;
             State = ShellState.Ready;
@@ -387,6 +402,7 @@ public sealed partial class MainViewModel : ObservableObject
         await rules;
         await formatting;
         await findingDetails;
+        if (Model == model) await model.StartTrackingAsync(); // last: another window may be holding the history
     }
 
     private void ShowError(string title, string message, Exception? detail)

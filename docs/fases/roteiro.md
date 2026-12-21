@@ -136,7 +136,7 @@ demais" exige que o `ReportReader` guarde a contagem por página.
 
 1. O executável já roda sem o .NET instalado: empacotar com o `install.ps1` num arquivo que não precise compilar. **V0:**
    instalar numa máquina sem SDK.
-2. Linha de comando que gera o HTML pelo mesmo serviço da janela (extraído na fase 9), com código de erro. Nunca grava no
+2. Linha de comando que gera o HTML pelo mesmo serviço da janela (a extrair nesta fase), com código de erro. Nunca grava no
    modelo. O Power BI Desktop continua precisando estar aberto com o arquivo.
 
 **Maior risco:** o Windows bloquear o executável sem assinatura digital.

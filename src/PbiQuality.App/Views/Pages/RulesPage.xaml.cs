@@ -29,6 +29,7 @@ public partial class RulesPage : Page
         {
             _rules.IgnoredListRequested -= ShowIgnoredList;
             _rules.IgnoreEnded -= OnIgnoreEnded;
+            _rules.ResolvedListRequested -= ShowResolvedList;
             _rules.SelectionRestored -= RestoreSelection;
         }
         _rules = rules;
@@ -36,6 +37,8 @@ public partial class RulesPage : Page
         {
             _rules.IgnoredListRequested += ShowIgnoredList;
             _rules.IgnoreEnded += OnIgnoreEnded;
+            _rules.ResolvedListRequested += ShowResolvedList;
+            if (_rules.IsResolvedRequested) ShowResolvedList(); // asked for on another page
             _rules.SelectionRestored += RestoreSelection;
             RestoreSelection(_rules.Selection); // new results may have come while the page was not on screen
         }
@@ -46,6 +49,16 @@ public partial class RulesPage : Page
         IgnoredExpander.BringIntoView();
         IgnoredExpander.Focus();
     }, DispatcherPriority.Input);
+
+    private void ShowResolvedList()
+    {
+        _rules?.ResolvedListShown();
+        Dispatcher.BeginInvoke(() =>
+        {
+            ResolvedExpander.BringIntoView();
+            ResolvedExpander.Focus();
+        }, DispatcherPriority.Input);
+    }
 
     private void OnObjectSelectionChanged(object sender, SelectionChangedEventArgs e)
     {

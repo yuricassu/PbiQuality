@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.3.0] - 2026-12-21
+
+### Adicionado
+- A Visão geral mostra o que mudou desde a última leitura do arquivo: "Subiu 3 desde 12/12/2026 · 3 resolvidos · 1 novo".
+  "Ver o que mudou" abre a página Regras nos achados novos.
+- Na página Regras, o filtro "Novos", a marca "Novo" nos objetos e a lista do que foi resolvido ou removido.
+- Quando as notas não podem ser comparadas (relatório não lido, outro relatório, regra que não rodou), a tela diz o motivo em
+  vez de chamar de melhora o que só não foi avaliado.
+- O relatório HTML mostra, em cada motivo da nota, que parte do modelo tem o problema.
+
+### Alterado
+- **A nota passou a considerar o tamanho do modelo**, e pode subir sem você ter mudado nada: um modelo grande perdia muitos
+  pontos só por ter mais objetos. Nenhuma nota cai por causa disso. Os problemas críticos continuam contando um a um.
+
+### Corrigido
+- A Visão geral não mostra mais "Nenhuma regra se aplica a este modelo." enquanto as regras ainda estão rodando.
+- Na janela pequena, os números da Visão geral ficam em duas linhas, e "Relacionamentos" volta a ser legível.
+
+### Privacidade
+- As últimas leituras de cada arquivo (até 10) ficam só neste computador, com nomes de objetos, números e o caminho do relatório
+  lido, sem DAX e sem os motivos dos achados ignorados.
+
+### Limitações conhecidas
+- Quando o caminho do arquivo não é conhecido (por exemplo, logo depois de "Salvar como"), não há comparação, e a tela avisa.
+- Um objeto sem identificador próprio no modelo, se renomeado, aparece como removido e novo.
+
 ## [1.2.0] - 2026-12-21
 
 ### Adicionado

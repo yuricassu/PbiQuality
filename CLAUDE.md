@@ -90,4 +90,5 @@ Fluxo de uma fase (detalhes na skill `fluxo-de-fase`; registro e quadro de taref
 6. Acabamento para a 1.0.0 (população por regra, Leve/Melhoria, faixa "Insuficiente", PBIP, cartão Qualidade) ← concluída, validada com o modelo real (.pbix) e com um projeto PBIP (PBIR) real
 7. Formato e descrição das medidas, para a 1.1.0 ← concluída, validada numa cópia de um projeto PBIP real (registro em `docs/fases/fase-7.md`)
 8. Lista confiável, para a 1.2.0 (ignorar achados com motivo, busca sem acento, ordenação, Narrador) ← concluída, validada com um projeto PBIP real e com o Narrador (registro em `docs/fases/fase-8.md`)
-9 a 15. Melhorias propostas em `docs/fases/roteiro.md` ← roteiro aprovado; não iniciadas
+9. Nota justa e evolução, para a 1.3.0 (nota proporcional ao tamanho, histórico das leituras, "Novos" e resolvidos) ← em integração (registro em `docs/fases/fase-9.md`)
+10 a 15. Melhorias propostas em `docs/fases/roteiro.md` ← roteiro aprovado; não iniciadas

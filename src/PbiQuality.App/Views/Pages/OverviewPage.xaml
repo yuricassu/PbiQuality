@@ -47,7 +47,7 @@
 
                     <!-- Left: model at a glance -->
                     <StackPanel Grid.Column="0">
-                        <UniformGrid Columns="4" Margin="0,0,-12,0">
+                        <UniformGrid Columns="4" Margin="0,0,-12,0" SizeChanged="OnMetricsSizeChanged">
                             <ui:CardAction Style="{StaticResource MetricCard}" Command="{Binding NavigateCommand}" CommandParameter="{x:Static ov:ObservationArea.Tables}"
                                            AutomationProperties.Name="Tabelas">
                                 <StackPanel>
@@ -194,6 +194,41 @@
                                     </ui:SymbolIcon>
                                     <ui:TextBlock FontTypography="BodyStrong" VerticalAlignment="Center" Text="{Binding Model.Report.BandText}" />
                                 </StackPanel>
+                                <!-- What changed since the earlier reading: the words say it, the icon repeats it -->
+                                <Grid Margin="0,8,0,0" Visibility="{Binding Model.History.Line, Converter={StaticResource EmptyToCollapsed}}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:SymbolIcon FontSize="16" Margin="0,2,4,0" VerticalAlignment="Top">
+                                        <ui:SymbolIcon.Style>
+                                            <Style TargetType="ui:SymbolIcon">
+                                                <Setter Property="Symbol" Value="Info16" />
+                                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Model.History.Line.Trend}" Value="{x:Static vm:HistoryTrend.Up}">
+                                                        <Setter Property="Symbol" Value="ArrowUp16" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Model.History.Line.Trend}" Value="{x:Static vm:HistoryTrend.Down}">
+                                                        <Setter Property="Symbol" Value="ArrowDown16" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ui:SymbolIcon.Style>
+                                    </ui:SymbolIcon>
+                                    <StackPanel Grid.Column="1">
+                                        <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Text="{Binding Model.History.Line.Headline}"
+                                                      AutomationProperties.Name="{Binding Model.History.Line.Spoken, NotifyOnTargetUpdated=True, FallbackValue=''}"
+                                                      AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="OnLiveTextUpdated" />
+                                        <ui:TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Text="{Binding Model.History.Line.Detail}"
+                                                      Visibility="{Binding Model.History.Line.Detail, Converter={StaticResource EmptyToCollapsed}, FallbackValue=Collapsed}" />
+                                        <ui:HyperlinkButton Padding="0,4" Content="Ver o que mudou" Command="{Binding ShowChangesCommand}"
+                                                            AutomationProperties.Name="{Binding Model.History.Line.ShowName}"
+                                                            Visibility="{Binding Model.History.Line.CanShow, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
+                                    </StackPanel>
+                                </Grid>
                                 <Grid Margin="0,4,0,0" Visibility="{Binding Model.Report.CappedText, Converter={StaticResource EmptyToCollapsed}}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
@@ -281,7 +316,7 @@
                                 </StackPanel>
                             </WrapPanel>
 
-                            <DockPanel Visibility="{Binding Model.HasObservations, Converter={StaticResource InverseBoolToVisibility}}" Margin="0,4">
+                            <DockPanel Visibility="{Binding Model.ShowNoProblems, Converter={StaticResource BoolToVisibility}}" Margin="0,4">
                                 <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="20" Margin="0,0,8,0"
                                                Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
                                 <ui:TextBlock FontTypography="Body" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Model.Rules.NoFindingsText}" />

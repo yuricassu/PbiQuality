@@ -19,10 +19,11 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     public ModelViewModel(
         ModelSnapshot snapshot, PowerBiInstance instance, DateTime readAt, Action<string> copyToClipboard,
         IReportService reports, IUserFiles files, FormatViewModel? format = null, IQualityReportStore? reportStore = null,
-        MeasureDetailsViewModel? details = null, IgnoreList? ignores = null)
+        MeasureDetailsViewModel? details = null, IgnoreList? ignores = null, HistoryTracker? history = null)
     {
         Snapshot = snapshot;
         Ignores = ignores ?? new IgnoreList();
+        History = history ?? new HistoryTracker(null, null, new HistorySession(), readAt);
         Format = format;
         Details = details;
         Instance = instance;
@@ -52,11 +53,55 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
             Usage.ApplyIgnored(ignored);
             Details?.ApplyIgnored(ignored);
             RebuildObservations();
+            _ = TrackAsync();
+        };
+        Usage.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(UsageViewModel.State)) _ = TrackAsync();
+        };
+        History.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(HistoryTracker.Status)) Rules.ApplyComparison(History.Status.Comparison, readAt);
+        };
+        Rules.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(RulesViewModel.IsLoading)) return;
+            OnPropertyChanged(nameof(ShowNoProblems));
+            OnPropertyChanged(nameof(MoreRulesText));
         };
     }
 
     /// <summary>Runs the model rules; the report rules run again when the report usage arrives.</summary>
     public Task AnalyzeAsync() => Rules.RunAsync(Usage.Analysis);
+
+    private bool _isTracking;
+    private RuleRun? _tracked;
+
+    /// <summary>The reading ended: from now on the history follows every result (another report, findings ignored).</summary>
+    public Task StartTrackingAsync()
+    {
+        _isTracking = true;
+        return TrackAsync();
+    }
+
+    /// <summary>Another model took the place of this one.</summary>
+    public void StopTracking()
+    {
+        _isTracking = false;
+        History.Stop();
+    }
+
+    /// <summary>Only results with the final usage count: a run made before the report was read has fewer rules.</summary>
+    private async Task TrackAsync()
+    {
+        if (!_isTracking || Usage.IsLoading) return;
+        await Rules.RunAsync(Usage.Analysis);
+        if (!_isTracking || Usage.IsLoading || Rules.LastRun is not { } run || ReferenceEquals(run, _tracked)
+            || !ReferenceEquals(Rules.LastRunUsage, Usage.Analysis)) return;
+        _tracked = run;
+        if (Rules.IgnoreWarning is not null) History.SkipWithoutIgnores();
+        else await History.UpdateAsync(run, Rules.LastRunContext);
+    }
 
     /// <summary>The most serious rules, plus a note when the report could not be read.</summary>
     private void RebuildObservations()
@@ -73,11 +118,12 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
                 ObservationArea.Usage)));
 
         OnPropertyChanged(nameof(HasObservations));
+        OnPropertyChanged(nameof(ShowNoProblems));
         OnPropertyChanged(nameof(MoreRulesText));
     }
 
     /// <summary>"Ver as 5 regras com achados": the link promises what the rules page opens with.</summary>
-    public string MoreRulesText => Rules.All.Count switch
+    public string MoreRulesText => Rules.IsLoading ? "Ver as regras" : Rules.All.Count switch
     {
         0 => $"Ver as {Rules.EvaluatedCount} regras",
         1 => "Ver a regra com achados",
@@ -99,6 +145,9 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     /// <summary>The findings the user accepted in this file.</summary>
     public IgnoreList Ignores { get; }
 
+    /// <summary>What changed since the earlier readings of this file.</summary>
+    public HistoryTracker History { get; }
+
     /// <summary>The quality score and the "Gerar relatório" button.</summary>
     public QualityReportViewModel Report { get; }
 
@@ -111,6 +160,9 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     public string FileName => Instance.DisplayName;
     public string Server => Instance.Server;
     public bool HasObservations => Observations.Count > 0;
+
+    /// <summary>Only once the rules ran: before that, nothing found means nothing.</summary>
+    public bool ShowNoProblems => !HasObservations && !Rules.IsLoading;
 
     /// <summary>"Lido às 14:32 · compatibilidade 1606 · pt-BR".</summary>
     public string ReadInfo
