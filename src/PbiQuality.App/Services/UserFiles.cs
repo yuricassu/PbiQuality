@@ -22,7 +22,7 @@ public sealed class UserFiles : IUserFiles
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Escolha o relatório aberto no Power BI Desktop",
+            Title = "Escolha um relatório que usa este modelo",
             Filter = "Relatório do Power BI (*.pbix;*.pbip;*.pbit)|*.pbix;*.pbip;*.pbit",
             CheckFileExists = true,
         };

@@ -93,7 +93,9 @@ public sealed record HistoryLine(string Headline, string? Detail = null, History
 
     private static string Reason(ReadingComparison c) => c.Gap switch
     {
+        ScoreGap.ReportNotReadNow when ReportSet.IsSeveral(c.Previous.ReportPath) => "Os relatórios não foram lidos desta vez.",
         ScoreGap.ReportNotReadNow => "O relatório não foi lido desta vez.",
+        ScoreGap.ReportNotReadThen when ReportSet.IsSeveral(c.Current.ReportPath) => "Os relatórios não tinham sido lidos naquela vez.",
         ScoreGap.ReportNotReadThen => "O relatório não tinha sido lido naquela vez.",
         ScoreGap.OtherReport when ReportSet.IsSameList(c.Previous.ReportPath, c.Current.ReportPath) =>
             "Nem todos os relatórios da lista puderam ser lidos nas duas vezes.",

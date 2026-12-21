@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 21/12/2026)
-- **Em andamento agora:** T0 a T3 em testes; T4 em desenvolvimento
-- **Próximo passo:** commits da T0 à T3 com o revisor-pbi
+- **Em andamento agora:** T4 em reteste; T5 em testes
+- **Próximo passo:** commit da T4 com o revisor-pbi
 
 ## Objetivo
 
@@ -93,12 +93,12 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Etapa | Commit |
 |---|---|---|---|---|---|---|
-| T0 | Vários relatórios na análise e nas regras | `ReportUsage.cs`, `UsageAnalyzer.cs`, `RuleEngine.cs`, `DocUsageRules.cs`, `RulePopulation.cs`, `ScoreCalculator.cs`, montagem do relatório | — | esteira | Testes | |
-| T1 | Leitura dos tamanhos | novos: `StorageReader.cs` (Tom), `Storage.cs` (Core), `StorageService.cs` (App) | — | esteira | Testes | |
-| T2 | Ícone e ajustes do "Novos" | `.ico`, `PbiQuality.App.csproj`, `MainWindow.xaml`, `tools/icon.png`, `RulesPage.xaml`, `RulesViewModel.History.cs`, `tools/make-icon.ps1` | — | esteira | Testes | |
-| T3 | Histórico e HTML com a lista de relatórios | `ReadingBuilder.cs`, `ReadingComparer.cs`, `HistoryLine.cs`, `HtmlReportWriter.cs` | T0 | esteira | Testes | |
-| T4 | Lista de relatórios na tela | novos: `ReportListStore.cs`, `ReportsViewModel.cs`; `UsageViewModel.cs`, `ModelViewModel.cs`, `MainViewModel.cs`, `EditSession.cs`, `ReportService.cs`, `UnusedPage.xaml` | T0 | esteira | Pendente | |
-| T5 | Tamanho em Não usados e em Tabelas | `UsageViewModel.cs`, `ModelViewModel.cs`, `UnusedPage.xaml`, `TablesPage.xaml` | T1, T4 | esteira | Pendente | |
+| T0 | Vários relatórios na análise e nas regras | `ReportUsage.cs`, `UsageAnalyzer.cs`, `RuleEngine.cs`, `DocUsageRules.cs`, `RulePopulation.cs`, `ScoreCalculator.cs`, montagem do relatório | — | esteira | Integrada | 056ee1f |
+| T1 | Leitura dos tamanhos | novos: `StorageReader.cs` (Tom), `Storage.cs` (Core), `StorageService.cs` (App) | — | esteira | Integrada | 81078b1 |
+| T2 | Ícone e ajustes do "Novos" | `.ico`, `PbiQuality.App.csproj`, `MainWindow.xaml`, `tools/icon.png`, `RulesPage.xaml`, `RulesViewModel.History.cs`, `tools/make-icon.ps1` | — | esteira | Integrada | c8f4787 |
+| T3 | Histórico e HTML com a lista de relatórios | `ReadingBuilder.cs`, `ReadingComparer.cs`, `HistoryLine.cs`, `HtmlReportWriter.cs` | T0 | esteira | Integrada | 14ff54e |
+| T4 | Lista de relatórios na tela | novos: `ReportListStore.cs`, `ReportList.cs`, `ReportsViewModel.cs`; `UsageViewModel.cs`, `ModelViewModel.cs`, `MainViewModel.cs`, `EditSession.cs`, `ReportService.cs`, `UnusedPage.xaml` | T0 | esteira | Ajustes (rodada 1/3) | |
+| T5 | Tamanho em Não usados e em Tabelas | `UsageViewModel.cs`, `ModelViewModel.cs`, `UnusedPage.xaml`, `TablesPage.xaml` | T1, T4 | esteira | Testes | |
 | T6 | Fechamento: textos, skills, CHANGELOG, 1.4.0 | docs, skills, `Directory.Build.props` | todas | esteira | Pendente | |
 
 Ordem: T0, depois T1 e T2 enquanto os agentes testam; T3 e T4; T5; T6.
@@ -123,6 +123,15 @@ Ordem: T0, depois T1 e T2 enquanto os agentes testam; T3 e T4; T5; T6.
 | D4 | T3 | dev-senior | IMPORTANTE | O histórico não guarda a regra crítica que segura a nota quando Uso fica sem nota | corrigido na T3 |
 | D5 | T1 | dev-senior | MENOR | Tempos-limite não batiam: a consulta podia seguir depois da desistência; dicionário somado sem conferir o tipo da linha | corrigido (rodada 1) |
 | D6 | T2 | designer-ui | MENOR | Visto borrado a 16 px; barra de título usava um PNG de 64 px | corrigido (rodada 1) |
+| D7 | T3 | qa-tester | MENOR | Com nenhum relatório lido, o HTML diz só "não foram analisados", sem os nomes dos que falharam | pendência aceita: o app mostra o motivo de cada um |
+| D8 | T3 | qa-tester, dev-senior | MENOR | Textos do histórico no singular ou imprecisos quando a lista tem vários relatórios | corrigido (T3 e T4) |
+| D9 | T4 | orquestrador | MENOR | Faixa aberta deixava a lista sem altura; foco perdido ao remover o último relatório | corrigido antes dos testes |
+| D10 | T4 | qa-tester | IMPORTANTE | Motivo da falha de leitura em inglês e com o caminho completo do arquivo | corrigido (rodada 1) |
+| D11 | T4 | dev-senior | IMPORTANTE | O que mudava na lista enquanto ela não podia ser gravada se perdia ou voltava | corrigido (rodada 1) |
+| D12 | T4 | dev-senior | IMPORTANTE | Ao reler o modelo, as leituras dos relatórios da página antiga continuavam | corrigido (rodada 1) |
+| D13 | T4 | designer-ui | IMPORTANTE | A 960x640 com aviso, nenhuma linha da lista aparecia; o aviso não levava ao relatório com problema | corrigido (rodada 1): "Ver relatórios" e aviso fixo dentro da faixa |
+| D14 | T4 | designer-ui, qa-tester | MENOR | Remover sem volta; partes não lidas sem o nome do relatório; relatório com pouquíssimos campos acusado de ser de outro modelo | corrigido (rodada 1) |
+| D15 | T4 | dev-senior | MENOR | Projeto PBIP cujo `.pbip` declara a pasta com barra no fim ou `..`: uma comparação do histórico diz "outro relatório" ao vir da 1.3.0 | pendência aceita: acontece uma vez só |
 
 ## Validação no modelo real
 

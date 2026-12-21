@@ -9,14 +9,14 @@ public sealed record LostDraft(string Table, string Name, MeasureProperty Proper
 
 /// <summary>
 /// What must survive reading the model again: the last write of each property (for Desfazer), the formats and
-/// descriptions chosen but not written yet and the report picked by hand. Lives in MainViewModel; every page of the
+/// descriptions chosen but not written yet and the list of reports. Lives in MainViewModel; every page of the
 /// loaded model shares it.
 /// </summary>
 public sealed class EditSession
 {
     private readonly Dictionary<MeasureProperty, WriteBatch> _writes = [];
     private readonly Dictionary<(string Model, string Table, string Name, MeasureProperty Property), string> _drafts = [];
-    private readonly Dictionary<string, string> _reports = [];
+    private readonly Dictionary<string, ReportChoices> _reports = [];
     private readonly List<(string Model, LostDraft Draft)> _lost = [];
     private string _model = "";
     private string? _databaseId;
@@ -98,14 +98,14 @@ public sealed class EditSession
 
     public void DismissLostDrafts() => _lost.RemoveAll(l => l.Model == _model);
 
-    /// <summary>The report picked by hand for the open model, or null to look for it automatically.</summary>
-    public string? ChosenReport => _reports.GetValueOrDefault(_model);
+    /// <summary>The list of reports of the open model that only this session knows (<see cref="ReportList"/>), or null.</summary>
+    public ReportChoices? SessionReports => _reports.GetValueOrDefault(_model);
 
-    /// <summary>Called for the model the report was picked for, which may no longer be the open one. Null forgets it.</summary>
-    public void SetChosenReport(ModelSnapshot snapshot, PowerBiInstance instance, string? path)
+    /// <summary>Called for the model of the list, which may no longer be the open one. Null when it is saved.</summary>
+    public void KeepReports(ModelSnapshot snapshot, PowerBiInstance instance, ReportChoices? choices)
     {
-        if (path is null) _reports.Remove(KeyOf(snapshot, instance));
-        else _reports[KeyOf(snapshot, instance)] = path;
+        if (choices is null) _reports.Remove(KeyOf(snapshot, instance));
+        else _reports[KeyOf(snapshot, instance)] = choices;
     }
 
     private readonly Dictionary<string, IReadOnlyList<IgnoredFinding>> _ignores = [];

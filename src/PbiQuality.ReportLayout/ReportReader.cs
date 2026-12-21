@@ -13,7 +13,7 @@ public static class ReportReader
     private const string PbirPrefix = "Report/definition/";
 
     /// <summary>Reads a .pbix (zip). Only the report entries are read; the data model and images are skipped.</summary>
-    public static ReportUsage ReadPbix(Stream pbix, string path, DateTime savedAt)
+    public static ReportUsage ReadPbix(Stream pbix, string path, DateTime savedAt, CancellationToken cancellationToken = default)
     {
         using var zip = new ZipArchive(pbix, ZipArchiveMode.Read, leaveOpen: true);
 
@@ -22,7 +22,11 @@ public static class ReportReader
             .ToList();
         if (pbirEntries.Count > 0)
         {
-            var files = pbirEntries.Select(e => (e.FullName[PbirPrefix.Length..], ReadEntry(e, Encoding.UTF8))).ToList();
+            var files = pbirEntries.Select(e =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return (e.FullName[PbirPrefix.Length..], ReadEntry(e, Encoding.UTF8));
+            }).ToList();
             return Build(PbirParser.Parse(files), path, ReportFormat.PbixPbir, savedAt);
         }
 

@@ -110,12 +110,12 @@ public class EditSessionTests
         var session = Open(A, B);
         session.SetDraft(A, Format, "#,0");
         session.AddWrite(Batch(MeasureChange.ForFormat(B, "0%")));
-        session.SetChosenReport(M.Model([A]), File, "r.pbix");
+        session.KeepReports(M.Model([A]), File, new(["r.pbix"]));
 
         session.OpenModel(M.Model([A, B]) with { DatabaseId = "novo" }, File with { Port = 9, FilePath = @"c:\X\vendas.pbix" });
 
         Assert.Equal("#,0", session.Draft(A, Format));
-        Assert.Equal("r.pbix", session.ChosenReport);
+        Assert.Equal(["r.pbix"], session.SessionReports!.Added);
         Assert.Null(session.LastWrite(Format));
     }
 
@@ -124,13 +124,13 @@ public class EditSessionTests
     {
         var session = Open(A);
         session.SetDraft(A, Format, "#,0");
-        session.SetChosenReport(M.Model([A]), File, "r.pbix");
+        session.KeepReports(M.Model([A]), File, new(["r.pbix"]));
         session.KeepIgnores([new("DOC002", new ObjectRef("Measure", "medidas", "a"), "motivo", DateTime.Now)]);
 
         session.OpenModel(M.Model([A]), File with { FileName = "vendas 2026" }); // same model, the path is of the old file
 
         Assert.Equal("#,0", session.Draft(A, Format));
-        Assert.Equal("r.pbix", session.ChosenReport);
+        Assert.Equal(["r.pbix"], session.SessionReports!.Added);
         Assert.Single(session.SessionIgnores);
     }
 

@@ -24,6 +24,18 @@ Ordem de tentativa:
 Sempre mostre no relatório **qual arquivo foi lido** e avise se o Desktop tem alterações não salvas (o arquivo pode estar desatualizado).
 Abra o .pbix com `FileShare.ReadWrite`: o Desktop mantém o arquivo aberto.
 
+### Vários relatórios
+
+O arquivo aberto entra sozinho; o usuário acrescenta outros em Não usados (`ReportsViewModel`).
+
+- `ReportService.ResolveAsync` reduz `.pbip`, pasta `.Report` e pasta do projeto ao mesmo caminho e recusa um PBIP cujo
+  `definition.pbir` (`byPath`) aponta para outra pasta de modelo. Um .pbix não diz qual modelo usa: só há o aviso
+  `UsageAnalysis.LooksForeign` (menos da metade dos campos existe, com 5 campos ou mais).
+- A lista fica em `%LOCALAPPDATA%\PbiQuality\report-lists`, um arquivo por arquivo do Power BI (`ReportListStore`). A pasta
+  `reports`, ao lado, é dos relatórios HTML. Sem caminho conhecido, ou sem poder gravar, a lista vale só na sessão.
+- Falha de leitura vira `ReportFileException`, em português e sem o caminho; nunca mostre a mensagem do Windows ou do .NET.
+- No máximo 2 leituras por vez; vale sempre o último pedido, e a página trocada cancela as leituras dela.
+
 ## 2. Formatos
 
 | Formato | Onde está |

@@ -44,7 +44,8 @@ public sealed record ObjectUsage(
 
 /// <summary>A report of the user's list that could not be read: what only it uses looks unused.</summary>
 /// <param name="Problem">Why (pt-BR, shown to the user).</param>
-public sealed record ReportFailure(string Path, string Problem);
+/// <param name="IsMissing">The file is not there any more.</param>
+public sealed record ReportFailure(string Path, string Problem, bool IsMissing = false);
 
 /// <param name="reports">The reports that were read, in the order of the user's list.</param>
 /// <param name="failed">The ones that could not be read.</param>
@@ -71,6 +72,22 @@ public sealed class UsageAnalysis(
 
     public IReadOnlyList<ObjectUsage> Objects { get; } = objects;
     public IReadOnlyList<FieldUse> MissingFields { get; } = missingFields;
+
+    /// <summary>
+    /// Fewer than half of the fields of the report exist in the model: it is probably of another one. Only a hint, since an old
+    /// file of the same model can look like that too, and a report with very few fields says nothing.
+    /// </summary>
+    public bool LooksForeign(ReportUsage report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        var fields = report.Uses.Select(u => u.Field).Distinct().Count();
+        if (fields < FewestFieldsToJudge) return false;
+        var name = Reports.Count + Failed.Count > 1 ? NameOf(report.Path) : null;
+        var missing = MissingFields.Where(m => m.Location.Report == name).Select(m => m.Field).Distinct().Count();
+        return missing * 2 > fields;
+    }
+
+    private const int FewestFieldsToJudge = 5;
 
     private Dictionary<(string Type, string Table, string Name), ObjectUsage>? _index;
 

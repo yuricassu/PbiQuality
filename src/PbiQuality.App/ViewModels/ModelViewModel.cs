@@ -19,7 +19,8 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     public ModelViewModel(
         ModelSnapshot snapshot, PowerBiInstance instance, DateTime readAt, Action<string> copyToClipboard,
         IReportService reports, IUserFiles files, FormatViewModel? format = null, IQualityReportStore? reportStore = null,
-        MeasureDetailsViewModel? details = null, IgnoreList? ignores = null, HistoryTracker? history = null)
+        MeasureDetailsViewModel? details = null, IgnoreList? ignores = null, HistoryTracker? history = null,
+        ReportList? reportList = null)
     {
         Snapshot = snapshot;
         Ignores = ignores ?? new IgnoreList();
@@ -34,7 +35,7 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         Measures = new MeasuresViewModel(snapshot, copyToClipboard);
         Relationships = new RelationshipsViewModel(snapshot);
         Security = new SecurityViewModel(snapshot);
-        Usage = new UsageViewModel(snapshot, reports, files, copyToClipboard);
+        Usage = new UsageViewModel(snapshot, reports, files, copyToClipboard, reportList);
         Rules = new RulesViewModel(snapshot, copyToClipboard, ignores: Ignores);
         Report = new QualityReportViewModel(snapshot, instance.DisplayName, readAt, Rules, Usage, format, reportStore);
 
@@ -114,7 +115,7 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
             Observations.Add(new ObservationItem(new Observation(
                 Severity.Info,
                 "Uso nos visuais não verificado",
-                "Não foi possível ler o arquivo do relatório. Escolha o arquivo na página Não usados.",
+                "Nenhum relatório foi lido. Veja o motivo ou escolha um arquivo na página Não usados.",
                 ObservationArea.Usage)));
 
         OnPropertyChanged(nameof(HasObservations));

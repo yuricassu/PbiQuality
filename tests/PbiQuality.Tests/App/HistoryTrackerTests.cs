@@ -76,7 +76,9 @@ public sealed class HistoryTrackerTests : IDisposable
         Task<string> IBackupStore.SaveAsync(MeasureBackup backup) => Task.FromResult("b.json");
         void IBackupStore.OpenFolder(string? selectFile) { }
         public Task<bool> ConfirmAsync(string title, string message, string primary, string cancel) => Task.FromResult(true);
-        public string? PickReport() => "x.pbix";
+        public string Pick { get; set; } = "x.pbix";
+        public string? PickReport() => Pick;
+        public Task<ReportTarget> ResolveAsync(string path, string? own) => Task.FromResult(new ReportTarget(path));
         public string? PickCsvDestination(string suggestedName) => null;
         public Task WriteTextAsync(string path, string content) => Task.CompletedTask;
     }
@@ -124,7 +126,7 @@ public sealed class HistoryTrackerTests : IDisposable
     public Task A_first_reading_without_the_report_is_completed_not_compared() => UiThread.Run(async () =>
     {
         var window = await Opened(Model("a"), report: null);
-        await window.Vm.Model!.Usage.ChooseFileCommand.ExecuteAsync(null);
+        await window.Vm.Model!.Usage.Reports.AddCommand.ExecuteAsync(null);
         for (var i = 0; i < 500 && (await window.Kept()).Single().ReportPath is null; i++) await Task.Delay(5);
         Assert.NotNull(Assert.Single(await window.Kept()).ReportPath);
         Assert.Equal(HistoryState.First, window.Status.State);
@@ -235,7 +237,7 @@ public sealed class HistoryTrackerTests : IDisposable
         var window = await Opened(Model("a"), report: null);
         Assert.Equal(ScoreGap.ReportNotReadNow, window.Status.Comparison!.Gap);
 
-        await window.Vm.Model!.Usage.ChooseFileCommand.ExecuteAsync(null);
+        await window.Vm.Model!.Usage.Reports.AddCommand.ExecuteAsync(null);
         await Until(() => window.Status.Comparison!.Gap == ScoreGap.None);
         Assert.Single(window.Status.Comparison.Resolved);
 
@@ -420,7 +422,8 @@ public sealed class HistoryTrackerTests : IDisposable
         await Opened(Model("a", "b"));
         var window = await Opened(Model("a", "b"));
         window.Vm.Model!.History.PropertyChanged += (_, _) => throw new InvalidOperationException();
-        window.Vm.Model.Usage.ChooseFileCommand.Execute(null);
+        window.Pick = "y.pbix";
+        window.Vm.Model.Usage.Reports.AddCommand.Execute(null);
         await Task.Delay(100);
 
         window.Model = Model("a");

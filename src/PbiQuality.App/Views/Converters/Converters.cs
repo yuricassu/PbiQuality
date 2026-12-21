@@ -49,7 +49,7 @@ public sealed class EmptyToDashConverter : IValueConverter
 
 /// <summary>
 /// Height of a page with its own scrolling list: the visible area, or more when the notices at the top would leave
-/// the list without room (then the whole page scrolls). Values: viewport height, header height.
+/// the list without room (then the whole page scrolls). Values: viewport height, header height. Parameter: another minimum.
 /// </summary>
 public sealed class PageHeightConverter : IMultiValueConverter
 {
@@ -57,7 +57,7 @@ public sealed class PageHeightConverter : IMultiValueConverter
     public const double MinContent = 448;
 
     public object Convert(object[] values, Type targetType, object? parameter, CultureInfo culture) =>
-        values is [double viewport, double header] ? Math.Max(viewport, header + MinContent) : double.NaN;
+        values is [double viewport, double header] ? Math.Max(viewport, header + (parameter as double? ?? MinContent)) : double.NaN;
 
     public object[] ConvertBack(object value, Type[] targetTypes, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }

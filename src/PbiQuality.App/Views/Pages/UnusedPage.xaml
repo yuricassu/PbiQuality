@@ -6,9 +6,21 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:vm="clr-namespace:PbiQuality.App.ViewModels"
+    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+    xmlns:views="clr-namespace:PbiQuality.App.Views"
     mc:Ignorable="d"
     d:DataContext="{d:DesignInstance vm:MainViewModel}"
     Title="Não usados">
+    <!-- Viewport height: the list scrolls by itself, and the page only when the reports leave it no room. -->
+    <Page.Height>
+        <MultiBinding Converter="{StaticResource PageHeight}">
+            <MultiBinding.ConverterParameter>
+                <sys:Double>448</sys:Double>
+            </MultiBinding.ConverterParameter>
+            <Binding Path="ViewportHeight" RelativeSource="{RelativeSource AncestorType=ScrollViewer}" />
+            <Binding Path="ActualHeight" ElementName="Header" />
+        </MultiBinding>
+    </Page.Height>
 
     <Grid x:Name="Root" Margin="{StaticResource PageMargin}" DataContext="{Binding Model.Usage}">
         <Grid.RowDefinitions>
@@ -16,23 +28,78 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Header: title, which file was read, choose another -->
-        <StackPanel Grid.Row="0">
+        <!-- Header: title and which reports count as use -->
+        <StackPanel x:Name="Header" Grid.Row="0">
             <ui:TextBlock Style="{StaticResource PageTitle}" Text="Não usados" />
-            <DockPanel Margin="0,0,0,16" Visibility="{Binding IsReady, Converter={StaticResource BoolToVisibility}}">
-                <ui:HyperlinkButton DockPanel.Dock="Right" VerticalAlignment="Top" Content="Trocar arquivo" Command="{Binding ChooseFileCommand}" Padding="8,4" Margin="8,0,0,0" />
-                <ui:TextBlock Style="{StaticResource PageSubtitle}" Margin="0" VerticalAlignment="Center" Text="{Binding ReportInfo}" />
+            <ui:CardExpander x:Name="ReportsExpander" Margin="0,0,0,8" IsExpanded="{Binding Reports.IsExpanded, Mode=TwoWay}" Icon="{ui:SymbolIcon DocumentMultiple24}"
+                             AutomationProperties.Name="{Binding Reports.AccessibleHeader}" views:ToggleName.Text="{Binding Reports.AccessibleHeader}"
+                             Visibility="{Binding Reports.HasItems, Converter={StaticResource BoolToVisibility}}">
+                <ui:CardExpander.Header>
+                    <StackPanel>
+                        <ui:TextBlock FontTypography="BodyStrong" Text="{Binding Reports.Header}" />
+                        <ui:TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Text="{Binding Reports.Names}" />
+                        <ui:TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                      Text="Relatórios que não estão aqui ficam de fora: confira antes de remover algo do modelo." />
+                    </StackPanel>
+                </ui:CardExpander.Header>
+                <StackPanel>
+                    <ItemsControl x:Name="ReportItems" ItemsSource="{Binding Reports.Items}" Focusable="False" MaxHeight="168" AutomationProperties.Name="Relatórios da lista">
+                        <ItemsControl.Template>
+                            <ControlTemplate TargetType="ItemsControl">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                                    <ItemsPresenter />
+                                </ScrollViewer>
+                            </ControlTemplate>
+                        </ItemsControl.Template>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:ReportItem}">
+                                <DockPanel Margin="0,4,12,4">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                        <ui:Button Appearance="Transparent" Content="Procurar…" Visibility="{Binding IsMissing, Converter={StaticResource BoolToVisibility}}"
+                                                   Command="{Binding DataContext.Reports.FindCommand, ElementName=Root}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding FindName}" />
+                                        <ui:Button Margin="4,0,0,0" Appearance="Transparent" Content="Tentar de novo" Visibility="{Binding IsUnreadable, Converter={StaticResource BoolToVisibility}}"
+                                                   Command="{Binding DataContext.Reports.RetryCommand, ElementName=Root}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding RetryName}" />
+                                        <ui:Button Tag="Remove" Margin="4,0,0,0" Appearance="Transparent" Content="Remover" ToolTip="Remover da lista. O arquivo não é alterado."
+                                                   Command="{Binding DataContext.Reports.RemoveCommand, ElementName=Root}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding RemoveName}" />
+                                    </StackPanel>
+                                    <StackPanel VerticalAlignment="Center" ToolTip="{Binding Path}">
+                                        <ui:TextBlock FontTypography="Body" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
+                                        <DockPanel HorizontalAlignment="Left">
+                                            <ui:SymbolIcon DockPanel.Dock="Left" Symbol="Warning16" Margin="0,0,4,0" VerticalAlignment="Top" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                           Visibility="{Binding HasProblem, Converter={StaticResource BoolToVisibility}}" />
+                                            <ui:TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Text="{Binding Detail}" />
+                                        </DockPanel>
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ui:Button x:Name="AddReportButton" Margin="0,8,0,0" Content="Adicionar relatório…" Icon="{ui:SymbolIcon Add24}" Command="{Binding Reports.AddCommand}" />
+                    <ui:TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap"
+                                  Text="Também ficam de fora os relatórios publicados, Analisar no Excel e consultas externas. Salve no Power BI Desktop antes de ler, para incluir os visuais recentes." />
+                    <ui:TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding Reports.KeptText}"
+                                  Visibility="{Binding Reports.KeptText, Converter={StaticResource EmptyToCollapsed}}" />
+                </StackPanel>
+            </ui:CardExpander>
+            <DockPanel Margin="0,0,0,8" HorizontalAlignment="Left" Visibility="{Binding Reports.Message, Converter={StaticResource EmptyToCollapsed}}">
+                <ui:HyperlinkButton DockPanel.Dock="Right" Content="Desfazer" Padding="8,2" Margin="4,0,0,0" Command="{Binding Reports.UndoRemoveCommand}"
+                                    AutomationProperties.Name="Desfazer: voltar o relatório para a lista"
+                                    Visibility="{Binding Reports.CanUndoRemove, Converter={StaticResource BoolToVisibility}}" />
+                <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Reports.Message, NotifyOnTargetUpdated=True}"
+                              AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="OnLiveTextUpdated" />
             </DockPanel>
-            <ui:InfoBar Severity="Warning" IsOpen="True" IsClosable="False" Margin="0,0,0,12" Title="A lista pode estar incompleta"
-                        Message="{Binding WarningText}"
-                        Visibility="{Binding WarningText, Converter={StaticResource EmptyToCollapsed}}" />
+            <DockPanel Margin="0,0,0,12" Visibility="{Binding WarningText, Converter={StaticResource EmptyToCollapsed}}">
+                <ui:Button DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0" Content="Ver relatórios" Command="{Binding Reports.ShowProblemsCommand}"
+                           Visibility="{Binding Reports.HasProblems, Converter={StaticResource BoolToVisibility}}" />
+                <ui:InfoBar Severity="Warning" IsOpen="True" IsClosable="False" Title="A lista pode estar incompleta" Message="{Binding WarningText}" />
+            </DockPanel>
         </StackPanel>
 
         <!-- Loading -->
         <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"
                     Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}">
             <ui:ProgressRing IsIndeterminate="True" />
-            <ui:TextBlock FontTypography="Body" Margin="0,12,0,0" Text="Lendo os visuais do relatório…" />
+            <ui:TextBlock FontTypography="Body" Margin="0,12,0,0" Text="Lendo os visuais dos relatórios…" />
         </StackPanel>
 
         <!-- Report not found / could not be read: no partial list (it would be mostly false positives) -->
@@ -43,11 +110,11 @@
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 <ui:TextBlock FontTypography="Subtitle" HorizontalAlignment="Center" Margin="0,12,0,0" Text="{Binding ProblemTitle}" />
                 <ui:TextBlock Style="{StaticResource PageSubtitle}" TextAlignment="Center" Margin="0,8,0,8"
-                              Text="Sem os visuais não dá para saber o que é usado. Escolha o .pbix ou o .pbip aberto no Power BI Desktop." />
+                              Text="Sem os visuais não dá para saber o que é usado. Adicione o .pbix ou o .pbip de um relatório que usa este modelo." />
                 <ui:TextBlock Style="{StaticResource Caption}" TextAlignment="Center" Margin="0,0,0,16" Text="{Binding ErrorMessage}"
                               Visibility="{Binding IsError, Converter={StaticResource BoolToVisibility}}" />
-                <ui:Button Appearance="Primary" HorizontalAlignment="Center" Content="Escolher arquivo…" Icon="{ui:SymbolIcon FolderOpen24}"
-                           Command="{Binding ChooseFileCommand}" />
+                <ui:Button x:Name="ChooseButton" Appearance="Primary" HorizontalAlignment="Center" Content="Adicionar relatório…" Icon="{ui:SymbolIcon Add24}"
+                           Command="{Binding Reports.AddCommand}" />
             </StackPanel>
         </StackPanel>
 
@@ -70,7 +137,6 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
@@ -90,21 +156,8 @@
                         <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Bottom" Margin="8,0,0,6" Text="{Binding TotalCaption}" />
                     </StackPanel>
                 </DockPanel>
-                <!-- Neutral notice: the accent-colored informational InfoBar looked like an error -->
-                <Border Grid.Row="1" Grid.ColumnSpan="3" Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}" CornerRadius="4" Padding="12" Margin="0,0,0,12">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <ui:SymbolIcon Symbol="Info24" VerticalAlignment="Top" Margin="0,0,12,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                        <ui:TextBlock Grid.Column="1" FontTypography="Body" TextWrapping="Wrap"
-                                      Text="Só este arquivo é lido. Outros relatórios ligados ao modelo, Analisar no Excel e consultas externas ficam de fora: confira antes de remover. Salve no Power BI Desktop antes de ler para incluir visuais recentes." />
-                    </Grid>
-                </Border>
-
                 <!-- Tab follows what is seen: filters, ignored, hidden -->
-                <DockPanel Grid.Row="2" Grid.ColumnSpan="3" Margin="0,0,0,4" KeyboardNavigation.TabNavigation="Local">
+                <DockPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,0,0,4" KeyboardNavigation.TabNavigation="Local">
                     <CheckBox DockPanel.Dock="Right" TabIndex="3" Content="Incluir ocultos" IsChecked="{Binding IncludeHidden}" VerticalAlignment="Top" Margin="8,0,0,4" />
                     <CheckBox DockPanel.Dock="Right" TabIndex="2" Content="Incluir ignorados" IsChecked="{Binding IncludeIgnored}" VerticalAlignment="Top" Margin="8,0,0,4"
                               Visibility="{Binding HasIgnored, Converter={StaticResource BoolToVisibility}}" />
@@ -131,7 +184,7 @@
                     </WrapPanel>
                 </DockPanel>
 
-                <DockPanel Grid.Row="3" Grid.Column="0">
+                <DockPanel Grid.Row="2" Grid.Column="0">
                     <ui:TextBox DockPanel.Dock="Top" PlaceholderText="Buscar por nome ou tabela" Icon="{ui:SymbolIcon Search24}" ClearButtonEnabled="True"
                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}"
                                 AutomationProperties.Name="Buscar objetos não usados" />
@@ -197,7 +250,7 @@
                 </DockPanel>
 
                 <!-- Detail -->
-                <ui:Card Grid.Row="3" Grid.Column="2" Padding="{StaticResource CardPadding}" VerticalAlignment="Top"
+                <ui:Card Grid.Row="2" Grid.Column="2" Padding="{StaticResource CardPadding}" VerticalAlignment="Top"
                          DataContext="{Binding SelectedItem}"
                          Visibility="{Binding Converter={StaticResource EmptyToCollapsed}}">
                     <StackPanel>

@@ -59,8 +59,9 @@ public class QualityReportViewModelTests
 
     private sealed class NoReport : IReportService
     {
+        public Task<ReportTarget> ResolveAsync(string path, string? own) => Task.FromResult(new ReportTarget(path));
         public string? Locate(PowerBiInstance instance) => null;
-        public Task<ReportUsage> ReadAsync(string path, CancellationToken ct = default) => throw new FileNotFoundException();
+        public Task<ReportUsage> ReadAsync(string path, CancellationToken ct = default) => throw new ReportFileException("sumiu", isMissing: true);
     }
 
     private sealed class NoFiles : IUserFiles

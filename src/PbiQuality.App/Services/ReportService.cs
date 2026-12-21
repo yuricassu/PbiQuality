@@ -5,13 +5,27 @@ using PbiQuality.ReportLayout;
 
 namespace PbiQuality.App.Services;
 
-/// <summary>Finds and reads the report file (.pbix or PBIP) that belongs to the open model. Read-only.</summary>
+/// <param name="Path">What to read: the file, or the ".Report" folder when the path was of a project. The same report always gives the same one.</param>
+/// <param name="Problem">Why this report is not of the open model (pt-BR, lower case), when that is certain; null otherwise.</param>
+public sealed record ReportTarget(string Path, string? Problem = null);
+
+/// <summary>Finds and reads the report files (.pbix or PBIP) that use the open model. Read-only.</summary>
 public interface IReportService
 {
     /// <summary>Path of the report opened in Power BI Desktop, when it can be known and still exists.</summary>
     string? Locate(PowerBiInstance instance);
 
+    /// <param name="own">The report of the open file, to tell whether the other one uses the same model; null when unknown.</param>
+    Task<ReportTarget> ResolveAsync(string path, string? own);
+
     Task<ReportUsage> ReadAsync(string path, CancellationToken cancellationToken = default);
+}
+
+/// <summary>A report could not be read; the message (pt-BR, without the full path) is for the user.</summary>
+/// <param name="isMissing">It is not there any more.</param>
+public sealed class ReportFileException(string message, bool isMissing = false, Exception? inner = null) : IOException(message, inner)
+{
+    public bool IsMissing { get; } = isMissing;
 }
 
 public sealed class ReportService : IReportService
@@ -20,33 +34,89 @@ public sealed class ReportService : IReportService
         instance.FilePath is { } path && (File.Exists(path) || Directory.Exists(path)) ? path : null;
 
     public Task<ReportUsage> ReadAsync(string path, CancellationToken cancellationToken = default) =>
-        Task.Run(() => Read(path), cancellationToken);
+        Task.Run(() =>
+        {
+            try { return Read(path, cancellationToken); }
+            catch (Exception ex) when (ex is not ReportFileException && Explain(ex) is { } message)
+            {
+                throw new ReportFileException(message, ex is FileNotFoundException or DirectoryNotFoundException, ex);
+            }
+        }, cancellationToken);
 
-    private static ReportUsage Read(string path)
+    /// <summary>The messages of Windows and .NET are in English and carry the full path; null for what is not a known failure.</summary>
+    private static string? Explain(Exception ex) => ex switch
+    {
+        FileNotFoundException or DirectoryNotFoundException => "o arquivo não está mais neste lugar.",
+        InvalidDataException => "o arquivo está danificado ou não é um relatório do Power BI.",
+        UnauthorizedAccessException => "o Windows não deu permissão para abrir o arquivo.",
+        IOException { HResult: unchecked((int)0x80070020) or unchecked((int)0x80070021) } => "outro programa está usando o arquivo. Feche-o e tente de novo.",
+        IOException => "o Windows não conseguiu abrir o arquivo. Se ele está na rede ou na nuvem, confira a conexão.",
+        _ => null,
+    };
+
+    public Task<ReportTarget> ResolveAsync(string path, string? own) => Task.Run(() =>
+    {
+        if (ProjectFolder(path) is not { } folder) return new ReportTarget(path);
+        var model = ModelFolder(folder);
+        var ownModel = own is not null && ProjectFolder(own) is { } ownFolder ? ModelFolder(ownFolder) : null;
+        return model is null || ownModel is null || model.Equals(ownModel, StringComparison.OrdinalIgnoreCase) ? new ReportTarget(folder)
+            : new ReportTarget(folder, $"ele usa outro modelo ({Path.GetFileName(model)}), não o que está aberto.");
+    });
+
+    private static string? ProjectFolder(string path) =>
+        ReportFolder(path) is { } folder ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) : null;
+
+    /// <summary>The model folder a project report points to (<c>definition.pbir</c>, <c>datasetReference.byPath.path</c>); null when it
+    /// uses a published model or cannot be read.</summary>
+    private static string? ModelFolder(string reportFolder)
+    {
+        try
+        {
+            var file = Path.Combine(reportFolder, "definition.pbir");
+            if (!File.Exists(file)) return null;
+            using var doc = JsonDocument.Parse(File.ReadAllText(file), new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("datasetReference", out var reference) && reference.ValueKind == JsonValueKind.Object
+                && reference.TryGetProperty("byPath", out var byPath) && byPath.ValueKind == JsonValueKind.Object
+                && byPath.TryGetProperty("path", out var p) && p.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(p.GetString()) && Resolve(p.GetString()!, reportFolder) is { } model
+                ? Path.TrimEndingDirectorySeparator(model) : null;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static ReportUsage Read(string path, CancellationToken cancellationToken)
     {
         if (!File.Exists(path) && !Directory.Exists(path))
-            throw new FileNotFoundException($"o arquivo {Path.GetFileName(path)} não está mais neste lugar. Escolha o relatório de novo.", path);
+            throw new ReportFileException($"o arquivo {Path.GetFileName(path)} não está mais neste lugar.", isMissing: true);
 
         // .pbit (template) has the same zip layout as .pbix.
         if (File.Exists(path) && (path.EndsWith(".pbix", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".pbit", StringComparison.OrdinalIgnoreCase)))
         {
             // Power BI Desktop keeps the file open: share read and write.
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            return ReportReader.ReadPbix(stream, path, File.GetLastWriteTime(path));
+            return ReportReader.ReadPbix(stream, path, File.GetLastWriteTime(path), cancellationToken);
         }
 
         if (File.Exists(path) && !path.EndsWith(".pbip", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Este tipo de arquivo não é um relatório do Power BI. Escolha um .pbix, .pbit ou .pbip.");
+            throw new ReportFileException("Este tipo de arquivo não é um relatório do Power BI. Escolha um .pbix, .pbit ou .pbip.");
 
         var folder = ReportFolder(path)
-            ?? throw new FileNotFoundException("Não encontramos a pasta .Report do projeto. Escolha o arquivo .pbix ou .pbip.", path);
+            ?? throw new ReportFileException("Não encontramos a pasta .Report do projeto. Escolha o arquivo .pbix ou .pbip.", isMissing: true);
 
         var files = Directory.EnumerateFiles(folder, "*.json", SearchOption.AllDirectories)
             .Select(f => (Relative: Path.GetRelativePath(folder, f), Info: new FileInfo(f)))
             .Where(f => !IsLocalState(f.Relative))
             .ToList();
         var savedAt = files.Count == 0 ? Directory.GetLastWriteTime(folder) : files.Max(f => f.Info.LastWriteTime);
-        var contents = files.Select(f => (f.Relative, File.ReadAllText(f.Info.FullName)));
+        var contents = files.Select(f =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return (f.Relative, File.ReadAllText(f.Info.FullName));
+        });
         return ReportReader.ReadPbipFolder(contents, folder, savedAt);
     }
 

@@ -37,6 +37,68 @@ public sealed class ReportServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task The_file_the_folder_and_the_project_folder_are_the_same_report()
+    {
+        PbirReport(@"p\Vendas.Report");
+        var pbip = Write(@"p\Vendas.pbip", "{}");
+        var folder = Path.Combine(_root, "p", "Vendas.Report");
+        var service = new ReportService();
+
+        foreach (var path in new[] { pbip, folder, folder + Path.DirectorySeparatorChar, Path.Combine(_root, "p") })
+            Assert.Equal(new ReportTarget(folder), await service.ResolveAsync(path, null));
+        Assert.Equal(new ReportTarget("nao existe.pbix"), await service.ResolveAsync("nao existe.pbix", pbip));
+    }
+
+    [Fact]
+    public async Task Why_a_file_cannot_be_read_is_in_portuguese_and_without_its_folder()
+    {
+        async Task<ReportFileException> Fails(string path)
+        {
+            var ex = await Assert.ThrowsAsync<ReportFileException>(() => new ReportService().ReadAsync(path));
+            Assert.DoesNotContain(_root, ex.Message);
+            return ex;
+        }
+        var file = Write("Preso.pbix", "isto não é um zip");
+
+        Assert.Equal("o arquivo está danificado ou não é um relatório do Power BI.", (await Fails(file)).Message);
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Equal("outro programa está usando o arquivo. Feche-o e tente de novo.", (await Fails(file)).Message);
+        var missing = await Fails(Path.Combine(_root, "Sumiu.pbix"));
+        Assert.Equal((true, "o arquivo Sumiu.pbix não está mais neste lugar."), (missing.IsMissing, missing.Message));
+    }
+
+    [Fact]
+    public async Task A_cancelled_reading_stops()
+    {
+        PbirReport("Vendas.Report");
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new ReportService().ReadAsync(Path.Combine(_root, "Vendas.Report"), new CancellationToken(canceled: true)));
+    }
+
+    [Fact]
+    public async Task A_project_report_of_another_model_folder_is_refused()
+    {
+        void Report(string name, string reference)
+        {
+            PbirReport($"{name}.Report");
+            Write($@"{name}.Report\definition.pbir", $$"""{"version":"4.0","datasetReference":{{reference}}}""");
+        }
+        Report("Vendas", """{"byPath":{"path":"../Vendas.SemanticModel"}}""");
+        Report("Diretoria", """{"byPath":{"path":"../vendas.SemanticModel/"}}""");
+        Report("Outro", """{"byPath":{"path":"../Outro.SemanticModel"}}""");
+        Report("Publicado", """{"byConnection":{"connectionString":"x"}}""");
+        Report("Estranho", "7");
+        var service = new ReportService();
+        async Task<string?> ProblemOf(string name, string own = "Vendas") =>
+            (await service.ResolveAsync(Path.Combine(_root, name + ".Report"), Path.Combine(_root, own + ".Report"))).Problem;
+
+        Assert.Equal("ele usa outro modelo (Outro.SemanticModel), não o que está aberto.", await ProblemOf("Outro"));
+        Assert.Null(await ProblemOf("Diretoria"));
+        Assert.Null(await ProblemOf("Publicado"));
+        Assert.Null(await ProblemOf("Estranho"));
+        Assert.Null(await ProblemOf("Outro", own: "Publicado")); // not known: not refused
+    }
+
+    [Fact]
     public void A_pbip_finds_the_report_folder_it_declares_even_with_another_name()
     {
         PbirReport(@"relatorios\Vendas 2026.Report");
@@ -129,7 +191,7 @@ public sealed class ReportServiceTests : IDisposable
     public async Task A_file_that_is_gone_is_named_in_the_error()
     {
         var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.pbix");
-        var ex = await Assert.ThrowsAsync<FileNotFoundException>(() => new ReportService().ReadAsync(path));
+        var ex = await Assert.ThrowsAsync<ReportFileException>(() => new ReportService().ReadAsync(path));
         Assert.Contains(Path.GetFileName(path), ex.Message);
         Assert.DoesNotContain(".Report", ex.Message);
     }

@@ -30,13 +30,16 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IQualityReportStore? _reportStore;
     private readonly IIgnoreStore? _ignoreStore;
     private readonly IHistoryStore? _historyStore;
+    private readonly IReportListStore? _reportLists;
     private CancellationTokenSource? _loadCts;
 
     public MainViewModel(
         IModelService models, ISnapshotStore store, Action<string> copyToClipboard, IReportService reports, IUserFiles files,
         IBackupStore? backups = null, IConfirmationService? confirm = null, IQualityReportStore? reportStore = null,
-        IIgnoreStore? ignoreStore = null, INarrator? narrator = null, IHistoryStore? historyStore = null)
+        IIgnoreStore? ignoreStore = null, INarrator? narrator = null, IHistoryStore? historyStore = null,
+        IReportListStore? reportLists = null)
     {
+        _reportLists = reportLists;
         _historyStore = historyStore;
         Narrator = narrator is null ? null : new NarratorViewModel(narrator);
         _ignoreStore = ignoreStore;
@@ -330,14 +333,18 @@ public sealed partial class MainViewModel : ObservableObject
                 details = new MeasureDetailsViewModel(snapshot, writes, Edits);
             }
             var path = ModelIdentity.PathOf(instance);
-            // After "Salvar como" the path is no longer known: what was accepted stays, for this session.
-            if (path is null && Edits.SessionIgnores.Count == 0 && Model?.Snapshot.DatabaseId == snapshot.DatabaseId)
-                Edits.KeepIgnores(Model.Ignores.Entries);
+            // After "Salvar como" the path is no longer known: what was accepted and the reports stay, for this session.
+            if (path is null && Model is { } last && last.Snapshot.DatabaseId == snapshot.DatabaseId)
+            {
+                if (Edits.SessionIgnores.Count == 0) Edits.KeepIgnores(last.Ignores.Entries);
+                if (Edits.SessionReports is null && last.Usage.Reports.Choices is { IsEmpty: false } choices) Edits.KeepReports(snapshot, instance, choices);
+            }
+            var reportList = new ReportList(_reportLists, path, Edits.SessionReports, choices => Edits.KeepReports(snapshot, instance, choices));
             var ignores = new IgnoreList(_ignoreStore, path, Edits.SessionIgnores, Edits.KeepIgnores, Edits.DeclinedLists);
             var readAt = DateTime.Now;
             var history = new HistoryTracker(_historyStore, path, Edits.History, readAt);
-            model = new ModelViewModel(snapshot, instance, readAt, _copy, _reports, _files, format, _reportStore, details, ignores, history);
-            model.Usage.ReportChosen += path => Edits.SetChosenReport(snapshot, instance, path);
+            model = new ModelViewModel(snapshot, instance, readAt, _copy, _reports, _files, format, _reportStore, details, ignores, history, reportList);
+            Model?.Usage.Reports.Cancel(); // its page is gone: the disk is for the new one
             Model = model;
             State = ShellState.Ready;
             ErrorAfterWrite = false;
@@ -395,10 +402,7 @@ public sealed partial class MainViewModel : ObservableObject
             DetailsPageRequested?.Invoke();
         };
         var findingDetails = model.Details?.LoadAsync() ?? Task.CompletedTask;
-        var chosen = Edits.ChosenReport;
-        await model.Usage.LoadAsync(chosen ?? _reports.Locate(instance));
-        // It cannot be read any more: the page shows the error now, and the next read goes back to the automatic one.
-        if (chosen is not null && model.Usage.IsError && Edits.ChosenReport == chosen) Edits.SetChosenReport(model.Snapshot, instance, null);
+        await model.Usage.LoadAsync(_reports.Locate(instance));
         await rules;
         await formatting;
         await findingDetails;

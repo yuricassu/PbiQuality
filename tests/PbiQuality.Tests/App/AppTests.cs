@@ -230,39 +230,51 @@ public class MainViewModelTests
     }
 
     [Fact]
-    public async Task The_report_picked_by_hand_is_read_again_until_it_cannot_be_read()
+    public async Task The_report_added_is_read_again_and_stays_when_it_cannot_be_read()
     {
         var reports = new LoggingReports();
         var vm = new MainViewModel(new FakeModels(_ => Task.FromResult(Empty), Desktop), new NoStore(), _ => { }, reports, new PicksReport());
         await vm.StartAsync(null);
         Assert.Equal(["auto.pbix"], reports.Read);
 
-        await vm.Model!.Usage.ChooseFileCommand.ExecuteAsync(null);
+        await vm.Model!.Usage.Reports.AddCommand.ExecuteAsync(null);
         await vm.ReloadCommand.ExecuteAsync(null);
-        await vm.ReloadCommand.ExecuteAsync(null);
-        Assert.Equal(["auto.pbix", "escolhido.pbix", "escolhido.pbix", "escolhido.pbix"], reports.Read);
+        Assert.Equal(["auto.pbix", "escolhido.pbix", "auto.pbix", "escolhido.pbix"], reports.Read);
 
-        reports.Fails = true; // deleted meanwhile: one error, then back to the automatic one
+        reports.Fails = true; // deleted meanwhile: said, and still in the list for the next reading
         await vm.ReloadCommand.ExecuteAsync(null);
         Assert.True(vm.Model!.Usage.IsError);
+        Assert.Equal(2, vm.Model.Usage.Reports.FailedCount);
         reports.Fails = false;
         await vm.ReloadCommand.ExecuteAsync(null);
-        Assert.Equal(["escolhido.pbix", "auto.pbix"], reports.Read[^2..]);
+        Assert.Equal(["auto", "escolhido"], vm.Model!.Usage.Analysis!.Reports.Select(r => Path.GetFileNameWithoutExtension(r.Path)));
     }
 
     [Fact]
-    public async Task A_picked_report_that_cannot_be_read_is_not_kept()
+    public async Task After_saving_with_another_name_the_list_stays_for_the_session()
     {
-        var reports = new LoggingReports();
-        var vm = new MainViewModel(new FakeModels(_ => Task.FromResult(Empty), Desktop), new NoStore(), _ => { }, reports, new PicksReport());
-        await vm.StartAsync(null);
-        reports.Fails = true;
-        await vm.Model!.Usage.ChooseFileCommand.ExecuteAsync(null);
-        Assert.True(vm.Model.Usage.IsError);
+        var folder = Path.Combine(Path.GetTempPath(), "pbiq-lists-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var title = "vendas";
+            var desktop = new PowerBiInstance(50000, title, @"C:\x\vendas.pbix");
+            var models = new FakeModels(_ => Task.FromResult(Empty), desktop) { Describe = _ => Task.FromResult(desktop with { FileName = title }) };
+            var store = new ReportListStore(folder);
+            var vm = new MainViewModel(models, new NoStore(), _ => { }, new LoggingReports(), new PicksReport(), reportLists: store);
+            await vm.StartAsync(null);
+            await vm.Model!.Usage.Reports.AddCommand.ExecuteAsync(null);
+            Assert.Null(vm.Edits.SessionReports); // it is in the file
 
-        await vm.ReloadCommand.ExecuteAsync(null);
+            title = "vendas 2026";
+            await vm.ReloadCommand.ExecuteAsync(null);
+            var reports = vm.Model!.Usage.Reports;
+            Assert.Equal(2, reports.Items.Count);
+            Assert.Contains("vale só enquanto", reports.KeptText);
 
-        Assert.Equal("auto.pbix", reports.Read[^1]);
+            await reports.RemoveCommand.ExecuteAsync(reports.Items[1]);
+            Assert.Equal(["escolhido.pbix"], (await store.LoadAsync(desktop.FilePath!)).Added); // the list of the old file is not touched
+        }
+        finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
     }
 
     [Fact]
@@ -318,6 +330,7 @@ public class MainViewModelTests
 
     private sealed class LoggingReports : IReportService
     {
+        public Task<ReportTarget> ResolveAsync(string path, string? own) => Task.FromResult(new ReportTarget(path));
         public List<string> Read { get; } = [];
         public bool Fails { get; set; }
         public string? Locate(PowerBiInstance instance) => "auto.pbix";
@@ -325,7 +338,7 @@ public class MainViewModelTests
         {
             Read.Add(path);
             return Fails
-                ? throw new FileNotFoundException()
+                ? throw new ReportFileException("sumiu", isMissing: true)
                 : Task.FromResult(new PbiQuality.ReportLayout.ReportUsage(path, PbiQuality.ReportLayout.ReportFormat.PbixLegacy, DateTime.Now, []));
         }
     }
@@ -379,8 +392,9 @@ public class MainViewModelTests
 
     private sealed class NoReport : IReportService
     {
+        public Task<ReportTarget> ResolveAsync(string path, string? own) => Task.FromResult(new ReportTarget(path));
         public string? Locate(PowerBiInstance instance) => null;
-        public Task<PbiQuality.ReportLayout.ReportUsage> ReadAsync(string path, CancellationToken ct = default) => throw new FileNotFoundException();
+        public Task<PbiQuality.ReportLayout.ReportUsage> ReadAsync(string path, CancellationToken ct = default) => throw new ReportFileException("sumiu", isMissing: true);
     }
 
     private sealed class NoFiles : IUserFiles

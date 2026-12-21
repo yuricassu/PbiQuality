@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.IO;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -73,20 +72,28 @@ public sealed class UnusedItem(ObjectUsage usage, string? ignoredReason = null)
 public sealed partial class UsageViewModel : ObservableObject
 {
     private readonly ModelSnapshot _snapshot;
-    private readonly IReportService _reports;
     private readonly IUserFiles _files;
     private readonly Action<string> _copy;
     private IReadOnlyList<UnusedItem> _all = [];
     private int _loadVersion;
     private Dictionary<ObjectRef, string> _ignored = [];
 
-    public UsageViewModel(ModelSnapshot snapshot, IReportService reports, IUserFiles files, Action<string> copyToClipboard)
+    public UsageViewModel(ModelSnapshot snapshot, IReportService reports, IUserFiles files, Action<string> copyToClipboard, ReportList? list = null)
     {
         _snapshot = snapshot;
-        _reports = reports;
         _files = files;
         _copy = copyToClipboard;
+        Reports = new ReportsViewModel(reports, files, list ?? new ReportList());
+        Reports.Changed += ShowAsync;
+        // With a list on the page, the new one takes its place when it is ready: no blank page while another report is read.
+        Reports.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ReportsViewModel.IsReading) && Reports.IsReading && !IsReady) State = UsageState.Loading;
+        };
     }
+
+    /// <summary>The reports whose visuals count as use.</summary>
+    public ReportsViewModel Reports { get; }
 
     /// <summary>Raised when an analysis is ready (or cleared), so other pages can show where objects are used.</summary>
     public event Action<UsageAnalysis?>? AnalysisChanged;
@@ -146,7 +153,8 @@ public sealed partial class UsageViewModel : ObservableObject
     public bool IsError => State == UsageState.Error;
     public bool IsReady => State == UsageState.Ready;
 
-    public string ProblemTitle => IsError ? "Não foi possível ler o relatório" : "Não encontramos o arquivo do relatório";
+    public string ProblemTitle => IsError ? (Reports.Items.Count > 1 ? "Nenhum relatório da lista pôde ser lido" : "Não foi possível ler o relatório")
+        : Reports.IsEmptied ? "Nenhum relatório na lista" : "Não encontramos o arquivo do relatório";
 
     public int UnusedTables => Count(ObjectTypes.Table);
     public int UnusedColumns => Count(ObjectTypes.Column);
@@ -156,20 +164,15 @@ public sealed partial class UsageViewModel : ObservableObject
     public bool HasIgnored => IgnoredCount > 0;
     public int TotalUnused => _all.Count - IgnoredCount;
     public bool HasUnused => _all.Count > 0;
-    public string TotalCaption => (TotalUnused == 1 ? "não usado neste relatório" : "não usados neste relatório")
+    public string TotalCaption => (TotalUnused == 1 ? "não usado " : "não usados ")
+        + (Analysis?.Reports.Count > 1 ? $"nestes {Analysis.Reports.Count} relatórios" : "neste relatório")
         + (HasIgnored ? $" · {TableItem.Plural(IgnoredCount, "ignorado", "ignorados")}" : "");
     public bool NoUnused => IsReady && _all.Count == 0;
     public bool NoResults => HasUnused && Items.Count == 0;
 
-    /// <summary>"Lido de projeto.pbix · salvo em 15/12/2026 21:40 · 2 páginas, 9 visuais".</summary>
-    public string ReportInfo => Analysis is not { Reports: [var report, ..] } a ? "" : string.Join(" · ",
-        $"Lido de {Path.GetFileName(report.Path.TrimEnd('\\', '/'))}",
-        $"salvo em {report.SavedAt.ToString("dd/MM/yyyy HH:mm", CultureInfo.CurrentCulture)}",
-        $"{TableItem.Plural(a.PageCount, "página", "páginas")}, {TableItem.Plural(a.VisualCount, "visual", "visuais")}");
-
     /// <summary>
-    /// Why the list may be incomplete: fields the model no longer has (file older than the model)
-    /// or parts of the report that could not be read. Null when there is nothing to warn about.
+    /// Why the list may be wrong: reports or parts of them that could not be read, a report of another model, or fields the
+    /// model no longer has (file older than the model). Null when there is nothing to warn about.
     /// </summary>
     public string? WarningText
     {
@@ -177,14 +180,36 @@ public sealed partial class UsageViewModel : ObservableObject
         {
             if (Analysis is not { } a) return null;
             var parts = new List<string>();
-            if (a.MissingFields.Count > 0)
-                parts.Add($"{TableItem.Plural(a.MissingFields.Select(f => f.Field).Distinct().Count(), "campo do relatório não existe", "campos do relatório não existem")} mais no modelo "
-                          + $"({string.Join(", ", a.MissingFields.Select(f => $"{f.Field.Table}[{f.Field.Name}]").Distinct().Take(3))}). O arquivo pode estar desatualizado: salve no Power BI Desktop e leia de novo.");
+            var missingFiles = a.Failed.Where(f => f.IsMissing).Select(f => a.NameOf(f.Path)).ToList();
+            var unreadable = a.Failed.Where(f => !f.IsMissing).Select(f => a.NameOf(f.Path)).ToList();
+            if (missingFiles.Count > 0) parts.Add($"{JoinPt(missingFiles)} não {(missingFiles.Count == 1 ? "foi encontrado" : "foram encontrados")}.");
+            if (unreadable.Count > 0) parts.Add($"{JoinPt(unreadable)} não {(unreadable.Count == 1 ? "pôde ser lido" : "puderam ser lidos")}.");
+            if (a.Failed.Count > 0) parts.Add($"O que só {(a.Failed.Count == 1 ? "ele usa" : "eles usam")} aparece aqui como não usado.");
+            var foreign = a.Reports.Where(a.LooksForeign).Select(r => a.NameOf(r.Path)).ToList();
+            if (foreign.Count > 0)
+                parts.Add($"Menos da metade dos campos de {JoinPt(foreign)} existe neste modelo: confira se {(foreign.Count == 1 ? "esse relatório é dele" : "esses relatórios são dele")}.");
+            // Not again for a report that seems to be of another model. A place only names its report when there are several.
+            var missing = a.MissingFields.Where(f => f.Location.Report is { } name ? !foreign.Contains(name) : foreign.Count == 0).ToList();
+            if (missing.Count > 0)
+            {
+                var of = missing[0].Location.Report is null ? "do relatório" : $"de {JoinPt(missing.Select(f => f.Location.Report!).Distinct())}";
+                parts.Add($"{TableItem.Plural(missing.Select(f => f.Field).Distinct().Count(), $"campo {of} não existe", $"campos {of} não existem")} mais no modelo "
+                          + $"({string.Join(", ", missing.Select(f => $"{f.Field.Table}[{f.Field.Name}]").Distinct().Take(3))}). O arquivo pode estar desatualizado: salve no Power BI Desktop e leia de novo.");
+            }
             if (a.UnreadableParts > 0)
-                parts.Add($"{TableItem.Plural(a.UnreadableParts, "parte do relatório não pôde ser lida", "partes do relatório não puderam ser lidas")}; campos usados nelas podem aparecer como não usados.");
+            {
+                var of = a.Reports.Count == 1 ? "do relatório" : $"de {JoinPt(a.Reports.Where(r => r.UnreadableParts > 0).Select(r => a.NameOf(r.Path)))}";
+                parts.Add($"{TableItem.Plural(a.UnreadableParts, $"parte {of} não pôde ser lida", $"partes {of} não puderam ser lidas")}; campos usados nelas podem aparecer como não usados.");
+            }
             return parts.Count == 0 ? null : string.Join(" ", parts);
         }
     }
+
+    private static string JoinPt(IEnumerable<string> items) => items.ToList() switch
+    {
+        [var only] => only,
+        var many => $"{string.Join(", ", many[..^1])} e {many[^1]}",
+    };
 
     /// <summary>Summary for the overview: "4 colunas e 2 medidas".</summary>
     public string Summary
@@ -215,47 +240,52 @@ public sealed partial class UsageViewModel : ObservableObject
         }
     }
 
-    /// <summary>Reads the report at path; null means the file could not be found. A newer call wins over an older one.</summary>
-    /// <returns>True when this call read the report now on the page.</returns>
-    public async Task<bool> LoadAsync(string? path)
+    /// <summary>Reads the reports of the list. A newer call wins over an older one.</summary>
+    /// <param name="own">The report of the open file; null when it could not be found.</param>
+    /// <returns>True when this call read the reports now on the page.</returns>
+    public async Task<bool> LoadAsync(string? own)
+    {
+        ActionMessage = null;
+        State = UsageState.Loading;
+        return await Reports.LoadAsync(own) && IsReady;
+    }
+
+    /// <summary>The list of reports changed: what is unused is decided again.</summary>
+    private async Task ShowAsync(ReportsResult result)
     {
         var version = ++_loadVersion;
-        ActionMessage = null;
-        if (path is null)
+        int? before = IsReady ? TotalUnused : null;
+        if (result.Read.Count == 0)
         {
-            SetAnalysis(null);
-            State = UsageState.NotFound;
-            return false;
+            // Nothing is listed: everything would look unused.
+            ErrorMessage = result.Failed is [var only] ? $"Não foi possível ler o relatório: {only.Problem}" : "Veja o motivo de cada um na lista de relatórios.";
+            Show(null, result.Failed.Count == 0 ? UsageState.NotFound : UsageState.Error);
+            Reports.Say(result.Message);
+            return;
         }
 
-        State = UsageState.Loading;
+        UsageAnalysis? analysis = null;
         try
         {
-            var report = await _reports.ReadAsync(path);
-            if (report.Uses.Count == 0 && report.UnreadableParts > 0)
-                throw new InvalidDataException("nenhum visual pôde ser lido. O formato do arquivo pode ser novo para esta versão.");
+            analysis = await Task.Run(() => UsageAnalyzer.Analyze(_snapshot, result.Read, result.Failed));
+        }
+        catch (Exception ex)
+        {
+            // A bug here must not take down the rest of the window.
+            if (version == _loadVersion) ErrorMessage = $"Erro inesperado ao ler o relatório ({ex.GetType().Name}: {ex.Message}).";
+        }
+        if (version != _loadVersion) return; // a newer list owns the page
+        Show(analysis, analysis is null ? UsageState.Error : UsageState.Ready);
+        if (result.Message is null || analysis is null) return;
+        var now = TotalUnused switch { 0 => "nenhum objeto está sem uso", 1 => "é 1 não usado", var n => $"são {n} não usados" };
+        Reports.Say($"{result.Message} Agora {now}{(before is { } b && b != TotalUnused ? $" (antes, {b})" : "")}.");
+    }
 
-            var analysis = await Task.Run(() => UsageAnalyzer.Analyze(_snapshot, report));
-            if (version != _loadVersion) return false; // a newer load owns the page
-            SetAnalysis(analysis);
-            State = UsageState.Ready;
-            return true;
-        }
-        catch (Exception ex) when (version == _loadVersion)
-        {
-            // Any failure here (file, format or a bug) must not take down the rest of the window.
-            SetAnalysis(null);
-            ErrorMessage = ex is IOException or UnauthorizedAccessException or FormatException or InvalidDataException
-                ? $"Não foi possível ler o relatório: {ex.Message}"
-                : $"Erro inesperado ao ler o relatório ({ex.GetType().Name}: {ex.Message}).";
-            State = UsageState.Error;
-            return false;
-        }
-        catch (Exception)
-        {
-            // An older load failed after a newer one started: ignore it.
-            return false;
-        }
+    private void Show(UsageAnalysis? analysis, UsageState state)
+    {
+        SetAnalysis(analysis);
+        State = state;
+        OnPropertyChanged(nameof(ProblemTitle)); // the reason may be another in the same state
     }
 
     [RelayCommand]
@@ -272,16 +302,6 @@ public sealed partial class UsageViewModel : ObservableObject
             ActionMessage = "Não foi possível copiar. Tente de novo.";
         }
     }
-
-    [RelayCommand]
-    private async Task ChooseFileAsync()
-    {
-        if (_files.PickReport() is not { } path) return;
-        if (await LoadAsync(path)) ReportChosen?.Invoke(path);
-    }
-
-    /// <summary>The user picked this report by hand and it could be read: it stays when the model is read again.</summary>
-    public event Action<string>? ReportChosen;
 
     [RelayCommand]
     private void ClearSearch()
@@ -365,7 +385,7 @@ public sealed partial class UsageViewModel : ObservableObject
         _all = Analysis?.Unused.Select(u => new UnusedItem(u, _ignored.GetValueOrDefault(u.Object))).ToList() ?? [];
         Apply();
         foreach (var name in new[] { nameof(UnusedTables), nameof(UnusedColumns), nameof(UnusedMeasures), nameof(ChainCount),
-                     nameof(IgnoredCount), nameof(HasIgnored), nameof(TotalUnused), nameof(TotalCaption), nameof(HasUnused), nameof(NoUnused), nameof(ReportInfo), nameof(WarningText), nameof(Summary) })
+                     nameof(IgnoredCount), nameof(HasIgnored), nameof(TotalUnused), nameof(TotalCaption), nameof(HasUnused), nameof(NoUnused), nameof(WarningText), nameof(Summary) })
             OnPropertyChanged(name);
     }
 

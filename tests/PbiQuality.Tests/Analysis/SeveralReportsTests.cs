@@ -24,6 +24,20 @@ public class SeveralReportsTests
             fields.Select((f, i) => new FieldUse(f, new UsageLocation(UsageSource.Visual, "Home", $"card {i + 1}"))).ToList())
         { PageCount = 1, VisualCount = fields.Length };
 
+    [Theory]
+    [InlineData(4, 1, false)] // too few to tell
+    [InlineData(6, 3, false)] // exactly half
+    [InlineData(6, 2, true)]
+    public void A_report_with_most_fields_missing_looks_foreign(int fields, int known, bool foreign)
+    {
+        FieldRef[] exist = [Total, Extra, new("vendas", "valor", FieldKind.Column)];
+        var report = Report("a.pbix", [.. exist.Take(known), .. Enumerable.Range(0, fields - known).Select(i => new FieldRef("x", $"y{i}", FieldKind.Column))]);
+
+        Assert.Equal(foreign, Analyze(report).LooksForeign(report));
+        Assert.Equal(foreign, Analyze(report, Report("b.pbix", Total)).LooksForeign(report));
+        Assert.Equal(foreign, UsageAnalyzer.Analyze(Model, [report], [Unread]).LooksForeign(report));
+    }
+
     private static UsageAnalysis Analyze(params ReportUsage[] reports) => UsageAnalyzer.Analyze(Model, reports, []);
 
     private static readonly ReportFailure Unread = new(@"C:\r\Financeiro.pbix", "o arquivo não está mais neste lugar.");

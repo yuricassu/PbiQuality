@@ -23,6 +23,7 @@ public class UsageViewModelTests
 
     private sealed class Throwing(Exception ex) : IReportService
     {
+        public Task<ReportTarget> ResolveAsync(string path, string? own) => Task.FromResult(new ReportTarget(path));
         public string? Locate(PowerBiInstance instance) => "x.pbix";
         public Task<ReportUsage> ReadAsync(string path, CancellationToken ct = default) => Task.FromException<ReportUsage>(ex);
     }
@@ -68,6 +69,7 @@ public class UsageViewModelTests
 
     private sealed class Held(Task<ReportUsage> slow) : IReportService
     {
+        public Task<ReportTarget> ResolveAsync(string path, string? own) => Task.FromResult(new ReportTarget(path));
         public string? Locate(PowerBiInstance instance) => null;
         public Task<ReportUsage> ReadAsync(string path, CancellationToken ct = default) =>
             path == "lento.pbix" ? slow : Task.FromResult(new ReportUsage(path, ReportFormat.PbixLegacy, DateTime.Now, []));
@@ -98,9 +100,10 @@ public class UsageViewModelTests
 
     private sealed class FakeReports(ReportUsage? usage) : IReportService
     {
+        public Task<ReportTarget> ResolveAsync(string path, string? own) => Task.FromResult(new ReportTarget(path));
         public string? Locate(PowerBiInstance instance) => usage is null ? null : "x.pbix";
         public Task<ReportUsage> ReadAsync(string path, CancellationToken ct = default) =>
-            usage is null ? Task.FromException<ReportUsage>(new FileNotFoundException("sumiu")) : Task.FromResult(usage);
+            usage is null ? Task.FromException<ReportUsage>(new ReportFileException("sumiu", isMissing: true)) : Task.FromResult(usage);
     }
 
     private sealed class FakeFiles : IUserFiles
@@ -145,7 +148,7 @@ public class UsageViewModelTests
 
         Assert.Equal(["Velha", "obs; nota"], vm.Items.Select(i => i.Name)); // by table: medidas, vendas
         Assert.Equal("1 coluna e 1 medida", vm.Summary);
-        Assert.StartsWith("Lido de projeto.pbix · salvo em 15/12/2026", vm.ReportInfo);
+        Assert.Equal(("Relatórios lidos (1)", "arquivo aberto · salvo em 15/12/2026 21:40 · 1 página, 1 visual"), (vm.Reports.Header, vm.Reports.Items[0].Detail));
 
         vm.IncludeHidden = false;
         Assert.Equal(["Velha"], vm.Items.Select(i => i.Name));
