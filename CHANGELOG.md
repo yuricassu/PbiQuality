@@ -6,7 +6,8 @@
 - A Visão geral e o relatório HTML mostram quanto do modelo tem descrição: "Com descrição: 7 de 8 medidas · 0 de 4 tabelas ·
   0 de 9 colunas". "Ver o que falta descrever" abre a lista.
 - Duas regras novas: tabela sem descrição útil (DOC005) e coluna sem descrição útil (DOC006). Repetir o nome não vale. Ficam de
-  fora objetos ocultos, tabelas de data automáticas, parâmetros de campo, chaves de relacionamento e tabelas só de medidas.
+  fora objetos ocultos, tabelas de data automáticas, parâmetros de campo, tabelas só de medidas e chaves do lado "muitos" de um
+  relacionamento.
 - Na página Regras, a lista do que está sem descrição mostra primeiro o que os relatórios usam e pode ser exportada em CSV, com a
   descrição atual, para escrever os textos fora da ferramenta.
 - "Restaurar de um backup…", em Formato e descrição e em Formatar DAX: volta a valores guardados antes de uma gravação, mesmo
@@ -26,6 +27,8 @@
 
 ### Limitações conhecidas
 - A ferramenta mostra o que falta em tabelas e colunas, mas só escreve a descrição de medidas.
+- Ao reabrir um arquivo feito com "Salvar como", os backups do arquivo antigo não aparecem enquanto o antigo existir no mesmo
+  lugar.
 - O PbiQuality não apaga backups. Cada um tem poucos KB.
 
 ## [1.4.0] - 2026-12-21

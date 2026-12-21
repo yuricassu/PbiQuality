@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 21/12/2026)
-- **Em andamento agora:** T4 (testes), T5 (desenvolvimento)
-- **Próximo passo:** integrar T4 e T5; depois a validação do conjunto
+- **Em andamento agora:** fechamento
+- **Próximo passo:** reinstalar (⛳), conferir pelo botão e criar a tag `v1.5.0` (⛳); depois a 1.5.1
 
 ## Objetivo
 
@@ -52,20 +52,20 @@ valores de um backup antigo, mesmo depois de fechar a ferramenta.
 
 | Id | Critério | Como verificar | Resultado |
 |---|---|---|---|
-| CA1 | DOC005 e DOC006 têm caso que dispara, que não dispara e um para cada exclusão da tabela de decisões | teste automático | pendente |
-| CA2 | A população de cada regra contém todo objeto que pode virar achado | teste automático | pendente |
-| CA3 | Cobertura, página Regras e HTML mostram os mesmos números, com ignorados à parte; nunca "0 de 0" | teste automático e captura | pendente |
-| CA4 | Nota exata num modelo de teste; as três regras juntas nunca tiram mais que o máximo da gravidade escolhida | teste automático | pendente |
-| CA5 | Na primeira leitura da 1.5.0, o cartão diz que o cálculo mudou e nenhuma descrição aparece em "Novos" ou resolvidos | teste automático e captura | pendente |
-| CA6 | Medida que o usuário já ignorou na DOC001 continua ignorada | teste automático | pendente |
-| CA7 | Com 300 colunas sem descrição, a lista abre sem travar, por tabela, e Copiar e CSV seguem a tela | teste e captura | pendente |
-| CA8 | Restaurar mostra atual × guardado; a que mudou vem desmarcada; a que não existe mais não pode ser marcada; DAX com fórmula diferente não é gravado | teste automático e captura | pendente |
-| CA9 | Backup de outro arquivo é recusado; sem caminho ou com origem renomeada pede confirmação extra | teste automático | pendente |
-| CA10 | Backup estragado, editado à mão ou com propriedade fora da lista é recusado com o motivo em português, sem gravar nada | teste automático | pendente |
-| CA11 | Restaurar cria um backup novo, pode ser desfeito, e o texto não diz "formatadas" nem "sem formato" quando não é o caso | teste automático | pendente |
-| CA12 | Backups de antes da 1.1.0 e da 1.2.0 abrem | teste com arquivos desses formatos | pendente |
-| CA13 | 960x640 e 1200x780, dois temas, só com teclado | capturas, qa-tester | pendente |
-| CA14 | Restaurar formato e descrição de verdade, fechar e abrir a ferramenta no meio | cópia de teste; ⛳ gravação confirmada pelo usuário | pendente |
+| CA1 | DOC005 e DOC006 têm caso que dispara, que não dispara e um para cada exclusão da tabela de decisões | teste automático | PASSOU (qa-tester, 21/12/2026) |
+| CA2 | A população de cada regra contém todo objeto que pode virar achado | teste automático | PASSOU (qa-tester, 21/12/2026) |
+| CA3 | Cobertura, página Regras e HTML mostram os mesmos números, com ignorados à parte; nunca "0 de 0" | teste automático e captura | PASSOU (qa-tester, 21/12/2026) |
+| CA4 | Nota exata num modelo de teste; as três regras juntas nunca tiram mais que o máximo da gravidade escolhida | teste automático | PASSOU (qa-tester, 21/12/2026) |
+| CA5 | Na primeira leitura da 1.5.0, o cartão diz que o cálculo mudou e nenhuma descrição aparece em "Novos" ou resolvidos | teste automático e captura | PASSOU (qa-tester, 21/12/2026) |
+| CA6 | Medida que o usuário já ignorou na DOC001 continua ignorada | teste automático | PASSOU (qa-tester, 21/12/2026) |
+| CA7 | Com 300 colunas sem descrição, a lista abre sem travar, por tabela, e Copiar e CSV seguem a tela | teste e captura | PASSOU (qa-tester, 21/12/2026) |
+| CA8 | Restaurar mostra atual × guardado; a que mudou vem desmarcada; a que não existe mais não pode ser marcada; DAX com fórmula diferente não é gravado | teste automático e captura | PASSOU (qa-tester, 21/12/2026) |
+| CA9 | Backup de outro arquivo é recusado; sem caminho ou com origem renomeada pede confirmação extra | teste automático | PASSOU (qa-tester, 21/12/2026) |
+| CA10 | Backup estragado, editado à mão ou com propriedade fora da lista é recusado com o motivo em português, sem gravar nada | teste automático | PASSOU (qa-tester, 21/12/2026) |
+| CA11 | Restaurar cria um backup novo, pode ser desfeito, e o texto não diz "formatadas" nem "sem formato" quando não é o caso | teste automático | PASSOU (qa-tester, 21/12/2026) |
+| CA12 | Backups de antes da 1.1.0 e da 1.2.0 abrem | teste com arquivos desses formatos | PASSOU (qa-tester, 21/12/2026) |
+| CA13 | 960x640 e 1200x780, dois temas, só com teclado | capturas, qa-tester | PASSOU (qa-tester, 21/12/2026) |
+| CA14 | Restaurar formato e descrição de verdade, fechar e abrir a ferramenta no meio | cópia de teste; ⛳ gravação confirmada pelo usuário | PASSOU (21/12/2026) |
 
 ## Riscos
 
@@ -99,8 +99,8 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T1 | Regras de descrição e nota (M) | `DescriptionText.cs`, `DocUsageRules.cs`, `RulePopulation.cs`, `QualityScore.cs`, skill `dax-quality-rules` | — | esteira | Integrada | `52330b2` |
 | T2 | Cobertura e lista (M) | novo `Overview/MetadataCoverage.cs`; Visão geral, Regras (Copiar e CSV), `Html`, skill `quality-report-html` | T1 | esteira | Integrada | `0039f34` |
 | T3 | Ler o backup e comparar (G) | novos `BackupReader.cs` e `RestorePlanner.cs`; `BackupStore.cs`, `MeasureWriteFlow.cs`, `WriteNotice.cs`, `DaxFormatter.cs` | — | esteira | Integrada | `78fd3c1` |
-| T4 | Tela de restaurar (M) | novos `RestorePage.xaml` e `RestoreViewModel.cs`; entradas em Formato e descrição e em Formatar DAX; Configurações | T3 | esteira | Ajustes | |
-| T5 | Versão 1.5.0 e textos (P) | `Directory.Build.props`, `CHANGELOG.md`, `README.md`, `CLAUDE.md`, skills | T1 a T4 | esteira | Desenvolvimento | |
+| T4 | Tela de restaurar (M) | novos `RestorePage.xaml` e `RestoreViewModel.cs`; entradas em Formato e descrição e em Formatar DAX; Configurações | T3 | esteira | Integrada | `53c5378` |
+| T5 | Versão 1.5.0 e textos (P) | `Directory.Build.props`, `CHANGELOG.md`, `README.md`, `CLAUDE.md`, skills | T1 a T4 | esteira | Integrada | `9ab2985` |
 
 T1 e T3 andam juntas; depois T2 e T4. Na 1.5.1: trocar o que existe (G) e formato próprio (M), que tocam os mesmos arquivos e não
 podem correr juntas.
@@ -123,7 +123,22 @@ podem correr juntas.
 | D12 | T4 | qa-tester | MENOR | Restaurar DAX e formato juntos leva só a Formato e descrição | aceito: a ferramenta não cria backup misto, só um editado à mão |
 | D13 | T4 | dev-senior | MENOR | Comentário repetido no DAX não contava como perda; backup de 1.000 medidas demorava a abrir | corrigido (rodada 1) |
 | D14 | T4 | designer-ui | MENOR | Valor vazio parecia texto; tabela sem rótulo; confirmação repetida; texto cortado sem dica | corrigido (rodada 1) |
+| D15 | T5 | revisor-pbi | IMPORTANTE | O CHANGELOG dizia que backup de arquivo salvo com outro nome pede confirmação; ele não aparece enquanto o arquivo antigo existir | corrigido no texto (limitações) |
 
-## Validação
+## Validação na cópia de teste (CA14)
 
-Pendente.
+Feita em 21/12/2026 na cópia do projeto PBIP, com as quatro gravações autorizadas pelo usuário ("Pode gravar"). Depois de cada
+uma, o modelo foi lido por fora da ferramenta: só mudou o valor escolhido.
+
+| Passo | Resultado |
+|---|---|
+| Restaurar o formato de [soma_venda], de um backup deste arquivo | "(sem formato)" → "Número com 2 casas"; a janela foi para Formato e descrição, com Desfazer |
+| Fechar e abrir a ferramenta | O backup novo aparece na lista, com "Feito antes de restaurar outro backup" |
+| Restaurar só 1 de 7 descrições, de um backup sem origem | O botão só ligou depois de confirmar que o backup é deste modelo; a descrição de [media_argentina] ficou vazia |
+| Desfazer a descrição | Voltou ao texto de antes |
+| Voltar o formato pelo backup criado no primeiro passo | "(sem formato)" de novo |
+
+No fim, os formatos, as descrições e o DAX das 8 medidas ficaram iguais aos do começo, e a pasta tem quatro backups novos (três de
+restauração e um de Desfazer). O arquivo não foi salvo no Power BI Desktop.
+
+Falta instalar e conferir pelo botão do Power BI.
