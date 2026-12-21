@@ -91,5 +91,5 @@ Fluxo de uma fase (detalhes na skill `fluxo-de-fase`; registro e quadro de taref
 7. Formato e descrição das medidas, para a 1.1.0 ← concluída, validada numa cópia de um projeto PBIP real (registro em `docs/fases/fase-7.md`)
 8. Lista confiável, para a 1.2.0 (ignorar achados com motivo, busca sem acento, ordenação, Narrador) ← concluída, validada com um projeto PBIP real e com o Narrador (registro em `docs/fases/fase-8.md`)
 9. Nota justa e evolução, para a 1.3.0 (nota proporcional ao tamanho, histórico das leituras, "Novos" e resolvidos) ← concluída, validada numa cópia de um projeto PBIP real (registro em `docs/fases/fase-9.md`)
-10. Limpar com segurança, para a 1.4.0 (vários relatórios, tamanho das tabelas e colunas, ícone) ← código pronto, validado num modelo de teste de 158 MB com dois relatórios; falta reinstalar (registro em `docs/fases/fase-10.md`)
+10. Limpar com segurança, para a 1.4.0 (vários relatórios, tamanho das tabelas e colunas, ícone) ← concluída, validada num modelo de teste de 158 MB com dois relatórios e pelo botão (registro em `docs/fases/fase-10.md`)
 11 a 18. Melhorias propostas em `docs/fases/roteiro.md` ← roteiro aprovado; não iniciadas (a 12, a 16, a 17 e a 18 mudam regras invioláveis: só começam com o OK do usuário; na 17, a parte local não depende disso)

@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Integração da fase (quadro aprovado pelo usuário em 21/12/2026)
-- **Em andamento agora:** integração da fase
-- **Próximo passo:** reinstalar e criar a tag
+- **Etapa da fase:** Concluída em 21/12/2026 (quadro aprovado pelo usuário em 21/12/2026)
+- **Em andamento agora:** nada
+- **Próximo passo:** fase 11 (veja `roteiro.md`)
 
 ## Objetivo
 
@@ -148,4 +148,5 @@ Feita em 21/12/2026 num modelo de teste, a pedido do usuário ("teste voce"): c�
 - **Medição física:** apagar a tabela de 161,5 milhões de bytes devolveu 156,8 milhões de bytes de memória do motor (3% a menos).
 - **Dois relatórios:** uma coluna de 127,4 MB, a maior "não usada" com um relatório, sai da lista ao adicionar o segundo, volta ao
   removê-lo e sai de novo com Desfazer.
+- **Instalada:** 1.4.0 em 21/12/2026; o usuário abriu pelo botão do Power BI e confirmou que deu certo.
 - **Não feito:** modelo real do usuário, DirectQuery com servidor, comparação com o DAX Studio e escuta com o Narrador.
