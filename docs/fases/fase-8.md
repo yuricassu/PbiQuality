@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Tarefas em andamento
-- **Em andamento agora:** T8 e integração da fase (T0 a T7 prontas)
-- **Próximo passo:** reinstalar com D16 e D17, ouvir com o Narrador (CA14) e tag `v1.2.0`, com o usuário. Quadro aprovado pelo usuário em 19/12/2026. Próximas fases em [roteiro.md](roteiro.md).
+- **Etapa da fase:** Concluída em 21/12/2026 (1.2.0, tag `v1.2.0`)
+- **Em andamento agora:** nada
+- **Próximo passo:** fase 9, quando o usuário pedir. Quadro aprovado pelo usuário em 19/12/2026. Próximas fases em [roteiro.md](roteiro.md).
 
 ## Objetivo
 
@@ -62,7 +62,7 @@ conhecidos deixam de aparecer. Nada é gravado no modelo nesta fase.
 | CA11 | Não usados ordena por tabela nos dois sentidos, também pelo teclado e na janela mínima; copiar e CSV seguem a ordem | teste automático + captura | ok |
 | CA12 | DAX005: modelo só com constantes ou `COUNTROWS ( Vendas )` dá "não se aplica"; com `SUM ( Vendas[Valor] )`, ponto bom | teste automático | ok |
 | CA13 | Medida definida só no relatório não gera USO005; um campo que não existe de verdade continua gerando | teste automático | ok |
-| CA14 | O Narrador lê nome, motivo e avisos da parte nova e das listas | usuário com o Narrador ligado | textos e avisos conferidos pela automação da interface (21/12/2026); falta ouvir com o Narrador |
+| CA14 | O Narrador lê nome, motivo e avisos da parte nova e das listas | usuário com o Narrador ligado | ok: textos e avisos conferidos pela automação da interface e ouvidos pelo usuário com o Narrador (21/12/2026) |
 
 ## Riscos
 
@@ -78,15 +78,15 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Commit |
 |---|---|---|---|---|---|---|---|
-| T0 | Tipos e filtro dos ignorados, `LineageTag` no retrato, duas notas | Core `Ignoring.cs`, `ModelSnapshot.cs`; Tom `TomSnapshotMapper.cs`; Analysis `IgnoreFilter.cs`, `RuleEngine.cs`, `Report/*` | — | esteira | — | Pronta | |
-| T1 | Busca sem acento | App `TextSearch.cs`, `Items.cs`, `RulesViewModel.cs`, `UsageViewModel.cs`, `FormatViewModel.cs`, `MeasureDetailsViewModel.cs` | — | esteira | — | Pronta | |
-| T2 | DAX005 e população | Analysis `DaxRules.cs`, `RulePopulation.cs`; skill de regras | — | esteira | — | Pronta | |
-| T3 | Campos do relatório fino | ReportLayout `ReportReader.cs`, `ReportUsage.cs`; Analysis `UsageAnalyzer.cs`; skill de layout | — | esteira | — | Pronta | |
-| T4 | Guardar os ignorados; caminho no backup | App `Services/IgnoreStore.cs`, `JsonFiles.cs`, `BackupStore.cs`, `MeasureWriteFlow.cs`, `ModelIdentity.cs`, `EditSession.cs` | T0 | esteira | — | Pronta | |
-| T5 | Ignorar na página Regras | App `RulesViewModel.cs`, `RulesPage.xaml`, `ModelViewModel.cs`, `MainViewModel.cs`, `App.xaml.cs` | T0, T1, T4 | esteira | — | Pronta | |
-| T6 | Avisos na Visão geral e no HTML | App `QualityReportViewModel.cs`, `OverviewPage.xaml`; Html `HtmlReportWriter.cs`, `report.css`; skill do HTML | T0, T5 | esteira | — | Pronta | |
-| T7 | Ordenação e ignorados em Não usados; pendentes de Formato e descrição | App `UsageViewModel.cs`, `UnusedPage.xaml`, `MeasureDetailsViewModel.cs` | T1, T5 | esteira | — | Pronta | |
-| T8 | Narrador, textos, versão 1.2.0 | `CHANGELOG.md`, `README.md`, `CLAUDE.md`, versão; ajustes pontuais | todas | esteira | — | Em andamento | |
+| T0 | Tipos e filtro dos ignorados, `LineageTag` no retrato, duas notas | Core `Ignoring.cs`, `ModelSnapshot.cs`; Tom `TomSnapshotMapper.cs`; Analysis `IgnoreFilter.cs`, `RuleEngine.cs`, `Report/*` | — | esteira | — | Integrada | `e0340a6` |
+| T1 | Busca sem acento | App `TextSearch.cs`, `Items.cs`, `RulesViewModel.cs`, `UsageViewModel.cs`, `FormatViewModel.cs`, `MeasureDetailsViewModel.cs` | — | esteira | — | Integrada | `e0340a6` |
+| T2 | DAX005 e população | Analysis `DaxRules.cs`, `RulePopulation.cs`; skill de regras | — | esteira | — | Integrada | `e0340a6` |
+| T3 | Campos do relatório fino | ReportLayout `ReportReader.cs`, `ReportUsage.cs`; Analysis `UsageAnalyzer.cs`; skill de layout | — | esteira | — | Integrada | `e0340a6` |
+| T4 | Guardar os ignorados; caminho no backup | App `Services/IgnoreStore.cs`, `JsonFiles.cs`, `BackupStore.cs`, `MeasureWriteFlow.cs`, `ModelIdentity.cs`, `EditSession.cs` | T0 | esteira | — | Integrada | `e0340a6` |
+| T5 | Ignorar na página Regras | App `RulesViewModel.cs`, `RulesPage.xaml`, `ModelViewModel.cs`, `MainViewModel.cs`, `App.xaml.cs` | T0, T1, T4 | esteira | — | Integrada | `e0340a6` |
+| T6 | Avisos na Visão geral e no HTML | App `QualityReportViewModel.cs`, `OverviewPage.xaml`; Html `HtmlReportWriter.cs`, `report.css`; skill do HTML | T0, T5 | esteira | — | Integrada | `e0340a6` |
+| T7 | Ordenação e ignorados em Não usados; pendentes de Formato e descrição | App `UsageViewModel.cs`, `UnusedPage.xaml`, `MeasureDetailsViewModel.cs` | T1, T5 | esteira | — | Integrada | `e0340a6` |
+| T8 | Narrador, textos, versão 1.2.0 | `CHANGELOG.md`, `README.md`, `CLAUDE.md`, versão; ajustes pontuais | todas | esteira | — | Integrada | `e0340a6`, `f9bd8b8`, `40927bd` |
 
 Juntas, sem tocar os mesmos arquivos: **T0 + T1 + T2**, com T3 logo que uma vagar; depois T4; depois T5; por fim T6 e T7.
 Nenhuma tarefa é grande e isolada o bastante para valer uma sessão paralela.

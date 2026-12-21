@@ -40,7 +40,7 @@ Dependências: 8 → 9 (identidade do arquivo, ignorados) · 8 → 10 e 11 (iden
 O repositório só existe neste computador. Opções: pacote do git (`git bundle`) num disco externo, ou repositório privado
 na internet. É enviar código para fora: **só com a escolha do usuário**, e nunca automático.
 
-## Fase 8: lista confiável (1.2.0)
+## Fase 8: lista confiável (1.2.0) (concluída em 21/12/2026)
 
 Ver [fase-8.md](fase-8.md).
 
