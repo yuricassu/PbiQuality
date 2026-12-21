@@ -381,6 +381,45 @@ public class MainViewModelTests
         }
     }
 
+    private sealed class Sizes : IStorageService
+    {
+        public List<TaskCompletionSource<StorageSnapshot?>> Reads { get; } = [];
+        public Task<StorageSnapshot?> ReadAsync(PowerBiInstance instance, string databaseId, CancellationToken cancellationToken)
+        {
+            Reads.Add(new TaskCompletionSource<StorageSnapshot?>());
+            return Reads[^1].Task;
+        }
+    }
+
+    [Fact]
+    public Task Nothing_waits_for_the_sizes_and_only_one_query_runs_at_a_time() => UiThread.Run(async () =>
+    {
+        var model = Empty with { Tables = [new() { Name = "t" }] };
+        var found = new StorageSnapshot([new("t", 1, 5 * 1024 * 1024)], []);
+        var sizes = new Sizes();
+        var vm = new MainViewModel(new FakeModels(_ => Task.FromResult(model), Desktop), new NoStore(), _ => { }, new NoReport(), new NoFiles(), storage: sizes);
+
+        await vm.StartAsync(null);
+        var first = vm.Model!;
+        Assert.Equal((ShellState.Ready, false, 1), (vm.State, first.Tables.HasSizes, sizes.Reads.Count));
+
+        await vm.ReloadCommand.ExecuteAsync(null);
+        await vm.ReloadCommand.ExecuteAsync(null);
+        Assert.Single(sizes.Reads); // the first query is still running
+
+        sizes.Reads[0].SetResult(found);
+        while (sizes.Reads.Count < 2) await Task.Delay(1);
+        Assert.False(first.Tables.HasSizes); // its page is gone
+        sizes.Reads[1].SetResult(found);
+        while (!vm.Model!.Tables.HasSizes) await Task.Delay(1);
+        Assert.Equal((2, "0 colunas · 5,0 MB"), (sizes.Reads.Count, vm.Model.Tables.Tables[0].Summary));
+
+        await vm.ReloadCommand.ExecuteAsync(null);
+        sizes.Reads[2].SetException(new InvalidOperationException("caiu"));
+        await Task.Yield();
+        Assert.Equal((ShellState.Ready, false), (vm.State, vm.Model.Tables.HasSizes));
+    });
+
     private sealed class NoStore : ISnapshotStore
     {
         public string Folder => "";

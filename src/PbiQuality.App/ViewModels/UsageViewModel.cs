@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -19,7 +21,7 @@ public enum UsageState
     Ready,
 }
 
-public enum UnusedOrder { Table, Name, Type, Status }
+public enum UnusedOrder { Table, Name, Type, Status, Size }
 
 /// <summary>An option of "Ordenar por".</summary>
 public sealed record UnusedOrderOption(UnusedOrder Order, string Label)
@@ -29,8 +31,19 @@ public sealed record UnusedOrderOption(UnusedOrder Order, string Label)
 
 /// <summary>One unused table, column or measure in the list.</summary>
 /// <param name="ignoredReason">Why the user accepted it on the rules page, or null.</param>
-public sealed class UnusedItem(ObjectUsage usage, string? ignoredReason = null)
+/// <param name="sizes">Null while they are not known.</param>
+public sealed class UnusedItem(ObjectUsage usage, string? ignoredReason = null, ModelSizes? sizes = null)
 {
+    public ObjectSize Size { get; } = sizes is null ? ObjectSize.None : usage.Object.ObjectType switch
+    {
+        ObjectTypes.Table => sizes.OfTable(usage.Object.Name),
+        ObjectTypes.Column => sizes.OfColumn(usage.Object.Table ?? "", usage.Object.Name),
+        _ => ObjectSize.None, // a measure is calculated when it is asked for
+    };
+
+    /// <summary>"Coluna · em cadeia · vendas": the table goes last, since a long name is cut. "Sem uso" is what the page is about.</summary>
+    public string SecondLine => string.Join(" · ", new[] { Type, IsIgnored ? "ignorado" : IsChain ? "em cadeia" : "", TableLine }.Where(p => p.Length > 0));
+
     public bool IsIgnored => ignoredReason is not null;
 
     /// <summary>"Ignorado: usado em outro relatório".</summary>
@@ -59,7 +72,7 @@ public sealed class UnusedItem(ObjectUsage usage, string? ignoredReason = null)
     public bool IsChain => usage.Status == UsageStatus.UnusedChain;
     public string StatusText => IgnoredText is not null ? IgnoredText : IsChain ? "Em cadeia" : "Sem uso";
 
-    public override string ToString() => $"{Name}, {Type}{(TableLine.Length == 0 ? "" : $" da tabela {TableLine}")}, {StatusText}{(IsHidden ? ", oculta" : "")}";
+    public override string ToString() => $"{Name}, {Type}{(TableLine.Length == 0 ? "" : $" da tabela {TableLine}")}, {StatusText}{(IsHidden ? ", oculta" : "")}{(Size.Bytes is null ? "" : $", {Size.Text}")}";
 
     /// <summary>The unused objects that still refer to this one, e.g. "[Margem antiga]".</summary>
     public IReadOnlyList<string> ReferencedBy { get; } = usage.ReferencedBy.Select(r => UsageAnalyzer.Describe(r)).ToList();
@@ -115,7 +128,7 @@ public sealed partial class UsageViewModel : ObservableObject
     [ObservableProperty] private bool _includeIgnored = true;
     [ObservableProperty] private string? _actionMessage;
 
-    public IReadOnlyList<UnusedOrderOption> Orders { get; } =
+    public ObservableCollection<UnusedOrderOption> Orders { get; } =
         [new(UnusedOrder.Table, "Tabela"), new(UnusedOrder.Name, "Nome"), new(UnusedOrder.Type, "Tipo"), new(UnusedOrder.Status, "Situação")];
 
     /// <summary>The list, the copy and the CSV follow this order.</summary>
@@ -131,11 +144,31 @@ public sealed partial class UsageViewModel : ObservableObject
     [RelayCommand]
     private void ReverseOrder() => IsDescending = !IsDescending;
 
+    private ModelSizes? _sizes;
+    private bool _isOrderChosen;
+
+    /// <summary>The sizes are known: the list shows them. Without them, everything else works the same.</summary>
+    public bool HasSizes => _sizes is not null;
+
+    /// <summary>The sizes arrive after the model. The largest come first, unless the user already chose an order.</summary>
+    public void ApplySizes(ModelSizes sizes)
+    {
+        _sizes = sizes;
+        if (Orders.All(o => o.Order != UnusedOrder.Size)) Orders.Insert(0, new(UnusedOrder.Size, "Tamanho"));
+        OnPropertyChanged(nameof(HasSizes));
+        var wasFirst = SelectedItem == Items.FirstOrDefault();
+        Rebuild();
+        if (_isOrderChosen) return;
+        (Order, IsDescending) = (UnusedOrder.Size, true);
+        _isOrderChosen = false;
+        if (wasFirst) SelectedItem = Items.FirstOrDefault(); // it was not chosen either
+    }
+
     /// <summary>A click on a column header: the same column again reverses it.</summary>
     public void OrderBy(UnusedOrder order)
     {
         if (Order == order) IsDescending = !IsDescending;
-        else (IsDescending, Order) = (false, order);
+        else (IsDescending, Order) = (order == UnusedOrder.Size, order);
     }
 
     /// <summary>Called after each run of the rules: the objects stay in the list, marked and counted apart.</summary>
@@ -344,12 +377,13 @@ public sealed partial class UsageViewModel : ObservableObject
     /// <summary>Semicolon-separated, the default list separator for Excel in pt-BR.</summary>
     public static string ToCsv(IEnumerable<UnusedItem> items)
     {
-        var sb = new StringBuilder("Tipo;Tabela;Nome;Oculto;Situação;Motivo;Usado por").AppendLine();
+        var sb = new StringBuilder("Tipo;Tabela;Nome;Oculto;Situação;Motivo;Usado por;Tamanho (KB)").AppendLine();
         foreach (var i in items)
         {
             sb.AppendJoin(';', new[]
             {
                 i.Type, i.Table, i.Name, i.IsHidden ? "Sim" : "Não", i.StatusText, i.Reason, string.Join(", ", i.ReferencedBy),
+                i.Size is { IsMeasured: true, Bytes: { } bytes } ? Math.Ceiling(bytes / 1024d).ToString("0", CultureInfo.InvariantCulture) : "",
             }.Select(Csv)).AppendLine();
         }
         return sb.ToString();
@@ -369,8 +403,14 @@ public sealed partial class UsageViewModel : ObservableObject
     partial void OnOnlyChainChanged(bool value) => Apply();
     partial void OnIncludeHiddenChanged(bool value) => Apply();
     partial void OnIncludeIgnoredChanged(bool value) => Apply();
-    partial void OnOrderChanged(UnusedOrder value) => Apply();
-    partial void OnIsDescendingChanged(bool value) => Apply();
+    partial void OnOrderChanged(UnusedOrder value) => ApplyOrder();
+    partial void OnIsDescendingChanged(bool value) => ApplyOrder();
+
+    private void ApplyOrder()
+    {
+        _isOrderChosen = true;
+        Apply();
+    }
     partial void OnStateChanged(UsageState value) => OnPropertyChanged(nameof(NoUnused));
 
     private void SetAnalysis(UsageAnalysis? analysis)
@@ -382,7 +422,7 @@ public sealed partial class UsageViewModel : ObservableObject
 
     private void Rebuild()
     {
-        _all = Analysis?.Unused.Select(u => new UnusedItem(u, _ignored.GetValueOrDefault(u.Object))).ToList() ?? [];
+        _all = Analysis?.Unused.Select(u => new UnusedItem(u, _ignored.GetValueOrDefault(u.Object), _sizes)).ToList() ?? [];
         Apply();
         foreach (var name in new[] { nameof(UnusedTables), nameof(UnusedColumns), nameof(UnusedMeasures), nameof(ChainCount),
                      nameof(IgnoredCount), nameof(HasIgnored), nameof(TotalUnused), nameof(TotalCaption), nameof(HasUnused), nameof(NoUnused), nameof(WarningText), nameof(Summary) })
@@ -420,6 +460,9 @@ public sealed partial class UsageViewModel : ObservableObject
                 UnusedOrder.Name => By(i => i.Name, text),
                 UnusedOrder.Type => By(i => i.TypeRank),
                 UnusedOrder.Status => By(i => i.StatusRank),
+                // Without a size (measures, for example) always at the end.
+                UnusedOrder.Size when IsDescending => items.OrderBy(i => i.Size.Bytes is null).ThenByDescending(i => i.Size.Bytes),
+                UnusedOrder.Size => items.OrderBy(i => i.Size.Bytes is null).ThenBy(i => i.Size.Bytes),
                 _ => By(i => i.Table, text),
             })
             .ThenBy(i => i.Table, text).ThenBy(i => i.TypeRank).ThenBy(i => i.Name, text).ToList();

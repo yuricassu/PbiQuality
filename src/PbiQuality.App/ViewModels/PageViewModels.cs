@@ -20,6 +20,16 @@ public sealed partial class TablesViewModel : ObservableObject
     }
 
     public ObservableCollection<TableItem> Tables { get; } = [];
+
+    /// <summary>The sizes are known: the pages show them.</summary>
+    [ObservableProperty] private bool _hasSizes;
+
+    public void ApplySizes(ModelSizes sizes)
+    {
+        foreach (var table in _all) table.ApplySizes(sizes);
+        HasSizes = true;
+    }
+
     public int AutoDateCount { get; }
     public bool HasAutoDate => AutoDateCount > 0;
     public bool IsEmpty => Tables.Count == 0;

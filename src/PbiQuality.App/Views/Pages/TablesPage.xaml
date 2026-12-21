@@ -23,6 +23,9 @@
 
         <ui:TextBlock Grid.ColumnSpan="3" Style="{StaticResource PageTitle}" Margin="0,0,0,16" Text="Tabelas" />
 
+        <!-- Columns are outside the visual tree: they read the page through this one -->
+        <FrameworkElement x:Name="GridContext" Visibility="Collapsed" />
+
         <!-- Master: table list -->
         <DockPanel Grid.Row="1" Grid.Column="0">
             <ui:TextBox DockPanel.Dock="Top" Margin="0,0,0,8" PlaceholderText="Buscar tabela, coluna ou medida"
@@ -98,6 +101,16 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Tamanho" Binding="{Binding Size.Text}" SortMemberPath="Bytes" Width="Auto" MinWidth="88"
+                                                Visibility="{Binding DataContext.HasSizes, Source={x:Reference GridContext}, Converter={StaticResource BoolToVisibility}}">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextAlignment" Value="Right" />
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                        <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
                             <DataGridTextColumn Header="Tipo de dado" Binding="{Binding DataType}" Width="Auto" MinWidth="110" />
                             <DataGridTextColumn Header="Origem" Binding="{Binding Kind}" Width="Auto" MinWidth="90" />
                             <DataGridTextColumn Header="Resumir por" Binding="{Binding SummarizeBy}" Width="Auto" MinWidth="120" />

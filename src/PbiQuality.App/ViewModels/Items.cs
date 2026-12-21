@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using PbiQuality.Analysis.Overview;
 using PbiQuality.Analysis.Suggestions;
 using PbiQuality.Core;
@@ -50,8 +51,16 @@ public sealed record MeasureRuleItem(string RuleId, string Title, string Detail,
     public override string ToString() => $"{Heading}, {Caption}";
 }
 
-public sealed class ColumnItem(ColumnSnapshot c)
+public sealed partial class ColumnItem(ColumnSnapshot c) : ObservableObject
 {
+    /// <summary>Known only after the model is read, or never.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Bytes))]
+    private ObjectSize _size = ObjectSize.None;
+
+    /// <summary>To sort the grid; what has no size counts as the smallest.</summary>
+    public long Bytes => Size.Bytes ?? -1;
+
     public string Name => c.Name;
     public string DataType => Display.DataType(c.DataType);
     public string Kind => Display.ColumnKind(c.Kind);
@@ -115,8 +124,18 @@ public sealed class HierarchyItem(HierarchySnapshot h)
     public override string ToString() => $"{Name}: {Levels}";
 }
 
-public sealed class TableItem
+public sealed partial class TableItem : ObservableObject
 {
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Summary), nameof(Subtitle))]
+    private ObjectSize _size = ObjectSize.None;
+
+    public void ApplySizes(ModelSizes sizes)
+    {
+        Size = sizes.OfTable(Name);
+        foreach (var column in Columns) column.Size = sizes.OfColumn(Name, column.Name);
+    }
+
     public TableItem(TableSnapshot t)
     {
         Snapshot = t;
@@ -140,7 +159,7 @@ public sealed class TableItem
     public IReadOnlyList<HierarchyItem> Hierarchies { get; }
     public IReadOnlyList<string> CalculationItems { get; }
 
-    /// <summary>"24 colunas · 12 medidas" for the list.</summary>
+    /// <summary>"24 colunas · 12 medidas · 3,4 MB" for the list.</summary>
     public string Summary
     {
         get
@@ -148,11 +167,12 @@ public sealed class TableItem
             var parts = new List<string> { Plural(Columns.Count, "coluna", "colunas") };
             if (Measures.Count > 0) parts.Add(Plural(Measures.Count, "medida", "medidas"));
             if (Hierarchies.Count > 0) parts.Add(Plural(Hierarchies.Count, "hierarquia", "hierarquias"));
+            if (Size.Bytes is not null) parts.Add(Size.Text);
             return string.Join(" · ", parts);
         }
     }
 
-    public string Subtitle => string.IsNullOrEmpty(Storage) ? Kind : $"{Kind} · {Storage}";
+    public string Subtitle => string.Join(" · ", new[] { Kind, Storage, Size.Detail }.Where(p => p.Length > 0));
 
     public override string ToString() => $"{Name}, {Summary}{(IsHidden ? ", oculta" : "")}";
 

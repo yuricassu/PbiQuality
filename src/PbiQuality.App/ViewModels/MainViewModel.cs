@@ -31,14 +31,17 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IIgnoreStore? _ignoreStore;
     private readonly IHistoryStore? _historyStore;
     private readonly IReportListStore? _reportLists;
+    private readonly IStorageService? _storage;
+    private Task _sizes = Task.CompletedTask;
     private CancellationTokenSource? _loadCts;
 
     public MainViewModel(
         IModelService models, ISnapshotStore store, Action<string> copyToClipboard, IReportService reports, IUserFiles files,
         IBackupStore? backups = null, IConfirmationService? confirm = null, IQualityReportStore? reportStore = null,
         IIgnoreStore? ignoreStore = null, INarrator? narrator = null, IHistoryStore? historyStore = null,
-        IReportListStore? reportLists = null)
+        IReportListStore? reportLists = null, IStorageService? storage = null)
     {
+        _storage = storage;
         _reportLists = reportLists;
         _historyStore = historyStore;
         Narrator = narrator is null ? null : new NarratorViewModel(narrator);
@@ -381,6 +384,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (_loadCts == cts) _loadCts = null;
         }
 
+        _sizes = LoadSizesAsync(model, _sizes);
         try
         {
             await _store.SaveAsync(model.Snapshot, instance.FileName);
@@ -407,6 +411,23 @@ public sealed partial class MainViewModel : ObservableObject
         await formatting;
         await findingDetails;
         if (Model == model) await model.StartTrackingAsync(); // last: another window may be holding the history
+    }
+
+    /// <summary>Beside everything else: nothing waits for the sizes. One at a time, since a query that is running cannot be stopped.</summary>
+    private async Task LoadSizesAsync(ModelViewModel model, Task previous)
+    {
+        if (_storage is null) return;
+        try
+        {
+            await previous;
+            if (Model != model) return;
+            var storage = await _storage.ReadAsync(model.Instance, model.Snapshot.DatabaseId, CancellationToken.None);
+            if (storage is not null && Model == model) model.ApplySizes(storage);
+        }
+        catch (Exception)
+        {
+            // Nice to have: without the sizes, the pages are as they were.
+        }
     }
 
     private void ShowError(string title, string message, Exception? detail)

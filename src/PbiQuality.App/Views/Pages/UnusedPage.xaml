@@ -222,6 +222,8 @@
                         <ui:HyperlinkButton Content="Limpar busca e filtros" Command="{Binding ClearSearchCommand}" Padding="0,4" />
                     </StackPanel>
 
+                    <!-- Columns are outside the visual tree: they read the page through this one -->
+                    <FrameworkElement x:Name="GridContext" DockPanel.Dock="Top" Visibility="Collapsed" />
                     <DataGrid x:Name="UnusedGrid" ItemsSource="{Binding Items, NotifyOnTargetUpdated=True}" Binding.TargetUpdated="OnItemsUpdated" Sorting="OnSorting" SelectedItem="{Binding SelectedItem}"
                               AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
                               HeadersVisibility="Column" GridLinesVisibility="None" CanUserReorderColumns="False"
@@ -238,13 +240,22 @@
                                                                Visibility="{Binding IsHidden, Converter={StaticResource BoolToVisibility}}" />
                                                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                                             </DockPanel>
-                                            <ui:TextBlock Style="{StaticResource Caption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{Binding TableLine}" Visibility="{Binding TableLine, Converter={StaticResource EmptyToCollapsed}}" />
+                                            <ui:TextBlock Style="{StaticResource Caption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="{Binding SecondLine}" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="Tipo" Binding="{Binding Type}" SortMemberPath="Type" Width="Auto" MinWidth="72" />
-                            <DataGridTextColumn Header="Situação" Binding="{Binding ShortStatus}" SortMemberPath="Status" Width="Auto" MinWidth="88" />
+                            <DataGridTextColumn Header="Tamanho" Binding="{Binding Size.Text}" SortMemberPath="Size" Width="96"
+                                                Visibility="{Binding DataContext.HasSizes, Source={x:Reference GridContext}, Converter={StaticResource BoolToVisibility}}">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextAlignment" Value="Right" />
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                        <Setter Property="TextWrapping" Value="Wrap" />
+                                        <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>
@@ -263,6 +274,8 @@
                             <ui:TextBlock FontTypography="BodyStrong" TextWrapping="Wrap" Text="{Binding IgnoredText}" />
                             <ui:TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Text="Para voltar a avaliar, abra os achados ignorados na página Regras." />
                         </StackPanel>
+                        <ui:TextBlock FontTypography="Body" Margin="0,0,0,12" TextWrapping="Wrap" Text="{Binding Size.Detail}"
+                                      Visibility="{Binding Size.Detail, Converter={StaticResource EmptyToCollapsed}}" />
                         <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Por que aparece aqui" />
                         <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Text="{Binding Reason}" />
 

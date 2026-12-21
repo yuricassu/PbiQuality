@@ -200,6 +200,7 @@ public class UsageViewModelTests
         var vm = model.Usage;
         var item = vm.Items.Single(i => i.Name == "Velha");
         Assert.Equal(("Ignorado", "Ignorado: Usado em outro relatório"), (item.ShortStatus, item.StatusText));
+        Assert.Equal("Medida · ignorado · medidas", item.SecondLine);
         Assert.Equal((1, 0, 1), (vm.TotalUnused, vm.UnusedMeasures, vm.IgnoredCount));
         Assert.Equal("não usado neste relatório · 1 ignorado", vm.TotalCaption);
         Assert.Equal("2 objetos, 1 ignorado", vm.CountText);
@@ -221,7 +222,7 @@ public class UsageViewModelTests
         await vm.ExportCsvCommand.ExecuteAsync(null);
 
         var lines = files.Written!.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
-        Assert.Equal("Tipo;Tabela;Nome;Oculto;Situação;Motivo;Usado por", lines[0]);
+        Assert.Equal("Tipo;Tabela;Nome;Oculto;Situação;Motivo;Usado por;Tamanho (KB)", lines[0]);
         Assert.StartsWith("Coluna;vendas;\"obs; nota\";Sim;Sem uso;", lines[2]);
         Assert.Equal("Exportado para saida.csv.", vm.ActionMessage);
     }
@@ -234,7 +235,7 @@ public class UsageViewModelTests
 
         var line = UsageViewModel.ToCsv([new UnusedItem(usage)]).Split(Environment.NewLine)[1];
 
-        Assert.Equal("Medida;medidas;\"'=HYPERLINK(\"\"x\"\")\";Não;Sem uso;'-motivo;", line);
+        Assert.Equal("Medida;medidas;\"'=HYPERLINK(\"\"x\"\")\";Não;Sem uso;'-motivo;;", line);
     }
 
     [Fact]
