@@ -114,7 +114,7 @@ internal static class DetailsConfirmation
     }
 
     /// <summary>The name in the list of formats, or the text itself. Not in quotes: the text may have its own.</summary>
-    public static string FormatName(string formatString) => MeasureFormats.Find(formatString)?.Name ?? formatString;
+    public static string FormatName(string formatString) => MeasureFormats.NameOf(formatString);
 
     private static string Measures(int count) => TableItem.Plural(count, "medida", "medidas");
 }

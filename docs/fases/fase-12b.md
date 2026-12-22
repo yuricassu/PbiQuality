@@ -5,8 +5,8 @@ Continuação de `fase-12.md` (1.6.0). As tarefas daqui começam em T8 para não
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (regra 2 nova e quadro aprovados pelo usuário em 22/12/2026)
-- **Em andamento agora:** integração da fase; todas as tarefas prontas
-- **Próximo passo:** gravação de teste com a ferramenta pronta, na cópia "ajuste" ⛳
+- **Em andamento agora:** integração da fase; gravação de teste aprovada
+- **Próximo passo:** instalar a 1.6.1 ⛳, ver pelo botão do Power BI e criar a tag `v1.6.1` ⛳
 
 ## Objetivo
 
@@ -95,20 +95,20 @@ terminar) e foi refeita. A cópia voltou ao original.
 
 | Id | Critério | Como verificar | Resultado |
 |---|---|---|---|
-| CA1 | Lido por fora, só mudam a pasta, o formato de coluna e as descrições confirmadas | cópia de teste + teste do TMSL | pendente |
-| CA2 | A planilha salva pelo Excel como "CSV UTF-8" e como CSV comum chega com os acentos certos; `;`, `,` e tab são reconhecidos | testes; Excel, se houver no computador | pendente |
+| CA1 | Lido por fora, só mudam a pasta, o formato de coluna e as descrições confirmadas | cópia de teste + teste do TMSL | passou: comparado com o retrato de antes depois de cada gravação |
+| CA2 | A planilha salva pelo Excel como "CSV UTF-8" e como CSV comum chega com os acentos certos; `;`, `,` e tab são reconhecidos | testes; Excel, se houver no computador | passou: arquivo de teste aberto e salvo pelo Excel deste computador nos dois tipos; o CSV comum foi gravado no modelo |
 | CA3 | Célula vazia nunca apaga; troca e conflito vêm desmarcados; não encontrada não pode ser marcada | teste | passou |
 | CA4 | Linha repetida com texto diferente é recusada com o número das linhas; descrição que só repete o nome é recusada, com o motivo | teste | passou |
 | CA5 | Planilha de outro modelo é recusada; objeto renomeado depois de exportar é achado pelo Id | teste | passou |
-| CA6 | 500 linhas: a prévia abre em até 2 s, rola sem travar, e os contadores batem com o que foi gravado | teste + captura | passou nos testes e na rolagem até o fim; contagem do gravado pendente |
+| CA6 | 500 linhas: a prévia abre em até 2 s, rola sem travar, e os contadores batem com o que foi gravado | teste + captura | passou: testes; rolagem até o fim em `artifacts/qa/t14/t15b.png`; na gravação de teste, 4 linhas marcadas e 4 gravadas |
 | CA7 | Trocar o nome de "Vendas" muda "Vendas" e "Vendas\YTD", não muda "Vendas Online" e avisa das colunas que ficam na pasta antiga | teste | passou |
 | CA8 | Medida em duas pastas mostra as duas; trocar o nome de uma preserva a outra | teste | passou |
-| CA9 | Formato de coluna só em número e data, em lote só do mesmo tipo, com o validador da 1.5.1; nenhum é sugerido | teste + captura | passou |
-| CA10 | Desfazer e Restaurar devolvem exatamente os valores, inclusive vazios | teste + cópia | passou nos testes; falta na cópia |
+| CA9 | Formato de coluna só em número e data, em lote só do mesmo tipo, com o validador da 1.5.1; nenhum é sugerido | teste + captura | passou: testes; `artifacts/qa/t15/w9.png` e `x4b.png` |
+| CA10 | Desfazer e Restaurar devolvem exatamente os valores, inclusive vazios | teste + cópia | passou: testes e cópia |
 | CA11 | Backups da 1.0.0 à 1.6.0 continuam lidos; a 1.6.0 recusa um backup com os nomes novos | teste | passou |
-| CA12 | Com 6 gravações na sessão, em 960x640, a lista mostra pelo menos 4 linhas | captura | pendente |
-| CA13 | Formato, descrição, ocultar e não resumir continuam como na 1.6.0 | testes + capturas | passou nos testes |
-| CA14 | Temas claro e escuro, só pelo teclado, com nomes para o Narrador | captura e automação | passou em parte: claro, escuro e Esc vistos na tela; confirmação pelo teclado sai na gravação de teste |
+| CA12 | Com 6 gravações na sessão, em 960x640, a lista mostra pelo menos 4 linhas | captura | passou em parte: com a página rolada, 4 linhas depois de 4 gravações, não 6 (`artifacts/qa/t15/w11b.png`); no topo, com 2 avisos abertos, aparecem 2 linhas |
+| CA13 | Formato, descrição, ocultar e não resumir continuam como na 1.6.0 | testes + capturas | passou nos testes; não regravado na cópia |
+| CA14 | Temas claro e escuro, só pelo teclado, com nomes para o Narrador | captura e automação | passou: claro e escuro vistos; confirmações respondidas pelo teclado; nomes lidos pela automação. O Narrador ao vivo não foi testado |
 
 ## Riscos
 
@@ -129,9 +129,9 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T9 | Ler a planilha e comparar com o modelo; exportação nova | `CsvText`, leitor e comparação novos, `RulesViewModel.Descriptions` | — | Integrada | d870609 |
 | T10 | Gravar e restaurar as duas propriedades; D16 | `Changes`, `ModelWriter`, `ModelWriteFlow`, `ChangeText`, `WriteNotice`, `RestorePage` | G1 | Integrada | d870609 |
 | T11 | Página "Descrever por planilha" | página e ViewModel novos, `MainViewModel`, `MainWindow`, `RulesPage` | T9, T10 | Integrada | d870609 |
-| T12 | Pastas em "Ajustar medidas" | `Core/DisplayFolder`, `MeasureDetails*`, `DetailsItem`, `DetailsConfirmation` | V1, T8, T10 | Integrada | commit da T14 |
-| T13 | Formato em "Colunas e tabelas" | `FormatGroup`, `MeasureFormats`, `DetailsItem`, `Structure*` | V1, T12 | Integrada | commit da T14 |
-| T14 | Atalho da DOC003, entradas da planilha nas páginas, versão e documentos | `RulesViewModel`, `CHANGELOG`, `README`, skills, roteiro | T11 a T13 | Integrada | commit da T14 |
+| T12 | Pastas em "Ajustar medidas" | `Core/DisplayFolder`, `MeasureDetails*`, `DetailsItem`, `DetailsConfirmation` | V1, T8, T10 | Integrada | 332e89f |
+| T13 | Formato em "Colunas e tabelas" | `FormatGroup`, `MeasureFormats`, `DetailsItem`, `Structure*` | V1, T12 | Integrada | 332e89f |
+| T14 | Atalho da DOC003, entradas da planilha nas páginas, versão e documentos | `RulesViewModel`, `CHANGELOG`, `README`, skills, roteiro | T11 a T13 | Integrada | 332e89f |
 
 T8 e T9 podem andar juntas, e a V1 junto delas; depois, T11 e T12. A T13 fica depois da T12 porque as duas mexem em `DetailsItem`.
 
@@ -166,8 +166,24 @@ T8 e T9 podem andar juntas, e a V1 junto delas; depois, T11 e T12. A T13 fica de
 | D14 | T13 | qa-tester | IMPORTANTE | O formato de coluna era gravado, mas "Colunas e tabelas" não mostrava o resultado nem o Desfazer | corrigido: cada página mostra tudo o que é dela, sem lista escrita à mão; teste até "sem formato" |
 | D15 | T8 | qa-tester | MENOR | Uma gravação com 3 resultados aparecia como "Mais 2 gravações" | corrigido: "Mais 2 resultados desta gravação" |
 | D18 | T14 | qa-tester | MENOR | O filtro "Sem pasta" conta todas as medidas soltas; a DOC003, só as de tabelas com mais de 20 | fica: o filtro também serve sem a regra |
+| D20 | T8 | gravação de teste | IMPORTANTE | Em janela baixa, a página ficava rolada depois de gravar, e o aviso com o Desfazer nascia fora da tela | corrigido: a página volta ao topo |
+| D19 | T8 | gravação de teste | MENOR | "Esta gravação teve mais alterações" continuava na tela por causa de uma gravação mais antiga | corrigido |
 | D17 | T11 | dev-senior | MENOR | O aviso "o modelo foi lido de novo" depende da ordem de quem ouve a gravação | registrado: funciona hoje |
 
-## Validação na cópia de teste
+## Validação na cópia de teste (22/12/2026): aprovada
 
-Pendente. A gravação pela ferramenta pede outro OK do usuário ⛳.
+Projeto `artifacts/v13`, com o OK do usuário ("Pode gravar"), pela versão de desenvolvimento. Modelo lido por fora depois de cada passo.
+Capturas em `artifacts/qa/t15`.
+
+| Passo | Resultado |
+|---|---|
+| Descrever 2 medidas, 1 coluna e 1 tabela por uma planilha em CSV comum | só esses 4 textos mudaram, com acentos, aspas e quebra de linha; a linha que repete o nome e a que não existe ficaram de fora |
+| Mover 2 medidas para `Vendas\Mensal` e trocar o nome para `Vendas\Receita` | só as 2 pastas mudaram, nas duas gravações |
+| Formato em 3 colunas: calculada, de tabela calculada e data | só os 3 formatos mudaram; a data, de "Data por extenso" para "Data, hora e minuto" |
+| Desfazer o formato de `vendas[dobro]` | voltou a ficar sem formato |
+| Salvar, fechar, reabrir e atualizar esquema e dados | todos os valores ficaram |
+| Restaurar, em outra sessão, formatos, pastas e descrições | idêntico ao começo; a pasta que mudou depois do backup veio desmarcada, com aviso |
+| Desfazer o Restaurar das pastas | voltou para `Vendas\Receita` |
+
+O projeto voltou ao original no fim. Não testado: arquivo .pbix, DirectQuery e o Narrador ao vivo. Fica para depois: ao abrir o Restaurar por
+"Colunas e tabelas", o menu continua destacando "Ajustar medidas".

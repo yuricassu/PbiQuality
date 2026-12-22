@@ -26,9 +26,8 @@ public abstract partial class WritePageViewModel : ObservableObject
         var recent = LastWrites.OrderByDescending(w => edits.OrderOf(w.Property)).ThenByDescending(w => w.Severity == InfoBarSeverity.Warning).ToList();
         FirstWrites = recent.Take(recent.Count <= 2 ? 2 : 1).ToList();
         MoreWrites = recent.Skip(FirstWrites.Count).ToList();
-        var here = LastWrites.Select(w => w.Batch.BackupPath).ToHashSet();
         var others = Enum.GetValues<ModelProperty>().Except(properties)
-            .Where(p => edits.LastWrite(p) is { } w && here.Contains(w.BackupPath))
+            .Where(p => recent.Count > 0 && edits.LastWrite(p)?.BackupPath == recent[0].Batch.BackupPath) // of the write on screen, not of an older one
             .Select(WritePages.Of).Distinct().Select(WritePages.NameOf).ToList();
         AlsoText = others.Count == 0 ? null : $"Esta gravação teve mais alterações. O resultado delas, com o Desfazer, está em {string.Join(" e em ", others)}.";
 

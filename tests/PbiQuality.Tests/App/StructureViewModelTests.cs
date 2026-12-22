@@ -371,6 +371,10 @@ public class StructureViewModelTests
 
         var s = new Services();
         Assert.Contains("está em Colunas e tabelas.", new MeasureDetailsViewModel(Sample(), new ModelWriteFlow(Sample(), Pbi, s, s, s), edits).AlsoText);
+
+        // Another write, all of it in this page: the sentence would be about the older one.
+        edits.AddWrite(new WriteBatch("id", [new("vendas", "ano", "Sum", "None", ModelProperty.ColumnSummarizeBy)], [], "c.json", WriteKind.Write));
+        Assert.Null(Open(Sample(), edits).AlsoText);
     }
 
     [Fact]

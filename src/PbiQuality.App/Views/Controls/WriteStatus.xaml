@@ -25,7 +25,7 @@
             <ui:Button Content="Dispensar aviso" Margin="0,8,0,0" Command="{Binding DismissLostCommand}" />
         </StackPanel>
 
-        <StackPanel Margin="0,0,0,12" Visibility="{Binding ErrorTitle, Converter={StaticResource EmptyToCollapsed}}">
+        <StackPanel x:Name="ErrorPanel" Margin="0,0,0,12" Visibility="{Binding ErrorTitle, Converter={StaticResource EmptyToCollapsed}}">
             <ui:InfoBar Severity="Error" IsOpen="True" IsClosable="False" Title="{Binding ErrorTitle}" Message="{Binding ErrorMessage}" />
             <Expander Header="Detalhe técnico" Margin="0,4,0,0" Visibility="{Binding ErrorDetail, Converter={StaticResource EmptyToCollapsed}}">
                 <TextBox Style="{StaticResource DaxBox}" TextWrapping="Wrap" Text="{Binding ErrorDetail, Mode=OneWay}" MaxHeight="160" />

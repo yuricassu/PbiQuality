@@ -92,6 +92,10 @@ public class StructureFormatTests
     }
 
     [Fact]
+    public void The_restore_page_calls_a_format_by_the_same_name() =>
+        Assert.Equal("Data por extenso", ChangeText.Value(Format, "Long Date"));
+
+    [Fact]
     public async Task One_column_changes_after_a_preview_and_nothing_else_does()
     {
         var s = new Services();
