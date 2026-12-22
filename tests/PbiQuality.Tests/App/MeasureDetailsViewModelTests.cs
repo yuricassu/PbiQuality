@@ -518,7 +518,7 @@ public class MeasureDetailsViewModelTests
         var question = Assert.Single(s.Questions);
         Assert.StartsWith("Desfazer o formato gravado em 2 medidas?", question);
         Assert.Contains("[a] (medidas): volta a Número inteiro", question);
-        Assert.Contains("[b] (medidas): volta a \"0.0\"", question);
+        Assert.Contains("[b] (medidas): volta a 0.0", question);
         Assert.DoesNotContain("sem formato", question);
         Assert.Equal(WriteKind.Undo, Assert.Single(s.Backups).Kind);
     }

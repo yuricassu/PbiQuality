@@ -2,7 +2,7 @@
 
 ## Status
 
-- **Etapa da fase:** 1.5.0 concluída em 21/12/2026 (tag `v1.5.0`); 1.5.1 não iniciada
+- **Etapa da fase:** 1.5.0 concluída em 21/12/2026 (tag `v1.5.0`); 1.5.1 em `fase-11b.md`
 - **Em andamento agora:** nada
 - **Próximo passo:** a 1.5.1 (trocar o que já existe e formato próprio) tem registro próprio, em `fase-11b.md`
 

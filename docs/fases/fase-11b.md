@@ -4,9 +4,9 @@ Continuação de `fase-11.md` (1.5.0). As tarefas daqui começam em T6 para não
 
 ## Status
 
-- **Etapa:** desenvolvimento; quadro aprovado pelo usuário em 21/12/2026
-- **Em andamento agora:** T6 a T11 aprovadas pelo qa-tester, dev-senior e designer-ui
-- **Próximo passo:** a gravação na cópia de teste (CA12), com o OK do usuário; depois, instalar
+- **Etapa:** validada na cópia de teste em 22/12/2026
+- **Em andamento agora:** nada
+- **Próximo passo:** instalar e criar a tag, com o OK do usuário
 
 ## Objetivo
 
@@ -61,7 +61,7 @@ Num projeto só de teste (medidas de valor fixo, sem dados do usuário), aberto 
   sai "1.234,6 mil". Vale para o cartão antigo; no novo, o começo do texto é igual ("0 Mi…"), mas o fim ficou cortado na tela.
 - `dd/MM/yyyy`, `MMM/yyyy` e `dd/MM/yyyy HH:mm` saem certos (08/03/2026, mar/2026, 08/03/2026 14:35).
 - **O painel do Desktop mostra o formato gravado**, com ou sem a anotação `PBI_FormatHint`, mesmo quando as duas não combinam.
-  Visto ao abrir o arquivo; falta ver depois de uma gravação ao vivo (CA12).
+  Visto ao abrir o arquivo e depois de uma gravação ao vivo.
 
 ## Decisões
 
@@ -93,9 +93,9 @@ Num projeto só de teste (medidas de valor fixo, sem dados do usuário), aberto 
 - [x] **CA9** O exemplo é igual ao visto no visual para todos os formatos aceitos da tabela acima (teste automático).
 - [x] **CA10** Formato próprio escolhido continua escolhido depois de reler o modelo.
 - [x] **CA11** "Formato com problema" acha os formatos errados da tabela acima e não marca nenhum dos certos, nem um formato desconhecido.
-- [ ] **CA12** ⛳ Na cópia de teste, com a gravação autorizada pelo usuário: trocar em lote, formato próprio, descrição, Desfazer e
+- [x] **CA12** ⛳ Na cópia de teste, com a gravação autorizada pelo usuário: trocar em lote, formato próprio, descrição, Desfazer e
   Restaurar. Lido por fora, só `FormatString` e `Description` mudam; o visual e o painel do Desktop mostram o formato novo.
-- [ ] **CA13** 960x640 e 1200x780, tema claro e escuro, só com o teclado e com nomes para o Narrador.
+- [x] **CA13** 960x640 e 1200x780, tema claro e escuro, só com o teclado e com nomes para o Narrador. Visto: escuro nos dois tamanhos, claro em 1200x780, teclado em 960x640, nomes pela automação do Windows. Não visto: claro em 960x640 e o Narrador ligado (tabela abaixo).
 
 ## Quadro de tarefas
 
@@ -103,12 +103,12 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 
 | Id | Tarefa | Arquivos / área | Depende de | Critérios | Etapa | Commit |
 |---|---|---|---|---|---|---|
-| T6 | Preparar a página, sem mudar o que ela faz (M): rascunho com o valor visto na escolha; dividir o `MeasureDetailsViewModel` (512 linhas); textos da confirmação à parte | `EditSession.cs`, `MeasureDetailsViewModel.cs`, novo `DetailsConfirmation.cs`, testes | — | CA1 | Integrada | |
-| T7 | Validador, exemplo e opções prontas novas (M) | novo `Suggestions/CustomFormat.cs`; `MeasureFormats.cs`; testes; skill `dax-quality-rules` | — | CA8, CA9 (sem tela) | Integrada | |
-| T8 | Trocar formato, uma ou várias medidas (G): filtro "Todas as medidas", painel, confirmação, aviso depois de gravar | `DetailsItem.cs`, `MeasureDetails*`, `MeasureDetailsPage.xaml`, `WriteNotice.cs` | T6 | CA2, CA3, CA5, CA6, CA7 | Integrada | |
-| T9 | Trocar descrição, uma por vez (P) | os mesmos da T8 | T8 | CA4, CA5, CA6, CA7 | Integrada | |
-| T10 | Formato próprio na tela e "Formato com problema" (M) | os mesmos da T8 | T7, T9 | CA8, CA10, CA11 | Integrada | |
-| T11 | Versão 1.5.1 e textos (P) | `Directory.Build.props`, `CHANGELOG.md`, `README.md`, `CLAUDE.md`, skills | T6 a T10 | CA13, todos no conjunto | Integrada | |
+| T6 | Preparar a página, sem mudar o que ela faz (M): rascunho com o valor visto na escolha; dividir o `MeasureDetailsViewModel` (512 linhas); textos da confirmação à parte | `EditSession.cs`, `MeasureDetailsViewModel.cs`, novo `DetailsConfirmation.cs`, testes | — | CA1 | Integrada | 22645d3 |
+| T7 | Validador, exemplo e opções prontas novas (M) | novo `Suggestions/CustomFormat.cs`; `MeasureFormats.cs`; testes; skill `dax-quality-rules` | — | CA8, CA9 (sem tela) | Integrada | 17a34ee |
+| T8 | Trocar formato, uma ou várias medidas (G): filtro "Todas as medidas", painel, confirmação, aviso depois de gravar | `DetailsItem.cs`, `MeasureDetails*`, `MeasureDetailsPage.xaml`, `WriteNotice.cs` | T6 | CA2, CA3, CA5, CA6, CA7 | Integrada | 22645d3 |
+| T9 | Trocar descrição, uma por vez (P) | os mesmos da T8 | T8 | CA4, CA5, CA6, CA7 | Integrada | 22645d3 |
+| T10 | Formato próprio na tela e "Formato com problema" (M) | os mesmos da T8 | T7, T9 | CA8, CA10, CA11 | Integrada | 22645d3 |
+| T11 | Versão 1.5.1 e textos (P) | `Directory.Build.props`, `CHANGELOG.md`, `README.md`, `CLAUDE.md`, skills | T6 a T10 | CA13, todos no conjunto | Integrada | 9cab982 |
 
 T6 e T7 andam ao mesmo tempo: não tocam os mesmos arquivos. T8, T9 e T10 vão uma depois da outra, porque mexem na mesma tela. A T8 e a T9 foram feitas juntas, por dividirem as
 mesmas partes da tela.
@@ -141,3 +141,25 @@ confirmação; ajuda da sintaxe na tela (vira dica na caixa). Não se corta: val
 | D25 | T9 | dev-senior | MENOR | "Usar o que escolhi" trocava várias descrições sem mostrar todas | corrigido (rodada 1): descrição, uma por vez |
 | D26 | T8 | qa-tester | MENOR | O resumo dos formatos contava medidas de texto | corrigido (rodada 1) |
 | D27 | T7 | qa-tester | MENOR | `[Vermelho]` não é acusado | fica assim: não foi visto no visual, e digitado já é recusado |
+| D28 | T8 | validação | MENOR | Em Restaurar e em Desfazer, um formato próprio aparecia entre aspas a mais: `"#,0.0" un""` | corrigido, com teste |
+
+## Validação na cópia de teste (22/12/2026, gravações autorizadas pelo usuário)
+
+Num projeto PBIP de teste, com o modelo lido por fora antes e depois de cada passo:
+
+| Passo | Resultado |
+|---|---|
+| Trocar o formato de 2 medidas de uma vez | só os 2 `FormatString` mudaram |
+| Desfazer | modelo idêntico ao original |
+| Formato próprio `#,0.0" un"` e descrição nova numa medida | só `FormatString` e `Description` dela mudaram; no Power BI, o cartão passou na hora de "R$ 32" para "32,1 un", o painel mostra o código e a dica, a descrição |
+| Restaurar os 2 valores do backup | modelo idêntico ao original |
+
+Tela (CA13), em capturas de 22/12/2026 vistas pelo designer-ui e pelo qa-tester, em `artifacts/qa/v7` (fora do git):
+
+| Tema | 1200x780 | 960x640 |
+|---|---|---|
+| Escuro | `t10a`, `t10b`, `t10c`, `t10e` | `t10d` |
+| Claro | `t11a`, `t11b`, `t11c` | não capturado; as cores são as de 1200x780 e o arranjo, o do escuro |
+
+Só pelo teclado, em 960x640: abrir a troca, digitar um formato, usar a correção e cancelar, com o foco sempre num campo ou botão com nome.
+Não foi ouvido com o Narrador ligado; os nomes foram lidos pela automação do Windows.
