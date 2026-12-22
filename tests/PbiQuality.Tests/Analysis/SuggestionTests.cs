@@ -19,15 +19,21 @@ public class SuggestionTests
         [
             ("Número inteiro", "#,0"),
             ("Número com 2 casas", "#,0.00"),
+            ("Número com 1 casa", "#,0.0"),
             ("Inteiro sem separador (ano, código)", "0"),
             ("Moeda (R$)", Reais),
             ("Moeda (R$), sem centavos", "\"R$\"\\ #,0;-\"R$\"\\ #,0;\"R$\"\\ #,0"),
+            ("Moeda (R$), negativo entre parênteses", "\"R$\"\\ #,0.00;(\"R$\"\\ #,0.00);\"R$\"\\ #,0.00"),
             ("Moeda (US$)", "\"US$\"\\ #,0.00;-\"US$\"\\ #,0.00;\"US$\"\\ #,0.00"),
             ("Moeda (€)", "\"€\"\\ #,0.00;-\"€\"\\ #,0.00;\"€\"\\ #,0.00"),
             ("Porcentagem com 2 casas", "0.00%;-0.00%;0.00%"),
+            ("Porcentagem com 1 casa", "0.0%;-0.0%;0.0%"),
             ("Porcentagem sem casas", "0%;-0%;0%"),
+            ("Variação com sinal", "+0.0%;-0.0%;0.0%"),
             ("Data", "Short Date"),
             ("Data e hora", "General Date"),
+            ("Data, hora e minuto", "dd/MM/yyyy HH:mm"),
+            ("Mês e ano", "MMM/yyyy"),
         ], MeasureFormats.All.Select(f => (f.Name, f.FormatString)));
     }
 

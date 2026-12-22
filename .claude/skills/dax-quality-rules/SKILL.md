@@ -99,3 +99,18 @@ USO001 a USO003 são só a tradução do `UsageAnalyzer` (`src/PbiQuality.Analys
 ## Gravidade e nota
 
 A nota está na skill `quality-report-html`. Não mude pesos ou gravidades sem atualizar essa skill e os testes da nota.
+
+## Texto de formato de número (`CustomFormat`)
+
+O motor grava qualquer texto; o erro só aparece no visual. `CustomFormat.Check` só aceita o que foi visto funcionando numa tabela do
+relatório (`docs/fases/fase-11b.md`). Não troque o exemplo por uma consulta `FORMAT`: o motor e o visual discordam.
+
+- Vírgula separa milhar e ponto separa decimais, em qualquer idioma. `#.##0,00` e `0,00` saem errados.
+- Dividir por mil ou milhão: vírgulas **logo antes do ponto** (`#,0,.0" mil"`, `#,0,,.0" Mi"`), ou no fim da parte sem nada depois (`#,0,`).
+  `#,0," mil"` e `#,0.0,," Mi"` não dividem no visual. Cartão com unidade automática divide de novo.
+- Texto entre aspas ou depois de `\` pode conter qualquer coisa, até `;` e `%`. Letra sem aspas é recusada, porque pode virar data.
+- `%` fora de aspas multiplica por 100. Cor (`[Red]`) não funciona.
+- Partes: `positivo;negativo;zero`. Com uma parte só, o visual põe o `-` antes de tudo (`-R$ 1,00`). Parte vazia não mostra nada.
+- Na tela, `FormatGroup` usa `Check` a cada tecla; só um texto aceito vira rascunho, e `MeasureFormats.Resolve` o reconhece depois de reler.
+- `KnownProblem` (formatos que já estão no modelo) só acusa o que foi visto sair errado; desconhecido não é erro.
+- Para aceitar algo novo, veja antes numa tabela do Power BI Desktop e acrescente a linha em `CustomFormatTests`.
