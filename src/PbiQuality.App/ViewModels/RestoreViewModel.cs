@@ -11,12 +11,12 @@ using PbiQuality.Tom;
 namespace PbiQuality.App.ViewModels;
 
 /// <summary>One backup of the list.</summary>
-/// <param name="matches">How many of its measures are in the open model.</param>
-public sealed class BackupRow(BackupEntry entry, int matches, int measures)
+/// <param name="matches">How many of its objects are in the open model.</param>
+public sealed class BackupRow(BackupEntry entry, int matches, int objects)
 {
     public BackupEntry Entry { get; } = entry;
     public int Matches { get; } = matches;
-    public int Measures { get; } = measures;
+    public int Objects { get; } = objects;
 
     /// <summary>It does not say which file it is of: the user has to confirm it.</summary>
     public bool IsUnknown => Entry.Origin == BackupOrigin.Unknown;
@@ -25,7 +25,7 @@ public sealed class BackupRow(BackupEntry entry, int matches, int measures)
     public string When { get; } = entry.Backup.CreatedAt.ToString("dd/MM/yyyy 'às' HH:mm", CultureInfo.InvariantCulture);
 
     /// <summary>"Formato de 3 medidas", "Formato de 3 e descrição de 2 medidas" or, for one value, "Formato de [Total]".</summary>
-    public string What { get; } = WhatOf(entry.Backup.Changes);
+    public string What { get; } = ChangeText.Summarize(entry.Backup.Changes);
 
     /// <summary>These hold the values the other way around: what an undo or a restore replaced.</summary>
     public string? KindText => Entry.Backup.Kind switch
@@ -43,20 +43,19 @@ public sealed class BackupRow(BackupEntry entry, int matches, int measures)
     /// <summary>What helps the user to answer whether it is of this model.</summary>
     public string? OriginHelp => IsUnknown ? $"{char.ToUpperInvariant(MatchText[0])}{MatchText[1..]}. {OriginText}" : null;
 
-    public string MatchText => Matches == Measures
-        ? (Measures == 1 ? "a medida existe neste modelo" : $"as {Measures} medidas existem neste modelo")
-        : $"{Matches} de {Measures} medidas {(Matches == 1 ? "existe" : "existem")} neste modelo";
+    public string MatchText
+    {
+        get
+        {
+            var kinds = Entry.Backup.Changes.Select(c => ModelChange.KindOf(c.Property)).Distinct().ToList();
+            var (all, one, many) = kinds is [var kind] ? ("as", $"a {ChangeText.Noun(kind).One}", ChangeText.Noun(kind).Many) : ("os", "o item", "itens");
+            return Matches != Objects ? $"{Matches} de {Objects} {many} {(Matches == 1 ? "existe" : "existem")} neste modelo"
+                : Objects == 1 ? $"{one} existe neste modelo" : $"{all} {Objects} {many} existem neste modelo";
+        }
+    }
 
     public string AccessibleName => string.Join(", ", new[] { When, What, KindText, OriginText }.Where(t => t is not null));
     public override string ToString() => AccessibleName;
-
-    private static string WhatOf(IReadOnlyList<MeasureChange> changes)
-    {
-        var parts = new[] { (MeasureProperty.Expression, "DAX"), (MeasureProperty.FormatString, "formato"), (MeasureProperty.Description, "descrição") }
-            .Select(p => (Name: p.Item2, Count: changes.Count(c => c.Property == p.Item1))).Where(p => p.Count > 0).ToList();
-        var text = string.Join(" e ", parts.Select((p, i) => $"{p.Name} de {(changes.Count == 1 ? $"[{changes[0].Name}]" : i == parts.Count - 1 ? TableItem.Plural(p.Count, "medida", "medidas") : p.Count)}"));
-        return char.ToUpperInvariant(text[0]) + text[1..];
-    }
 }
 
 /// <summary>One value of the chosen backup next to the one in the model.</summary>
@@ -72,16 +71,17 @@ public sealed partial class RestoreRow(RestoreItem item, Action changed) : Obser
 
     public RestoreItem Item { get; } = item;
     public bool CanSelect => Item.CanRestore;
-    public string Reference => $"[{Item.Name}]";
+    public string Reference => ChangeText.Reference(Item.Table, Item.Name, Item.Property);
+    private ModelObjectKind Kind => ModelChange.KindOf(Item.Property);
     public string Table => Item.Table;
-    public bool IsDax => Item.Property == MeasureProperty.Expression;
-    public string PropertyText => Item.Property switch
+    public bool IsDax => Item.Property == ModelProperty.Expression;
+    public string PropertyText => ChangeText.Property(Item.Property);
+    public string Caption => Kind switch
     {
-        MeasureProperty.FormatString => "Formato",
-        MeasureProperty.Description => "Descrição",
-        _ => "DAX",
+        ModelObjectKind.Measure => $"Tabela {Table} · {PropertyText}",
+        ModelObjectKind.Column => $"Coluna · {PropertyText}",
+        _ => $"Tabela · {PropertyText}",
     };
-    public string Caption => $"Tabela {Table} · {PropertyText}";
 
     public bool HasCurrent => Item.State != RestoreState.Missing;
     /// <summary>"(sem formato)" is about the value, not the value: the page shows it dimmed.</summary>
@@ -100,6 +100,8 @@ public sealed partial class RestoreRow(RestoreItem item, Action changed) : Obser
         RestoreState.AsWritten => "Ainda está como a ferramenta gravou.",
         RestoreState.OtherFormula => "A fórmula mudou, e a ferramenta não troca fórmulas. Se precisar da antiga, copie o texto.",
         RestoreState.DynamicFormat => "A medida agora usa formato dinâmico, que a ferramenta não troca.",
+        RestoreState.Protected when Kind == ModelObjectKind.Table => "Agora o próprio Power BI mantém esta tabela, e a ferramenta não a altera.",
+        RestoreState.Protected => "Agora é de uma tabela que o próprio Power BI mantém, e a ferramenta não a altera.",
         RestoreState.Missing => "Não existe neste modelo: foi renomeada, movida ou apagada.",
         _ => null,
     };
@@ -123,16 +125,12 @@ public sealed partial class RestoreRow(RestoreItem item, Action changed) : Obser
     public string CompareText => HasCurrent ? "Comparar os textos" : "Ver o texto do backup";
     [ObservableProperty] private bool _isExpanded; // kept while the list recycles its rows
 
-    private string Text(string value) => (value.Length, Item.Property) switch
-    {
-        (0, MeasureProperty.FormatString) => "(sem formato)",
-        (0, MeasureProperty.Description) => "(sem descrição)",
-        (_, MeasureProperty.FormatString) => DetailsConfirmation.FormatName(value),
-        (_, MeasureProperty.Expression) => Display.Dax(value),
-        _ => value,
-    };
+    private string Text(string value) => ChangeText.Value(Item.Property, value);
 
-    public string AccessibleName => $"{Reference}, {Table}, {PropertyText}, {(HasCurrent ? $"atual {CurrentLine}, " : "")}no backup {SavedLine}. {StateText}"
+    /// <summary>A measure says which table it is in; the reference of the others already does.</summary>
+    internal string Where => Kind == ModelObjectKind.Measure ? $" ({Table})" : Kind == ModelObjectKind.Table ? " (tabela)" : "";
+
+    public string AccessibleName => $"{Reference}, {Kind switch { ModelObjectKind.Measure => Table, ModelObjectKind.Column => "coluna", _ => "tabela" }}, {PropertyText}, {(HasCurrent ? $"atual {CurrentLine}, " : "")}no backup {SavedLine}. {StateText}"
         + (CanSelect ? IsSelected ? " Marcada." : " Desmarcada." : "");
     public override string ToString() => AccessibleName;
 }
@@ -145,11 +143,11 @@ public sealed partial class RestoreViewModel : ObservableObject
 {
     private readonly ModelSnapshot _snapshot;
     private readonly PowerBiInstance _instance;
-    private readonly MeasureWriteFlow _writes;
+    private readonly ModelWriteFlow _writes;
     private readonly IBackupStore _backups;
     private Task? _load;
 
-    public RestoreViewModel(ModelSnapshot snapshot, PowerBiInstance instance, MeasureWriteFlow writes, IBackupStore backups)
+    public RestoreViewModel(ModelSnapshot snapshot, PowerBiInstance instance, ModelWriteFlow writes, IBackupStore backups)
     {
         (_snapshot, _instance, _writes, _backups) = (snapshot, instance, writes, backups);
         _writes.WritingChanged += writing => IsWriting = writing; // same lifetime as this page
@@ -223,15 +221,14 @@ public sealed partial class RestoreViewModel : ObservableObject
         }
     }
 
-    /// <summary>The ones of this file first. One without a file and without any measure of this model is of another one.</summary>
+    /// <summary>The ones of this file first. One without a file and without any object of this model is of another one.</summary>
     private (IReadOnlyList<BackupRow> Rows, int Foreign) RowsOf(BackupList list)
     {
-        static (string, string) Key(string table, string name) => (table.ToUpperInvariant(), name.ToUpperInvariant());
-        var names = _snapshot.Tables.SelectMany(t => t.Measures).Select(m => Key(m.Table, m.Name)).ToHashSet();
+        var values = new ModelValues(_snapshot);
         var rows = list.Backups.Select(b =>
         {
-            var measures = b.Backup.Changes.Select(c => Key(c.Table, c.Name)).ToHashSet();
-            return new BackupRow(b, measures.Count(names.Contains), measures.Count);
+            var objects = b.Backup.Changes.DistinctBy(c => (ModelChange.KindOf(c.Property), c.Table.ToUpperInvariant(), c.Name.ToUpperInvariant())).ToList();
+            return new BackupRow(b, objects.Count(c => values.Find(c.Table, c.Name, c.Property) is not null), objects.Count);
         }).ToList();
         var shown = rows.Where(r => !r.IsUnknown || r.Matches > 0).OrderBy(r => r.IsUnknown).ToList();
         return (shown, rows.Count - shown.Count);
@@ -317,7 +314,7 @@ public sealed partial class RestoreViewModel : ObservableObject
         var marked = Marked;
         ErrorTitle = ErrorMessage = ErrorDetail = null;
 
-        var lines = marked.Take(5).Select(r => $"{r.Reference} ({r.Table}): " + (r.IsDax ? "a organização do DAX de antes" : $"{Short(r.CurrentText)} → {Short(r.SavedText)}")).ToList();
+        var lines = marked.Take(5).Select(r => $"{r.Reference}{r.Where}: " + (r.IsDax ? "a organização do DAX de antes" : $"{Short(r.CurrentText)} → {Short(r.SavedText)}")).ToList();
         if (marked.Count > 5) lines.Add($"e mais {marked.Count - 5} (veja todos na lista)");
         var parts = new List<string> { $"Backup de {backup.When}.", string.Join("\n", lines) };
         if (marked.Count(r => r.Item.State == RestoreState.Changed) is > 0 and var newer)

@@ -8,8 +8,8 @@ namespace PbiQuality.Tests.App;
 
 public class EditSessionTests
 {
-    private const MeasureProperty Format = MeasureProperty.FormatString;
-    private const MeasureProperty Description = MeasureProperty.Description;
+    private const ModelProperty Format = ModelProperty.FormatString;
+    private const ModelProperty Description = ModelProperty.Description;
 
     private static readonly PowerBiInstance File = new(1, "vendas", @"C:\x\vendas.pbix");
 
@@ -23,7 +23,7 @@ public class EditSessionTests
         return session;
     }
 
-    private static WriteBatch Batch(params MeasureChange[] changes) => new("id", changes, [], "b.json", Kind: WriteKind.Write);
+    private static WriteBatch Batch(params ModelChange[] changes) => new("id", changes, [], "b.json", Kind: WriteKind.Write);
 
     [Fact]
     public void Draft_keeps_the_value_seen_when_it_was_chosen()
@@ -62,25 +62,25 @@ public class EditSessionTests
     public void Formats_can_still_be_undone_after_descriptions_are_written()
     {
         var session = Open(A);
-        session.AddWrite(Batch(MeasureChange.ForFormat(A, "#,0")));
-        session.AddWrite(Batch(MeasureChange.ForDescription(A, "texto")));
+        session.AddWrite(Batch(ModelChange.ForFormat(A, "#,0")));
+        session.AddWrite(Batch(ModelChange.ForDescription(A, "texto")));
         var after = A with { FormatString = "#,0", Description = "texto" };
         var model = M.Model([after]);
         session.OpenModel(model, File);
 
-        var services = new MeasureWriteFlow(model, new PowerBiInstance(1, "p", null), null!, null!, null!);
+        var services = new ModelWriteFlow(model, new PowerBiInstance(1, "p", null), null!, null!, null!);
         var undo = services.UndoChanges(session.LastWrite(Format)!);
 
-        Assert.Equal([new MeasureChange("medidas", "a", "#,0", "", Format)], undo); // the description is not touched
-        Assert.Null(session.LastWrite(MeasureProperty.Expression)); // Formatar DAX shows nothing about it
+        Assert.Equal([new ModelChange("medidas", "a", "#,0", "", Format)], undo); // the description is not touched
+        Assert.Null(session.LastWrite(ModelProperty.Expression)); // Formatar DAX shows nothing about it
     }
 
     [Fact]
     public void A_mixed_batch_is_split_by_property()
     {
         var session = Open(A, B);
-        var format = MeasureChange.ForFormat(A, "#,0");
-        var skipped = new SkippedChange(MeasureChange.ForDescription(B, "x"), SkipReason.ChangedSinceRead);
+        var format = ModelChange.ForFormat(A, "#,0");
+        var skipped = new SkippedChange(ModelChange.ForDescription(B, "x"), SkipReason.ChangedSinceRead);
 
         session.AddWrite(new WriteBatch("id", [format], [skipped], "b.json", Kind: WriteKind.Write));
 
@@ -98,7 +98,7 @@ public class EditSessionTests
         session.SetDraft(A, Description, "linha 1\nlinha 2");
         session.SetDraft(B, Format, "0%");
 
-        session.AddWrite(Batch(MeasureChange.ForFormat(A, "#,0")));
+        session.AddWrite(Batch(ModelChange.ForFormat(A, "#,0")));
         Assert.Null(session.Draft(A, Format)); // even if reading the model again fails
         session.OpenModel(M.Model([A with { FormatString = "#,0", Description = "linha 1\r\nlinha 2" }, B]), File);
 
@@ -112,7 +112,7 @@ public class EditSessionTests
         var session = Open(A, B);
         session.SetDraft(A, Format, "#,0");
         session.SetDraft(B, Format, "#,0");
-        session.AddWrite(new WriteBatch("id", [], [new SkippedChange(MeasureChange.ForFormat(A, "#,0"), SkipReason.ChangedSinceRead)], "b.json", Kind: WriteKind.Write));
+        session.AddWrite(new WriteBatch("id", [], [new SkippedChange(ModelChange.ForFormat(A, "#,0"), SkipReason.ChangedSinceRead)], "b.json", Kind: WriteKind.Write));
         session.OpenModel(M.Model([A with { FormatString = "0" }]), File);
 
         Assert.Equal("#,0", session.Draft(A, Format)?.Value);
@@ -142,7 +142,7 @@ public class EditSessionTests
     {
         var session = Open(A, B);
         session.SetDraft(A, Format, "#,0");
-        session.AddWrite(Batch(MeasureChange.ForFormat(B, "0%")));
+        session.AddWrite(Batch(ModelChange.ForFormat(B, "0%")));
         session.KeepReports(M.Model([A]), File, new(["r.pbix"]));
 
         session.OpenModel(M.Model([A, B]) with { DatabaseId = "novo" }, File with { Port = 9, FilePath = @"c:\X\vendas.pbix" });

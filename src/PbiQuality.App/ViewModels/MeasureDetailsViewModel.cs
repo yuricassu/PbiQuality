@@ -32,7 +32,7 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
     private const int MaxRows = 50;
 
     private readonly ModelSnapshot _snapshot;
-    private readonly MeasureWriteFlow _writes;
+    private readonly ModelWriteFlow _writes;
     private readonly EditSession _edits;
     private List<DetailsItem> _all = [];
     private HashSet<(string RuleId, string Table, string Name)> _ignored = [];
@@ -41,12 +41,12 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
     private bool _refreshing;
     private DetailsFilter? _requested; // asked for while still loading
 
-    public MeasureDetailsViewModel(ModelSnapshot snapshot, MeasureWriteFlow writes, EditSession edits)
+    public MeasureDetailsViewModel(ModelSnapshot snapshot, ModelWriteFlow writes, EditSession edits)
     {
         _snapshot = snapshot;
         _writes = writes;
         _edits = edits;
-        LastWrites = new[] { MeasureProperty.FormatString, MeasureProperty.Description }
+        LastWrites = new[] { ModelProperty.FormatString, ModelProperty.Description }
             .Where(p => edits.LastWrite(p) is not null)
             .Select(p => new WriteNotice(edits.LastWrite(p)!, p, () => !IsWriting, UndoAsync)).ToList();
 
@@ -236,7 +236,7 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
 
     public string LostMessage =>
         string.Join("\n", _edits.LostDrafts // all of them: no other place shows them
-            .Select(l => $"[{l.Name}] ({l.Table}): {(l.Property == MeasureProperty.FormatString ? MeasureFormats.Find(l.Text)?.Name : null) ?? l.Text}"))
+            .Select(l => $"[{l.Name}] ({l.Table}): {(l.Property == ModelProperty.FormatString ? MeasureFormats.Find(l.Text)?.Name : null) ?? l.Text}"))
         + (_edits.LostDrafts.Count == 1
             ? "\nA medida pode ter sido renomeada, movida ou excluída no Power BI."
             : "\nAs medidas podem ter sido renomeadas, movidas ou excluídas no Power BI.");
@@ -255,7 +255,7 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
     {
         // The session belongs to the UI thread: read the drafts before leaving it.
         var drafts = _snapshot.Tables.SelectMany(t => t.Measures)
-            .Select(m => (m.Table, m.Name, Format: _edits.Draft(m, MeasureProperty.FormatString), Text: _edits.Draft(m, MeasureProperty.Description)))
+            .Select(m => (m.Table, m.Name, Format: _edits.Draft(m, ModelProperty.FormatString), Text: _edits.Draft(m, ModelProperty.Description)))
             .Where(d => d.Format is not null || d.Text is not null)
             .ToDictionary(d => (d.Table, d.Name), d => (d.Format, d.Text));
 
@@ -454,7 +454,7 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
         {
             var choice = format(i);
             i.Choice = choice?.FormatString == i.Measure.FormatString ? null : choice; // what it already has is no change
-            _edits.SetDraft(i.Measure, MeasureProperty.FormatString, i.Choice?.FormatString);
+            _edits.SetDraft(i.Measure, ModelProperty.FormatString, i.Choice?.FormatString);
         }
     }
 
@@ -532,7 +532,7 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
     /// </summary>
     private void OnDescriptionChanged(DetailsItem item)
     {
-        _edits.SetDraft(item.Measure, MeasureProperty.Description, item.DescriptionToWrite);
+        _edits.SetDraft(item.Measure, ModelProperty.Description, item.DescriptionToWrite);
         Announcement = null;
         foreach (var name in TypingProperties) OnPropertyChanged(name);
         ApplyCommand.NotifyCanExecuteChanged();

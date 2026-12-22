@@ -11,7 +11,7 @@ namespace PbiQuality.Tests.App;
 
 public class MeasureDetailsViewModelTests
 {
-    private const MeasureProperty Format = MeasureProperty.FormatString;
+    private const ModelProperty Format = ModelProperty.FormatString;
     private static readonly PowerBiInstance Pbi = new(1, "vendas", @"C:\x\vendas.pbix");
 
     private static MeasureSnapshot M0(string name, string dax = "SUM('vendas'[valor])", string? type = "Double", bool hidden = false) =>
@@ -23,10 +23,10 @@ public class MeasureDetailsViewModelTests
         public List<string> Questions { get; } = [];
         public bool Yes { get; init; } = true;
         public Exception? BackupError { get; init; }
-        public Func<IReadOnlyList<MeasureChange>, ApplyResult> Apply { get; init; } = c => new(c, []);
+        public Func<IReadOnlyList<ModelChange>, ApplyResult> Apply { get; init; } = c => new(c, []);
         public Task Hold { get; init; } = Task.CompletedTask;
-        public List<MeasureChange> Written { get; } = [];
-        public List<MeasureBackup> Backups { get; } = [];
+        public List<ModelChange> Written { get; } = [];
+        public List<ModelBackup> Backups { get; } = [];
         public string? Opened { get; private set; }
         public string Folder => @"C:\backups";
 
@@ -36,14 +36,14 @@ public class MeasureDetailsViewModelTests
             return Task.FromResult(Yes);
         }
 
-        public Task<string> SaveAsync(MeasureBackup backup)
+        public Task<string> SaveAsync(ModelBackup backup)
         {
             Log.Add("backup");
             Backups.Add(backup);
             return BackupError is null ? Task.FromResult($"b{Backups.Count}.json") : throw BackupError;
         }
 
-        public async Task<ApplyResult> ApplyAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<MeasureChange> changes)
+        public async Task<ApplyResult> ApplyAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<ModelChange> changes)
         {
             Log.Add("write");
             var result = Apply(changes);
@@ -65,7 +65,7 @@ public class MeasureDetailsViewModelTests
         edits ??= new EditSession();
         services ??= new Services();
         edits.OpenModel(model, Pbi);
-        var flow = new MeasureWriteFlow(model, Pbi, services, services, services);
+        var flow = new ModelWriteFlow(model, Pbi, services, services, services);
         flow.Written += edits.AddWrite;
         var vm = new MeasureDetailsViewModel(model, flow, edits);
         await vm.LoadAsync();
@@ -493,7 +493,7 @@ public class MeasureDetailsViewModelTests
         Assert.Equal(InfoBarSeverity.Success, vm.LastWrites[0].Severity);
 
         await vm.LastWrites[0].UndoCommand.ExecuteAsync(null);
-        Assert.Equal([new MeasureChange("medidas", "a", "#,0", "", Format)], s.Written); // the description stays
+        Assert.Equal([new ModelChange("medidas", "a", "#,0", "", Format)], s.Written); // the description stays
         Assert.Contains(@"C:\backups", s.Questions[0]);
 
         vm = await Open(M.Model([M0("a"), M0("b")]), edits);
@@ -658,7 +658,7 @@ public class MeasureDetailsViewModelTests
 
         await vm.ApplyCommand.ExecuteAsync(null);
 
-        Assert.Equal([new MeasureChange("medidas", "a", "A.", "Média de çãé.\nSegunda linha 🙂", MeasureProperty.Description)], s.Written);
+        Assert.Equal([new ModelChange("medidas", "a", "A.", "Média de çãé.\nSegunda linha 🙂", ModelProperty.Description)], s.Written);
         Assert.StartsWith("Gravar a descrição de 1 medida?", s.Questions[0]);
         Assert.Contains("[a] (medidas): \"A.\" → \"Média de çãé. Segunda linha 🙂\"", s.Questions[0]);
         Assert.DoesNotContain("1.574", s.Questions[0]);
@@ -689,7 +689,7 @@ public class MeasureDetailsViewModelTests
         Assert.Equal(["Formato gravado em 2 medidas", "Descrição gravada em 1 medida"], vm.LastWrites.Select(w => w.Title));
 
         await vm.LastWrites[1].UndoCommand.ExecuteAsync(null);
-        Assert.Equal([new MeasureChange("medidas", "a", "Soma do valor.", "", MeasureProperty.Description)], undo.Written);
+        Assert.Equal([new ModelChange("medidas", "a", "Soma do valor.", "", ModelProperty.Description)], undo.Written);
         Assert.Contains("volta a ficar sem descrição", undo.Questions[0]);
 
         vm = await Open(M.Model([a with { FormatString = "#,0" }, M0("b") with { FormatString = "#,0" }]), edits);
@@ -960,7 +960,7 @@ public class MeasureDetailsViewModelTests
     {
         var model = M.Model([M0("a") with { Description = null }]);
         var s = new Services();
-        var vm = new MeasureDetailsViewModel(model, new MeasureWriteFlow(model, Pbi, s, s, s), new EditSession());
+        var vm = new MeasureDetailsViewModel(model, new ModelWriteFlow(model, Pbi, s, s, s), new EditSession());
         vm.Show(DetailsFilter.WithoutDescription);
         await vm.LoadAsync();
         Assert.True(vm.IsWithoutDescriptionFilter);
@@ -972,12 +972,12 @@ public class MeasureDetailsViewModelTests
     {
         var model = M.Model([M0("a") with { Expression = null! }, M0("b") with { Name = null! }]);
         var s = new Services();
-        var writes = new MeasureWriteFlow(model, Pbi, s, s, s);
+        var writes = new ModelWriteFlow(model, Pbi, s, s, s);
         var vm = new MeasureDetailsViewModel(model, writes, new EditSession());
         vm.Show(DetailsFilter.WithoutFormat); // before the failure
         await vm.LoadAsync();
         vm.Show(DetailsFilter.WithoutDescription); // and after it
-        await writes.RunAsync([new MeasureChange("t", "m", "a", "b")], new("x", "x", "x"), WriteKind.Write);
+        await writes.RunAsync([new ModelChange("t", "m", "a", "b")], new("x", "x", "x"), WriteKind.Write);
         Assert.NotNull(vm.ErrorTitle);
         Assert.False(vm.NoMeasures);
     }
@@ -1157,7 +1157,7 @@ public class MeasureDetailsViewModelTests
 
         vm.KeepMineCommand.Execute(null);
         await vm.ApplyCommand.ExecuteAsync(null);
-        Assert.Equal([new MeasureChange("medidas", "a", "0.0", "#,0", Format)], s.Written);
+        Assert.Equal([new ModelChange("medidas", "a", "0.0", "#,0", Format)], s.Written);
     }
 
     [Fact]
@@ -1200,7 +1200,7 @@ public class MeasureDetailsViewModelTests
         await vm.ApplyCommand.ExecuteAsync(null);
         Assert.StartsWith("Trocar a descrição de 1 medida?", s.Questions[0]);
         Assert.Contains("\"Soma do valor vendido.\" → \"Soma do valor vendido, sem devoluções.\"", s.Questions[0]);
-        Assert.Equal([new MeasureChange("medidas", "a", "Soma do valor vendido.", "Soma do valor vendido, sem devoluções.", MeasureProperty.Description)], s.Written);
+        Assert.Equal([new ModelChange("medidas", "a", "Soma do valor vendido.", "Soma do valor vendido, sem devoluções.", ModelProperty.Description)], s.Written);
     }
 
     [Fact]
@@ -1372,7 +1372,7 @@ public class MeasureDetailsViewModelTests
         Assert.False(vm.HasToWrite);
         g.UseFixCommand.Execute(null);
         await vm.ApplyCommand.ExecuteAsync(null);
-        Assert.Equal([new MeasureChange("medidas", "mil", "#,0,\" mil\"", "#,0,.0\" mil\"", Format)], s.Written);
+        Assert.Equal([new ModelChange("medidas", "mil", "#,0,\" mil\"", "#,0,.0\" mil\"", Format)], s.Written);
     }
 
     [Fact]

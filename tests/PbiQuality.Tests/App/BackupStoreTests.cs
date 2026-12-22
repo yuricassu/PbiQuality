@@ -14,7 +14,7 @@ public sealed class BackupStoreTests : IDisposable
         if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
     }
 
-    private static MeasureBackup Backup(params MeasureChange[] changes) =>
+    private static ModelBackup Backup(params ModelChange[] changes) =>
         new("projeto", "localhost:1", "id", new DateTime(2026, 12, 18, 10, 0, 0), "1.1.0", changes);
 
     [Fact]
@@ -22,9 +22,9 @@ public sealed class BackupStoreTests : IDisposable
     {
         var changes = new[]
         {
-            new MeasureChange("vendas", "total", "sum(x)", "SUM ( x )"),
-            new MeasureChange("vendas", "total", "", "\"R$\"\\ #,0.00", MeasureProperty.FormatString),
-            new MeasureChange("vendas", "total", "", "Média de preço\nsem devoluções", MeasureProperty.Description),
+            new ModelChange("vendas", "total", "sum(x)", "SUM ( x )"),
+            new ModelChange("vendas", "total", "", "\"R$\"\\ #,0.00", ModelProperty.FormatString),
+            new ModelChange("vendas", "total", "", "Média de preço\nsem devoluções", ModelProperty.Description),
         };
 
         var path = await new BackupStore(_folder).SaveAsync(Backup(changes));
@@ -34,17 +34,17 @@ public sealed class BackupStoreTests : IDisposable
         Assert.Contains("\"Property\": \"Description\"", json);
         Assert.Contains("\"Property\": \"Expression\"", json);
         Assert.DoesNotContain("FilePath", json); // not known
-        Assert.Equal(changes, JsonSerializer.Deserialize<MeasureBackup>(json, JsonFiles.Options)!.Changes);
+        Assert.Equal(changes, JsonSerializer.Deserialize<ModelBackup>(json, JsonFiles.Options)!.Changes);
     }
 
     [Fact]
     public async Task A_backup_says_which_power_bi_file_it_came_from()
     {
-        var backup = Backup([new MeasureChange("vendas", "total", "sum(x)", "SUM ( x )")]) with { FilePath = @"C:\x\vendas.pbix" };
+        var backup = Backup([new ModelChange("vendas", "total", "sum(x)", "SUM ( x )")]) with { FilePath = @"C:\x\vendas.pbix" };
 
         var path = await new BackupStore(_folder).SaveAsync(backup);
 
-        Assert.Equal(@"C:\x\vendas.pbix", JsonSerializer.Deserialize<MeasureBackup>(await File.ReadAllTextAsync(path), JsonFiles.Options)!.FilePath);
+        Assert.Equal(@"C:\x\vendas.pbix", JsonSerializer.Deserialize<ModelBackup>(await File.ReadAllTextAsync(path), JsonFiles.Options)!.FilePath);
     }
 
     [Fact]
@@ -58,9 +58,9 @@ public sealed class BackupStoreTests : IDisposable
             }
             """;
 
-        var change = Assert.Single(JsonSerializer.Deserialize<MeasureBackup>(json, JsonFiles.Options)!.Changes);
+        var change = Assert.Single(JsonSerializer.Deserialize<ModelBackup>(json, JsonFiles.Options)!.Changes);
 
-        Assert.Equal(new MeasureChange("vendas", "total", "sum(x)", "SUM ( x )", MeasureProperty.Expression), change);
+        Assert.Equal(new ModelChange("vendas", "total", "sum(x)", "SUM ( x )", ModelProperty.Expression), change);
     }
 
     [Fact]

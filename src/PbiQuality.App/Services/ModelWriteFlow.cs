@@ -24,7 +24,7 @@ public enum WriteKind
 /// </summary>
 /// <param name="Changes">What was applied, in the direction it was applied.</param>
 public sealed record WriteBatch(
-    string DatabaseId, IReadOnlyList<MeasureChange> Changes, IReadOnlyList<SkippedChange> Skipped, string BackupPath, WriteKind Kind)
+    string DatabaseId, IReadOnlyList<ModelChange> Changes, IReadOnlyList<SkippedChange> Skipped, string BackupPath, WriteKind Kind)
 {
     public bool IsUndo => Kind == WriteKind.Undo;
 }
@@ -39,7 +39,7 @@ public sealed record WriteFailure(string Title, string Message, Exception? Detai
 /// The only way a page writes to the model: confirmation, then backup, then the write (CLAUDE.md rule 2).
 /// One per loaded model, shared by its pages, so two of them never write at the same time.
 /// </summary>
-public sealed class MeasureWriteFlow(
+public sealed class ModelWriteFlow(
     ModelSnapshot snapshot, PowerBiInstance instance, IModelService models, IBackupStore backups, IConfirmationService confirm)
 {
     private bool _busy; // from the confirmation on; used on the UI thread only
@@ -59,13 +59,15 @@ public sealed class MeasureWriteFlow(
 
     /// <returns>Null when it was written or the user cancelled; otherwise the reason nothing was written.</returns>
     public async Task<WriteFailure?> RunAsync(
-        IReadOnlyList<MeasureChange> changes, WriteConfirmation question, WriteKind kind)
+        IReadOnlyList<ModelChange> changes, WriteConfirmation question, WriteKind kind)
     {
         if (changes.Count == 0) return null;
         var nothing = kind == WriteKind.Write ? "Nada foi gravado" : "Nada foi restaurado";
         // The last guard of rule 2, whoever asks: DAX is only written as another layout of the same formula.
-        if (changes.Any(c => c.Property == MeasureProperty.Expression && !DaxFormatter.SameCode(c.Before, c.After)))
+        if (changes.Any(c => c.Property == ModelProperty.Expression && !DaxFormatter.SameCode(c.Before, c.After)))
             return new(nothing, "O DAX novo não é a mesma fórmula do atual. A ferramenta só grava a formatação.", null);
+        if (kind == WriteKind.Write && !changes.All(c => c.IsOffered))
+            return new(nothing, "A ferramenta só oculta colunas e só muda o resumo para Não resumir.", null);
         if (_busy) return new(nothing, "Outra gravação ainda está em andamento.", null);
         _busy = true;
         try
@@ -87,7 +89,7 @@ public sealed class MeasureWriteFlow(
         }
     }
 
-    private async Task<WriteFailure?> WriteAsync(IReadOnlyList<MeasureChange> changes, WriteKind kind)
+    private async Task<WriteFailure?> WriteAsync(IReadOnlyList<ModelChange> changes, WriteKind kind)
     {
         WritingChanged?.Invoke(true);
         try
@@ -96,7 +98,7 @@ public sealed class MeasureWriteFlow(
             string backupPath;
             try
             {
-                backupPath = await backups.SaveAsync(new MeasureBackup(
+                backupPath = await backups.SaveAsync(new ModelBackup(
                     instance.FileName ?? snapshot.DatabaseName, instance.Server, snapshot.DatabaseId, DateTime.Now,
                     BackupStore.ToolVersion, changes) { FilePath = ModelIdentity.PathOf(instance), Kind = kind });
             }
@@ -132,22 +134,21 @@ public sealed class MeasureWriteFlow(
 
     /// <summary>
     /// Restores what was written, starting from the values as read again after the write (the Desktop may store text
-    /// with other line endings); a measure that no longer holds the written value is left alone.
+    /// with other line endings); an object that no longer holds the written value is left alone.
     /// </summary>
-    public IReadOnlyList<MeasureChange> UndoChanges(WriteBatch last)
+    public IReadOnlyList<ModelChange> UndoChanges(WriteBatch last)
     {
-        var current = snapshot.Tables.SelectMany(t => t.Measures).ToDictionary(m => (m.Table, m.Name));
-        var undo = new List<MeasureChange>();
+        var current = new ModelValues(snapshot);
+        var undo = new List<ModelChange>();
         foreach (var c in last.Changes)
         {
-            if (!current.TryGetValue((c.Table, c.Name), out var measure)) continue;
-            var now = MeasureChange.ValueOf(measure, c.Property);
-            if (SameValue(c.Property, now, c.After)) undo.Add(c with { Before = now, After = c.Before });
+            if (current.Find(c.Table, c.Name, c.Property) is { } now && (now.Table, now.Name) == (c.Table, c.Name) && SameValue(c.Property, now.Value, c.After))
+                undo.Add(c with { Before = now.Value, After = c.Before });
         }
         return undo;
     }
 
-    /// <summary>Text compared without line ending differences; a format string must match exactly.</summary>
-    internal static bool SameValue(MeasureProperty property, string a, string b) =>
-        property == MeasureProperty.FormatString ? a == b : DaxFormatter.Normalize(a) == DaxFormatter.Normalize(b);
+    /// <summary>DAX and descriptions are compared without line ending differences; anything else must match exactly.</summary>
+    internal static bool SameValue(ModelProperty property, string a, string b) =>
+        property is ModelProperty.FormatString or ModelProperty.ColumnIsHidden or ModelProperty.ColumnSummarizeBy ? a == b : DaxFormatter.Normalize(a) == DaxFormatter.Normalize(b);
 }

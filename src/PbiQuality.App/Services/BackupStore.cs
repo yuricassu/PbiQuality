@@ -6,9 +6,9 @@ using PbiQuality.Core;
 
 namespace PbiQuality.App.Services;
 
-/// <summary>What a backup file holds: the original values (one per measure and property), enough to restore them by hand or with Desfazer.</summary>
-public sealed record MeasureBackup(
-    string File, string Server, string DatabaseId, DateTime CreatedAt, string ToolVersion, IReadOnlyList<MeasureChange> Changes)
+/// <summary>What a backup file holds: the original values (one per object and property), enough to restore them by hand or with Desfazer.</summary>
+public sealed record ModelBackup(
+    string File, string Server, string DatabaseId, DateTime CreatedAt, string ToolVersion, IReadOnlyList<ModelChange> Changes)
 {
     /// <summary>Full path of the Power BI file, when known: the DatabaseId changes each time it is opened. Missing before 1.2.0.</summary>
     public string? FilePath { get; init; }
@@ -25,7 +25,7 @@ public sealed record BackupList(IReadOnlyList<BackupEntry> Backups, int Unreadab
     public int OfOtherFiles { get; init; }
 }
 
-public sealed record BackupEntry(string Path, MeasureBackup Backup, BackupOrigin Origin);
+public sealed record BackupEntry(string Path, ModelBackup Backup, BackupOrigin Origin);
 
 /// <summary>Saves the original values before anything is written to the model. Old backups are never deleted.</summary>
 public interface IBackupStore
@@ -33,7 +33,7 @@ public interface IBackupStore
     string Folder { get; }
 
     /// <summary>The path of the saved file. Throws when it cannot be saved: then nothing may be written to the model.</summary>
-    Task<string> SaveAsync(MeasureBackup backup);
+    Task<string> SaveAsync(ModelBackup backup);
 
     /// <summary>The backups that may be of the open file.</summary>
     /// <param name="modelPath">The open file, or null when not known.</param>
@@ -50,7 +50,7 @@ public sealed class BackupStore(string? folder = null) : IBackupStore
     public static string ToolVersion =>
         Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "?";
 
-    public Task<string> SaveAsync(MeasureBackup backup) => Task.Run(() =>
+    public Task<string> SaveAsync(ModelBackup backup) => Task.Run(() =>
     {
         Directory.CreateDirectory(Folder);
         var baseName = $"{JsonFiles.SafeFileName(backup.File)}_{backup.CreatedAt:yyyy-MM-dd_HHmmss}";

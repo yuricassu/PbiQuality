@@ -22,43 +22,42 @@ public enum RestoreState
     /// <summary>The measure now has a dynamic format, which a fixed one would replace.</summary>
     DynamicFormat,
 
-    /// <summary>No measure with this name in this table.</summary>
+    /// <summary>Power BI now keeps this table itself (<see cref="ModelValues.IsProtected"/>).</summary>
+    Protected,
+
+    /// <summary>No object with this name in this table.</summary>
     Missing,
 }
 
-/// <param name="Current">The value in the model; "" when the measure is missing.</param>
+/// <param name="Current">The value in the model; "" when the object is missing.</param>
 /// <param name="Saved">The value from before the write the backup was made for.</param>
-public sealed record RestoreItem(string Table, string Name, MeasureProperty Property, string Current, string Saved, RestoreState State)
+public sealed record RestoreItem(string Table, string Name, ModelProperty Property, string Current, string Saved, RestoreState State)
 {
     public bool CanRestore => State is RestoreState.AsWritten or RestoreState.Changed;
 
-    public MeasureChange ToChange() => CanRestore
+    public ModelChange ToChange() => CanRestore
         ? new(Table, Name, Current, Saved, Property)
         : throw new InvalidOperationException($"{State} is never restored.");
 }
 
-/// <summary>Compares a backup with the open model. Pure: what is chosen then goes through <see cref="MeasureWriteFlow"/>, like any write.</summary>
+/// <summary>Compares a backup with the open model. Pure: what is chosen then goes through <see cref="ModelWriteFlow"/>, like any write.</summary>
 public static class RestorePlanner
 {
-    public static IReadOnlyList<RestoreItem> Plan(MeasureBackup backup, ModelSnapshot model)
+    public static IReadOnlyList<RestoreItem> Plan(ModelBackup backup, ModelSnapshot model)
     {
-        // Names ignore case in Power BI: a measure whose name only changed in case is the same one. The exact name goes first.
-        var measures = model.Tables.SelectMany(t => t.Measures).ToLookup(m => (m.Table.ToUpperInvariant(), m.Name.ToUpperInvariant()));
-        return backup.Changes.Select(c =>
-        {
-            var same = measures[(c.Table.ToUpperInvariant(), c.Name.ToUpperInvariant())];
-            if ((same.FirstOrDefault(m => m.Table == c.Table && m.Name == c.Name) ?? same.FirstOrDefault()) is not { } measure)
-                return new RestoreItem(c.Table, c.Name, c.Property, "", c.Before, RestoreState.Missing);
-            var current = MeasureChange.ValueOf(measure, c.Property);
-            return new RestoreItem(measure.Table, measure.Name, c.Property, current, c.Before, StateOf(c, measure, current));
-        }).ToList();
+        var values = new ModelValues(model); // a name that only changed in case is of the same object
+        return backup.Changes.Select(c => values.Find(c.Table, c.Name, c.Property) is { } now
+            ? new RestoreItem(now.Table, now.Name, c.Property, now.Value, c.Before, StateOf(c, now))
+            : new RestoreItem(c.Table, c.Name, c.Property, "", c.Before, RestoreState.Missing)).ToList();
     }
 
-    private static RestoreState StateOf(MeasureChange c, MeasureSnapshot measure, string current)
+    private static RestoreState StateOf(ModelChange c, FoundValue now)
     {
-        if (MeasureWriteFlow.SameValue(c.Property, current, c.Before)) return RestoreState.AlreadyThere;
-        if (c.Property == MeasureProperty.FormatString && measure.FormatStringExpression is not null) return RestoreState.DynamicFormat;
-        if (c.Property == MeasureProperty.Expression && !DaxFormatter.SameCode(current, c.Before)) return RestoreState.OtherFormula;
-        return MeasureWriteFlow.SameValue(c.Property, current, c.After) ? RestoreState.AsWritten : RestoreState.Changed;
+        var current = now.Value;
+        if (ModelWriteFlow.SameValue(c.Property, current, c.Before)) return RestoreState.AlreadyThere;
+        if (now.IsProtected) return RestoreState.Protected;
+        if (c.Property == ModelProperty.FormatString && now.HasDynamicFormat) return RestoreState.DynamicFormat;
+        if (c.Property == ModelProperty.Expression && !DaxFormatter.SameCode(current, c.Before)) return RestoreState.OtherFormula;
+        return ModelWriteFlow.SameValue(c.Property, current, c.After) ? RestoreState.AsWritten : RestoreState.Changed;
     }
 }

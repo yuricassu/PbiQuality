@@ -39,6 +39,9 @@ public static class TomSnapshotMapper
     private static bool IsFieldParameter(Table table) =>
         table.Columns.Any(c => c.ExtendedProperties.Any(p => p.Name == "ParameterMetadata"));
 
+    /// <summary>The same tables as <see cref="Core.ModelValues.IsProtected"/>, on the live model.</summary>
+    internal static bool IsKeptByPowerBi(Table table) => table.CalculationGroup is not null || IsAutoDateTable(table) || IsFieldParameter(table);
+
     private static TableSnapshot MapTable(Table table, ModeType defaultMode)
     {
         var partition = table.Partitions.FirstOrDefault();

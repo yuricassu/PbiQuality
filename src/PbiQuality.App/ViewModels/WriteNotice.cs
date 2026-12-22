@@ -8,12 +8,12 @@ namespace PbiQuality.App.ViewModels;
 /// <summary>
 /// The result of the last write of formats or of descriptions, with its own Desfazer: undoing one leaves the other alone.
 /// </summary>
-public sealed class WriteNotice(WriteBatch batch, MeasureProperty property, Func<bool> canUndo, Func<WriteNotice, Task> undo)
+public sealed class WriteNotice(WriteBatch batch, ModelProperty property, Func<bool> canUndo, Func<WriteNotice, Task> undo)
 {
-    private readonly bool _isFormat = property == MeasureProperty.FormatString;
+    private readonly bool _isFormat = property == ModelProperty.FormatString;
 
     public WriteBatch Batch { get; } = batch;
-    public MeasureProperty Property { get; } = property;
+    public ModelProperty Property { get; } = property;
 
     public bool CanUndo => Batch is { IsUndo: false, Changes.Count: > 0 };
     public IAsyncRelayCommand UndoCommand => _undo ??= new AsyncRelayCommand(() => undo(this), () => CanUndo && canUndo());

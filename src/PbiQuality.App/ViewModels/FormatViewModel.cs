@@ -71,7 +71,7 @@ public sealed partial class FormatItem : ObservableObject
 
     public override string ToString() => AutomationName;
 
-    public MeasureChange ToChange() => new(Table, Name, Before, After);
+    public ModelChange ToChange() => new(Table, Name, Before, After);
 
     private static string ShortReason(string? reason) =>
         reason == DaxFormatter.InvalidReason ? "erro de sintaxe" : "a verificação de segurança falhou";
@@ -84,11 +84,11 @@ public sealed partial class FormatItem : ObservableObject
 public sealed partial class FormatViewModel : ObservableObject
 {
     private readonly ModelSnapshot _snapshot;
-    private readonly MeasureWriteFlow _writes;
+    private readonly ModelWriteFlow _writes;
     private List<FormatItem> _all = [];
     private bool _loadFailed;
 
-    public FormatViewModel(ModelSnapshot snapshot, MeasureWriteFlow writes, WriteBatch? lastWrite = null)
+    public FormatViewModel(ModelSnapshot snapshot, ModelWriteFlow writes, WriteBatch? lastWrite = null)
     {
         _snapshot = snapshot;
         _writes = writes;
@@ -350,14 +350,14 @@ public sealed partial class FormatViewModel : ObservableObject
             $"Restaurar {n}"));
     }
 
-    private async Task RunAsync(IReadOnlyList<MeasureChange> changes, WriteKind kind, WriteConfirmation question)
+    private async Task RunAsync(IReadOnlyList<ModelChange> changes, WriteKind kind, WriteConfirmation question)
     {
         var failure = await _writes.RunAsync(changes, question, kind);
         if (failure is not null) ShowError(failure.Title, failure.Message, failure.Detail);
     }
 
     /// <summary>Up to five "[Medida] (Tabela)" lines and "e mais N".</summary>
-    private static string Names(IReadOnlyList<MeasureChange> changes)
+    private static string Names(IReadOnlyList<ModelChange> changes)
     {
         var lines = changes.Take(5).Select(c => $"[{c.Name}] ({c.Table})").ToList();
         if (changes.Count > 5) lines.Add($"e mais {changes.Count - 5}");

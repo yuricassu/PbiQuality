@@ -89,18 +89,22 @@ O uso nos visuais vem da skill `pbi-report-layout`.
 
 Fluxo obrigatório (regra 2 do CLAUDE.md):
 
-1. Calcular as alterações sem gravar (lista de `MeasureChange { Table, Name, Before, After, Property }`).
+1. Calcular as alterações sem gravar (lista de `ModelChange { Table, Name, Before, After, Property }`).
 2. Mostrar a prévia e pedir confirmação.
 3. Salvar backup JSON em `%LOCALAPPDATA%\PbiQuality\backups\<arquivo>_<data>.json` com os valores originais.
 4. Aplicar e chamar `model.SaveChanges()` **uma vez**, dentro de try/catch. Em erro, `model.UndoLocalChanges()` e informar.
 5. Avisar que o arquivo .pbix só muda quando o usuário salvar no Desktop.
 
-Como está implementado (`ModelWriter.Apply` em `PbiQuality.Tom`, chamado por `MeasureWriteFlow`):
+Como está implementado (`ModelWriter.Apply` em `PbiQuality.Tom`, chamado por `ModelWriteFlow`):
 
 - **Conexão nova** só para a gravação, só em `localhost`, e banco achado pelo `DatabaseId` exato do retrato
   (`Databases.Find`), nunca "o primeiro banco".
-- **Uma mudança = uma propriedade** (`MeasureChange.Property`). Formato e descrição da mesma medida são duas mudanças.
-  Use as fábricas `ForFormat` e `ForDescription`: o padrão do construtor é `Expression`. "Sem valor" é sempre `""`.
+- **`ModelProperty` é a regra 2 em código:** cada valor é uma propriedade de um tipo de objeto (`ColumnIsHidden`), e um teste trava
+  a lista. Valor novo exige regra 2 nova, aprovada pelo usuário. Os nomes vão para o backup: não os renomeie.
+- **Uma mudança = uma propriedade** (`ModelChange.Property`). Formato e descrição da mesma medida são duas mudanças.
+  Use as fábricas (`ForFormat`, `ForDescription`, `Hide`, `DoNotSummarize`): o padrão do construtor é `Expression`. Em `TableDescription`, `Name` é `""`.
+- **Só um sentido nas telas:** `ModelChange.IsOffered` recusa mostrar coluna e trocar o resumo por outro que não `None`; Desfazer e Restaurar podem.
+- **Tabelas que o Power BI mantém** (grupo de cálculo, parâmetro de campo, data automática): colunas e descrição são puladas (`Protected`). "Sem valor" é sempre `""`.
 - **Concorrência:** cada mudança só é gravada se o valor daquela propriedade ainda for igual (ordinal) ao `Before` lido no
   retrato; em formato e descrição, vazio e só espaços são equivalentes. Se não for, vira `ChangedSinceRead`; se a medida
   sumiu, `NotFound`; formato em medida com formato dinâmico (`FormatStringDefinition`), `DynamicFormat`. Nada aplicado → nenhum `SaveChanges`.
@@ -110,16 +114,20 @@ Como está implementado (`ModelWriter.Apply` em `PbiQuality.Tom`, chamado por `M
   `After` = original), só para medidas que ainda têm o texto formatado (comparação com `DaxFormatter.Normalize`).
   Passa pela mesma confirmação, backup e `ModelWriter`. Só vale para o mesmo `DatabaseId`.
 - **Restaurar um backup:** `BackupReader` lê e valida o arquivo (recusa o que for estranho), `RestorePlanner` compara com o retrato
-  (`Before` = valor atual, `After` = o `Before` do backup) e `RestoreViewModel` grava pelo mesmo `MeasureWriteFlow`, com
+  (`Before` = valor atual, `After` = o `Before` do backup) e `RestoreViewModel` grava pelo mesmo `ModelWriteFlow`, com
   `WriteKind.Restore`. DAX só volta se for a mesma fórmula (`DaxFormatter.SameCode`); o que mudou depois vem desmarcado; origem
   desconhecida exige confirmação do usuário.
+- **Resumo padrão:** `SummarizeBy = None` fica depois de atualizar esquema e dados, salvar e reabrir, mesmo com a anotação
+  `SummarizationSetBy = Automatic` (provado em PBIP na fase 12). Ocultar e não resumir não mudam os visuais que já usam a coluna.
+- **Backup com colunas ou tabelas** é recusado inteiro até a 1.5.1, que não conhece os nomes novos.
 - O Ctrl+Z do Power BI não desfaz gravações feitas por ferramentas externas; por isso o Desfazer existe na tela.
 - Validado no modelo real: o Desktop guarda a expressão exatamente como foi gravada (LF, `\n` inicial).
 - Ao testar abrindo o exe a partir de outro app empacotado (MSIX), `%LOCALAPPDATA%` é redirecionado para a pasta do
   pacote e o Explorer não acha a pasta de backup. Aberto pelo botão do Power BI, isso não acontece.
 
 Operações que o Desktop suporta de ferramentas externas incluem editar medidas, formatos, descrições, pastas de exibição,
-grupos de cálculo, perspectivas, traduções e RLS. **Só gravamos `Measure.Expression`, `Measure.FormatString` e `Measure.Description`** (`MeasureProperty`).
+grupos de cálculo, perspectivas, traduções e RLS. **Só gravamos `Measure.Expression`, `Measure.FormatString`, `Measure.Description`, `Column.IsHidden`, `Column.SummarizeBy`, `Column.Description` e `Table.Description`**
+(regra 2 do CLAUDE.md), e nenhuma anotação.
 Nunca crie/remova tabelas ou colunas, nem altere partições ou consultas Power Query.
 
 ## Armadilhas

@@ -31,7 +31,7 @@ public static class BackupReader
     private const string Damaged = "O backup está danificado ou foi alterado fora da ferramenta.";
 
     /// <exception cref="BackupFileException">The file cannot be read or is not a backup.</exception>
-    public static MeasureBackup Read(string path)
+    public static ModelBackup Read(string path)
     {
         try
         {
@@ -46,12 +46,12 @@ public static class BackupReader
         }
     }
 
-    public static MeasureBackup Parse(string json)
+    public static ModelBackup Parse(string json)
     {
-        MeasureBackup? backup;
+        ModelBackup? backup;
         try
         {
-            backup = JsonSerializer.Deserialize<MeasureBackup>(json, JsonFiles.Options);
+            backup = JsonSerializer.Deserialize<ModelBackup>(json, JsonFiles.Options);
         }
         catch (JsonException ex)
         {
@@ -59,9 +59,11 @@ public static class BackupReader
         }
 
         // The reader leaves null where the text is missing, whatever the type says, and takes any number as a property.
-        if (backup?.Changes is null || backup.Changes.Any(c => c is null || string.IsNullOrEmpty(c.Table) || string.IsNullOrEmpty(c.Name)
-                || c.Before is null || c.After is null || !Enum.IsDefined(c.Property))
+        if (backup?.Changes is null || backup.Changes.Any(c => c is null || c.Table is null || c.Name is null
+                || c.Before is null || c.After is null || !c.IsValid)
             || backup.Kind is { } kind && !Enum.IsDefined(kind)
+            // What a page wrote; only the backup of an undo or a restore may hold the way back.
+            || backup.Kind is null or WriteKind.Write && backup.Changes.Any(c => !c.IsOffered)
             || backup.CreatedAt == default)
             throw new BackupFileException(Damaged);
 
@@ -78,7 +80,7 @@ public static class BackupReader
     }
 
     /// <param name="modelPath">The open file, or null when not known.</param>
-    public static BackupOrigin OriginOf(MeasureBackup backup, string? modelPath, string databaseId, Func<string, bool>? exists = null)
+    public static BackupOrigin OriginOf(ModelBackup backup, string? modelPath, string databaseId, Func<string, bool>? exists = null)
     {
         if (backup.DatabaseId == databaseId) return BackupOrigin.ThisFile; // written since the file was opened
         if (string.IsNullOrWhiteSpace(backup.FilePath) || modelPath is null) return BackupOrigin.Unknown;

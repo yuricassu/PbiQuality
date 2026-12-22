@@ -222,7 +222,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Edits.AddWrite(batch);
         if (batch.Kind == WriteKind.Restore) // its result and Desfazer are on the page of what was restored
-            ShowWritePage(isDax: batch.Changes.Concat(batch.Skipped.Select(s => s.Change)).All(c => c.Property == MeasureProperty.Expression));
+            ShowWritePage(isDax: batch.Changes.Concat(batch.Skipped.Select(s => s.Change)).All(c => c.Property == ModelProperty.Expression));
         if (batch.Changes.Count > 0)
         {
             ModelChanged = true;
@@ -381,10 +381,10 @@ public sealed partial class MainViewModel : ObservableObject
             if (_backups is not null && _confirm is not null)
             {
                 // One per loaded model: every page that writes shares it.
-                var writes = new MeasureWriteFlow(snapshot, instance, _models, _backups, _confirm);
+                var writes = new ModelWriteFlow(snapshot, instance, _models, _backups, _confirm);
                 writes.Written += OnWritten;
                 writes.WritingChanged += writing => IsWriting = writing;
-                format = new FormatViewModel(snapshot, writes, Edits.LastWrite(MeasureProperty.Expression));
+                format = new FormatViewModel(snapshot, writes, Edits.LastWrite(ModelProperty.Expression));
                 details = new MeasureDetailsViewModel(snapshot, writes, Edits);
                 restore = new RestoreViewModel(snapshot, instance, writes, _backups);
             }

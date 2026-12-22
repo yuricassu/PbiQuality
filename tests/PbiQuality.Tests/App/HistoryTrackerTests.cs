@@ -59,7 +59,7 @@ public sealed class HistoryTrackerTests : IDisposable
             await BeforeModel(ct);
             return Model;
         }
-        public Task<ApplyResult> ApplyAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<MeasureChange> changes) => Task.FromResult(new ApplyResult(changes, []));
+        public Task<ApplyResult> ApplyAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<ModelChange> changes) => Task.FromResult(new ApplyResult(changes, []));
 
         public string? Locate(PowerBiInstance instance) => Report;
         public async Task<ReportUsage> ReadAsync(string path, CancellationToken ct = default)
@@ -73,7 +73,7 @@ public sealed class HistoryTrackerTests : IDisposable
         Task<string> ISnapshotStore.SaveAsync(ModelSnapshot snapshot, string? fileName) => Task.FromResult("");
         public void OpenFolder() { }
         string IBackupStore.Folder => "";
-        Task<string> IBackupStore.SaveAsync(MeasureBackup backup) => Task.FromResult("b.json");
+        Task<string> IBackupStore.SaveAsync(ModelBackup backup) => Task.FromResult("b.json");
         Task<BackupList> IBackupStore.ListAsync(string? modelPath, string databaseId) => Task.FromResult(new BackupList([], 0));
         void IBackupStore.OpenFolder(string? selectFile) { }
         public Task<bool> ConfirmAsync(string title, string message, string primary, string cancel) => Task.FromResult(true);

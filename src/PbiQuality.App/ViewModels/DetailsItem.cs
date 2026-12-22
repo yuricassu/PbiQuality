@@ -36,11 +36,11 @@ public sealed partial class DetailsItem(
     private string? _descriptionProblem = ProblemOf(measure, Clean(descriptionDraft?.Value));
 
     // What the measure had when the draft was made, only while that is no longer what it has.
-    private string? _formatBefore = Stale(formatDraft, measure, MeasureProperty.FormatString);
-    private string? _descriptionBefore = Stale(descriptionDraft, measure, MeasureProperty.Description);
+    private string? _formatBefore = Stale(formatDraft, measure, ModelProperty.FormatString);
+    private string? _descriptionBefore = Stale(descriptionDraft, measure, ModelProperty.Description);
 
-    private static string? Stale(MeasureDraft? draft, MeasureSnapshot measure, MeasureProperty property) =>
-        draft is null || MeasureWriteFlow.SameValue(property, draft.Before, MeasureChange.ValueOf(measure, property)) ? null : draft.Before;
+    private static string? Stale(MeasureDraft? draft, MeasureSnapshot measure, ModelProperty property) =>
+        draft is null || ModelWriteFlow.SameValue(property, draft.Before, ModelChange.ValueOf(measure, property)) ? null : draft.Before;
 
     public MeasureSnapshot Measure { get; } = measure;
     public FormatSuggestion? Suggestion { get; } = suggestion;
@@ -181,7 +181,7 @@ public sealed partial class DetailsItem(
         : !HasFormat ? "A medida perdeu o formato no Power BI depois da sua escolha."
         : $"O formato mudou no Power BI depois da sua escolha. Agora é: {BeforeText}.";
 
-    private bool IsSameDescription => MeasureWriteFlow.SameValue(MeasureProperty.Description, DescriptionToWrite, Measure.Description ?? "");
+    private bool IsSameDescription => ModelWriteFlow.SameValue(ModelProperty.Description, DescriptionToWrite, Measure.Description ?? "");
 
     /// <summary>There is a text other than the one the measure already has.</summary>
     public bool HasDescription => DescriptionToWrite.Length > 0 && !(IsEditingDescription && IsSameDescription);

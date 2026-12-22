@@ -16,13 +16,13 @@ public class RestoreViewModelTests
 
     private sealed class Services : IModelService, IBackupStore, IConfirmationService
     {
-        public List<MeasureBackup> Stored { get; } = [];
+        public List<ModelBackup> Stored { get; } = [];
         public BackupList? List { get; set; }
         public Exception? ListError { get; set; }
         public int Lists { get; private set; }
         public List<string> Questions { get; } = [];
         public bool Yes { get; init; } = true;
-        public List<MeasureChange> Written { get; } = [];
+        public List<ModelChange> Written { get; } = [];
         public ModelSnapshot? Model { get; set; }
         public Func<Task> BeforeApply { get; init; } = () => Task.CompletedTask;
         public Func<PowerBiInstance> Describe { get; init; } = () => Pbi;
@@ -34,8 +34,8 @@ public class RestoreViewModelTests
             return Task.FromResult(Yes);
         }
 
-        public Task<string> SaveAsync(MeasureBackup backup) { Stored.Add(backup); return Task.FromResult("novo.json"); }
-        public async Task<ApplyResult> ApplyAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<MeasureChange> changes)
+        public Task<string> SaveAsync(ModelBackup backup) { Stored.Add(backup); return Task.FromResult("novo.json"); }
+        public async Task<ApplyResult> ApplyAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<ModelChange> changes)
         {
             await BeforeApply();
             Written.AddRange(changes);
@@ -54,10 +54,10 @@ public class RestoreViewModelTests
         public Task<ModelSnapshot> ReadAsync(PowerBiInstance instance, CancellationToken cancellationToken) => Task.FromResult(Model!);
     }
 
-    private static MeasureChange Format(string name, string before, string after) => new("medidas", name, before, after, MeasureProperty.FormatString);
+    private static ModelChange Format(string name, string before, string after) => new("medidas", name, before, after, ModelProperty.FormatString);
 
-    private static BackupEntry Entry(int day, BackupOrigin origin, params MeasureChange[] changes) => new($"b{day}.json",
-        new MeasureBackup("vendas", "s", "antes", new DateTime(2026, 12, day, 18, 40, 0), "1.4.0", changes) { FilePath = origin == BackupOrigin.ThisFile ? Open : null }, origin);
+    private static BackupEntry Entry(int day, BackupOrigin origin, params ModelChange[] changes) => new($"b{day}.json",
+        new ModelBackup("vendas", "s", "antes", new DateTime(2026, 12, day, 18, 40, 0), "1.4.0", changes) { FilePath = origin == BackupOrigin.ThisFile ? Open : null }, origin);
 
     private static readonly ModelSnapshot Model = M.Model(
         [M.Measure("a", "1", format: "#,0"), M.Measure("b", "1", format: "0%"), M.Measure("c", "-- nota\nSUM(vendas[valor])", description: "Nova")]);
@@ -65,7 +65,7 @@ public class RestoreViewModelTests
     private static async Task<RestoreViewModel> Load(Services s, params BackupEntry[] backups)
     {
         s.List ??= new BackupList(backups, 0);
-        var vm = new RestoreViewModel(Model, Pbi, new MeasureWriteFlow(Model, Pbi, s, s, s), s);
+        var vm = new RestoreViewModel(Model, Pbi, new ModelWriteFlow(Model, Pbi, s, s, s), s);
         await vm.LoadAsync();
         return vm;
     }
@@ -145,7 +145,7 @@ public class RestoreViewModelTests
     {
         var s = new Services();
         var vm = await Load(s, Entry(20, BackupOrigin.ThisFile,
-            new("medidas", "c", "sum ( vendas[valor] )", "SUM ( vendas[valor] )"), new("medidas", "a", "2", "2"), new("medidas", "c", "Antiga", "Nova", MeasureProperty.Description)));
+            new("medidas", "c", "sum ( vendas[valor] )", "SUM ( vendas[valor] )"), new("medidas", "a", "2", "2"), new("medidas", "c", "Antiga", "Nova", ModelProperty.Description)));
 
         var dax = vm.Rows.Single(r => r is { Reference: "[c]", IsDax: true });
         Assert.Contains("apaga comentários", dax.StateText);

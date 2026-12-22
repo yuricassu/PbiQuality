@@ -38,7 +38,7 @@ dotnet run --project src/PbiQuality.App -- localhost:PORTA   # como o Power BI c
 ## Regras invioláveis
 
 1. **Nenhuma chamada de rede.** Nada de DAX Formatter online, telemetria ou CDN. O HTML é autocontido.
-2. **Nada é gravado no modelo sem**: prévia do antes/depois, confirmação explícita do usuário e backup dos valores originais em arquivo. Só são gravados `Measure.Expression` (formatação), `Measure.FormatString` e `Measure.Description`; nenhuma outra propriedade ou objeto.
+2. **Nada é gravado no modelo sem**: prévia do antes/depois, confirmação explícita do usuário e backup dos valores originais em arquivo. Só são gravados `Measure.Expression` (formatação), `Measure.FormatString`, `Measure.Description`, `Column.IsHidden` (só para ocultar), `Column.SummarizeBy` (só para "Não resumir"), `Column.Description` e `Table.Description`; Desfazer e Restaurar devolvem os valores anteriores. Nenhuma outra propriedade ou objeto, e nada é criado, renomeado nem excluído.
 3. **O formatador não muda o significado**: os tokens antes e depois são iguais (ignorando espaços e comentários) e formatar duas vezes dá o mesmo resultado. Se a verificação falhar, a medida fica como estava.
 4. **Toda regra nova tem teste** com caso que dispara e caso que não dispara, e está documentada na skill `dax-quality-rules`.
 5. Textos para o usuário em português do Brasil; código, identificadores e commits em inglês.
@@ -93,4 +93,5 @@ Fluxo de uma fase (detalhes na skill `fluxo-de-fase`; registro e quadro de taref
 9. Nota justa e evolução, para a 1.3.0 (nota proporcional ao tamanho, histórico das leituras, "Novos" e resolvidos) ← concluída, validada numa cópia de um projeto PBIP real (registro em `docs/fases/fase-9.md`)
 10. Limpar com segurança, para a 1.4.0 (vários relatórios, tamanho das tabelas e colunas, ícone) ← concluída, validada num modelo de teste de 158 MB com dois relatórios e pelo botão (registro em `docs/fases/fase-10.md`)
 11. Metadados na nota e restaurar backup, para a 1.5.0; trocar valores que já existem e formato próprio, para a 1.5.1 ← 1.5.0 concluída, validada numa cópia de um projeto PBIP real; 1.5.1 concluída, validada numa cópia de um projeto PBIP de teste (registros em `docs/fases/fase-11.md` e `docs/fases/fase-11b.md`)
-12 a 18. Melhorias propostas em `docs/fases/roteiro.md` ← roteiro aprovado; não iniciadas (a 12, a 16, a 17 e a 18 mudam regras invioláveis: só começam com o OK do usuário; na 17, a parte local não depende disso)
+12. Colunas e tabelas (ocultar, não resumir, descrever), para a 1.6.0 ← em andamento; regra 2 nova aprovada pelo usuário em 22/12/2026 (registro em `docs/fases/fase-12.md`)
+13 a 18. Melhorias propostas em `docs/fases/roteiro.md` ← roteiro aprovado; não iniciadas (a 16, a 17 e a 18 mudam regras invioláveis: só começam com o OK do usuário; na 17, a parte local não depende disso)

@@ -99,19 +99,19 @@ public class MainViewModelTests
         var models = new FakeModels(_ => Task.FromResult(Empty), Desktop);
         var vm = Vm(models);
         await vm.StartAsync(null);
-        var batch = new WriteBatch("id", [new MeasureChange("t", "m", "a", "b")], [], "b.json", Kind: WriteKind.Write);
+        var batch = new WriteBatch("id", [new ModelChange("t", "m", "a", "b")], [], "b.json", Kind: WriteKind.Write);
 
         vm.Edits.AddWrite(batch);
         await vm.RetryCommand.ExecuteAsync(null);
-        Assert.Equal(batch.Changes, vm.Edits.LastWrite(MeasureProperty.Expression)?.Changes);
+        Assert.Equal(batch.Changes, vm.Edits.LastWrite(ModelProperty.Expression)?.Changes);
 
         vm.Edits.AddWrite(batch with { DatabaseId = "outro" });
         await vm.RetryCommand.ExecuteAsync(null);
-        Assert.Null(vm.Edits.LastWrite(MeasureProperty.Expression));
+        Assert.Null(vm.Edits.LastWrite(ModelProperty.Expression));
 
         vm.Edits.AddWrite(batch);
         await vm.ReloadCommand.ExecuteAsync(null);
-        Assert.Null(vm.Edits.LastWrite(MeasureProperty.Expression));
+        Assert.Null(vm.Edits.LastWrite(ModelProperty.Expression));
     }
 
     [Fact]
@@ -161,10 +161,10 @@ public class MainViewModelTests
     public async Task Restoring_goes_back_to_the_page_that_shows_the_result_and_its_undo()
     {
         var model = Rules.M.Model([Rules.M.Measure("a", "SUM ( vendas[valor] )", format: "#,0")]);
-        var change = new MeasureChange("medidas", "a", "", "#,0", MeasureProperty.FormatString);
+        var change = new ModelChange("medidas", "a", "", "#,0", ModelProperty.FormatString);
         var services = new YesAndBackup
         {
-            List = new([new("b.json", new MeasureBackup("f", "s", "d", DateTime.Now, "1.4.0", [change]), BackupOrigin.ThisFile)], 0),
+            List = new([new("b.json", new ModelBackup("f", "s", "d", DateTime.Now, "1.4.0", [change]), BackupOrigin.ThisFile)], 0),
         };
         var models = new FakeModels(_ => Task.FromResult(model), Desktop);
         var vm = new MainViewModel(models, new NoStore(), _ => { }, new NoReport(), new NoFiles(), services, services);
@@ -187,7 +187,7 @@ public class MainViewModelTests
 
         Assert.Equal("details", pages[^1]);
         Assert.Equal(before + 1, models.Reads); // the restored value is on screen
-        Assert.NotNull(vm.Edits.LastWrite(MeasureProperty.FormatString)); // Desfazer
+        Assert.NotNull(vm.Edits.LastWrite(ModelProperty.FormatString)); // Desfazer
     }
 
     [Fact]
@@ -216,10 +216,10 @@ public class MainViewModelTests
         Assert.False(vm.IsWriting);
         Assert.True(vm.ReloadCommand.CanExecute(null));
         Assert.Equal(2, models.Reads);
-        Assert.Equal("feia", Assert.Single(vm.Edits.LastWrite(MeasureProperty.Expression)!.Changes).Name);
+        Assert.Equal("feia", Assert.Single(vm.Edits.LastWrite(ModelProperty.Expression)!.Changes).Name);
         Assert.True(vm.ModelChanged);
         Assert.NotSame(page, vm.Model!.Format);
-        Assert.Same(vm.Edits.LastWrite(MeasureProperty.Expression), vm.Model.Format!.LastWrite);
+        Assert.Same(vm.Edits.LastWrite(ModelProperty.Expression), vm.Model.Format!.LastWrite);
     }
 
     [Fact]
@@ -318,29 +318,29 @@ public class MainViewModelTests
         Func<CancellationToken, Task<ModelSnapshot>> read = _ => Task.FromResult(model);
         var vm = Vm(new FakeModels(ct => read(ct), Desktop));
         await vm.StartAsync(null);
-        vm.Edits.SetDraft(m, MeasureProperty.FormatString, "#,0");
-        vm.Edits.AddWrite(new WriteBatch("id", [new MeasureChange("medidas", "m", "a", "b")], [], "b.json", Kind: WriteKind.Write));
+        vm.Edits.SetDraft(m, ModelProperty.FormatString, "#,0");
+        vm.Edits.AddWrite(new WriteBatch("id", [new ModelChange("medidas", "m", "a", "b")], [], "b.json", Kind: WriteKind.Write));
 
         read = _ => throw new InvalidOperationException("caiu");
         await vm.ReloadCommand.ExecuteAsync(null);
         Assert.Equal(ShellState.Error, vm.State);
         read = _ => Task.FromResult(model);
         await vm.RetryCommand.ExecuteAsync(null);
-        Assert.Equal("#,0", vm.Edits.Draft(m, MeasureProperty.FormatString)?.Value);
-        Assert.NotNull(vm.Edits.LastWrite(MeasureProperty.Expression));
+        Assert.Equal("#,0", vm.Edits.Draft(m, ModelProperty.FormatString)?.Value);
+        Assert.NotNull(vm.Edits.LastWrite(ModelProperty.Expression));
 
         read = async ct => { await Task.Delay(Timeout.Infinite, ct); return model; };
         var reload = vm.ReloadCommand.ExecuteAsync(null);
         vm.CancelCommand.Execute(null);
         await reload;
         Assert.Equal(ShellState.Ready, vm.State);
-        Assert.Equal("#,0", vm.Edits.Draft(m, MeasureProperty.FormatString)?.Value);
-        Assert.NotNull(vm.Edits.LastWrite(MeasureProperty.Expression));
+        Assert.Equal("#,0", vm.Edits.Draft(m, ModelProperty.FormatString)?.Value);
+        Assert.NotNull(vm.Edits.LastWrite(ModelProperty.Expression));
 
         read = _ => Task.FromResult(model);
         await vm.ReloadCommand.ExecuteAsync(null);
-        Assert.Equal("#,0", vm.Edits.Draft(m, MeasureProperty.FormatString)?.Value); // a manual reload keeps the drafts
-        Assert.Null(vm.Edits.LastWrite(MeasureProperty.Expression));
+        Assert.Equal("#,0", vm.Edits.Draft(m, ModelProperty.FormatString)?.Value); // a manual reload keeps the drafts
+        Assert.Null(vm.Edits.LastWrite(ModelProperty.Expression));
     }
 
     [Fact]
@@ -387,7 +387,7 @@ public class MainViewModelTests
     {
         public string Folder => "x";
         public PbiQuality.App.Services.BackupList List { get; init; } = new([], 0);
-        public Task<string> SaveAsync(MeasureBackup backup) => Task.FromResult("b.json");
+        public Task<string> SaveAsync(ModelBackup backup) => Task.FromResult("b.json");
         public Task<PbiQuality.App.Services.BackupList> ListAsync(string? modelPath, string databaseId) => Task.FromResult(List);
         public void OpenFolder(string? selectFile = null) { }
         public Task<bool> ConfirmAsync(string title, string message, string primary, string cancel) => Task.FromResult(true);
@@ -409,7 +409,7 @@ public class MainViewModelTests
             return read(cancellationToken);
         }
 
-        public async Task<ApplyResult> ApplyAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<MeasureChange> changes)
+        public async Task<ApplyResult> ApplyAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<ModelChange> changes)
         {
             if (BeforeApply is not null) await BeforeApply();
             return new ApplyResult(changes, []);

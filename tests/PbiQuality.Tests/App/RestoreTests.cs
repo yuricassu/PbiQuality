@@ -17,18 +17,18 @@ public sealed class RestoreTests : IDisposable
         if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
     }
 
-    private static MeasureBackup Backup(params MeasureChange[] changes) =>
+    private static ModelBackup Backup(params ModelChange[] changes) =>
         new("Vendas", "localhost:1", "antes", new DateTime(2026, 12, 18, 10, 0, 0), "1.4.0", changes) { FilePath = Open };
 
-    private static MeasureChange Format(string name, string before, string after) => new("medidas", name, before, after, MeasureProperty.FormatString);
+    private static ModelChange Format(string name, string before, string after) => new("medidas", name, before, after, ModelProperty.FormatString);
 
     // ---- Reading ----
 
     [Theory]
-    [InlineData("1.0.1", "", MeasureProperty.Expression, null)]
-    [InlineData("1.1.0", ", \"Property\": \"FormatString\"", MeasureProperty.FormatString, null)]
-    [InlineData("1.4.0", ", \"Property\": \"Description\"", MeasureProperty.Description, Open)]
-    public void Backups_of_every_version_open(string version, string property, MeasureProperty expected, string? path)
+    [InlineData("1.0.1", "", ModelProperty.Expression, null)]
+    [InlineData("1.1.0", ", \"Property\": \"FormatString\"", ModelProperty.FormatString, null)]
+    [InlineData("1.4.0", ", \"Property\": \"Description\"", ModelProperty.Description, Open)]
+    public void Backups_of_every_version_open(string version, string property, ModelProperty expected, string? path)
     {
         var json = $$"""
             { "File": "Vendas", "Server": "localhost:1", "DatabaseId": "id", "CreatedAt": "2026-12-17T20:00:00", "ToolVersion": "{{version}}",
@@ -37,7 +37,7 @@ public sealed class RestoreTests : IDisposable
 
         var backup = BackupReader.Parse(json);
 
-        Assert.Equal(new MeasureChange("vendas", "total", "a", "b", expected), Assert.Single(backup.Changes));
+        Assert.Equal(new ModelChange("vendas", "total", "a", "b", expected), Assert.Single(backup.Changes));
         Assert.Equal((path, null), (backup.FilePath, backup.Kind));
     }
 
@@ -75,7 +75,7 @@ public sealed class RestoreTests : IDisposable
     {
         var model = M.Model([M.Measure("Total Vendas", "1", format: "#,0")]);
 
-        var item = Assert.Single(RestorePlanner.Plan(Backup(new MeasureChange("MEDIDAS", "total vendas", "0%", "#,0", MeasureProperty.FormatString)), model));
+        var item = Assert.Single(RestorePlanner.Plan(Backup(new ModelChange("MEDIDAS", "total vendas", "0%", "#,0", ModelProperty.FormatString)), model));
 
         Assert.Equal((RestoreState.AsWritten, "medidas", "Total Vendas"), (item.State, item.Table, item.Name)); // as the model writes them
     }
@@ -137,11 +137,11 @@ public sealed class RestoreTests : IDisposable
             M.Measure("texto", "1", description: "Nova"),
             M.Measure("dax", "\nSUM ( vendas[valor] )"), M.Measure("dax comentado", "-- por mim\nSUM(vendas[valor])"), M.Measure("outra fórmula", "SUM ( vendas[qtd] )"),
         ]);
-        MeasureChange Dax(string name) => new("medidas", name, "sum(vendas[valor])", "SUM ( vendas[valor] )");
+        ModelChange Dax(string name) => new("medidas", name, "sum(vendas[valor])", "SUM ( vendas[valor] )");
 
         var plan = RestorePlanner.Plan(Backup(
             Format("intacta", "", "#,0"), Format("mudou", "0.0", "#,0"), Format("já voltou", "", "#,0"), Format("dinâmica", "0", "#,0"),
-            new("medidas", "texto", "Antiga", "Nova", MeasureProperty.Description),
+            new("medidas", "texto", "Antiga", "Nova", ModelProperty.Description),
             Dax("dax"), Dax("dax comentado"), Dax("outra fórmula"), Format("apagada", "", "#,0")), model);
 
         Assert.Equal(
@@ -167,21 +167,21 @@ public sealed class RestoreTests : IDisposable
 
     // ---- What the pages say afterwards ----
 
-    private static WriteNotice Notice(WriteKind kind, MeasureProperty property, params MeasureChange[] changes) =>
+    private static WriteNotice Notice(WriteKind kind, ModelProperty property, params ModelChange[] changes) =>
         new(new WriteBatch("id", changes, [], "b.json", kind), property, () => true, _ => Task.CompletedTask);
 
     [Fact]
     public void A_restored_format_is_not_called_written_nor_removed()
     {
-        var restored = Notice(WriteKind.Restore, MeasureProperty.FormatString, Format("m", "0%", "0.0"));
+        var restored = Notice(WriteKind.Restore, ModelProperty.FormatString, Format("m", "0%", "0.0"));
         Assert.Equal(("Formato restaurado do backup em 1 medida", "", true), (restored.Title, restored.Message, restored.CanUndo));
 
-        var undone = Notice(WriteKind.Undo, MeasureProperty.FormatString, Format("m", "0.0", "0%"));
+        var undone = Notice(WriteKind.Undo, ModelProperty.FormatString, Format("m", "0.0", "0%"));
         Assert.Equal(("Formato desfeito em 1 medida", "Ela voltou ao valor de antes.", false), (undone.Title, undone.Message, undone.CanUndo));
 
         Assert.Equal(("Formato removido de 1 medida", "Ela voltou a ficar sem formato."),
-            (Notice(WriteKind.Undo, MeasureProperty.FormatString, Format("m", "0.0", "")).Title, Notice(WriteKind.Undo, MeasureProperty.FormatString, Format("m", "0.0", "")).Message));
-        Assert.Equal("Descrição restaurada do backup em 1 medida", Notice(WriteKind.Restore, MeasureProperty.Description, new MeasureChange("t", "m", "a", "b", MeasureProperty.Description)).Title);
-        Assert.Equal("Nenhuma descrição foi restaurada", Notice(WriteKind.Restore, MeasureProperty.Description).Title);
+            (Notice(WriteKind.Undo, ModelProperty.FormatString, Format("m", "0.0", "")).Title, Notice(WriteKind.Undo, ModelProperty.FormatString, Format("m", "0.0", "")).Message));
+        Assert.Equal("Descrição restaurada do backup em 1 medida", Notice(WriteKind.Restore, ModelProperty.Description, new ModelChange("t", "m", "a", "b", ModelProperty.Description)).Title);
+        Assert.Equal("Nenhuma descrição foi restaurada", Notice(WriteKind.Restore, ModelProperty.Description).Title);
     }
 }

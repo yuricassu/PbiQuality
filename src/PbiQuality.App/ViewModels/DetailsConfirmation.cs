@@ -52,11 +52,11 @@ internal static class DetailsConfirmation
         return new(title, string.Join("\n\n", parts), primary);
     }
 
-    /// <param name="changes">What can still be undone, from <see cref="MeasureWriteFlow.UndoChanges"/>.</param>
+    /// <param name="changes">What can still be undone, from <see cref="ModelWriteFlow.UndoChanges"/>.</param>
     /// <param name="kept">Measures left alone because they changed after the write.</param>
-    public static WriteConfirmation ForUndo(IReadOnlyList<MeasureChange> changes, MeasureProperty property, int kept, string backupFolder)
+    public static WriteConfirmation ForUndo(IReadOnlyList<ModelChange> changes, ModelProperty property, int kept, string backupFolder)
     {
-        var isFormat = property == MeasureProperty.FormatString;
+        var isFormat = property == ModelProperty.FormatString;
         var one = changes.Count == 1;
         var removes = isFormat && changes.All(c => c.After.Length == 0);
         var n = Measures(changes.Count);

@@ -7,10 +7,10 @@ using PbiQuality.Tests.Rules;
 
 namespace PbiQuality.Tests.App;
 
-public class MeasureWriteFlowTests
+public class ModelWriteFlowTests
 {
     private static readonly WriteConfirmation Question = new("Gravar?", "texto", "Gravar");
-    private static readonly MeasureChange Change = new("medidas", "m", "", "#,0", MeasureProperty.FormatString);
+    private static readonly ModelChange Change = new("medidas", "m", "", "#,0", ModelProperty.FormatString);
 
     /// <summary>Records the order of the steps; each one can be held or made to fail.</summary>
     private sealed class Steps : IModelService, IBackupStore, IConfirmationService
@@ -28,13 +28,13 @@ public class MeasureWriteFlowTests
             return ConfirmError is null ? Answer.Task : throw ConfirmError;
         }
 
-        public Task<string> SaveAsync(MeasureBackup backup)
+        public Task<string> SaveAsync(ModelBackup backup)
         {
             Log.Add("backup");
             return BackupError is null ? Task.FromResult("b.json") : throw BackupError;
         }
 
-        public Task<ApplyResult> ApplyAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<MeasureChange> changes)
+        public Task<ApplyResult> ApplyAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<ModelChange> changes)
         {
             Log.Add("write");
             return WriteError is null ? Task.FromResult(new ApplyResult(changes, [])) : throw WriteError;
@@ -47,7 +47,7 @@ public class MeasureWriteFlowTests
         public Task<ModelSnapshot> ReadAsync(PowerBiInstance instance, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
-    private static MeasureWriteFlow Flow(Steps s, params MeasureSnapshot[] measures) =>
+    private static ModelWriteFlow Flow(Steps s, params MeasureSnapshot[] measures) =>
         new(M.Model(measures), new PowerBiInstance(5000, "projeto", null), s, s, s);
 
     [Fact]
@@ -63,6 +63,39 @@ public class MeasureWriteFlowTests
 
         Assert.Null(await run);
         Assert.Equal(["confirm", "backup", "write", "written"], s.Log);
+    }
+
+    [Theory]
+    [InlineData(ModelProperty.ColumnIsHidden, "false", "true", true)]
+    [InlineData(ModelProperty.ColumnIsHidden, "true", "false", false)]
+    [InlineData(ModelProperty.ColumnSummarizeBy, "Sum", "None", true)]
+    [InlineData(ModelProperty.ColumnSummarizeBy, "None", "Sum", false)]
+    public async Task Pages_only_hide_and_stop_summarizing_but_undo_and_restore_bring_back(ModelProperty property, string before, string after, bool offered)
+    {
+        foreach (var kind in Enum.GetValues<WriteKind>())
+        {
+            var s = new Steps();
+            s.Answer.SetResult(true);
+            var failure = await Flow(s).RunAsync([new("vendas", "ano", before, after, property)], Question, kind);
+            Assert.Equal(offered || kind != WriteKind.Write, failure is null);
+            Assert.Equal(failure is null ? ["confirm", "backup", "write"] : [], s.Log);
+        }
+    }
+
+    [Fact]
+    public void Undo_covers_columns_and_tables_that_still_have_what_was_written()
+    {
+        var model = M.Model(extraVendas: [M.Col("vendas", "ano", hidden: true, summarize: "Count", description: "Ano\r\nda venda")]);
+        var s = new Steps();
+        ModelChange Of(ModelProperty p, string before, string after, string name = "ano") => new("vendas", name, before, after, p);
+        var batch = new WriteBatch("id",
+        [
+            Of(ModelProperty.ColumnIsHidden, "false", "true"), Of(ModelProperty.ColumnSummarizeBy, "Sum", "None"),
+            Of(ModelProperty.ColumnDescription, "", "Ano\nda venda"), Of(ModelProperty.ColumnIsHidden, "false", "true", "sumiu"),
+        ], [], "b.json", WriteKind.Write);
+
+        Assert.Equal([Of(ModelProperty.ColumnIsHidden, "true", "false"), Of(ModelProperty.ColumnDescription, "Ano\r\nda venda", "")],
+            new ModelWriteFlow(model, new PowerBiInstance(1, "p", null), s, s, s).UndoChanges(batch));
     }
 
     [Fact]
@@ -144,7 +177,7 @@ public class MeasureWriteFlowTests
         var s = new Steps();
         s.Answer.SetResult(true);
         var model = M.Model([M.Measure("m", "sum(vendas[valor])")]);
-        var flow = new MeasureWriteFlow(model, new PowerBiInstance(1, "p", null), s, s, s);
+        var flow = new ModelWriteFlow(model, new PowerBiInstance(1, "p", null), s, s, s);
         var page = new FormatViewModel(model, flow);
         await page.LoadAsync();
         Assert.True(page.ApplyCommand.CanExecute(null));
@@ -165,17 +198,17 @@ public class MeasureWriteFlowTests
             M.Measure("editada", "1", format: "0%", description: "outra"));
         var batch = new WriteBatch("id",
         [
-            new("medidas", "m", "", "#,0", MeasureProperty.FormatString),
-            new("medidas", "m", "antiga", "linha 1\nlinha 2", MeasureProperty.Description),
-            new("medidas", "editada", "", "#,0", MeasureProperty.FormatString),
-            new("medidas", "editada", "", "minha", MeasureProperty.Description),
-            new("medidas", "apagada", "", "#,0", MeasureProperty.FormatString),
+            new("medidas", "m", "", "#,0", ModelProperty.FormatString),
+            new("medidas", "m", "antiga", "linha 1\nlinha 2", ModelProperty.Description),
+            new("medidas", "editada", "", "#,0", ModelProperty.FormatString),
+            new("medidas", "editada", "", "minha", ModelProperty.Description),
+            new("medidas", "apagada", "", "#,0", ModelProperty.FormatString),
         ], [], "b.json", Kind: WriteKind.Write);
 
         Assert.Equal(
         [
-            new("medidas", "m", "#,0", "", MeasureProperty.FormatString),
-            new("medidas", "m", "linha 1\r\nlinha 2", "antiga", MeasureProperty.Description),
+            new("medidas", "m", "#,0", "", ModelProperty.FormatString),
+            new("medidas", "m", "linha 1\r\nlinha 2", "antiga", ModelProperty.Description),
         ], flow.UndoChanges(batch));
     }
 }

@@ -1,0 +1,138 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using PbiQuality.App.Services;
+using PbiQuality.App.ViewModels;
+using PbiQuality.Core;
+using PbiQuality.Core.Model;
+using PbiQuality.Tests.Rules;
+
+namespace PbiQuality.Tests.App;
+
+public class RestoreColumnTests
+{
+    private static readonly ModelChange Hidden = new("vendas", "ano", "false", "true", ModelProperty.ColumnIsHidden);
+    private static readonly ModelChange Summary = new("vendas", "ano", "Sum", "None", ModelProperty.ColumnSummarizeBy);
+    private static readonly ModelChange Text = new("vendas", "ano", "", "Ano", ModelProperty.ColumnDescription);
+    private static readonly ModelChange TableText = new("vendas", "", "", "Vendas do mês", ModelProperty.TableDescription);
+
+    private static ModelBackup Backup(params ModelChange[] changes) => new("v", "s", "id", new DateTime(2026, 12, 22), "1.6.0", changes);
+
+    private static ModelSnapshot Model(ColumnSnapshot column, string? description = "Vendas do mês", TableKind kind = TableKind.Query) => new()
+    {
+        DatabaseName = "db", DatabaseId = "id",
+        Tables = [new TableSnapshot { Name = "vendas", Kind = kind, Description = description, Columns = [column] }],
+    };
+
+    private static ColumnSnapshot Written => M.Col("vendas", "ano", hidden: true, summarize: "None", description: "Ano");
+
+    [Fact]
+    public void A_backup_with_columns_and_tables_reads_back()
+    {
+        var json = JsonSerializer.Serialize(Backup(Hidden, Summary, Text, TableText), JsonFiles.Options);
+        Assert.Equal([Hidden, Summary, Text, TableText], BackupReader.Parse(json).Changes);
+    }
+
+    // As version 1.5.1 read them.
+    private enum OldProperty { Expression, FormatString, Description }
+    private sealed record OldChange(string Table, string Name, string Before, string After, OldProperty Property = OldProperty.Expression);
+    private sealed record OldBackup(string File, IReadOnlyList<OldChange> Changes);
+    private static readonly JsonSerializerOptions OldOptions = new() { Converters = { new JsonStringEnumConverter() } };
+
+    [Fact]
+    public void Version_1_5_1_refuses_a_backup_with_columns_and_still_reads_one_of_measures()
+    {
+        var measure = new ModelChange("vendas", "ano", "", "x", ModelProperty.Description);
+        Assert.Equal(new OldChange("vendas", "ano", "", "x", OldProperty.Description),
+            Assert.Single(JsonSerializer.Deserialize<OldBackup>(JsonSerializer.Serialize(Backup(measure), JsonFiles.Options), OldOptions)!.Changes));
+        foreach (var change in new[] { Hidden, Summary, Text, TableText }) // one is enough to refuse the file whole
+            Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<OldBackup>(JsonSerializer.Serialize(Backup(measure, change), JsonFiles.Options), OldOptions));
+    }
+
+    [Theory]
+    [InlineData("ano", "false", "talvez", "ColumnIsHidden")]
+    [InlineData("ano", "Soma", "None", "ColumnSummarizeBy")]
+    [InlineData("ano", "", "x", "TableDescription")]
+    [InlineData("", "", "x", "ColumnDescription")]
+    public void A_value_or_object_out_of_place_refuses_the_file(string name, string before, string after, string property) =>
+        Assert.Throws<BackupFileException>(() => BackupReader.Parse($$"""
+            { "CreatedAt": "2026-12-22T01:00:00", "Changes": [ { "Table": "vendas", "Name": "{{name}}", "Before": "{{before}}", "After": "{{after}}", "Property": "{{property}}" } ] }
+            """));
+
+    [Fact]
+    public void A_field_of_a_later_version_refuses_the_file()
+    {
+        var json = JsonSerializer.Serialize(Backup(Hidden), JsonFiles.Options);
+        Assert.Throws<BackupFileException>(() => BackupReader.Parse(json.Replace("\"Table\":", "\"Operation\": \"Delete\", \"Table\":")));
+        // Only what the change is made of goes to the file.
+        using var saved = JsonDocument.Parse(json);
+        Assert.Equal(["Table", "Name", "Before", "After", "Property"], saved.RootElement.GetProperty("Changes")[0].EnumerateObject().Select(p => p.Name));
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(WriteKind.Write, false)]
+    [InlineData(WriteKind.Undo, true)]
+    [InlineData(WriteKind.Restore, true)]
+    public void Only_the_backup_of_an_undo_or_a_restore_holds_the_way_back(WriteKind? kind, bool opens)
+    {
+        foreach (var change in new[] { Hidden, Summary })
+        {
+            var json = JsonSerializer.Serialize(Backup(change.Reverse()) with { Kind = kind }, JsonFiles.Options);
+            if (opens) Assert.Equal(change.Reverse(), Assert.Single(BackupReader.Parse(json).Changes));
+            else Assert.Throws<BackupFileException>(() => BackupReader.Parse(json));
+        }
+    }
+
+    private static RestoreState[] States(ModelSnapshot model) => RestorePlanner.Plan(Backup(Hidden, Summary, Text, TableText), model).Select(i => i.State).ToArray();
+
+    [Fact]
+    public void Columns_and_tables_are_compared_with_the_open_model()
+    {
+        var plan = RestorePlanner.Plan(Backup(Hidden, Summary, Text, TableText), Model(Written));
+        Assert.All(plan, i => Assert.Equal(RestoreState.AsWritten, i.State));
+        Assert.Equal([Hidden.Reverse(), Summary.Reverse(), Text.Reverse(), TableText.Reverse()], plan.Select(i => i.ToChange()));
+
+        Assert.Equal([RestoreState.AlreadyThere, RestoreState.Changed, RestoreState.Changed, RestoreState.AlreadyThere],
+            States(Model(M.Col("vendas", "ano", summarize: "Count", description: "Outra"), description: null)));
+        Assert.Equal([RestoreState.Missing, RestoreState.Missing, RestoreState.Missing, RestoreState.AsWritten],
+            States(Model(M.Col("vendas", "ano da venda"))));
+        Assert.All(States(Model(Written, kind: TableKind.FieldParameter)), s => Assert.Equal(RestoreState.Protected, s));
+    }
+
+    [Fact]
+    public void The_page_says_the_object_the_property_and_readable_values()
+    {
+        var rows = RestorePlanner.Plan(Backup(Hidden, Summary, Text, TableText), Model(Written)).Select(i => new RestoreRow(i, () => { })).ToList();
+        Assert.Equal(["vendas[ano]", "vendas[ano]", "vendas[ano]", "vendas"], rows.Select(r => r.Reference));
+        Assert.Equal(["Coluna · Visibilidade", "Coluna · Resumo", "Coluna · Descrição", "Tabela · Descrição"], rows.Select(r => r.Caption));
+        Assert.Equal([("Oculta", "Visível"), ("Não resumir", "Soma"), ("Ano", "(sem descrição)"), ("Vendas do mês", "(sem descrição)")],
+            rows.Select(r => (r.CurrentText, r.SavedText)));
+        Assert.StartsWith("vendas[ano], coluna, Visibilidade, atual Oculta, no backup Visível.", rows[0].AccessibleName);
+        Assert.StartsWith("vendas, tabela, Descrição, ", rows[3].AccessibleName);
+    }
+
+    [Fact]
+    public void A_protected_table_is_told_apart_from_a_column_in_it()
+    {
+        var rows = RestorePlanner.Plan(Backup(Hidden, TableText), Model(Written, kind: TableKind.CalculationGroup)).Select(i => new RestoreRow(i, () => { })).ToList();
+        Assert.Equal(["Agora é de uma tabela que o próprio Power BI mantém, e a ferramenta não a altera.", "Agora o próprio Power BI mantém esta tabela, e a ferramenta não a altera."],
+            rows.Select(r => r.StateText));
+        Assert.All(rows, r => Assert.False(r.CanSelect));
+    }
+
+    [Fact]
+    public void The_list_says_what_the_backup_holds()
+    {
+        static ModelChange Format(string name) => new("t", name, "", "0", ModelProperty.FormatString);
+        Assert.Equal("Visibilidade de vendas[ano]", ChangeText.Summarize([Hidden]));
+        Assert.Equal("Descrição de vendas", ChangeText.Summarize([TableText]));
+        Assert.Equal("Formato de 2 medidas", ChangeText.Summarize([Format("a"), Format("b")]));
+        Assert.Equal("Formato de 1 medida; visibilidade de 1 e resumo de 1 coluna; descrição de 1 tabela", ChangeText.Summarize([TableText, Summary, Hidden, Format("a")]));
+
+        static BackupRow Row(int matches, int objects, params ModelChange[] changes) => new(new BackupEntry("p", Backup(changes), BackupOrigin.Unknown), matches, objects);
+        Assert.Equal("a coluna existe neste modelo", Row(1, 1, Hidden, Summary).MatchText);
+        Assert.Equal("as 2 medidas existem neste modelo", Row(2, 2, Format("a"), Format("b")).MatchText);
+        Assert.Equal("os 2 itens existem neste modelo", Row(2, 2, Hidden, TableText).MatchText);
+        Assert.Equal("1 de 2 itens existe neste modelo", Row(1, 2, Hidden, TableText).MatchText);
+    }
+}
