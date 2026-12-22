@@ -5,8 +5,8 @@ A segunda metade (pastas das medidas, formato de coluna e descrições por plani
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (regra 2 nova e quadro aprovados pelo usuário em 22/12/2026)
-- **Em andamento agora:** T3 em teste; T5
-- **Próximo passo:** T6
+- **Em andamento agora:** T5, T6 e T7 em teste, juntas
+- **Próximo passo:** integração da fase
 
 ## Objetivo
 
@@ -64,6 +64,9 @@ Agora: "Só são gravados `Measure.Expression` (formatação), `Measure.FormatSt
 | Um só enum fechado, com o objeto no nome (`ColumnIsHidden`), travado por teste | Par proibido não compila; as fases 16 e 18 terão de mudar a regra 2 às claras | dev-senior |
 | Os nomes do enum vão direto para o backup, sem conversor nem número de formato | Os das medidas não mudam, e os novos já são recusados pela 1.5.1 | sessão principal, simplificando o dev-senior |
 | No backup, colunas e tabelas têm nome próprio (`ColumnIsHidden`); medidas mantêm o de hoje | A 1.5.1 leria uma descrição de coluna como de medida com o mesmo nome. Assim recusa o arquivo inteiro | dev-senior (conferido no código) |
+| As listas da página vêm dos próprios achados das regras | Os números batem sempre com a página Regras | sessão principal |
+| T5, T6 e T7 desenvolvidas e testadas juntas | Mexem nos mesmos arquivos | sessão principal |
+| Lista plana, com a linha da tabela antes das colunas dela | A linha da tabela também é selecionável, para descrever; cabeçalho de grupo não seria | sessão principal |
 | A anotação `SummarizationSetBy` não é gravada sem outro OK | Está fora da regra 2 | dev-senior |
 
 ## O que se sabe antes da V0
@@ -125,11 +128,11 @@ A anotação não precisa ser gravada. Não testado: arquivo .pbix e DirectQuery
 | T0 | Alteração genérica no lugar de `MeasureChange` | `Core/Changes.cs` e a troca nos usos | G0 | esteira | Integrada | 3973196 |
 | T1 | Backup com colunas e tabelas; leitura dos antigos | `BackupStore`, `BackupReader`, testes | T0 | esteira | Integrada | 3973196 |
 | T2 | Gravação genérica, com proteções | `PbiQuality.Tom/ModelWriter.cs`, testes | T0 | esteira | Integrada | 3973196 |
-| T3 | Separar o código comum de Formato e descrição, sem mudar comportamento | `MeasureDetailsViewModel*`, `EditSession`, `DetailsConfirmation`, `WriteNotice` | T0 | esteira | Testes | |
+| T3 | Separar o código comum de Formato e descrição, sem mudar comportamento | `MeasureDetailsViewModel*`, `EditSession`, `DetailsConfirmation`, `WriteNotice` | T0 | esteira | Integrada | 63e0a8f |
 | T4 | Desfazer e Restaurar para colunas e tabelas | `MeasureWriteFlow`, `RestorePlanner`, `RestoreViewModel`, `RestorePage` | T1, T2, T3 | esteira | Integrada | 3973196 |
-| T5 | Página "Colunas e tabelas": ocultar e não resumir | ViewModel, página e menu novos | V0, T4 | esteira | Desenvolvimento | |
-| T6 | Descrição de tabela e de coluna na página | os mesmos da T5; `Analysis` (texto que não serve) | T5 | esteira | Pendente | |
-| T7 | Atalhos nas regras; versão 1.6.0 e documentos | `RulesViewModel`, `RulesPage`, `CHANGELOG`, `README`, skills | T5, T6 | esteira | Pendente | |
+| T5 | Página "Colunas e tabelas": ocultar e não resumir | ViewModel, página e menu novos | V0, T4 | esteira | Testes | |
+| T6 | Descrição de tabela e de coluna na página | os mesmos da T5; `Analysis` (texto que não serve) | T5 | esteira | Testes | |
+| T7 | Atalhos nas regras; versão 1.6.0 e documentos | `RulesViewModel`, `RulesPage`, `CHANGELOG`, `README`, skills | T5, T6 | esteira | Testes | |
 
 A V0 corre junto com a T0. T1, T2 e T3 não tocam os mesmos arquivos: uma é testada enquanto a outra é feita.
 
@@ -156,8 +159,14 @@ A V0 corre junto com a T0. T1, T2 e T3 não tocam os mesmos arquivos: uma é tes
 | D3 | T1 | dev-senior | Menor | Backup editado à mão podia pedir para mostrar uma coluna | Corrigido: só backup de Desfazer ou Restaurar traz a volta |
 | D4 | T2 | dev-senior | Menor | A proteção olhava todas as colunas da tabela a cada alteração | Corrigido: uma vez por tabela |
 | D5 | T3 | dev-senior | Importante | Rascunhos, avisos e textos ainda supõem medida | Corrigido na T3, com testes |
-| D6 | T5 | dev-senior e qa-tester | Importante | Restaurar coluna ou tabela leva a "Formato e descrição", sem o aviso nem o Desfazer | Pendente: T5, antes de instalar |
+| D6 | T5 | dev-senior e qa-tester | Importante | Restaurar coluna ou tabela leva a "Formato e descrição", sem o aviso nem o Desfazer | Corrigido na T5, com testes; a página também diz em que outra página está o resto do backup |
 | D7 | T4 | qa-tester | Menor | Numa tabela protegida, o motivo dizia que ela "é de uma tabela" | Corrigido, com teste |
+| D8 | T5 | sessão principal e qa-tester | Importante | Em 960x640 o item "Colunas e tabelas" ficava fora do menu, e a lista mostrava uma linha | Corrigido: menu só de ícones, sem títulos de grupo, e cabeçalho mais baixo |
+| D9 | T5 | qa-tester | Menor | "Não resumir" gravava por cima de um resumo mudado no Power BI depois da escolha | Corrigido, com teste: a escolha sai, com aviso |
+| D10 | T5 | dev-senior | Menor | Se mostrar as regras falhasse, a página ficava carregando; e uma escolha sem efeito contava como não gravada sem aparecer | Corrigido, com testes |
+| D11 | T5 | designer-ui | Menor | Linha da tabela igual à da coluna; "·" lido pelo Narrador; contagem do chip diferente da do botão | Corrigido, com teste do nome lido |
+| D12 | T6 | qa-tester | Menor | "Tabela vendas" e "coluna tabela" (invertidos) são aceitos como descrição | Aceito: a verificação cobre a repetição comum |
+| D13 | T5 | dev-senior | Menor | XAML e seleção repetidos entre as duas páginas de ajuste | Fica para depois da 1.6.0 |
 
 ## Validação na cópia de teste
 

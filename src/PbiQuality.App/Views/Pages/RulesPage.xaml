@@ -347,8 +347,12 @@
 
                     <StackPanel Margin="0,12,0,0" Visibility="{Binding CanFixHere, Converter={StaticResource BoolToVisibility}}">
                         <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Text="Ou faça por aqui:" />
-                        <ui:Button Margin="0,8,0,0" Content="{Binding FixHereText}" Icon="{ui:SymbolIcon TextNumberFormat24}" Appearance="Primary"
-                                   Command="{Binding DataContext.FixHereCommand, ElementName=Root}" />
+                        <ui:Button Margin="0,8,0,0" Content="{Binding FixHereText}" Appearance="Primary"
+                                   Command="{Binding DataContext.FixHereCommand, ElementName=Root}">
+                            <ui:Button.Icon>
+                                <ui:SymbolIcon Symbol="{Binding FixIcon}" />
+                            </ui:Button.Icon>
+                        </ui:Button>
                         <ui:TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="{Binding FixNote}" />
                     </StackPanel>
 

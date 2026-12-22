@@ -131,7 +131,7 @@ public class MainViewModelTests
         await vm.RetryCommand.ExecuteAsync(null);
 
         Assert.Equal(ShellState.Error, vm.State);
-        Assert.StartsWith("As medidas foram gravadas", vm.ErrorMessage);
+        Assert.StartsWith("A gravação foi feita", vm.ErrorMessage);
     }
 
     [Fact]
@@ -155,6 +155,62 @@ public class MainViewModelTests
         vm.Model.Rules.FixHereCommand.Execute(null);
         Assert.Equal(2, opened);
         Assert.True(vm.Model.Details!.IsWithoutDescriptionFilter);
+    }
+
+    [Theory]
+    [InlineData("DOC005", StructureFilter.WithoutDescription, "Escrever descrições")]
+    [InlineData("MOD004", StructureFilter.NoSummary, "Mudar para Não resumir")]
+    [InlineData("MOD010", StructureFilter.Hide, "Ocultar colunas")]
+    public async Task A_rule_of_columns_and_tables_opens_their_page(string rule, StructureFilter filter, string text)
+    {
+        var model = Rules.M.Model(relationships: [Rules.M.Rel()], extraVendas: [Rules.M.Col("vendas", "ano", "Int64", summarize: "Sum")]);
+        model = model with { Tables = [.. model.Tables.Select(t => t with { Description = null, Columns = [.. t.Columns.Select(c => c with { IsHidden = false })] })] };
+        var services = new YesAndBackup();
+        var vm = new MainViewModel(new FakeModels(_ => Task.FromResult(model), Desktop), new NoStore(), _ => { }, new NoReport(), new NoFiles(), services, services);
+        var opened = 0;
+        vm.StructurePageRequested += () => opened++;
+        await vm.StartAsync(null);
+
+        vm.Model!.Rules.Select(rule);
+        Assert.Equal(text, vm.Model.Rules.SelectedRule!.FixHereText);
+        vm.Model.Rules.FixHereCommand.Execute(null);
+
+        Assert.Equal((1, filter), (opened, vm.Model.Structure!.Filter));
+        vm.OpenRestoreFromStructureCommand.Execute(null);
+        Assert.Equal("Voltar para Colunas e tabelas", vm.CloseRestoreText);
+    }
+
+    [Theory]
+    [InlineData(ModelProperty.ColumnIsHidden, null, "structure")]
+    [InlineData(ModelProperty.TableDescription, null, "structure")]
+    [InlineData(ModelProperty.ColumnIsHidden, ModelProperty.Expression, "structure")]
+    [InlineData(ModelProperty.ColumnIsHidden, ModelProperty.FormatString, "details")]
+    [InlineData(ModelProperty.Expression, null, "dax")]
+    public async Task After_restoring_the_page_that_shows_the_result_opens(ModelProperty first, ModelProperty? second, string expected)
+    {
+        var model = Rules.M.Model([Rules.M.Measure("a", "SUM ( vendas[valor] )", format: "0")], extraVendas: [Rules.M.Col("vendas", "ano", hidden: true)]);
+        model = model with { Tables = [.. model.Tables.Select(t => t.Name == "vendas" ? t with { Description = "nova" } : t)] };
+        ModelChange Change(ModelProperty p) => p switch
+        {
+            ModelProperty.ColumnIsHidden => new("vendas", "ano", "false", "true", p),
+            ModelProperty.TableDescription => new("vendas", "", "antes", "nova", p),
+            ModelProperty.FormatString => new("medidas", "a", "#,0", "0", p),
+            _ => new("medidas", "a", "SUM(vendas[valor])", "SUM ( vendas[valor] )", p),
+        };
+        var changes = new[] { first, second }.OfType<ModelProperty>().Select(Change).ToList();
+        var services = new YesAndBackup { List = new([new("b.json", new ModelBackup("f", "s", "d", DateTime.Now, "1.6.0", changes), BackupOrigin.ThisFile)], 0) };
+        var vm = new MainViewModel(new FakeModels(_ => Task.FromResult(model), Desktop), new NoStore(), _ => { }, new NoReport(), new NoFiles(), services, services);
+        var pages = new List<string>();
+        vm.DetailsPageRequested += () => pages.Add("details");
+        vm.FormatPageRequested += () => pages.Add("dax");
+        vm.StructurePageRequested += () => pages.Add("structure");
+        await vm.StartAsync(null);
+        await vm.Model!.Restore!.LoadAsync();
+
+        await vm.Model.Restore.RestoreCommand.ExecuteAsync(null);
+
+        Assert.Equal([expected], pages);
+        if (expected == "structure") Assert.NotEmpty(vm.Model!.Structure!.LastWrites);
     }
 
     [Fact]

@@ -22,13 +22,28 @@ public static class DescriptionText
     public static string? Problem(TableSnapshot table)
     {
         ArgumentNullException.ThrowIfNull(table);
-        return Problem("da tabela", table.Name, table.Expression, table.Description);
+        return Problem(table, table.Description);
+    }
+
+    /// <summary>The same for a text not written yet.</summary>
+    public static string? Problem(TableSnapshot table, string? description)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        return Problem("da tabela", table.Name, table.Expression, description);
     }
 
     public static string? Problem(ColumnSnapshot column)
     {
         ArgumentNullException.ThrowIfNull(column);
-        return Problem("da coluna", column.Name, column.Expression, column.Description);
+        return Problem(column, column.Description);
+    }
+
+    /// <summary>The same for a text not written yet. The name of the table before the one of the column adds nothing either.</summary>
+    public static string? Problem(ColumnSnapshot column, string? description)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        return Problem("da coluna", column.Name, column.Expression, description)
+            ?? (Letters(description!) == Letters(column.Table + column.Name) ? "A descrição só repete o nome da tabela e da coluna." : null);
     }
 
     private static string? Problem(string ofObject, string name, string? expression, string? description)

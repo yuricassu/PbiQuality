@@ -26,7 +26,11 @@ public partial class MainWindow : FluentWindow
         vm.NavigateRequested += area => RootNavigation.Navigate(PageFor(area));
         vm.FormatPageRequested += () => RootNavigation.Navigate(typeof(FormatPage));
         vm.DetailsPageRequested += () => RootNavigation.Navigate(typeof(MeasureDetailsPage));
+        vm.StructurePageRequested += () => RootNavigation.Navigate(typeof(StructurePage));
         vm.RestorePageRequested += () => RootNavigation.Navigate(typeof(RestorePage));
+        SizeChanged += OnSizeChanged;
+        RootNavigation.PaneOpened += (_, _) => ShowMenuTitles();
+        RootNavigation.PaneClosed += (_, _) => ShowMenuTitles();
         Closing += OnClosing;
         Closed += (_, _) => vm.PropertyChanged -= OnViewModelPropertyChanged;
     }
@@ -41,6 +45,31 @@ public partial class MainWindow : FluentWindow
     }
 
     public Wpf.Ui.Controls.ContentDialogHost DialogHost => DialogHostControl;
+
+    /// <summary>Narrower than this, Windows apps show only the icons of the menu (as Settings does).</summary>
+    private const double WideWindow = 1008;
+
+    /// <summary>Only when the limit is crossed: in between, the choice of the user stays.</summary>
+    private void OnSizeChanged(object sender, System.Windows.SizeChangedEventArgs e)
+    {
+        var wide = e.NewSize.Width >= WideWindow;
+        if (wide != e.PreviousSize.Width >= WideWindow) RootNavigation.SetCurrentValue(NavigationView.IsPaneOpenProperty, wide);
+        ShowMenuTitles();
+    }
+
+    /// <summary>Lower than this, the titles would push the last item out of the menu.</summary>
+    private const double TallWindow = 700;
+
+    /// <summary>The titles of the groups do not fit beside the icons, and give way to the items in a low window.</summary>
+    private void ShowMenuTitles()
+    {
+        var visible = RootNavigation.IsPaneOpen && ActualHeight >= TallWindow;
+        foreach (var title in RootNavigation.MenuItems.OfType<NavigationViewItemHeader>())
+            title.Visibility = visible ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+        // With only the icon on screen, the name comes with the mouse.
+        foreach (var item in RootNavigation.MenuItems.OfType<NavigationViewItem>().Concat(RootNavigation.FooterMenuItems.OfType<NavigationViewItem>()))
+            item.ToolTip = RootNavigation.IsPaneOpen ? null : item.Content;
+    }
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {

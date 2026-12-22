@@ -43,6 +43,7 @@
 
             <!-- One short line per write, with its own Desfazer. Not an InfoBar, which does not show buttons in this WPF-UI version. -->
             <ItemsControl ItemsSource="{Binding LastWrites}" ItemTemplate="{StaticResource WriteNoticeTemplate}" Focusable="False" Margin="0,0,0,8" Visibility="{Binding HasLastWrite, Converter={StaticResource BoolToVisibility}}" />
+            <ui:TextBlock Style="{StaticResource Caption}" Margin="0,0,0,12" Text="{Binding AlsoText}" Visibility="{Binding AlsoText, Converter={StaticResource EmptyToCollapsed}}" />
 
             <StackPanel Margin="0,0,0,12" Visibility="{Binding HasLost, Converter={StaticResource BoolToVisibility}}">
                 <ui:InfoBar Severity="Warning" IsOpen="True" IsClosable="False" Title="{Binding LostTitle}" Message="Copie o que quiser aproveitar antes de dispensar o aviso." />

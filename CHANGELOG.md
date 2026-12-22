@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.6.0] - 2026-12-22
+
+### Adicionado
+- Página nova "Colunas e tabelas", em Ações: oculta colunas, troca o resumo automático para "Não resumir" e escreve a descrição de
+  tabelas e colunas. Tudo com prévia, confirmação, backup e Desfazer.
+- Ao lado de cada coluna: onde ela aparece nos relatórios lidos, os relacionamentos e o DAX.
+- Atalhos para marcar de uma vez as chaves a ocultar e as somas sem sentido. O de ocultar só funciona com todos os relatórios
+  lidos e deixa de fora o que algum relatório usa.
+- Nas Regras, um botão leva direto à lista certa: MOD004, MOD007, MOD010, DOC005 e DOC006.
+- Restaurar de um backup também devolve colunas e tabelas.
+
+### Alterado
+- Em janelas estreitas o menu mostra só os ícones, com o nome ao passar o mouse; em janelas baixas, os títulos dos grupos dão lugar
+  aos itens.
+- Descrição de coluna que só repete o nome da tabela e o da coluna passa a contar como sem descrição (DOC006).
+
+### Segurança
+- A ferramenta passa a gravar também quatro propriedades: ocultar coluna, "Não resumir", descrição de coluna e descrição de tabela.
+  Nenhuma outra; nada é criado, renomeado nem excluído.
+- A última coluna visível de uma tabela sem medidas não pode ser ocultada: a tabela sumiria do painel de campos.
+- Grupos de cálculo, parâmetros de campo e tabelas de data automáticas não são alterados.
+
+### Limitações conhecidas
+- Mostrar de novo uma coluna oculta só por Desfazer ou Restaurar; para outros casos, use o Power BI Desktop.
+- A tela diz onde a coluna aparece, não se o visual a soma. Relatórios que não foram lidos não entram na conta.
+- Um backup com colunas ou tabelas não abre nas versões até a 1.5.1.
+- A gravação em colunas e tabelas foi conferida num projeto PBIP com dados importados; não foi testada em .pbix nem em DirectQuery.
+
 ## [1.5.1] - 2026-12-22
 
 ### Adicionado

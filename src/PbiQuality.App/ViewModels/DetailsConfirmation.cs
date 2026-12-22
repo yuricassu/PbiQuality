@@ -67,6 +67,8 @@ internal static class DetailsConfirmation
         var parts = new List<string>
         {
             string.Join("\n", Lines(changes.Select(c => Reference(c.Table, c.Name, property) + Where(c.Table, property) + (removes ? "" : c.After.Length == 0 ? $": volta a ficar sem {name}"
+                : property == ModelProperty.ColumnIsHidden ? $": volta a ficar {Value(property, c.After).ToLowerInvariant()}"
+                : property == ModelProperty.ColumnSummarizeBy ? $": volta para {Value(property, c.After)}"
                 : $": volta a {(isDescription ? $"\"{Short(c.After)}\"" : Value(property, c.After))}")).ToList())),
             isFormat && !removes ? "Os visuais voltam a mostrar os valores como antes. O DAX e as descrições não mudam."
                 : isFormat ? (one ? "Ela volta" : "Elas voltam") + " a ficar sem formato, e os visuais voltam a mostrar os valores como antes. O DAX e as descrições não mudam."

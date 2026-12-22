@@ -74,7 +74,7 @@ Adiadas: MOD005 (data com hora; precisa de cardinalidade).
 | DOC003 | Info (Improvement) | `TablesWithManyMeasures`: tabelas com mais de 20 medidas visíveis (`MinMeasures`) | Tabela com mais de 20 medidas visíveis em que alguma está fora de pasta de exibição (um achado por tabela) |
 | DOC004 | Info | `NamedObjects`: tabelas, colunas e medidas | Tabela, coluna ou medida com espaço no começo ou no fim do nome |
 | DOC005 | Warning | `DescribableTables`: tabelas com algo visível, menos parâmetro de campo, tabela só de medidas e tabela calculada de opções (`GENERATESERIES`, `DATATABLE`, `{ }`) sem relacionamento e que não seja a de datas | Tabela sem descrição, ou que só repete o nome ou o DAX |
-| DOC006 | Info | `DescribableColumns`: colunas visíveis dessas tabelas, menos chaves do lado "muitos" (MOD010), colunas de grupo de cálculo e, na tabela marcada como de datas, ano, mês, dia, trimestre, semana e data | Coluna sem descrição, ou que só repete o nome ou o DAX |
+| DOC006 | Info | `DescribableColumns`: colunas visíveis dessas tabelas, menos chaves do lado "muitos" (MOD010), colunas de grupo de cálculo e, na tabela marcada como de datas, ano, mês, dia, trimestre, semana e data | Coluna sem descrição, ou que só repete o nome, a tabela e o nome, ou o DAX |
 
 ### Uso no relatório (USO) — precisam do arquivo do relatório
 

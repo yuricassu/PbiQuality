@@ -144,8 +144,8 @@ public class RestoreColumnTests
     {
         var hidden = DetailsConfirmation.ForUndo([Hidden.Reverse()], ModelProperty.ColumnIsHidden, kept: 2, "b");
         Assert.Equal(("Desfazer a visibilidade gravada em 1 coluna?", "Desfazer em 1 coluna"), (hidden.Title, hidden.Primary));
-        Assert.Equal("vendas[ano]: volta a Visível\n\nNada mais muda no modelo.\n\n2 colunas ficam como estão porque mudaram no Power BI depois da gravação.\n\nAntes, a visibilidade atual é salva em:\nb", hidden.Message);
-        Assert.Contains("vendas[ano]: volta a Soma", DetailsConfirmation.ForUndo([Summary.Reverse()], ModelProperty.ColumnSummarizeBy, 0, "b").Message);
+        Assert.Equal("vendas[ano]: volta a ficar visível\n\nNada mais muda no modelo.\n\n2 colunas ficam como estão porque mudaram no Power BI depois da gravação.\n\nAntes, a visibilidade atual é salva em:\nb", hidden.Message);
+        Assert.Contains("vendas[ano]: volta para Soma", DetailsConfirmation.ForUndo([Summary.Reverse()], ModelProperty.ColumnSummarizeBy, 0, "b").Message);
         Assert.Contains("vendas (tabela): volta a ficar sem descrição", DetailsConfirmation.ForUndo([TableText.Reverse()], ModelProperty.TableDescription, 0, "b").Message);
     }
 

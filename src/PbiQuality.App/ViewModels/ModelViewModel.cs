@@ -20,13 +20,14 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         ModelSnapshot snapshot, PowerBiInstance instance, DateTime readAt, Action<string> copyToClipboard,
         IReportService reports, IUserFiles files, FormatViewModel? format = null, IQualityReportStore? reportStore = null,
         MeasureDetailsViewModel? details = null, IgnoreList? ignores = null, HistoryTracker? history = null,
-        ReportList? reportList = null)
+        ReportList? reportList = null, StructureViewModel? structure = null)
     {
         Snapshot = snapshot;
         Ignores = ignores ?? new IgnoreList();
         History = history ?? new HistoryTracker(null, null, new HistorySession(), readAt);
         Format = format;
         Details = details;
+        Structure = structure;
         Instance = instance;
         ReadAt = readAt;
         Overview = ModelOverview.From(snapshot);
@@ -40,6 +41,7 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         Report = new QualityReportViewModel(snapshot, instance.DisplayName, readAt, Rules, Usage, format, reportStore);
 
         Usage.AnalysisChanged += Measures.ApplyUsage;
+        if (structure is not null) Usage.AnalysisChanged += structure.ApplyUsage;
         // The report changes the usage rules: run again (the newest run wins).
         Usage.AnalysisChanged += usage => _ = Rules.RunAsync(usage);
         Usage.PropertyChanged += (_, e) =>
@@ -53,9 +55,12 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
             var ignored = Rules.LastRun?.Ignored ?? [];
             Usage.ApplyIgnored(ignored);
             Details?.ApplyIgnored(ignored);
+            Structure?.ApplyRules(summaries.SelectMany(s => s.Findings),
+                incomplete: Rules.LastRun?.Failures.Any(f => f.RuleId == RulesViewModel.EngineFailure || StructureViewModel.Uses(f.RuleId)) == true);
             RebuildObservations();
             _ = TrackAsync();
         };
+        Rules.ShowFailed += () => Structure?.ApplyRules([], incomplete: true);
         Usage.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(UsageViewModel.State)) _ = TrackAsync();
@@ -169,6 +174,9 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
 
     /// <summary>The format and description page; null as above.</summary>
     public MeasureDetailsViewModel? Details { get; }
+
+    /// <summary>The page of columns and tables; null as above.</summary>
+    public StructureViewModel? Structure { get; }
 
     /// <summary>The page that restores a backup; null as above.</summary>
     public RestoreViewModel? Restore { get; init; }

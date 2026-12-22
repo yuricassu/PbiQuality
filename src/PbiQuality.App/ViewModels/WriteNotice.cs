@@ -31,7 +31,8 @@ public sealed class WriteNotice(WriteBatch batch, ModelProperty property, Func<b
         ModelProperty.ColumnIsHidden => "Desfazer visibilidade",
         ModelProperty.ColumnSummarizeBy => "Desfazer resumo",
         ModelProperty.ColumnDescription => "Desfazer descrições das colunas",
-        _ => "Desfazer descrições das tabelas",
+        ModelProperty.TableDescription => "Desfazer descrições das tabelas",
+        _ => throw new InvalidOperationException($"{Property} has no notice."),
     };
     public InfoBarSeverity Severity => Batch is { Changes.Count: > 0, Skipped.Count: 0 } ? InfoBarSeverity.Success : InfoBarSeverity.Warning;
 
@@ -86,7 +87,10 @@ public sealed class WriteNotice(WriteBatch batch, ModelProperty property, Func<b
         if (Count(SkipReason.ChangedSinceRead) is > 0 and var c)
             yield return TableItem.Plural(c, $"{one} foi pulada porque {what} dela mudou no Power BI desde a leitura.", $"{many} foram puladas porque {what} delas mudou no Power BI desde a leitura.");
         if (Count(SkipReason.NotFound) is > 0 and var n)
-            yield return TableItem.Plural(n, $"{one} foi pulada porque não existe mais com esse nome e tabela.", $"{many} foram puladas porque não existem mais com esse nome e tabela.");
+        {
+            var and = Property == ModelProperty.TableDescription ? "" : " e tabela";
+            yield return TableItem.Plural(n, $"{one} foi pulada porque não existe mais com esse nome{and}.", $"{many} foram puladas porque não existem mais com esse nome{and}.");
+        }
         if (Count(SkipReason.Protected) is > 0 and var p)
             yield return TableItem.Plural(p, $"{one} foi pulada porque o próprio Power BI mantém a tabela.", $"{many} foram puladas porque o próprio Power BI mantém a tabela.");
     }

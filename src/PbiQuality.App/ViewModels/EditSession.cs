@@ -167,6 +167,9 @@ public sealed class EditSession
     /// <summary>The page of formats was showing every measure: it opens like that again after a write.</summary>
     public bool ShowsAllMeasures { get; set; }
 
+    /// <summary>The list that was open in "Colunas e tabelas": it opens there again after a write.</summary>
+    public StructureFilter? StructureFilter { get; set; }
+
     /// <summary>The question to ask before closing the window, or null when nothing would be lost.</summary>
     public string? CloseQuestion
     {

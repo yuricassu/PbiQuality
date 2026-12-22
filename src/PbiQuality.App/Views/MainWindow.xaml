@@ -176,6 +176,13 @@
                                       AutomationProperties.Name="{Binding Model.Details.WithoutFormatText}" />
                     </ui:NavigationViewItem.InfoBadge>
                 </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="Colunas e tabelas" Icon="{ui:SymbolIcon TableEdit24}" TargetPageType="{x:Type pages:StructurePage}">
+                    <ui:NavigationViewItem.InfoBadge>
+                        <ui:InfoBadge Severity="Informational" Value="{Binding Model.Structure.PendingCount}"
+                                      Visibility="{Binding Model.Structure.HasPending, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"
+                                      AutomationProperties.Name="{Binding Model.Structure.PendingText}" />
+                    </ui:NavigationViewItem.InfoBadge>
+                </ui:NavigationViewItem>
             </ui:NavigationView.MenuItems>
             <ui:NavigationView.FooterMenuItems>
                 <ui:NavigationViewItem Content="Configurações" Icon="{ui:SymbolIcon Settings24}" TargetPageType="{x:Type pages:SettingsPage}" />

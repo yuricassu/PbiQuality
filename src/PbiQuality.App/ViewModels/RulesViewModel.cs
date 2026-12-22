@@ -113,8 +113,24 @@ public sealed class RuleRow : ObservableObject
         "DOC002" => DetailsFilter.WithoutFormat,
         _ => null,
     };
-    public bool CanFixHere => FixFilter is not null;
-    public string FixHereText => FixFilter == DetailsFilter.WithoutFormat ? "Definir formatos" : "Escrever descrições";
+
+    /// <summary>The same, in "Colunas e tabelas".</summary>
+    public StructureFilter? StructureFilter => Id switch
+    {
+        "MOD007" or "MOD010" => ViewModels.StructureFilter.Hide,
+        "MOD004" => ViewModels.StructureFilter.NoSummary,
+        "DOC005" or "DOC006" => ViewModels.StructureFilter.WithoutDescription,
+        _ => null,
+    };
+    public bool CanFixHere => FixFilter is not null || StructureFilter is not null;
+    public string FixHereText => (FixFilter, StructureFilter) switch
+    {
+        (DetailsFilter.WithoutFormat, _) => "Definir formatos",
+        (_, ViewModels.StructureFilter.Hide) => "Ocultar colunas",
+        (_, ViewModels.StructureFilter.NoSummary) => "Mudar para Não resumir",
+        _ => "Escrever descrições",
+    };
+    public SymbolRegular FixIcon => StructureFilter is null ? SymbolRegular.TextNumberFormat24 : SymbolRegular.TableEdit24;
     public string FixNote => CanFixHere
         ? "Nada é gravado no modelo sem prévia, confirmação e backup."
         : "Faça a correção no Power BI Desktop: esta página só mostra o que encontrou.";
@@ -173,13 +189,20 @@ public sealed partial class RulesViewModel : ObservableObject
     /// <summary>Raised after each run, on the UI thread, with the grouped results.</summary>
     public event Action<IReadOnlyList<RuleSummary>>? Completed;
 
+    /// <summary>Raised instead when a result could not be shown, so that no page waits for it forever.</summary>
+    public event Action? ShowFailed;
+
     /// <summary>The user wants to fix the selected rule in "Formato e descrição", opened on this filter.</summary>
     public event Action<DetailsFilter>? FixRequested;
+
+    /// <summary>The same, in "Colunas e tabelas".</summary>
+    public event Action<StructureFilter>? AdjustRequested;
 
     [RelayCommand]
     private void FixHere()
     {
         if (SelectedRule?.FixFilter is { } filter) FixRequested?.Invoke(filter);
+        else if (SelectedRule?.StructureFilter is { } structure) AdjustRequested?.Invoke(structure);
     }
 
     [ObservableProperty] private bool _isLoading = true;
@@ -339,6 +362,7 @@ public sealed partial class RulesViewModel : ObservableObject
             FailuresSeverity = InfoBarSeverity.Warning;
             FailuresText = $"Não foi possível mostrar o resultado das regras ({ex.Message}).";
             IsLoading = false;
+            ShowFailed?.Invoke();
         }
         finally
         {

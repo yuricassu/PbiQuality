@@ -98,6 +98,9 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>The window should open "Formato e descrição" (from a rule it can fix).</summary>
     public event Action? DetailsPageRequested;
 
+    /// <summary>Raised to show "Colunas e tabelas", already on the right list.</summary>
+    public event Action? StructurePageRequested;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WindowTitle))]
     private string? _fileName;
@@ -222,7 +225,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Edits.AddWrite(batch);
         if (batch.Kind == WriteKind.Restore) // its result and Desfazer are on the page of what was restored
-            ShowWritePage(isDax: batch.Changes.Concat(batch.Skipped.Select(s => s.Change)).All(c => c.Property == ModelProperty.Expression));
+            ShowWritePage(PageOf(batch));
         if (batch.Changes.Count > 0)
         {
             ModelChanged = true;
@@ -245,27 +248,42 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>The page the user came from, where "Voltar" goes.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CloseRestoreText))]
-    private bool _restoreFromDax;
+    private WritePage _restoreFrom;
 
-    public string CloseRestoreText => RestoreFromDax ? "Voltar para Formatar DAX" : "Voltar para Formato e descrição";
-
-    [RelayCommand]
-    private void OpenRestoreFromDax() => OpenRestore(fromDax: true);
+    public string CloseRestoreText => $"Voltar para {WritePages.NameOf(RestoreFrom)}";
 
     [RelayCommand]
-    private void OpenRestoreFromDetails() => OpenRestore(fromDax: false);
+    private void OpenRestoreFromDax() => OpenRestore(WritePage.Dax);
 
-    private void OpenRestore(bool fromDax)
+    [RelayCommand]
+    private void OpenRestoreFromDetails() => OpenRestore(WritePage.Measures);
+
+    [RelayCommand]
+    private void OpenRestoreFromStructure() => OpenRestore(WritePage.Structure);
+
+    private void OpenRestore(WritePage from)
     {
         if (Model?.Restore is null) return;
-        RestoreFromDax = fromDax;
+        RestoreFrom = from;
         RestorePageRequested?.Invoke();
     }
 
     [RelayCommand]
-    private void CloseRestore() => ShowWritePage(RestoreFromDax);
+    private void CloseRestore() => ShowWritePage(RestoreFrom);
 
-    private void ShowWritePage(bool isDax) => (isDax ? FormatPageRequested : DetailsPageRequested)?.Invoke();
+    private void ShowWritePage(WritePage page) => (page switch
+    {
+        WritePage.Dax => FormatPageRequested,
+        WritePage.Measures => DetailsPageRequested,
+        _ => StructurePageRequested,
+    })?.Invoke();
+
+    /// <summary>Of several, the page that says where the others are (<see cref="WritePageViewModel.AlsoText"/>).</summary>
+    private static WritePage PageOf(WriteBatch batch)
+    {
+        var pages = batch.Changes.Concat(batch.Skipped.Select(s => s.Change)).Select(c => WritePages.Of(c.Property)).Distinct().ToList();
+        return pages is [var only] ? only : pages.Contains(WritePage.Measures) ? WritePage.Measures : WritePage.Structure;
+    }
 
     [RelayCommand]
     private void OpenBackupFolder()
@@ -377,6 +395,7 @@ public sealed partial class MainViewModel : ObservableObject
             Edits.OpenModel(snapshot, instance);
             FormatViewModel? format = null;
             MeasureDetailsViewModel? details = null;
+            StructureViewModel? structure = null;
             RestoreViewModel? restore = null;
             if (_backups is not null && _confirm is not null)
             {
@@ -386,6 +405,8 @@ public sealed partial class MainViewModel : ObservableObject
                 writes.WritingChanged += writing => IsWriting = writing;
                 format = new FormatViewModel(snapshot, writes, Edits.LastWrite(ModelProperty.Expression));
                 details = new MeasureDetailsViewModel(snapshot, writes, Edits);
+                structure = new StructureViewModel(snapshot, writes, Edits);
+                structure.Load();
                 restore = new RestoreViewModel(snapshot, instance, writes, _backups);
             }
             var path = ModelIdentity.PathOf(instance);
@@ -399,7 +420,7 @@ public sealed partial class MainViewModel : ObservableObject
             var ignores = new IgnoreList(_ignoreStore, path, Edits.SessionIgnores, Edits.KeepIgnores, Edits.DeclinedLists);
             var readAt = DateTime.Now;
             var history = new HistoryTracker(_historyStore, path, Edits.History, readAt);
-            model = new ModelViewModel(snapshot, instance, readAt, _copy, _reports, _files, format, _reportStore, details, ignores, history, reportList) { Restore = restore };
+            model = new ModelViewModel(snapshot, instance, readAt, _copy, _reports, _files, format, _reportStore, details, ignores, history, reportList, structure) { Restore = restore };
             Model?.Usage.Reports.Cancel(); // its page is gone: the disk is for the new one
             Model = model;
             State = ShellState.Ready;
@@ -458,6 +479,12 @@ public sealed partial class MainViewModel : ObservableObject
             page.Show(filter);
             DetailsPageRequested?.Invoke();
         };
+        model.Rules.AdjustRequested += filter =>
+        {
+            if (model.Structure is not { } page) return;
+            page.Show(filter);
+            StructurePageRequested?.Invoke();
+        };
         var findingDetails = model.Details?.LoadAsync() ?? Task.CompletedTask;
         await model.Usage.LoadAsync(_reports.Locate(instance));
         await rules;
@@ -487,7 +514,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         ErrorTitle = title;
         ErrorMessage = ErrorAfterWrite
-            ? "As medidas foram gravadas, mas não foi possível ler o modelo de novo. Salve o arquivo no Power BI Desktop (Ctrl+S) e tente de novo."
+            ? "A gravação foi feita, mas não foi possível ler o modelo de novo. Salve o arquivo no Power BI Desktop (Ctrl+S) e tente de novo."
             : message;
         ErrorDetail = detail?.ToString();
         State = ShellState.Error;

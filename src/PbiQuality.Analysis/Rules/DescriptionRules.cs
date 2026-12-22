@@ -64,7 +64,8 @@ public sealed class ColumnWithoutDescription : Rule
         "Todas as colunas têm descrição",
         "A descrição aparece como dica no painel de campos e evita dúvida sobre o que a coluna guarda (unidade, origem, significado dos códigos).",
         "No Power BI Desktop, abra a Exibição de modelo, selecione a coluna e escreva em Descrição (painel Propriedades). Comece pelas que mais aparecem nos relatórios.",
-        Population: RulePopulation.DescribableColumns);
+        Population: RulePopulation.DescribableColumns,
+        Revision: 2); // 1: up to 1.5.1, accepted the name of the table and of the column
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx)
     {
