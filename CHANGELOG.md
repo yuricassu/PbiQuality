@@ -25,6 +25,7 @@
 - A planilha só traz descrições, e só em CSV; pastas e formatos se ajustam nas páginas.
 - Colunas e medidas ocultas continuam na pasta antiga quando a pasta troca de nome; a tela avisa quantas são.
 - Um backup com pasta ou formato de coluna não abre nas versões até a 1.6.0.
+- Em janela pequena (960x640), com avisos de gravação abertos, a lista das páginas de ajuste mostra só umas 2 linhas sem rolar a página.
 - Pasta e formato de coluna foram conferidos num projeto PBIP com dados importados; não foram testados em .pbix, em DirectQuery nem em
   eixo de gráfico.
 

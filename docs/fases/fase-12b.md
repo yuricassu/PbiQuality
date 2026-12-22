@@ -4,9 +4,9 @@ Continuação de `fase-12.md` (1.6.0). As tarefas daqui começam em T8 para não
 
 ## Status
 
-- **Etapa da fase:** Tarefas em andamento (regra 2 nova e quadro aprovados pelo usuário em 22/12/2026)
-- **Em andamento agora:** integração da fase; gravação de teste aprovada
-- **Próximo passo:** instalar a 1.6.1 ⛳, ver pelo botão do Power BI e criar a tag `v1.6.1` ⛳
+- **Etapa da fase:** Concluída (regra 2 nova e quadro aprovados pelo usuário em 22/12/2026)
+- **Em andamento agora:** nada; a 1.6.1 está instalada e foi vista pelo botão do Power BI
+- **Próximo passo:** tag `v1.6.1` ⛳; depois, planejar a fase 13
 
 ## Objetivo
 
@@ -168,6 +168,7 @@ T8 e T9 podem andar juntas, e a V1 junto delas; depois, T11 e T12. A T13 fica de
 | D18 | T14 | qa-tester | MENOR | O filtro "Sem pasta" conta todas as medidas soltas; a DOC003, só as de tabelas com mais de 20 | fica: o filtro também serve sem a regra |
 | D20 | T8 | gravação de teste | IMPORTANTE | Em janela baixa, a página ficava rolada depois de gravar, e o aviso com o Desfazer nascia fora da tela | corrigido: a página volta ao topo |
 | D19 | T8 | gravação de teste | MENOR | "Esta gravação teve mais alterações" continuava na tela por causa de uma gravação mais antiga | corrigido |
+| D21 | — | gravação de teste | MENOR | Ao abrir o Restaurar por "Colunas e tabelas", o menu continua destacando "Ajustar medidas" | fica para depois |
 | D17 | T11 | dev-senior | MENOR | O aviso "o modelo foi lido de novo" depende da ordem de quem ouve a gravação | registrado: funciona hoje |
 
 ## Validação na cópia de teste (22/12/2026): aprovada
@@ -185,5 +186,6 @@ Capturas em `artifacts/qa/t15`.
 | Restaurar, em outra sessão, formatos, pastas e descrições | idêntico ao começo; a pasta que mudou depois do backup veio desmarcada, com aviso |
 | Desfazer o Restaurar das pastas | voltou para `Vendas\Receita` |
 
-O projeto voltou ao original no fim. Não testado: arquivo .pbix, DirectQuery e o Narrador ao vivo. Fica para depois: ao abrir o Restaurar por
-"Colunas e tabelas", o menu continua destacando "Ajustar medidas".
+Depois da instalação, pelo botão do Power BI (só leitura): abriu a 1.6.1 no modelo certo; vistas as páginas Configurações e "Ajustar medidas".
+
+O projeto voltou ao original no fim. Não testado: arquivo .pbix, DirectQuery e o Narrador ao vivo. Fica para depois: D21.
