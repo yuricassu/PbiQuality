@@ -10,6 +10,10 @@
     mc:Ignorable="d"
     d:DataContext="{d:DesignInstance vm:MainViewModel}"
     Title="Descrever por planilha">
+    <Page.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding CloseSheetCommand}" />
+        <KeyBinding Modifiers="Alt" Key="Left" Command="{Binding CloseSheetCommand}" />
+    </Page.InputBindings>
     <!-- Viewport height, as in FormatPage: the action bar stays on screen while the list scrolls. -->
     <Page.Height>
         <MultiBinding Converter="{StaticResource PageHeight}">
@@ -35,6 +39,11 @@
                     <ui:TextBlock Style="{StaticResource PageTitle}" Text="Descrever por planilha" />
                     <ui:TextBlock Style="{StaticResource PageSubtitle}" Margin="0" Text="{Binding SheetName}" TextTrimming="CharacterEllipsis"
                                   Visibility="{Binding SheetName, Converter={StaticResource EmptyToCollapsed}}" />
+                    <DockPanel Margin="0,4,0,0" Visibility="{Binding NeedsAccentCheck, Converter={StaticResource BoolToVisibility}}">
+                        <ui:SymbolIcon Symbol="Warning16" VerticalAlignment="Top" Margin="0,0,6,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                        <ui:TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                      Text="Confira os acentos antes de gravar. Se algo aparecer trocado, salve no Excel como CSV UTF-8 e escolha de novo." />
+                    </DockPanel>
                 </StackPanel>
             </DockPanel>
 
@@ -44,9 +53,6 @@
                     <TextBox Style="{StaticResource DaxBox}" TextWrapping="Wrap" Text="{Binding ErrorDetail, Mode=OneWay}" MaxHeight="160" />
                 </Expander>
             </StackPanel>
-            <ui:InfoBar Severity="Warning" IsOpen="True" IsClosable="False" Margin="0,0,0,12" Title="Confira os acentos antes de gravar"
-                        Message="O arquivo não diz como guardou as letras acentuadas. Se algo aparecer trocado, salve no Excel como CSV UTF-8 e escolha de novo."
-                        Visibility="{Binding NeedsAccentCheck, Converter={StaticResource BoolToVisibility}}" />
         </StackPanel>
 
         <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}">
@@ -59,10 +65,10 @@
             <ui:Card Padding="16,12" Margin="0,0,0,8">
                 <StackPanel>
                     <ui:TextBlock FontTypography="BodyStrong" Text="1. Exporte a planilha" />
-                    <ui:TextBlock Style="{StaticResource Caption}" Margin="0,4,0,8" Text="Medidas, colunas e tabelas num arquivo só, que abre no Excel." />
+                    <ui:TextBlock Style="{StaticResource Caption}" Margin="0,4,0,8" Text="Medidas, colunas e tabelas num arquivo só, que abre no Excel. Exportar tudo leva também o que já tem descrição, para revisar ou trocar." />
                     <WrapPanel>
                         <ui:Button Content="{Binding ExportMissingText}" Icon="{ui:SymbolIcon ArrowDownload24}" Margin="0,0,8,4" Command="{Binding ExportMissingCommand}" />
-                        <ui:Button Content="Exportar tudo…" Margin="0,0,0,4" Command="{Binding ExportAllCommand}" ToolTip="Também o que já tem descrição, para revisar ou trocar" />
+                        <ui:Button Content="Exportar tudo…" Margin="0,0,0,4" Icon="{ui:SymbolIcon ArrowDownload24}" Command="{Binding ExportAllCommand}" />
                     </WrapPanel>
                     <ui:TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="{Binding ExportMessage, NotifyOnTargetUpdated=True}"
                                   AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="OnLiveTextUpdated"
@@ -72,13 +78,14 @@
             <ui:Card Padding="16,12" Margin="0,0,0,8">
                 <StackPanel>
                     <ui:TextBlock FontTypography="BodyStrong" Text="2. Preencha a coluna Nova descrição" />
-                    <ui:TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="Célula vazia não muda nada. Não mexa na coluna Id: é por ela que um item renomeado é encontrado. Ao salvar, mantenha o formato CSV." />
+                    <ui:TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="Célula vazia não muda nada. Não mexa na coluna Id: é por ela que um item renomeado é encontrado. No Excel, salve como CSV UTF-8 (delimitado por vírgulas)." />
                 </StackPanel>
             </ui:Card>
             <ui:Card Padding="16,12">
                 <StackPanel>
                     <ui:TextBlock FontTypography="BodyStrong" Text="3. Traga a planilha de volta" />
                     <ui:TextBlock Style="{StaticResource Caption}" Margin="0,4,0,8" Text="Antes de gravar, você vê o texto atual e o novo de cada item." />
+                    <ui:TextBlock TextWrapping="Wrap" Margin="0,0,0,8" Text="{Binding Notice}" Visibility="{Binding Notice, Converter={StaticResource EmptyToCollapsed}}" />
                     <ui:Button Appearance="Primary" Content="Escolher planilha…" Icon="{ui:SymbolIcon DocumentTable24}" Command="{Binding ChooseCommand}" />
                 </StackPanel>
             </ui:Card>
@@ -90,7 +97,7 @@
             <ui:TextBlock FontTypography="Body" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0" Text="{Binding NothingText}" />
         </StackPanel>
 
-        <DockPanel Grid.Row="1" MaxWidth="960" HorizontalAlignment="Stretch" Visibility="{Binding HasRows, Converter={StaticResource BoolToVisibility}}">
+        <DockPanel Grid.Row="1" Visibility="{Binding HasRows, Converter={StaticResource BoolToVisibility}}">
             <ui:Card DockPanel.Dock="Top" Padding="16,12" Margin="0,0,0,12">
                 <StackPanel>
                     <CheckBox Margin="0,0,0,8" IsChecked="{Binding IsOriginConfirmed}" IsEnabled="{Binding CanEdit}"
@@ -98,7 +105,7 @@
                               Visibility="{Binding NeedsConfirmation, Converter={StaticResource BoolToVisibility}}">
                         <StackPanel>
                             <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Text="Confirmo que esta planilha é deste modelo" />
-                            <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding OriginHelp}" />
+                            <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding OriginHelp}" ToolTip="{Binding OriginHelp}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                     </CheckBox>
                     <Grid>
@@ -107,7 +114,8 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center" Visibility="{Binding IsWriting, Converter={StaticResource InverseBoolToVisibility}}">
-                            <ui:TextBlock FontTypography="BodyStrong" Typography.NumeralAlignment="Tabular" TextWrapping="Wrap" Text="{Binding MarkedText}" />
+                            <ui:TextBlock FontTypography="BodyStrong" Typography.NumeralAlignment="Tabular" TextWrapping="Wrap" Text="{Binding MarkedText, NotifyOnTargetUpdated=True}"
+                                          AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="OnLiveTextUpdated" />
                             <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding Hint, NotifyOnTargetUpdated=True}"
                                           AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="OnLiveTextUpdated"
                                           Visibility="{Binding Hint, Converter={StaticResource EmptyToCollapsed}}" />
@@ -145,7 +153,7 @@
             <CheckBox DockPanel.Dock="Top" Margin="12,0,0,4" Content="Marcar todas da lista" IsChecked="{Binding AreVisibleMarked}" IsEnabled="{Binding CanMarkVisible}"
                       Visibility="{Binding NoResults, Converter={StaticResource InverseBoolToVisibility}}" />
 
-            <ui:ListView ItemsSource="{Binding Visible}" SelectedItem="{Binding SelectedRow}" SelectionMode="Single" IsEnabled="{Binding CanEdit}"
+            <ui:ListView x:Name="RowList" ItemsSource="{Binding Visible}" SelectedItem="{Binding SelectedRow}" SelectionMode="Single" IsEnabled="{Binding CanEdit}"
                          AutomationProperties.Name="Descrições da planilha. Espaço marca ou desmarca." Visibility="{Binding NoResults, Converter={StaticResource InverseBoolToVisibility}}"
                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
                          ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled">

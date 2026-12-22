@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.6.1] - 2026-12-22
+
+### Adicionado
+- "Descrever por planilha": exporta medidas, colunas e tabelas num CSV só, você preenche a coluna "Nova descrição" no Excel e traz de
+  volta. A prévia mostra o texto atual e o novo de cada item, e tudo vai numa gravação só, com um backup e o Desfazer. Célula vazia
+  nunca apaga; o que já tem descrição, ou mudou depois da exportação, vem desmarcado.
+- Pastas das medidas: mover uma ou várias, usar subpasta (`Vendas\Mensal`), tirar da pasta e trocar o nome de uma pasta com tudo o que
+  está nela. O filtro "Sem pasta" acha as que estão soltas, e a regra DOC003 leva direto a ele.
+- Formato de coluna, em "Colunas e tabelas": só em número e data, com a mesma lista e o mesmo "Formato próprio…" das medidas. A
+  ferramenta nunca sugere um: um ano com separador apareceria como "2.026".
+
+### Alterado
+- "Formato e descrição" agora se chama "Ajustar medidas".
+- Depois de várias gravações, só o aviso da mais recente fica aberto; os outros ficam recolhidos, com o Desfazer de cada um.
+- O CSV das regras de descrição ganhou as colunas "Nova descrição", "Id" e "Arquivo".
+
+### Segurança
+- A ferramenta passa a gravar mais duas propriedades: a pasta da medida e o formato da coluna. Nenhuma outra; nada é criado,
+  renomeado nem excluído. A pasta é só um texto na medida: o nome dela não muda.
+- Uma planilha de outro modelo é recusada, e a de outro arquivo só é gravada depois que você confirma que é deste modelo.
+
+### Limitações conhecidas
+- A planilha só traz descrições, e só em CSV; pastas e formatos se ajustam nas páginas.
+- Colunas e medidas ocultas continuam na pasta antiga quando a pasta troca de nome; a tela avisa quantas são.
+- Um backup com pasta ou formato de coluna não abre nas versões até a 1.6.0.
+- Pasta e formato de coluna foram conferidos num projeto PBIP com dados importados; não foram testados em .pbix, em DirectQuery nem em
+  eixo de gráfico.
+
 ## [1.6.0] - 2026-12-22
 
 ### Adicionado

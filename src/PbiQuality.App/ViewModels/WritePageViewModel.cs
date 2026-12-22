@@ -14,10 +14,11 @@ public abstract partial class WritePageViewModel : ObservableObject
 {
     private readonly ModelObjectKind[] _kinds;
 
-    /// <param name="properties">What the page writes, in the order its notices appear.</param>
-    protected WritePageViewModel(ModelWriteFlow writes, EditSession edits, params ModelProperty[] properties)
+    protected WritePageViewModel(ModelWriteFlow writes, EditSession edits, WritePage page)
     {
         (Writes, Edits) = (writes, edits);
+        // Every property has a page, so no write is left without its result and its Desfazer.
+        var properties = Enum.GetValues<ModelProperty>().Where(p => WritePages.Of(p) == page).ToArray();
         _kinds = properties.Select(ModelChange.KindOf).Distinct().ToArray();
         LastWrites = properties.Where(p => edits.LastWrite(p) is not null)
             .Select(p => new WriteNotice(edits.LastWrite(p)!, p, () => !IsWriting, UndoAsync)).ToList();
@@ -80,7 +81,10 @@ public abstract partial class WritePageViewModel : ObservableObject
         get
         {
             var warnings = MoreWrites.Count(w => w.Severity == InfoBarSeverity.Warning);
-            return $"Mais {TableItem.Plural(MoreWrites.Count, "gravação", "gravações")} nesta sessão{(warnings == 0 ? "" : $", {warnings} com aviso")}";
+            // One write may give several results: a format, a folder and a description.
+            var what = LastWrites.Select(w => w.Batch.BackupPath).Distinct().Count() == 1 ? $"{TableItem.Plural(MoreWrites.Count, "resultado", "resultados")} desta gravação"
+                : $"{TableItem.Plural(MoreWrites.Count, "gravação", "gravações")} nesta sessão";
+            return $"Mais {what}{(warnings == 0 ? "" : $", {warnings} com aviso")}";
         }
     }
 

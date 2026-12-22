@@ -98,7 +98,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>The window should open "Descrever por planilha".</summary>
     public event Action? SheetPageRequested;
 
-    /// <summary>The window should open "Formato e descrição" (from a rule it can fix).</summary>
+    /// <summary>The window should open "Ajustar medidas" (from a rule it can fix).</summary>
     public event Action? DetailsPageRequested;
 
     /// <summary>Raised to show "Colunas e tabelas", already on the right list.</summary>
@@ -459,7 +459,10 @@ public sealed partial class MainViewModel : ObservableObject
             model = new ModelViewModel(snapshot, instance, readAt, _copy, _reports, _files, format, _reportStore, details, ignores, history, reportList, structure) { Restore = restore };
             if (writes is not null)
             {
-                var sheet = new SheetViewModel(snapshot, instance, writes, _files, model.Rules.DescriptionTargets);
+                var sheet = new SheetViewModel(snapshot, instance, writes, _files, model.Rules.DescriptionTargets)
+                {
+                    Notice = Model?.Sheet?.WasLeft == true ? "O modelo foi lido de novo. Escolha a planilha outra vez, para comparar com o que ele tem agora." : null,
+                };
                 model.Sheet = sheet;
                 model.Rules.Completed += _ => sheet.UpdateMissing();
             }

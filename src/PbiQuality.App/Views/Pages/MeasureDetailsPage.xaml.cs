@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
-using System.Windows.Media;
 using System.Windows.Threading;
 using PbiQuality.App.ViewModels;
 using PbiQuality.App.Views.Controls;
@@ -48,52 +47,35 @@ public partial class MeasureDetailsPage : Page
         else StartDescriptionButton.Focus();
     }, DispatcherPriority.Input);
 
-    /// <summary>The fix button disappears: the focus goes to the box it filled.</summary>
-    private void OnUseFixClick(object sender, RoutedEventArgs e) => Dispatcher.BeginInvoke(() =>
-    {
-        if (Find<TextBox>(((Button)sender).Parent is FrameworkElement { Parent: { } box } ? box : GroupsList) is not { } text) return;
-        text.Focus();
-        text.CaretIndex = text.Text.Length;
-    }, DispatcherPriority.Input);
-
     private void FocusField()
     {
-        if (Find<ComboBox>(GroupsList) is { } field) field.Focus();
+        if (FormatField.Find<FormatField>(GroupsList) is { } field) field.FocusList();
         else if (StartFormatButton.IsVisible) StartFormatButton.Focus();
         else if (StartDescriptionButton.IsVisible) StartDescriptionButton.Focus();
         else if (DescriptionBox.IsVisible) DescriptionBox.Focus();
         else MeasureList.Focus();
     }
 
-    /// <summary>Arrows open the closed field instead of replacing every choice at once.</summary>
-    private void OnFieldKeyDown(object sender, KeyEventArgs e)
+    /// <summary>The button just used may be off now: the focus goes back to the folder.</summary>
+    private void OnFolderButtonClick(object sender, RoutedEventArgs e) => Dispatcher.BeginInvoke(() =>
     {
-        if (e.Key is not (Key.Up or Key.Down or Key.Left or Key.Right or Key.Home or Key.End) || sender is not ComboBox { IsDropDownOpen: false } box) return;
-        box.IsDropDownOpen = true;
+        if (FolderBox.IsVisible) FolderBox.Focus();
+        else MeasureList.Focus(); // the measure left the list
+    }, DispatcherPriority.Input);
+
+    private void OnFolderKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Root.DataContext is not MeasureDetailsViewModel vm || !vm.MoveToFolderCommand.CanExecute(null)) return;
+        FolderBox.IsDropDownOpen = false;
+        vm.MoveToFolderCommand.Execute(null);
         e.Handled = true;
     }
 
-    /// <summary>The wheel scrolls the panel instead of silently changing the format of a closed field.</summary>
-    private void OnFieldWheel(object sender, MouseWheelEventArgs e)
-    {
-        if (sender is not ComboBox { IsDropDownOpen: false } box) return;
-        e.Handled = true;
-        (VisualTreeHelper.GetParent(box) as UIElement)?.RaiseEvent(
-            new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = box });
-    }
+    private void OnFieldKeyDown(object sender, KeyEventArgs e) => FormatField.OpenWithArrows(sender, e);
+    private void OnFieldWheel(object sender, MouseWheelEventArgs e) => FormatField.LetScroll(sender, e);
 
     private void OnLiveTextUpdated(object? sender, DataTransferEventArgs e)
     {
         if (sender is TextBlock text) LiveText.Announce(text);
-    }
-
-    private static T? Find<T>(DependencyObject parent) where T : DependencyObject
-    {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, i);
-            if ((child as T ?? Find<T>(child)) is { } found) return found;
-        }
-        return null;
     }
 }

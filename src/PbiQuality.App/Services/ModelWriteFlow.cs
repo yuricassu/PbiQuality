@@ -10,7 +10,7 @@ namespace PbiQuality.App.Services;
 /// <summary>Why something was written: the texts and Desfazer depend on it.</summary>
 public enum WriteKind
 {
-    /// <summary>New values, from the format page or from "Formato e descrição".</summary>
+    /// <summary>New values, from the format page or from "Ajustar medidas".</summary>
     Write,
 
     /// <summary>Desfazer: there is nothing more to undo.</summary>
@@ -59,6 +59,13 @@ public sealed class ModelWriteFlow(
 
     public void OpenBackupFolder(string? selectFile) => backups.OpenFolder(selectFile);
 
+    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase); // as ModelWriter finds them
+
+    /// <summary>A number format in a date column, or any in a text one, is refused. A column that is not there is skipped by the write itself.</summary>
+    private bool FitsColumn(ModelChange change) =>
+        snapshot.Tables.FirstOrDefault(t => Same(t.Name, change.Table))?.Columns.FirstOrDefault(c => Same(c.Name, change.Name)) is not { } column
+        || MeasureFormats.IsForColumn(column.DataType) && MeasureFormats.Resolve(change.After)?.IsDate == MeasureFormats.IsDate(column.DataType);
+
     /// <returns>Null when it was written or the user cancelled; otherwise the reason nothing was written.</returns>
     public async Task<WriteFailure?> RunAsync(
         IReadOnlyList<ModelChange> changes, WriteConfirmation question, WriteKind kind)
@@ -73,6 +80,8 @@ public sealed class ModelWriteFlow(
         // Pages only offer formats that passed the check; this holds for any other caller.
         if (kind == WriteKind.Write && changes.Any(c => c.Property is ModelProperty.FormatString or ModelProperty.ColumnFormatString && MeasureFormats.Resolve(c.After)?.FormatString != c.After))
             return new(nothing, "Um dos formatos não é aceito pela ferramenta.", null);
+        if (kind == WriteKind.Write && changes.Any(c => c.Property == ModelProperty.ColumnFormatString && !FitsColumn(c)))
+            return new(nothing, "Um dos formatos não serve para o tipo da coluna.", null);
         if (_busy) return new(nothing, "Outra gravação ainda está em andamento.", null);
         _busy = true;
         try

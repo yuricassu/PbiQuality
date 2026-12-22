@@ -160,6 +160,9 @@ Todas começam como **Melhoria** (não descontam); as de descrição, da fase 11
 | Coluna calculada que poderia ser medida | conta da própria linha, usada só dentro de `SUM`, em tabela com 100 mil linhas ou mais | usada em visual, filtro, relacionamento, hierarquia, ordenação, RLS ou outra coluna; com `RELATED`, `LOOKUPVALUE`, `CALCULATE`, `EARLIER` |
 | Visuais demais na página | mais de 15 visuais com campos | texto, imagem, forma, botão, visual oculto, página oculta ou de dica |
 
+Proposta vinda da 1.6.1, a decidir no planejamento: "coluna visível de valor sem formato". Só dispara em coluna decimal que um visual mostra;
+ano, código, chave e número da linha não podem disparar.
+
 Também nesta fase, vindo da fase 12: MOD004 e MOD007 não disparam com "Desencorajar medidas implícitas" ligado (o retrato precisa ler essa
 opção), e o tipo técnico do visual ("tableEx", "card") vira o nome do Power BI em português em todas as telas que mostram onde um campo aparece.
 

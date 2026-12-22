@@ -63,7 +63,7 @@ public sealed class MeasuresWithoutFolder : Rule
         "tabela com muitas medidas fora de pasta", "tabelas com muitas medidas fora de pasta",
         "Tabelas com muitas medidas estão organizadas em pastas",
         $"Em tabelas com mais de {MinMeasures} medidas, as que ficam fora de pasta se perdem no painel de campos.",
-        "Agrupe as medidas em pastas de exibição (painel Propriedades › Pasta de exibição), por assunto ou por tipo de cálculo.",
+        "Agrupe as medidas em pastas, por assunto ou por tipo de cálculo. No Power BI Desktop, é a Pasta de exibição no painel Propriedades.",
         Kind: FindingKind.Improvement,
         Population: RulePopulation.TablesWithManyMeasures);
 

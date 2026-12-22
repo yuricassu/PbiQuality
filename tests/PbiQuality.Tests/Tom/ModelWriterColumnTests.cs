@@ -86,6 +86,18 @@ public class ModelWriterColumnTests
     }
 
     [Fact]
+    public void A_folder_changed_since_the_read_is_left_alone()
+    {
+        var model = BuildModel();
+        var measure = model.Tables.SelectMany(t => t.Measures).First();
+        measure.DisplayFolder = "Outra";
+        var original = Serialize(model);
+        var result = ModelChangeApplier.Stage(model, [new(measure.Table.Name, measure.Name, "Vendas", "Margem", ModelProperty.MeasureDisplayFolder)]);
+        Assert.Equal([SkipReason.ChangedSinceRead], result.Skipped.Select(s => s.Reason));
+        Assert.Equal(original, Serialize(model));
+    }
+
+    [Fact]
     public void Tables_that_power_bi_keeps_are_protected()
     {
         var model = BuildModel();

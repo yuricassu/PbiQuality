@@ -5,7 +5,7 @@ using PbiQuality.Analysis.Suggestions;
 namespace PbiQuality.App.ViewModels;
 
 /// <summary>
-/// The format field for the selected measures of one kind (numbers or dates): a format fits only one kind, so a mixed
+/// The format field for the selected measures, or columns, of one kind (numbers or dates): a format fits only one kind, so a mixed
 /// selection has two fields. Choosing applies to all its measures at once, as a draft.
 /// Numbers also take a format typed by the user: only a text <see cref="CustomFormat"/> accepts becomes a choice.
 /// </summary>
@@ -14,20 +14,20 @@ public sealed partial class FormatGroup : ObservableObject
     /// <summary>The last option of the list. Never a choice: it only opens the box.</summary>
     public static MeasureFormat Own { get; } = new("Formato próprio…", "", "");
 
-    private readonly IReadOnlyList<DetailsItem> items;
+    private readonly IReadOnlyList<IFormatTarget> items;
     private readonly bool isMixed;
-    private readonly Action<IReadOnlyList<DetailsItem>, Func<DetailsItem, MeasureFormat?>> choose;
-    private readonly Action<IReadOnlyList<DetailsItem>, MeasureFormat?> type;
+    private readonly Action<IReadOnlyList<IFormatTarget>, Func<IFormatTarget, MeasureFormat?>> choose;
+    private readonly Action<IReadOnlyList<IFormatTarget>, MeasureFormat?> type;
     private string _ownText = "";
     private FormatCheck? _check; // null while the box is empty
 
     /// <param name="choose">A format picked for each measure.</param>
     /// <param name="type">One key typed in the box: the same format for all, or null while the text is refused.</param>
-    public FormatGroup(IReadOnlyList<DetailsItem> items, bool isMixed,
-        Action<IReadOnlyList<DetailsItem>, Func<DetailsItem, MeasureFormat?>> choose, Action<IReadOnlyList<DetailsItem>, MeasureFormat?> type)
+    public FormatGroup(IReadOnlyList<IFormatTarget> items, bool isMixed,
+        Action<IReadOnlyList<IFormatTarget>, Func<IFormatTarget, MeasureFormat?>> choose, Action<IReadOnlyList<IFormatTarget>, MeasureFormat?> type)
     {
         (this.items, this.isMixed, this.choose, this.type) = (items, isMixed, choose, type);
-        Options = items[0].IsDate ? MeasureFormats.For(items[0].Measure) : [.. MeasureFormats.For(items[0].Measure), Own];
+        Options = items[0].IsDate ? MeasureFormats.For(items[0].DataType) : [.. MeasureFormats.For(items[0].DataType), Own];
 
         // A text outside the list opens the box, also when it is one of those that go wrong: that is what the user came to fix.
         if (items[0].IsDate || SharedText is not { } text || MeasureFormats.Find(text) is not null) return;
@@ -67,7 +67,7 @@ public sealed partial class FormatGroup : ObservableObject
     public string OwnAutomationName => $"Código do formato, {AutomationName}";
 
     /// <summary>The user is leaving a text that was refused: nothing keeps it.</summary>
-    public bool HasRefusedText => OwnProblem is not null && !items.All(i => i.Measure.FormatString == _ownText);
+    public bool HasRefusedText => OwnProblem is not null && !items.All(i => i.FormatString == _ownText);
 
     [RelayCommand]
     private void UseFix()
@@ -77,17 +77,19 @@ public sealed partial class FormatGroup : ObservableObject
 
     // What the measures have or will have, when it is the same text for all.
     private string? SharedText => items
-        .Select(i => i.WillWriteFormat ? i.Choice!.FormatString : i.FormatBlockedReason is null && i.HasFormat ? i.Measure.FormatString : null)
+        .Select(i => i.WillWriteFormat ? i.Choice!.FormatString : i.FormatBlockedReason is null && i.HasFormat ? i.FormatString : null)
         .Distinct().ToList() is [var only] ? only : null;
 
+    private string CountText => TableItem.Plural(items.Count, items[0].IsColumn ? "coluna" : "medida", items[0].IsColumn ? "colunas" : "medidas");
+
     /// <summary>Says which measures the field changes: the ones with a format only enter when the user asks.</summary>
-    public string Label => !isMixed ? (items.Count == 1 ? "Formato" : $"Formato para {items.Count} medidas{Mix}")
-        : $"{(items[0].IsDate ? "Formato das datas" : "Formato dos números")} ({TableItem.Plural(items.Count, "medida", "medidas")})";
+    public string Label => !isMixed ? (items.Count == 1 ? "Formato" : $"Formato para {CountText}{Mix}")
+        : $"{(items[0].IsDate ? "Formato das datas" : "Formato dos números")} ({CountText})";
 
     private string Mix => items.Count(i => i.HasFormat) is > 0 and var changing && changing < items.Count
         ? $" ({items.Count - changing} sem formato e {changing} para trocar)" : "";
 
-    public string AutomationName => isMixed ? Label : items.Count == 1 ? $"Formato de {items[0].Name}" : $"Formato, {items.Count} medidas";
+    public string AutomationName => isMixed ? Label : items.Count == 1 ? $"Formato de {items[0].Name}" : $"Formato, {CountText}";
 
     // A choice of the other kind (the measure's type changed) is not in this field's list. While changing, the field starts at the format the measure has.
     private List<MeasureFormat?> Choices => items.Select(i => i.WillWriteFormat ? i.Choice : i.FormatBlockedReason is null ? i.CurrentFormat : null).Distinct().ToList();
@@ -120,7 +122,7 @@ public sealed partial class FormatGroup : ObservableObject
     // One measure shows its suggestion even after another choice; several only offer it where there is no choice yet.
     private FormatSuggestion? Single => items.Count == 1 && items[0].Suggestion is { } s && s.Format != items[0].Choice ? s : null;
 
-    private List<DetailsItem> Suggestable => items.Count == 1
+    private List<IFormatTarget> Suggestable => items.Count == 1
         ? items.Where(_ => Single is not null).ToList()
         : items.Where(i => !i.WillWriteFormat && i.Suggestion is not null).ToList();
 
@@ -144,7 +146,9 @@ public sealed partial class FormatGroup : ObservableObject
         : TableItem.Plural(TwiceCount, "medida já multiplica por 100 no DAX", "medidas já multiplicam por 100 no DAX");
 
     public string TwiceMessage => "Com porcentagem, 12,5 aparece como 1.250%. Tire o × 100 do DAX ou escolha um formato de número.";
-    public string? Warning => HasTwice ? null : items.Where(i => i.WillWriteFormat).Select(i => i.Choice!.Warning).FirstOrDefault(w => w is not null) ?? (IsOwn ? _check?.Warning : null);
+    public string? Warning => HasTwice ? null
+        : items[0] is { IsColumn: true, IsDate: true } && items.Any(i => i.Choice is { } c && (c.FormatString == "General Date" || c.FormatString.Contains('H'))) ? "Se a coluna guarda só a data, a hora aparece como 00:00."
+        : items.Where(i => i.WillWriteFormat).Select(i => i.Choice!.Warning).FirstOrDefault(w => w is not null) ?? (IsOwn ? _check?.Warning : null);
 
     public override string ToString() => AutomationName;
 

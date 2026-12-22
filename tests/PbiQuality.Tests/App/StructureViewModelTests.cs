@@ -367,7 +367,7 @@ public class StructureViewModelTests
         var edits = new EditSession();
         edits.OpenModel(Sample(), Pbi);
         edits.AddWrite(new WriteBatch("id", [new("vendas", "ano", "true", "false", ModelProperty.ColumnIsHidden), new("vendas", "Total", "a", "b", ModelProperty.Description)], [], "b.json", WriteKind.Restore));
-        Assert.Contains("está em Formato e descrição.", Open(Sample(), edits).AlsoText);
+        Assert.Contains("está em Ajustar medidas.", Open(Sample(), edits).AlsoText);
 
         var s = new Services();
         Assert.Contains("está em Colunas e tabelas.", new MeasureDetailsViewModel(Sample(), new ModelWriteFlow(Sample(), Pbi, s, s, s), edits).AlsoText);

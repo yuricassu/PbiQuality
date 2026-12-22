@@ -42,7 +42,7 @@ public sealed partial class RulesViewModel
     public IReadOnlyList<SheetTarget> DescriptionTargets(bool all)
     {
         var pending = _all.Where(r => r.IsAboutDescriptions).SelectMany(r => r.Objects).Where(o => o.Finding.Target is not null)
-            .Select(o => new SheetTarget(o.Finding.Target!, o.Detail, o.IsInReport)).ToList();
+            .Select(o => new SheetTarget(o.Finding.Target!, o.Detail, o.IsInReport)).DistinctBy(t => t.Object).ToList();
         if (!all) return pending;
         var missing = pending.ToLookup(p => p.Object);
         var inReport = InReport(LastRunUsage);

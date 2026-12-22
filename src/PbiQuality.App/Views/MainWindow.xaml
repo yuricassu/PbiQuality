@@ -169,7 +169,7 @@
                                       AutomationProperties.Name="{Binding Model.Format.ToFormatText}" />
                     </ui:NavigationViewItem.InfoBadge>
                 </ui:NavigationViewItem>
-                <ui:NavigationViewItem Content="Formato e descrição" Icon="{ui:SymbolIcon TextNumberFormat24}" TargetPageType="{x:Type pages:MeasureDetailsPage}">
+                <ui:NavigationViewItem Content="Ajustar medidas" Icon="{ui:SymbolIcon TextNumberFormat24}" TargetPageType="{x:Type pages:MeasureDetailsPage}">
                     <ui:NavigationViewItem.InfoBadge>
                         <ui:InfoBadge Severity="Informational" Value="{Binding Model.Details.WithoutFormatCount}"
                                       Visibility="{Binding Model.Details.HasWithoutFormat, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"

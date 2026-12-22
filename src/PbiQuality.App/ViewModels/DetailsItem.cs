@@ -23,13 +23,17 @@ public enum DetailsStatus
 }
 
 /// <summary>
-/// One measure of the "Formato e descrição" page: what is known about it and the format and description not written yet.
+/// One measure of the "Ajustar medidas" page: what is known about it and the format, description and folder not written yet.
 /// What the measure already has is locked until the user asks to change it.
 /// </summary>
 public sealed partial class DetailsItem(
     MeasureSnapshot measure, FormatSuggestion? suggestion, bool multipliesBy100,
-    ValueDraft? formatDraft = null, ValueDraft? descriptionDraft = null, Action<DetailsItem>? descriptionChanged = null) : ObservableObject
+    ValueDraft? formatDraft = null, ValueDraft? descriptionDraft = null, Action<DetailsItem>? descriptionChanged = null, ValueDraft? folderDraft = null) : ObservableObject, IFormatTarget
 {
+    public bool IsColumn => false;
+    public string? DataType => Measure.DataType;
+    public string? FormatString => Measure.FormatString;
+
     private MeasureFormat? _choice = MeasureFormats.Resolve(formatDraft?.Value);
     private string _description = descriptionDraft?.Value ?? "";
     private string _descriptionToWrite = ChangeText.Clean(descriptionDraft?.Value);
@@ -87,7 +91,7 @@ public sealed partial class DetailsItem(
     /// <summary>The user saw that the measure changed in Power BI and still wants what they chose.</summary>
     public void KeepMine()
     {
-        _formatBefore = _descriptionBefore = null;
+        _formatBefore = _descriptionBefore = _folderBefore = null;
         OnPropertyChanged(string.Empty);
     }
 
@@ -197,9 +201,14 @@ public sealed partial class DetailsItem(
         : IsEditingDescription && DescriptionToWrite.Length == 0 ? "A descrição não pode ficar vazia; a atual será mantida. Para apagar, use o Power BI Desktop."
         : "";
 
-    public string? BlockedReason => FormatBlockedReason is { } f && DescriptionBlockedReason is { } d
-        ? (f == d ? f : $"Formato: {f} Descrição: {d}")
-        : FormatBlockedReason ?? DescriptionBlockedReason;
+    public string? BlockedReason
+    {
+        get
+        {
+            var reasons = new[] { ("Formato", FormatBlockedReason), ("Descrição", DescriptionBlockedReason), ("Pasta", FolderBlockedReason) }.Where(r => r.Item2 is not null).ToList();
+            return reasons.Count == 0 ? null : reasons.Select(r => r.Item2).Distinct().Count() == 1 ? reasons[0].Item2 : string.Join(" ", reasons.Select(r => $"{r.Item1}: {r.Item2}"));
+        }
+    }
 
     public bool WillWriteFormat => Choice is not null && FormatBlockedReason is null;
     public bool WillWriteDescription => HasDescription && DescriptionBlockedReason is null && DescriptionProblem is null;
@@ -208,7 +217,7 @@ public sealed partial class DetailsItem(
     public bool ReplacesFormat => WillWriteFormat && HasFormat;
     public bool ReplacesDescription => WillWriteDescription && !NeedsDescription;
     public bool Replaces => ReplacesFormat || ReplacesDescription;
-    public bool WillWrite => WillWriteFormat || WillWriteDescription;
+    public bool WillWrite => WillWriteFormat || WillWriteDescription || WillWriteFolder;
     public bool MultipliesTwice => WillWriteFormat && MultipliesBy100 && Choice!.IsPercentage;
 
     /// <summary>The most important thing first.</summary>
@@ -223,7 +232,7 @@ public sealed partial class DetailsItem(
 
     public string StatusText => Status switch
     {
-        DetailsStatus.Blocked => WillWriteFormat ? "Grava só o formato" : WillWriteDescription ? "Grava só a descrição" : "Não será gravada",
+        DetailsStatus.Blocked => WillWrite ? $"Grava só {ChangeText.Join(Writing.Select(w => w.WithArticle).ToList())}" : "Não será gravada",
         DetailsStatus.Chosen => ChosenText,
         DetailsStatus.Refused => "Descrição recusada",
         DetailsStatus.HasError => "Com erro",
@@ -232,12 +241,14 @@ public sealed partial class DetailsItem(
         _ => NeedsFormat ? "" : BeforeText,
     };
 
-    private string ChosenText => (WillWriteFormat, WillWriteDescription) switch
+    private List<(string Name, string WithArticle)> Writing => new (bool Is, string Name, string WithArticle)[]
     {
-        (true, true) => "Formato e descrição",
-        (true, false) => Choice!.Name,
-        _ => "Descrição",
-    };
+        (WillWriteFormat, "formato", "o formato"), (WillWriteDescription, "descrição", "a descrição"), (WillWriteFolder, "pasta", "a pasta"),
+    }.Where(w => w.Is).Select(w => (w.Name, w.WithArticle)).ToList();
+
+    private string ChosenText => Writing is [var only]
+        ? WillWriteFormat ? Choice!.Name : WillWriteFolder ? (Folder!.Length == 0 ? "Sai da pasta" : $"Pasta: {AfterFolderText}") : "Descrição"
+        : ChangeText.Join(Writing.Select((w, n) => n == 0 ? char.ToUpperInvariant(w.Name[0]) + w.Name[1..] : w.Name).ToList());
 
     public SymbolRegular StatusIcon => Status switch
     {
@@ -249,7 +260,7 @@ public sealed partial class DetailsItem(
 
     public string BeforeText =>
         IsDynamic ? "Formato dinâmico"
-        : HasFormat ? MeasureFormats.Find(Measure.FormatString)?.Name ?? Measure.FormatString!
+        : HasFormat ? MeasureFormats.NameOf(Measure.FormatString!)
         : IsTextOrBoolean ? "Não usa formato"
         : "Sem formato";
 
@@ -280,7 +291,8 @@ public sealed partial class DetailsItem(
     public string Summary => FormatSummary
         + (DescriptionBlockedReason is { } r ? $" · Descrição não será gravada. {r}"
             : WillWriteDescription ? " · Com descrição a gravar"
-            : DescriptionProblem is { } p ? $" · {p}" : "");
+            : DescriptionProblem is { } p ? $" · {p}" : "")
+        + (FolderBlockedReason is { } b ? $" · Pasta não será gravada. {b}" : WillWriteFolder ? $" · {BeforeFolderText} → {AfterFolderText}" : "");
 
     private string FormatSummary =>
         FormatBlockedReason is { } reason ? $"Formato não será gravado. {reason}"
@@ -292,13 +304,14 @@ public sealed partial class DetailsItem(
 
     public override string ToString() => AutomationName;
 
-    public string AutomationName => $"{Name}, tabela {Table}, " + Status switch
+    public string AutomationName => $"{Name}, tabela {Table}, {(CurrentFolder.Length == 0 ? "" : $"pasta {BeforeFolderText}, ")}" + Status switch
     {
         DetailsStatus.Blocked => string.Join(" ", new[]
         {
             WillWrite ? $"a gravar: {ChosenText}." : null,
             FormatBlockedReason is { } f ? $"O formato não será gravado: {f}" : null,
             DescriptionBlockedReason is { } d ? $"A descrição não será gravada: {d}" : null,
+            FolderBlockedReason is { } p ? $"A pasta não será gravada: {p}" : null,
         }.Where(s => s is not null)),
         DetailsStatus.Chosen => $"{Missing}, a gravar: {ChosenText}",
         DetailsStatus.Refused => $"{Missing}, {DescriptionProblemText}" + (WillWriteFormat ? $" A gravar: {Choice!.Name}" : ""),

@@ -1,5 +1,3 @@
-using PbiQuality.Core.Model;
-
 namespace PbiQuality.Analysis.Suggestions;
 
 /// <summary>One choice of the closed list of formats.</summary>
@@ -45,12 +43,8 @@ public static class MeasureFormats
         new("Mês e ano", "MMM/yyyy", "dez/2026", IsDate: true),
     ];
 
-    /// <summary>Date formats for date measures, number formats for the others.</summary>
-    public static IReadOnlyList<MeasureFormat> For(MeasureSnapshot measure)
-    {
-        ArgumentNullException.ThrowIfNull(measure);
-        return All.Where(f => f.IsDate == IsDate(measure.DataType)).ToList();
-    }
+    /// <summary>Date formats for dates, number formats for the others.</summary>
+    public static IReadOnlyList<MeasureFormat> For(string? dataType) => All.Where(f => f.IsDate == IsDate(dataType)).ToList();
 
     public static MeasureFormat? Find(string? formatString) =>
         All.FirstOrDefault(f => string.Equals(f.FormatString, formatString, StringComparison.Ordinal));
@@ -62,6 +56,18 @@ public static class MeasureFormats
             : null);
 
     public static bool IsDate(string? dataType) => dataType == "DateTime";
+
+    /// <summary>A column of this type can have a format: numbers and dates. The other types do not use one.</summary>
+    public static bool IsForColumn(string? dataType) => dataType is "Int64" or "Double" or "Decimal" or "DateTime";
+
+    /// <summary>What to call a format the model has: the ones of Power BI in English get a name too, any other is its own text.</summary>
+    public static string NameOf(string formatString) => Find(formatString)?.Name ?? formatString switch
+    {
+        "Long Date" => "Data por extenso",
+        "Long Time" => "Hora com segundos",
+        "Short Time" => "Hora e minuto",
+        _ => formatString,
+    };
 
     private static MeasureFormat Currency(string name, string symbol, string number, string example)
     {

@@ -156,7 +156,8 @@ public sealed class EditSession
     public void SetDraft(string table, string name, ModelProperty property, string? value, string now)
     {
         var key = (_model, table, name, property);
-        if (string.IsNullOrWhiteSpace(value) || ModelWriteFlow.SameValue(property, value, now))
+        // No folder is a choice as good as any other; for the rest, blank is nothing chosen.
+        if (value is null || (string.IsNullOrWhiteSpace(value) && property != ModelProperty.MeasureDisplayFolder) || ModelWriteFlow.SameValue(property, value, now))
             _drafts.Remove(key);
         else
             _drafts[key] = new(value, ChangeText.IsDescription(property) && _drafts.TryGetValue(key, out var old) ? old.Before : now);
@@ -169,13 +170,13 @@ public sealed class EditSession
     /// <summary>The user saw what the measure has now and keeps the drafts: they count as made over it.</summary>
     public void KeepDrafts(MeasureSnapshot measure)
     {
-        foreach (var property in new[] { ModelProperty.FormatString, ModelProperty.Description })
+        foreach (var property in new[] { ModelProperty.FormatString, ModelProperty.Description, ModelProperty.MeasureDisplayFolder })
             if (Draft(measure, property) is { } draft)
                 _drafts[(_model, measure.Table, measure.Name, property)] = draft with { Before = ModelChange.ValueOf(measure, property) };
     }
 
-    /// <summary>The page of formats was showing every measure: it opens like that again after a write.</summary>
-    public bool ShowsAllMeasures { get; set; }
+    /// <summary>The list that was open in "Ajustar medidas", when it is one that a write does not empty: it opens there again.</summary>
+    public DetailsFilter? DetailsFilter { get; set; }
 
     /// <summary>The list that was open in "Colunas e tabelas": it opens there again after a write.</summary>
     public StructureFilter? StructureFilter { get; set; }
@@ -187,7 +188,7 @@ public sealed class EditSession
         {
             var objects = _drafts.Keys.Select(k => (k.Model, Kind: ModelChange.KindOf(k.Property), k.Table, k.Name)).Distinct().ToList();
             var elsewhere = objects.Count(o => o.Model != _model);
-            var onlyMeasures = objects.All(o => o.Kind == ModelObjectKind.Measure);
+            var onlyMeasures = _drafts.Keys.All(k => k.Property is ModelProperty.FormatString or ModelProperty.Description);
             var where = string.Join(" e ", objects.GroupBy(o => o.Kind).OrderBy(g => g.Key).Select(g => TableItem.Plural(g.Count(), ChangeText.Noun(g.Key).One, ChangeText.Noun(g.Key).Many)));
             var lostNoun = _lost.All(l => ModelChange.KindOf(l.Draft.Property) == ModelObjectKind.Measure) ? "medida" : "item";
             var other = elsewhere == 0 ? "" : $" ({elsewhere} em outro arquivo lido nesta sessão)";

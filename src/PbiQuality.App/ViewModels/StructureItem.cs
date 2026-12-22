@@ -36,6 +36,7 @@ public sealed partial class StructureItem : ObservableObject
             CanStopSummarizing = !IsProtected && column.DataType is "Int64" or "Double" or "Decimal" && column.SummarizeBy != ModelChange.NoSummary && ModelChange.DoNotSummarize(column).IsValid;
             _willHide = CanHide && draft(ModelProperty.ColumnIsHidden) is not null;
             _willStopSummarizing = CanStopSummarizing && draft(ModelProperty.ColumnSummarizeBy) is not null;
+            StartFormat(column, draft(ModelProperty.ColumnFormatString));
         }
         if (draft(DescriptionProperty) is { } text)
         {
@@ -190,14 +191,14 @@ public sealed partial class StructureItem : ObservableObject
 
     // ---- In the list ----
 
-    public bool WillWrite => WillHide || WillStopSummarizing || WillDescribe;
+    public bool WillWrite => WillHide || WillStopSummarizing || WillWriteFormat || WillDescribe;
 
     /// <summary>Something was chosen, even if it will not be written.</summary>
     public bool HasDraft => WillWrite || IsRefused;
 
     public string ChosenText => string.Join(", ", new[]
     {
-        WillHide ? "ocultar" : null, WillStopSummarizing ? "não resumir" : null, WillDescribe ? "descrição" : null,
+        WillHide ? "ocultar" : null, WillStopSummarizing ? "não resumir" : null, WillWriteFormat ? "formato" : null, WillDescribe ? "descrição" : null,
     }.Where(t => t is not null)) is { Length: > 0 } text ? char.ToUpperInvariant(text[0]) + text[1..] : "";
 
     public string StatusText =>
@@ -231,6 +232,7 @@ public sealed partial class StructureItem : ObservableObject
         ProtectedReason,
         WillHide ? "Visível → Oculta" : Column?.IsHidden == true ? "Oculta" : null,
         WillStopSummarizing ? $"{SummaryName} → Não resumir" : CanStopSummarizing ? $"Resumo: {SummaryName}" : null,
+        FormatSummary,
         WillDescribe ? "Com descrição a gravar" : IsRefused ? DescriptionProblem : null,
         IsInReports ? $"Aparece em {TableItem.Plural(Places.Count, "lugar", "lugares")} dos relatórios" : null,
     }.Where(t => t is not null)) is { Length: > 0 } text ? text : "Sem mudança";
@@ -274,6 +276,7 @@ public sealed partial class StructureItem : ObservableObject
     {
         if (WillHide) yield return ModelChange.Hide(Column!);
         if (WillStopSummarizing) yield return ModelChange.DoNotSummarize(Column!);
+        if (WillWriteFormat) yield return ModelChange.ForFormat(Column!, Choice!.FormatString);
         if (WillDescribe) yield return IsTable ? ModelChange.ForDescription(TableSnapshot, DescriptionToWrite) : ModelChange.ForDescription(Column!, DescriptionToWrite);
     }
 }

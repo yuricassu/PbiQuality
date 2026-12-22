@@ -15,7 +15,8 @@ public sealed partial class MeasureDetailsViewModel
         if (!HasToWrite) return;
         await RunAsync(
             _all.Where(i => i.WillWriteFormat).Select(i => ModelChange.ForFormat(i.Measure, i.Choice!.FormatString))
-                .Concat(_all.Where(i => i.WillWriteDescription).Select(i => ModelChange.ForDescription(i.Measure, i.DescriptionToWrite))).ToList(),
+                .Concat(_all.Where(i => i.WillWriteDescription).Select(i => ModelChange.ForDescription(i.Measure, i.DescriptionToWrite)))
+                .Concat(_all.Where(i => i.WillWriteFolder).Select(i => ModelChange.ForFolder(i.Measure, i.Folder!))).ToList(),
             WriteKind.Write, DetailsConfirmation.ForWrite(_all, _snapshot, WhatText));
     }
 }

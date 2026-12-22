@@ -24,16 +24,19 @@ public class SheetViewModelTests
         public string? PickReport() => null;
         public string? PickCsvDestination(string suggestedName) => suggestedName;
         public string? PickCsv() => Pick;
-        public Task<byte[]> ReadBytesAsync(string path, int maxBytes) => Task.FromResult(File);
+        public bool Yes { get; set; } = true;
+        public Exception? BackupError { get; set; }
+        public Exception? ReadError { get; set; }
+        public Task<byte[]> ReadBytesAsync(string path, int maxBytes) => ReadError is null ? Task.FromResult(File) : throw ReadError;
         public Task WriteTextAsync(string path, string content) { Exported = content; return Task.CompletedTask; }
 
-        public Task<bool> ConfirmAsync(string title, string message, string primary, string cancel) { Asked.Add($"{title}\n{message}\n{primary}"); return Task.FromResult(true); }
+        public Task<bool> ConfirmAsync(string title, string message, string primary, string cancel) { Asked.Add($"{title}\n{message}\n{primary}"); return Task.FromResult(Yes); }
         public Task<ApplyResult> ApplyAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<ModelChange> changes) { Written.Add(changes); return Task.FromResult(new ApplyResult(changes, [])); }
         public Task<IReadOnlyList<PowerBiInstance>> FindInstancesAsync() => throw new NotSupportedException();
         public Task<PowerBiInstance> DescribeAsync(ToolArguments args) => throw new NotSupportedException();
         public Task<ModelSnapshot> ReadAsync(PowerBiInstance instance, CancellationToken ct = default) => throw new NotSupportedException();
         public string Folder => @"C:\b";
-        public Task<string> SaveAsync(ModelBackup backup) { Backups++; return Task.FromResult(@"C:\b\1.json"); }
+        public Task<string> SaveAsync(ModelBackup backup) { if (BackupError is not null) throw BackupError; Backups++; return Task.FromResult(@"C:\b\1.json"); }
         public Task<BackupList> ListAsync(string? filePath, string databaseId) => throw new NotSupportedException();
         public void OpenFolder(string? selectFile = null) { }
     }
@@ -53,6 +56,46 @@ public class SheetViewModelTests
 
     private const string Header = "Tabela;Nome;Tipo;Descrição atual;Nova descrição;Arquivo\n";
     private const string Rows = Header + "medidas;Total;Medida;;Soma das vendas;vendas.pbix\nmedidas;Meta;Medida;Meta do mês;Alvo mensal;vendas.pbix\nvendas;ano;Coluna;;Ano da venda;vendas.pbix\nvendas;sumiu;Coluna;;Texto;vendas.pbix\nvendas;x;Coluna;;;\n";
+
+    [Theory]
+    [InlineData(false)] // the user said no
+    [InlineData(true)] // the backup could not be saved
+    public async Task Without_a_yes_and_a_backup_nothing_is_written_and_the_marks_stay(bool backupFails)
+    {
+        var (vm, services) = Open(Rows);
+        await vm.ChooseCommand.ExecuteAsync(null);
+        (services.Yes, services.BackupError) = (backupFails, backupFails ? new System.IO.IOException("disco cheio") : null);
+        var marked = vm.MarkedCount;
+        await vm.ApplyCommand.ExecuteAsync(null);
+        Assert.Empty(services.Written);
+        Assert.Equal((marked, backupFails, true), (vm.MarkedCount, vm.ErrorTitle is not null, vm.ApplyCommand.CanExecute(null)));
+    }
+
+    [Fact]
+    public async Task A_file_that_does_not_open_is_told_and_giving_up_on_another_one_keeps_the_sheet()
+    {
+        var (vm, services) = Open(Rows);
+        await vm.ChooseCommand.ExecuteAsync(null);
+        services.Pick = null;
+        await vm.ChooseCommand.ExecuteAsync(null);
+        Assert.True(vm.HasRows);
+
+        (services.Pick, services.ReadError) = (@"C:\x\outra.csv", new System.IO.IOException("em uso"));
+        await vm.ChooseCommand.ExecuteAsync(null);
+        Assert.Equal(("Não foi possível ler outra.csv", false, true), (vm.ErrorTitle, vm.HasSheet, vm.ShowsSteps));
+        Assert.Empty(services.Written);
+    }
+
+    [Fact]
+    public async Task A_row_not_found_still_says_what_it_would_be()
+    {
+        var (vm, _) = Open(Rows);
+        await vm.ChooseCommand.ExecuteAsync(null);
+        vm.Filter = SheetFilter.LeftOut;
+        var row = Assert.Single(vm.Visible);
+        Assert.Equal(("vendas[sumiu]", "Coluna · linha 5", false), (row.Reference, row.Caption, row.CanSelect));
+        Assert.StartsWith("Coluna sumiu, da tabela vendas, linha 5, nova: Texto. Não existe no modelo", row.AccessibleName);
+    }
 
     [Fact]
     public async Task Only_what_loses_nothing_starts_marked_and_everything_goes_in_one_write()

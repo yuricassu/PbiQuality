@@ -93,7 +93,7 @@ public class MeasureDetailsViewModelTests
         Assert.Equal([""], said); // the row on screen changes too
         Assert.Equal((1, 1), (vm.WithoutFormatCount, vm.IgnoredCount));
         Assert.Equal(["b"], vm.Visible.Select(i => i.Name));
-        Assert.EndsWith("1 ignorada em Regras", vm.Subtitle);
+        Assert.Equal("1 medida ignorada na página Regras", vm.Subtitle);
 
         vm.ApplyIgnored([]);
         Assert.Equal(["a", "b"], vm.Visible.Select(i => i.Name));
@@ -143,7 +143,7 @@ public class MeasureDetailsViewModelTests
         Assert.False(vm.HasToWrite);
         Assert.False(vm.ApplyCommand.CanExecute(null));
         Assert.All(vm.Visible, i => Assert.Null(i.Choice)); // suggestions are never applied by themselves
-        Assert.Equal("2 medidas sem formato · 0 sem descrição útil", vm.Subtitle);
+        Assert.Equal(("Sem formato 2", "Sem descrição 0", ""), (vm.WithoutFormatChip, vm.WithoutDescriptionChip, vm.Subtitle));
     }
 
     [Fact]
@@ -674,7 +674,7 @@ public class MeasureDetailsViewModelTests
         var vm = await Open(M.Model([a, M0("b")]), edits, s);
         Choose(vm, "Número inteiro", "a", "b");
         Item(vm, "a").Description = "Soma do valor.";
-        Assert.Equal("2 formatos e 1 descrição a gravar", vm.CardTitle);
+        Assert.Equal("A gravar: 2 formatos e 1 descrição", vm.CardTitle);
         Assert.Equal("Gravar 2 medidas", vm.ApplyText); // measures
         Assert.Equal("Formato e descrição", Item(vm, "a").StatusText);
 
@@ -1073,7 +1073,7 @@ public class MeasureDetailsViewModelTests
 
         Assert.Equal(2, vm.ToWriteCount); // c already has it
         Assert.Equal("Número inteiro", vm.Groups[0].Selected!.Name);
-        Assert.Equal("2 trocas de formato a gravar", vm.CardTitle);
+        Assert.Equal("A gravar: 2 trocas de formato", vm.CardTitle);
         Assert.Equal(SymbolRegular.ArrowSwap20, Item(vm, "a").StatusIcon);
 
         await vm.ApplyCommand.ExecuteAsync(null);
@@ -1101,7 +1101,7 @@ public class MeasureDetailsViewModelTests
         Assert.Equal("Formato para 2 medidas", vm.Groups[0].Label);
         Change(vm, "Número inteiro", "a", "b", "c");
         Assert.Equal("Formato para 3 medidas (2 sem formato e 1 para trocar)", vm.Groups[0].Label);
-        Assert.Equal("3 formatos a gravar (1 troca)", vm.CardTitle);
+        Assert.Equal("A gravar: 3 formatos (1 troca)", vm.CardTitle);
         await vm.ApplyCommand.ExecuteAsync(null);
 
         Assert.StartsWith("Gravar o formato de 3 medidas?\n1 medida já tem formato, que será substituído; as outras 2 estão sem formato.", s.Questions[0]);
@@ -1196,7 +1196,7 @@ public class MeasureDetailsViewModelTests
         Assert.False(vm.HasToWrite);
 
         vm.Single.Description = "Soma do valor vendido, sem devoluções.";
-        Assert.Equal("1 troca de descrição a gravar", vm.CardTitle);
+        Assert.Equal("A gravar: 1 troca de descrição", vm.CardTitle);
         await vm.ApplyCommand.ExecuteAsync(null);
         Assert.StartsWith("Trocar a descrição de 1 medida?", s.Questions[0]);
         Assert.Contains("\"Soma do valor vendido.\" → \"Soma do valor vendido, sem devoluções.\"", s.Questions[0]);

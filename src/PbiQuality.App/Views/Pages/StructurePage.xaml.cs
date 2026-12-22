@@ -42,10 +42,19 @@ public partial class StructurePage : Page
         else StartDescriptionButton.Focus();
     }, DispatcherPriority.Input);
 
+    /// <summary>The button just used disappears: the focus goes to what took its place.</summary>
+    private void OnFormatButtonClick(object sender, RoutedEventArgs e) => Dispatcher.BeginInvoke(() =>
+    {
+        if (FormatField.Find<FormatField>(GroupsList) is { } field) field.FocusList();
+        else if (StartFormatButton.IsVisible) StartFormatButton.Focus();
+        else ObjectList.Focus();
+    }, DispatcherPriority.Input);
+
     private void FocusField()
     {
         if (HideBox.IsVisible) HideBox.Focus();
         else if (StopBox.IsVisible) StopBox.Focus();
+        else if (StartFormatButton.IsVisible) StartFormatButton.Focus();
         else if (DescriptionBox.IsVisible) DescriptionBox.Focus();
         else if (StartDescriptionButton.IsVisible) StartDescriptionButton.Focus();
         else ObjectList.Focus();

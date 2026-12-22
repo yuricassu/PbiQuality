@@ -7,7 +7,7 @@ using static PbiQuality.App.ViewModels.ChangeText;
 
 namespace PbiQuality.App.ViewModels;
 
-/// <summary>The questions "Formato e descrição" asks before writing and before undoing. Only text: nothing here writes.</summary>
+/// <summary>The questions "Ajustar medidas" asks before writing and before undoing. Only text: nothing here writes.</summary>
 internal static class DetailsConfirmation
 {
     private const string MoreHint = " (veja todas no filtro A gravar)";
@@ -19,6 +19,7 @@ internal static class DetailsConfirmation
         // Replacements first: the list shows only the first lines, and they are what can be regretted.
         var formats = all.Where(i => i.WillWriteFormat).OrderByDescending(i => i.ReplacesFormat).ToList();
         var descriptions = all.Where(i => i.WillWriteDescription).OrderByDescending(i => i.ReplacesDescription).ToList();
+        var folders = all.Where(i => i.WillWriteFolder).ToList();
         var (newFormats, newDescriptions) = (formats.Count(i => i.ReplacesFormat), descriptions.Count(i => i.ReplacesDescription));
         var parts = new List<string>();
         if (newFormats > 0)
@@ -41,12 +42,18 @@ internal static class DetailsConfirmation
         if (descriptions.Count > 0)
             parts.Add(string.Join("\n", Lines(descriptions.Select(i =>
                 $"{i.Reference} ({i.Table}): {(i.CurrentDescription is { } now ? $"\"{Short(now)}\"" : "sem descrição")} → \"{Short(i.DescriptionToWrite)}\"").ToList(), MoreHint)));
+        if (folders.Count > 0)
+        {
+            parts.Add(string.Join("\n", Lines(folders.Select(i => $"{i.Reference} ({i.Table}): {i.BeforeFolderText} → {i.AfterFolderText}").ToList(), MoreHint)));
+            parts.Add($"{(folders.Count == 1 ? "A medida muda" : "As medidas mudam")} de lugar no painel de campos de todos que usam este modelo. Os nomes, os valores e os visuais não mudam.");
+        }
         if (all.Count(i => i.DescriptionProblem is not null) is > 0 and var refused)
             parts.Add(TableItem.Plural(refused, "descrição recusada não será gravada. O motivo está na medida.", "descrições recusadas não serão gravadas. O motivo está em cada medida."));
         parts.Add("Antes de gravar, os valores originais vão para um backup. O Ctrl+Z do Power BI não desfaz esta gravação: use Desfazer aqui. Depois, salve o arquivo no Power BI Desktop.");
 
         var (title, primary) =
-            descriptions.Count == 0 && newFormats == formats.Count ? ($"Trocar o formato de {Measures(formats.Count)}?", $"Trocar em {Measures(formats.Count)}")
+            folders.Count > 0 ? formats.Count + descriptions.Count == 0 ? ($"Mudar a pasta de {Measures(folders.Count)}?", $"Mudar em {Measures(folders.Count)}") : ($"Gravar {what}?", "Gravar tudo")
+            : descriptions.Count == 0 && newFormats == formats.Count ? ($"Trocar o formato de {Measures(formats.Count)}?", $"Trocar em {Measures(formats.Count)}")
             : formats.Count == 0 && newDescriptions == descriptions.Count ? ($"Trocar a descrição de {Measures(descriptions.Count)}?", $"Trocar em {Measures(descriptions.Count)}")
             : descriptions.Count == 0 ? ($"Gravar o formato de {Measures(formats.Count)}?", $"Gravar {Measures(formats.Count)}")
             : formats.Count == 0 ? ($"Gravar a descrição de {Measures(descriptions.Count)}?", $"Gravar {Measures(descriptions.Count)}")
@@ -93,6 +100,7 @@ internal static class DetailsConfirmation
                 : $": volta a {(isDescription ? $"\"{Short(c.After)}\"" : Value(property, c.After))}")).ToList())),
             isFormat && !removes ? "Os visuais voltam a mostrar os valores como antes. O DAX e as descrições não mudam."
                 : isFormat ? (one ? "Ela volta" : "Elas voltam") + " a ficar sem formato, e os visuais voltam a mostrar os valores como antes. O DAX e as descrições não mudam."
+                : property == ModelProperty.MeasureDisplayFolder ? "Os nomes, os valores e os visuais não mudam."
                 : property == ModelProperty.Description ? "O DAX e os formatos não mudam."
                 : "Nada mais muda no modelo.",
         };

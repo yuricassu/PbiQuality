@@ -218,6 +218,14 @@ public class DescriptionSheetTests
     }
 
     [Fact]
+    public void Many_repeated_rows_tell_only_the_first_lines()
+    {
+        var items = Read(string.Join("\n", Enumerable.Range(1, 9).Select(n => $"vendas;ano;Coluna;;Texto {n};vendas;c1"))).Items;
+        Assert.Equal(9, items.Count);
+        Assert.StartsWith("Aparece nas linhas 2, 3, 4, 5, 6 e mais 4, com textos diferentes.", items[0].Note);
+    }
+
+    [Fact]
     public void A_description_erased_since_the_export_is_not_brought_back_by_itself()
     {
         var item = Assert.Single(Read("vendas;ano;Coluna;Texto antigo;Ano da venda;vendas;c1").Items);

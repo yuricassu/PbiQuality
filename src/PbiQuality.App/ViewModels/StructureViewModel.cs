@@ -35,7 +35,7 @@ public sealed partial class StructureViewModel : WritePageViewModel
     private StructureFilter? _requested; // asked for while still loading
 
     public StructureViewModel(ModelSnapshot snapshot, ModelWriteFlow writes, EditSession edits)
-        : base(writes, edits, ModelProperty.ColumnIsHidden, ModelProperty.ColumnSummarizeBy, ModelProperty.ColumnDescription, ModelProperty.TableDescription)
+        : base(writes, edits, WritePage.Structure)
     {
         _snapshot = snapshot;
         _byTable = _all.ToLookup(i => i.Table);
@@ -98,19 +98,23 @@ public sealed partial class StructureViewModel : WritePageViewModel
 
     private static string Names(IReadOnlyList<string> names) => names.Count <= 3 ? string.Join(", ", names) : $"{string.Join(", ", names.Take(3))} e mais {names.Count - 3}";
 
+    /// <summary>Choices with no text of the user: when they no longer fit, they are dropped and said.</summary>
+    private static readonly ModelProperty[] Marks = [ModelProperty.ColumnIsHidden, ModelProperty.ColumnSummarizeBy, ModelProperty.ColumnFormatString];
+
     /// <returns>True when a choice was dropped.</returns>
     private bool DropInvalidChoices(ColumnSnapshot c)
     {
-        if (Edits.Draft(c.Table, c.Name, ModelProperty.ColumnIsHidden) is null && Edits.Draft(c.Table, c.Name, ModelProperty.ColumnSummarizeBy) is null) return false;
+        if (Marks.All(p => Edits.Draft(c.Table, c.Name, p) is null)) return false;
         var item = _byTable[c.Table].FirstOrDefault(i => ReferenceEquals(i.Column, c));
         var dropped = false;
-        foreach (var (property, valid) in new[] { (ModelProperty.ColumnIsHidden, item?.CanHide), (ModelProperty.ColumnSummarizeBy, item?.CanStopSummarizing) })
+        foreach (var (property, valid) in new[] { (ModelProperty.ColumnIsHidden, item?.CanHide), (ModelProperty.ColumnSummarizeBy, item?.CanStopSummarizing), (ModelProperty.ColumnFormatString, item?.WillWriteFormat) })
         {
             if (Edits.Draft(c.Table, c.Name, property) is not { } draft) continue;
             if (valid == true && ModelWriteFlow.SameValue(property, draft.Before, ModelChange.ValueOf(c, property))) continue;
             Edits.SetDraft(c.Table, c.Name, property, null, "");
             if (item is not null && property == ModelProperty.ColumnIsHidden) item.WillHide = false;
             if (item is not null && property == ModelProperty.ColumnSummarizeBy) item.WillStopSummarizing = false;
+            if (item is not null && property == ModelProperty.ColumnFormatString) (item.Choice, item.IsChangingFormat) = (null, false);
             dropped = true;
         }
         return dropped;
@@ -215,6 +219,7 @@ public sealed partial class StructureViewModel : WritePageViewModel
             {
                 _all.Count(i => i.WillHide) is > 0 and var h ? $"{h} para ocultar" : null,
                 _all.Count(i => i.WillStopSummarizing) is > 0 and var s ? $"{s} para não resumir" : null,
+                _all.Count(i => i.WillWriteFormat) is > 0 and var f ? TableItem.Plural(f, "formato", "formatos") : null,
                 _all.Count(i => i.WillDescribe) is > 0 and var d ? TableItem.Plural(d, "descrição", "descrições") : null,
             }.OfType<string>().ToList();
             return parts.Count == 1 ? parts[0] : $"{string.Join(", ", parts[..^1])} e {parts[^1]}";
@@ -227,7 +232,7 @@ public sealed partial class StructureViewModel : WritePageViewModel
     {
         get
         {
-            if (!HasToWrite) return Announcement ?? "Selecione colunas para ocultar ou não resumir, ou um item só para descrever.";
+            if (!HasToWrite) return Announcement ?? "Selecione colunas para ocultar, não resumir ou formatar, ou um item só para descrever.";
             var outside = ToWriteCount - Visible.Count(i => i.WillWrite);
             return string.Join(" ", new[] { Announcement, outside > 0 ? $"Inclui {outside} fora da lista atual." : null }.Where(t => t is not null));
         }
@@ -240,7 +245,7 @@ public sealed partial class StructureViewModel : WritePageViewModel
     public StructureItem? Single => Selection.Count == 1 ? Selection[0] : null;
     public bool IsMany => Selection.Count > 1;
     public string PanelTitle => Single?.Title ?? $"{Selection.Count} itens selecionados";
-    public string PanelCaption => Single is { } one ? (one.IsTable ? $"Tabela · {one.Facts}" : $"{one.Table} · {one.Facts}") : "Ocultar e Não resumir valem para as colunas selecionadas.";
+    public string PanelCaption => Single is { } one ? (one.IsTable ? $"Tabela · {one.Facts}" : $"{one.Table} · {one.Facts}") : "Os ajustes valem para as colunas selecionadas; o formato, só para as de número ou data.";
 
     /// <summary>The objects listed when several are selected. Kept, so a choice does not rebuild the list on screen.</summary>
     public IReadOnlyList<StructureItem> Rows { get; private set; } = [];
@@ -477,7 +482,11 @@ public sealed partial class StructureViewModel : WritePageViewModel
         var before = Selection;
         Selection = _all.Intersect(items).ToList();
         foreach (var left in before.Except(Selection))
+        {
             if (left is { IsEditingDescription: true, HasDescription: false }) left.CancelDescription();
+            if (left is { IsChangingFormat: true, WillWriteFormat: false }) left.IsChangingFormat = false;
+        }
+        BuildGroups();
         Rows = IsMany ? Selection.Take(MaxRows).ToList() : [];
         OnPropertyChanged(string.Empty);
     }

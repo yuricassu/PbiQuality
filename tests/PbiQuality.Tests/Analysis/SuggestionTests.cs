@@ -44,9 +44,9 @@ public class SuggestionTests
     [Fact]
     public void Date_measures_get_date_formats_and_the_others_do_not()
     {
-        Assert.All(MeasureFormats.For(M.Measure("d", "1", type: "DateTime")), f => Assert.True(f.IsDate));
-        Assert.All(MeasureFormats.For(M.Measure("n", "1")), f => Assert.False(f.IsDate));
-        Assert.NotEmpty(MeasureFormats.For(M.Measure("v", "1", type: "Variant")));
+        Assert.All(MeasureFormats.For("DateTime"), f => Assert.True(f.IsDate));
+        Assert.All(MeasureFormats.For("Int64"), f => Assert.False(f.IsDate));
+        Assert.NotEmpty(MeasureFormats.For("Variant"));
     }
 
     // ---- Suggestion ----

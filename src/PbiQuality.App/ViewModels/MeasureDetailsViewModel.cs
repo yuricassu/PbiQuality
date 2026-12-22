@@ -16,14 +16,16 @@ public enum DetailsFilter
     WithoutDescription,
     /// <summary>The measure has a format that shows wrong numbers in the visual.</summary>
     BadFormat,
+    /// <summary>Not pending: only a way to find what is still loose.</summary>
+    WithoutFolder,
     ToWrite,
     Blocked,
     All,
 }
 
 /// <summary>
-/// "Formato e descrição": fills in the format and the description of measures that have none and changes the ones they have. The selection says who
-/// receives the format; a description is written for one measure at a time, never in bulk. Both are drafts in
+/// "Ajustar medidas": fills in the format and the description of measures that have none, changes the ones they have and moves measures
+/// between folders. The selection says who receives the format or the folder; a description is written for one measure at a time, never in bulk. They are drafts in
 /// <see cref="EditSession"/> and all of them are written together, after a preview, a confirmation and a backup
 /// (CLAUDE.md rule 2).
 /// </summary>
@@ -39,7 +41,7 @@ public sealed partial class MeasureDetailsViewModel : WritePageViewModel
     private DetailsFilter? _requested; // asked for while still loading
 
     public MeasureDetailsViewModel(ModelSnapshot snapshot, ModelWriteFlow writes, EditSession edits)
-        : base(writes, edits, ModelProperty.FormatString, ModelProperty.Description) => _snapshot = snapshot;
+        : base(writes, edits, WritePage.Measures) => _snapshot = snapshot;
 
     protected override void OnCanWriteChanged() => ApplyCommand.NotifyCanExecuteChanged();
 
@@ -80,16 +82,22 @@ public sealed partial class MeasureDetailsViewModel : WritePageViewModel
     public int AllCount => _all.Count;
 
     /// <summary>The message takes the place of the list until the user asks for every measure.</summary>
-    public bool ShowsNothingPending => NothingPending && !IsAllFilter;
-    public bool HasList => !IsLoading && (IsAllFilter || HasWithoutFormat || HasWithoutDescription || HasBadFormat || HasBlocked || HasToWrite);
+    public bool ShowsNothingPending => NothingPending && !IsAllFilter && !IsWithoutFolderFilter;
+    public bool HasList => !IsLoading && (IsAllFilter || IsWithoutFolderFilter || HasWithoutFormat || HasWithoutDescription || HasBadFormat || HasBlocked || HasToWrite);
     public bool NoResults => HasList && Visible.Count == 0;
 
     public string WithoutFormatText => TableItem.Plural(WithoutFormatCount, "medida sem formato", "medidas sem formato");
-    public string Subtitle => HasList ? $"{WithoutFormatText} · {WithoutDescriptionCount} sem descrição útil{(IgnoredCount == 0 ? "" : $" · {TableItem.Plural(IgnoredCount, "ignorada em Regras", "ignoradas em Regras")}")}" : "";
+
+    /// <summary>The filters already say how many are pending: here only what they leave out.</summary>
+    public string Subtitle => HasList && IgnoredCount > 0 ? TableItem.Plural(IgnoredCount, "medida ignorada na página Regras", "medidas ignoradas na página Regras") : "";
 
     public string WithoutFormatChip => $"Sem formato {WithoutFormatCount}";
     public string WithoutDescriptionChip => $"Sem descrição {WithoutDescriptionCount}";
     public string BadFormatChip => $"Formato com problema {BadFormatCount}";
+    public int WithoutFolderCount => _all.Count(i => i.HasNoFolder);
+    public bool HasWithoutFolder => WithoutFolderCount > 0;
+    public string WithoutFolderChip => $"Sem pasta {WithoutFolderCount}";
+    public bool IsWithoutFolderFilter { get => Filter == DetailsFilter.WithoutFolder; set { if (value) Filter = DetailsFilter.WithoutFolder; } }
     public string ToWriteChip => $"A gravar {ToWriteCount}";
     public string AllChip => $"Todas as medidas {AllCount}";
     public string BlockedChip => $"Não serão gravadas {BlockedCount}";
@@ -104,8 +112,8 @@ public sealed partial class MeasureDetailsViewModel : WritePageViewModel
     private int ReplacedCount => _all.Count(i => i.ReplacesFormat) + _all.Count(i => i.ReplacesDescription);
 
     public string CardTitle => !HasToWrite ? "Nada a gravar ainda"
-        : OnlySwaps is { } kind ? $"{Swaps} de {kind} a gravar"
-        : $"{WhatText} a gravar" + (ReplacedCount == 0 ? "" : $" ({Swaps})");
+        : OnlySwaps is { } kind ? $"A gravar: {Swaps} de {kind}"
+        : $"A gravar: {WhatText}" + (ReplacedCount == 0 ? "" : $" ({Swaps})");
 
     /// <summary>"formato" or "descrição" when everything to write replaces a value of that one kind, or null.</summary>
     private string? OnlySwaps
@@ -113,7 +121,7 @@ public sealed partial class MeasureDetailsViewModel : WritePageViewModel
         get
         {
             var writing = _all.Where(i => i.WillWrite).ToList();
-            return writing.All(i => i.ReplacesFormat && !i.WillWriteDescription) ? "formato"
+            return writing.Any(i => i.WillWriteFolder) ? null : writing.All(i => i.ReplacesFormat && !i.WillWriteDescription) ? "formato"
                 : writing.All(i => i.ReplacesDescription && !i.WillWriteFormat) ? "descrição"
                 : null;
         }
@@ -122,11 +130,12 @@ public sealed partial class MeasureDetailsViewModel : WritePageViewModel
     private string Swaps => TableItem.Plural(ReplacedCount, "troca", "trocas");
 
     /// <summary>"6 formatos e 2 descrições".</summary>
-    private string WhatText => string.Join(" e ", new[]
+    private string WhatText => ChangeText.Join(new[]
     {
         _all.Count(i => i.WillWriteFormat) is > 0 and var f ? TableItem.Plural(f, "formato", "formatos") : null,
         _all.Count(i => i.WillWriteDescription) is > 0 and var d ? TableItem.Plural(d, "descrição", "descrições") : null,
-    }.Where(s => s is not null));
+        _all.Count(i => i.WillWriteFolder) is > 0 and var p ? TableItem.Plural(p, "mudança de pasta", "mudanças de pasta") : null,
+    }.OfType<string>().ToList());
 
     public string ApplyText => HasToWrite ? $"Gravar {TableItem.Plural(ToWriteCount, "medida", "medidas")}" : "Gravar";
 
@@ -134,7 +143,7 @@ public sealed partial class MeasureDetailsViewModel : WritePageViewModel
     {
         get
         {
-            if (!HasToWrite) return Announcement ?? (IsAllFilter ? "Selecione medidas para trocar o formato, ou uma só para mudar a descrição." : "Selecione medidas e escolha um formato ou escreva a descrição.");
+            if (!HasToWrite) return Announcement ?? (IsAllFilter ? "Selecione medidas para trocar o formato ou a pasta, ou uma só para mudar a descrição." : "Selecione medidas e escolha o formato ou a pasta, ou escreva a descrição.");
             var outside = ToWriteCount - Visible.Count(i => i.WillWrite);
             return string.Join(" ", new[] { Announcement, outside > 0 ? $"Inclui {outside} fora da lista atual." : null }.Where(s => s is not null));
         }
@@ -174,27 +183,29 @@ public sealed partial class MeasureDetailsViewModel : WritePageViewModel
     }
 
     /// <summary>Several formats at once, but a description only with its text on screen.</summary>
-    public bool CanKeepMine => BlockedSelection.Any(i => i.IsFormatStale || i.IsDescriptionStale) && !(IsMany && BlockedSelection.Any(i => i.IsDescriptionStale));
+    public bool CanKeepMine => BlockedSelection.Any(i => i.IsFormatStale || i.IsDescriptionStale || i.IsFolderStale) && !(IsMany && BlockedSelection.Any(i => i.IsDescriptionStale));
 
     private List<DetailsItem> BlockedSelection => Selection.Where(i => i.BlockedReason is not null).ToList();
 
     public string? BlockedTitle => BlockedSelection.Count switch
     {
         0 => null,
-        1 => (BlockedSelection[0].FormatBlockedReason, BlockedSelection[0].DescriptionBlockedReason) switch
-        {
-            (not null, not null) => "O formato e a descrição não serão gravados",
-            (not null, _) => "O formato não será gravado",
-            _ => "A descrição não será gravada",
-        },
+        1 => BlockedText(BlockedSelection[0]),
         var n => $"{n} medidas não serão gravadas como você preencheu",
     };
+
+    private static string BlockedText(DetailsItem i)
+    {
+        var parts = new[] { i.FormatBlockedReason is null ? null : "o formato", i.DescriptionBlockedReason is null ? null : "a descrição", i.FolderBlockedReason is null ? null : "a pasta" }.OfType<string>().ToList();
+        var text = $"{ChangeText.Join(parts)} {(parts.Count == 1 ? "não será gravad" : "não serão gravad")}{(i.FormatBlockedReason is null ? "a" : "o")}{(parts.Count == 1 ? "" : "s")}";
+        return char.ToUpperInvariant(text[0]) + text[1..];
+    }
 
     public string BlockedMessage =>
         BlockedSelection is [var one] ? (IsMany ? $"{one.Reference}: {one.BlockedReason}" : one.BlockedReason!) : "O motivo está em cada linha abaixo.";
 
     public string DiscardText => BlockedSelection.Count > 1 ? "Descartar o que não será gravado"
-        : BlockedSelection is [{ FormatBlockedReason: null }] ? "Descartar descrição" : "Descartar escolha";
+        : BlockedSelection is [{ FormatBlockedReason: null, FolderBlockedReason: null }] ? "Descartar descrição" : "Descartar escolha";
 
     // ---- Loading, filters and selection ----
 
@@ -203,9 +214,9 @@ public sealed partial class MeasureDetailsViewModel : WritePageViewModel
     {
         // The session belongs to the UI thread: read the drafts before leaving it.
         var drafts = _snapshot.Tables.SelectMany(t => t.Measures)
-            .Select(m => (m.Table, m.Name, Format: Edits.Draft(m, ModelProperty.FormatString), Text: Edits.Draft(m, ModelProperty.Description)))
-            .Where(d => d.Format is not null || d.Text is not null)
-            .ToDictionary(d => (d.Table, d.Name), d => (d.Format, d.Text));
+            .Select(m => (m.Table, m.Name, Format: Edits.Draft(m, ModelProperty.FormatString), Text: Edits.Draft(m, ModelProperty.Description), Folder: Edits.Draft(m, ModelProperty.MeasureDisplayFolder)))
+            .Where(d => d.Format is not null || d.Text is not null || d.Folder is not null)
+            .ToDictionary(d => (d.Table, d.Name), d => (d.Format, d.Text, d.Folder));
 
         try
         {
@@ -216,7 +227,7 @@ public sealed partial class MeasureDetailsViewModel : WritePageViewModel
                     .Select(m => (Measure: m, Draft: drafts.GetValueOrDefault((m.Table, m.Name))))
                     .Where(x => x.Draft != default || !x.Measure.IsHidden) // a draft is never hidden, even when it cannot be written
                     .Select(x => new DetailsItem(x.Measure, FormatSuggester.Suggest(x.Measure, context), FormatSuggester.MultipliesBy100(context.Dax(x.Measure.Expression)),
-                        x.Draft.Format, x.Draft.Text, OnDescriptionChanged))
+                        x.Draft.Format, x.Draft.Text, OnDescriptionChanged, x.Draft.Folder))
                     .OrderBy(i => i.Table, StringComparer.CurrentCultureIgnoreCase)
                     .ThenBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)
                     .ToList();
@@ -231,7 +242,7 @@ public sealed partial class MeasureDetailsViewModel : WritePageViewModel
 
         MarkIgnored();
         IsLoading = false;
-        Filter = Edits.ShowsAllMeasures ? DetailsFilter.All : DefaultFilter;
+        Filter = Edits.DetailsFilter is { } last && (last != DetailsFilter.WithoutFolder || HasWithoutFolder) ? last : DefaultFilter;
         Refresh();
         if (_requested is { } requested) Show(requested);
     }
@@ -277,7 +288,7 @@ public sealed partial class MeasureDetailsViewModel : WritePageViewModel
 
     private void LeaveEmptyFilter()
     {
-        if ((Filter == DetailsFilter.ToWrite && !HasToWrite) || (Filter == DetailsFilter.Blocked && !HasBlocked)) Filter = DefaultFilter;
+        if ((Filter == DetailsFilter.ToWrite && !HasToWrite) || (Filter == DetailsFilter.Blocked && !HasBlocked) || (Filter == DetailsFilter.WithoutFolder && !HasWithoutFolder)) Filter = DefaultFilter;
     }
 
     private DetailsFilter DefaultFilter =>
@@ -290,7 +301,7 @@ public sealed partial class MeasureDetailsViewModel : WritePageViewModel
 
     partial void OnFilterChanged(DetailsFilter value)
     {
-        if (!IsLoading) Edits.ShowsAllMeasures = value == DetailsFilter.All;
+        if (!IsLoading) Edits.DetailsFilter = value is DetailsFilter.All or DetailsFilter.WithoutFolder ? value : null;
         Refresh();
     }
     partial void OnSearchTextChanged(string value) => Refresh();
@@ -305,6 +316,7 @@ public sealed partial class MeasureDetailsViewModel : WritePageViewModel
         foreach (var left in before.Except(Selection)) CloseUnused(left);
         Rows = IsMany ? Selection.Take(MaxRows).ToList() : [];
         BuildGroups();
+        PrepareFolders();
         OnPropertyChanged(string.Empty);
     }
 
@@ -319,7 +331,8 @@ public sealed partial class MeasureDetailsViewModel : WritePageViewModel
     {
         Groups.Clear();
         var kinds = Selection.Where(i => i.ShowsFormatField).GroupBy(i => i.IsDate).OrderBy(g => g.Key).ToList();
-        foreach (var g in kinds) Groups.Add(new FormatGroup(g.ToList(), kinds.Count > 1, Choose, TypeFormat));
+        foreach (var g in kinds) Groups.Add(new FormatGroup(g.ToList(), kinds.Count > 1,
+            (items, format) => Choose(items.Cast<DetailsItem>().ToList(), format), (items, format) => TypeFormat(items.Cast<DetailsItem>().ToList(), format)));
     }
 
     private void Refresh()
@@ -342,6 +355,7 @@ public sealed partial class MeasureDetailsViewModel : WritePageViewModel
             DetailsFilter.WithoutFormat => i.IsFormatPending,
             DetailsFilter.WithoutDescription => i.IsDescriptionPending,
             DetailsFilter.BadFormat => i.FormatProblem is not null,
+            DetailsFilter.WithoutFolder => i.HasNoFolder,
             DetailsFilter.ToWrite => i.WillWrite,
             DetailsFilter.All => true,
             _ => i.BlockedReason is not null,
@@ -350,6 +364,7 @@ public sealed partial class MeasureDetailsViewModel : WritePageViewModel
         return inFilter && (q.Length == 0
             || i.Name.ContainsText(q)
             || i.Table.ContainsText(q)
+            || i.NextFolder.ContainsText(q)
             || (i.HasFormat && (i.BeforeText.ContainsText(q) || i.Measure.FormatString!.ContainsText(q))));
     }
 
@@ -461,6 +476,7 @@ public sealed partial class MeasureDetailsViewModel : WritePageViewModel
         foreach (var i in blocked.Where(i => i.DescriptionBlockedReason is not null)) i.CancelDescription();
         var formats = blocked.Where(i => i.FormatBlockedReason is not null).ToList();
         foreach (var i in formats) i.IsChangingFormat = false;
+        SetFolders(blocked.Where(i => i.FolderBlockedReason is not null).ToList(), _ => null);
         SetChoices(formats, _ => null); // what can still be written stays
         BuildGroups();
         Announcement = $"Descartado em {TableItem.Plural(blocked.Count, "medida", "medidas")} o que não seria gravado.";

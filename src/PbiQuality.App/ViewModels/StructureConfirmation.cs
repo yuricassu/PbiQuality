@@ -42,18 +42,25 @@ internal static class StructureConfirmation
             Section("Não resumir:", stop.Select(i => $"{i.Reference}: {i.SummaryName} → Não resumir"));
             parts.Add("Vale para quando alguém arrastar a coluna para um visual. Os visuais que já existem continuam iguais.");
         }
+        var format = all.Where(i => i.WillWriteFormat).ToList();
+        if (format.Count > 0)
+        {
+            Section("Formato:", format.Select(i => $"{i.Reference}: {i.FormatName} → {i.Choice!.Name}. Exemplo: {i.Choice.Example}"));
+            parts.Add("Os valores não mudam; muda como a coluna aparece nos visuais, também quando ela é somada. Um visual com formato definido nele mesmo continua como está.");
+        }
         if (describe.Count > 0)
             Section("Descrição:", describe.Select(i => $"{i.Reference}{Where(i.Table, i.DescriptionProperty)}: {(i.CurrentDescription is { } now ? $"\"{Short(now)}\"" : "sem descrição")} → \"{Short(i.DescriptionToWrite)}\""));
         if (all.Count(i => i.IsRefused) is > 0 and var refused)
             parts.Add(TableItem.Plural(refused, "descrição recusada não será gravada. O motivo está no item.", "descrições recusadas não serão gravadas. O motivo está em cada item."));
         parts.Add("Antes de gravar, os valores originais vão para um backup. O Ctrl+Z do Power BI não desfaz esta gravação: use Desfazer aqui. Depois, salve o arquivo no Power BI Desktop.");
 
-        var (title, primary) = (hide.Count, stop.Count, describe.Count) switch
+        var (title, primary) = (hide.Count, stop.Count, format.Count, describe.Count) switch
         {
-            (var n, 0, 0) => ($"Ocultar {Columns(n)}?", $"Ocultar {Columns(n)}"),
-            (0, var n, 0) => ($"Mudar o resumo de {Columns(n)} para Não resumir?", $"Gravar em {Columns(n)}"),
-            (0, 0, var n) => ($"Gravar {TableItem.Plural(n, "descrição", "descrições")}?", $"Gravar {TableItem.Plural(n, "descrição", "descrições")}"),
-            var (a, b, c) => ($"Gravar {a + b + c} alterações?", $"Gravar {a + b + c} alterações"),
+            (var n, 0, 0, 0) => ($"Ocultar {Columns(n)}?", $"Ocultar {Columns(n)}"),
+            (0, var n, 0, 0) => ($"Mudar o resumo de {Columns(n)} para Não resumir?", $"Gravar em {Columns(n)}"),
+            (0, 0, var n, 0) => ($"Mudar o formato de {Columns(n)}?", $"Gravar em {Columns(n)}"),
+            (0, 0, 0, var n) => ($"Gravar {TableItem.Plural(n, "descrição", "descrições")}?", $"Gravar {TableItem.Plural(n, "descrição", "descrições")}"),
+            var (a, b, c, d) => ($"Gravar {a + b + c + d} alterações?", $"Gravar {a + b + c + d} alterações"),
         };
         return new(title, string.Join("\n\n", parts), primary);
     }

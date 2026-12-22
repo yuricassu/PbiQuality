@@ -39,8 +39,12 @@ public sealed class SheetRow(SheetItem item, Action changed) : ValueRow(item.IsS
     public override string? StateText => ChangeText.Sentences(Item.State == SheetState.Replaces ? "Já tem descrição, que será substituída." : null,
         Item.Note, Item.State == SheetState.Changed ? "Gravar descarta essa mudança." : null) is { Length: > 0 } text ? text : null;
 
+    /// <summary>Without the brackets and dots that only make sense to the eye.</summary>
+    private string SpokenName => Item.Name.Length == 0 ? $"Tabela {Item.Table}"
+        : (Item.Property is { } property ? ModelChange.KindOf(property) == ModelObjectKind.Measure ? "Medida " : "Coluna " : "") + $"{Item.Name}, da tabela {Item.Table}";
+
     public override string AccessibleName =>
-        $"{Reference}, {Caption}, {(HasCurrent ? $"atual {CurrentLine}, " : "")}nova {NewLine}. {StateText}" + MarkText;
+        $"{SpokenName}, linha {Item.Line}, {(HasCurrent ? $"atual: {CurrentLine}, " : "")}nova: {NewLine}.{(StateText is null ? "" : $" {StateText}")}" + MarkText;
 
     public bool Matches(string term) => Reference.ContainsText(term) || Item.Table.ContainsText(term) || Item.Text.ContainsText(term) || Item.Current.ContainsText(term);
 }
@@ -64,6 +68,7 @@ public sealed partial class SheetViewModel : ObservableObject
     private readonly ModelWriteFlow _writes;
     private readonly IUserFiles _files;
     private readonly Func<bool, IReadOnlyList<SheetTarget>> _targets;
+    private bool _isWritten;
     private bool _isMarking; // many rows at once: the texts are worked out only at the end
 
     /// <param name="targets">The objects to export: only what is missing, or (true) all of them.</param>
@@ -72,6 +77,7 @@ public sealed partial class SheetViewModel : ObservableObject
         (_snapshot, _instance, _writes, _files, _targets) = (snapshot, instance, writes, files, targets);
         _writes.WritingChanged += writing => IsWriting = writing; // same lifetime as this page
         _writes.ProgressChanged += text => ProgressText = text;
+        _writes.Written += _ => _isWritten |= IsImporting;
     }
 
     [ObservableProperty]
@@ -81,7 +87,7 @@ public sealed partial class SheetViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsSteps), nameof(IsBusy))]
-    [NotifyCanExecuteChangedFor(nameof(ChooseCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(ChooseCommand))]
     private bool _isLoading;
 
     public bool IsBusy => IsLoading || IsWriting;
@@ -131,7 +137,7 @@ public sealed partial class SheetViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ExportMessage = $"Não foi possível salvar. Se o arquivo está aberto no Excel, feche-o e tente de novo. ({ex.Message})";
+            ExportMessage = $"Não foi possível salvar. Se o arquivo está aberto no Excel, feche-o e tente de novo.";
         }
     }
 
@@ -140,6 +146,12 @@ public sealed partial class SheetViewModel : ObservableObject
     private DescriptionSheet? _sheet;
 
     [ObservableProperty] private string? _sheetName;
+
+    /// <summary>A sheet still to be written when the model was read again: it was compared with values that may no longer be there.</summary>
+    public bool WasLeft => HasSheet && !_isWritten;
+
+    /// <summary>Why the sheet that was open is not, or null.</summary>
+    [ObservableProperty] private string? _notice;
 
     public bool HasSheet => _sheet is not null;
     public bool ShowsSteps => _sheet is null && !IsLoading;
@@ -150,7 +162,7 @@ public sealed partial class SheetViewModel : ObservableObject
     private async Task ChooseAsync()
     {
         if (_files.PickCsv() is not { } path) return;
-        ErrorTitle = ErrorMessage = ErrorDetail = ExportMessage = null;
+        ErrorTitle = ErrorMessage = ErrorDetail = ExportMessage = Notice = null;
         IsLoading = true;
         var name = Path.GetFileName(path);
         try
@@ -264,11 +276,11 @@ public sealed partial class SheetViewModel : ObservableObject
     private List<SheetRow> Marked => _rows.Where(r => r is { IsSelected: true, CanSelect: true }).ToList();
     public int MarkedCount => _rows.Count(r => r is { IsSelected: true, CanSelect: true });
     public string MarkedText => MarkedCount == 0 ? "Nada a gravar ainda" : $"A gravar: {TableItem.Plural(MarkedCount, "descrição", "descrições")}";
-    public string ApplyText => MarkedCount == 0 ? "Gravar" : $"Gravar {TableItem.Plural(MarkedCount, "descrição", "descrições")}…";
+    public string ApplyText => MarkedCount == 0 ? "Gravar" : $"Gravar {TableItem.Plural(MarkedCount, "descrição", "descrições")}";
 
     /// <summary>Why the button is off, or what the marks do not show.</summary>
     public string? Hint => !_rows.Any(r => r.CanSelect) ? "Nenhuma linha pode ser gravada. O motivo está em cada uma."
-        : NeedsConfirmation && !IsOriginConfirmed ? "Confirme que a planilha é deste modelo."
+        : NeedsConfirmation && !IsOriginConfirmed ? "Marque a caixa acima para liberar a gravação."
         : MarkedCount - Visible.Count(r => r is { IsSelected: true, CanSelect: true }) is > 0 and var outside ? $"Inclui {outside} fora da lista atual."
         : MarkedCount == 0 ? "Marque o que quer gravar."
         : HasDescribed && !Marked.Any(r => r.Replaces) ? "As que já têm descrição vêm desmarcadas." : null;
@@ -285,7 +297,7 @@ public sealed partial class SheetViewModel : ObservableObject
     }
 
     /// <summary>Of the list on screen: true, false or, when only some are marked, null. Setting it marks the whole list, or unmarks it when it already is.</summary>
-    public bool? AreVisibleMarked
+    public bool? AreVisibleMarked // the value set is not used on purpose: from "some", a check box would go to "none"
     {
         get
         {

@@ -61,6 +61,9 @@ public sealed record DescriptionSheet(IReadOnlyList<SheetItem> Items, int Blank,
     /// <summary>From this number of objects on, the same text is not a description of each.</summary>
     internal const int ManyRepeated = 5;
 
+    /// <summary>Line numbers told in the reason of a row.</summary>
+    private const int MaxLines = 5;
+
     private const string TableColumn = "Tabela", NameColumn = "Nome", TypeColumn = "Tipo", CurrentColumn = "Descrição atual",
         TextColumn = "Nova descrição", FileColumn = "Arquivo", IdColumn = "Id";
 
@@ -152,7 +155,12 @@ public sealed record DescriptionSheet(IReadOnlyList<SheetItem> Items, int Blank,
             var texts = same.Select(r => r.Text).Distinct(StringComparer.Ordinal).Count();
             // The same row twice counts once; two texts for one object, none.
             if (texts == 1) items.Add(Compare(same.First()));
-            else items.AddRange(same.Select(r => Refuse(r, $"Aparece nas linhas {ChangeText.Join(same.Select(x => x.Line.ToString()).ToList())}, com textos diferentes. Nenhuma é gravada.")));
+            else
+            {
+                var lines = same.Select(r => r.Line.ToString()).ToList();
+                var shown = lines.Count > MaxLines ? [.. lines.Take(MaxLines), $"mais {lines.Count - MaxLines}"] : lines;
+                items.AddRange(same.Select(r => Refuse(r, $"Aparece nas linhas {ChangeText.Join(shown)}, com textos diferentes. Nenhuma é gravada.")));
+            }
         }
         var repeated = items.Where(i => i.CanWrite).GroupBy(i => i.Text, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() >= ManyRepeated).ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
         return new(
@@ -175,7 +183,13 @@ public sealed record DescriptionSheet(IReadOnlyList<SheetItem> Items, int Blank,
     private static SheetItem Item(Row r, SheetState state, string? note) => r.Target is { } t
         ? new(r.Line, t.Property, t.Table, t.Name, t.Current, r.Text, state,
             r.HasOtherId ? ChangeText.Sentences(note, "Tem o mesmo nome, mas não é o item que foi exportado: o Id é outro.") : note, r.HasOtherId)
-        : new(r.Line, null, r.Table, r.Name, "", r.Text, state, note);
+        : new(r.Line, r.Kind switch
+        {
+            ModelObjectKind.Measure => ModelProperty.Description,
+            ModelObjectKind.Column => ModelProperty.ColumnDescription,
+            ModelObjectKind.Table => ModelProperty.TableDescription,
+            _ => null,
+        }, r.Table, r.Name, "", r.Text, state, note);
 
     private static SheetItem Compare(Row r)
     {

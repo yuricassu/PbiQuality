@@ -103,7 +103,15 @@ Como está implementado (`ModelWriter.Apply` em `PbiQuality.Tom`, chamado por `M
   a lista. Valor novo exige regra 2 nova, aprovada pelo usuário. Os nomes vão para o backup: não os renomeie.
 - **Uma mudança = uma propriedade** (`ModelChange.Property`). Formato e descrição da mesma medida são duas mudanças.
   Use as fábricas (`ForFormat`, `ForDescription`, `Hide`, `DoNotSummarize`): o padrão do construtor é `Expression`. Em `TableDescription`, `Name` é `""`.
-- **Só um sentido nas telas:** `ModelChange.IsOffered` recusa mostrar coluna e trocar o resumo por outro que não `None`; Desfazer e Restaurar podem.
+- **Só um sentido nas telas:** `ModelChange.IsOffered` recusa mostrar coluna, trocar o resumo por outro que não `None` e pôr uma medida em mais
+  pastas; `ModelWriteFlow` recusa formato que `MeasureFormats.Resolve` não aceita ou que não serve para o tipo da coluna. Desfazer e Restaurar podem.
+- **Pasta da medida** (`DisplayFolder`, provado em PBIP na fase 12): `\` abre subpasta, `/` é texto comum, `;` põe em duas pastas, "Vendas" e
+  "vendas" são uma só, e o modelo tira os espaços em volta de cada nível. Grave só o texto já limpo (`Core/DisplayFolder.Clean`), senão ele
+  volta diferente e o Desfazer pula a medida.
+- **Formato de coluna** (idem): fica depois de atualizar, salvar e reabrir, mesmo com a anotação `PBI_FormatHint` antiga, e vale também para a
+  soma implícita. Uma data sem hora com formato de hora mostra "00:00".
+- **Planilha de descrições** (`DescriptionSheet`): o objeto é achado pelo `LineageTag` e, sem ele, pelo nome; menos da metade achada, o arquivo
+  é recusado. Grava direto da prévia, por um `RunAsync` só.
 - **Tabelas que o Power BI mantém** (grupo de cálculo, parâmetro de campo, data automática): colunas e descrição são puladas (`Protected`). "Sem valor" é sempre `""`.
 - **Concorrência:** cada mudança só é gravada se o valor daquela propriedade ainda for igual (ordinal) ao `Before` lido no
   retrato; em formato e descrição, vazio e só espaços são equivalentes. Se não for, vira `ChangedSinceRead`; se a medida
@@ -119,7 +127,7 @@ Como está implementado (`ModelWriter.Apply` em `PbiQuality.Tom`, chamado por `M
   desconhecida exige confirmação do usuário.
 - **Resumo padrão:** `SummarizeBy = None` fica depois de atualizar esquema e dados, salvar e reabrir, mesmo com a anotação
   `SummarizationSetBy = Automatic` (provado em PBIP na fase 12). Ocultar e não resumir não mudam os visuais que já usam a coluna.
-- **Backup com colunas ou tabelas** é recusado inteiro até a 1.5.1, que não conhece os nomes novos.
+- **Backup com nomes novos** é recusado inteiro pelas versões que não os conhecem: colunas e tabelas até a 1.5.1; pasta e formato de coluna até a 1.6.0.
 - O Ctrl+Z do Power BI não desfaz gravações feitas por ferramentas externas; por isso o Desfazer existe na tela.
 - Validado no modelo real: o Desktop guarda a expressão exatamente como foi gravada (LF, `\n` inicial).
 - Ao testar abrindo o exe a partir de outro app empacotado (MSIX), `%LOCALAPPDATA%` é redirecionado para a pasta do

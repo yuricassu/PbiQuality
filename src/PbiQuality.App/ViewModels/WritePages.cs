@@ -19,7 +19,7 @@ internal static class WritePages
     public static string NameOf(WritePage page) => page switch
     {
         WritePage.Dax => "Formatar DAX",
-        WritePage.Measures => "Formato e descrição",
+        WritePage.Measures => "Ajustar medidas",
         _ => "Colunas e tabelas",
     };
 }

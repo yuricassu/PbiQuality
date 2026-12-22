@@ -106,11 +106,12 @@ public sealed class RuleRow : ObservableObject
     /// <summary>Critical findings are facts: they cannot be accepted.</summary>
     public bool CanIgnore => Objects.Count > 0 && Objects.All(o => IgnoreFilter.CanIgnore(o.Finding));
 
-    /// <summary>Where this tool can help to fix the rule ("Formato e descrição", already filtered), or null.</summary>
+    /// <summary>Where this tool can help to fix the rule ("Ajustar medidas", already filtered), or null.</summary>
     public DetailsFilter? FixFilter => Id switch
     {
         "DOC001" => DetailsFilter.WithoutDescription,
         "DOC002" => DetailsFilter.WithoutFormat,
+        "DOC003" => DetailsFilter.WithoutFolder,
         _ => null,
     };
 
@@ -126,6 +127,7 @@ public sealed class RuleRow : ObservableObject
     public string FixHereText => (FixFilter, StructureFilter) switch
     {
         (DetailsFilter.WithoutFormat, _) => "Definir formatos",
+        (DetailsFilter.WithoutFolder, _) => "Organizar em pastas",
         (_, ViewModels.StructureFilter.Hide) => "Ocultar colunas",
         (_, ViewModels.StructureFilter.NoSummary) => "Mudar para Não resumir",
         _ => "Escrever descrições",
@@ -193,7 +195,7 @@ public sealed partial class RulesViewModel : ObservableObject
     /// <summary>Raised instead when a result could not be shown, so that no page waits for it forever.</summary>
     public event Action? ShowFailed;
 
-    /// <summary>The user wants to fix the selected rule in "Formato e descrição", opened on this filter.</summary>
+    /// <summary>The user wants to fix the selected rule in "Ajustar medidas", opened on this filter.</summary>
     public event Action<DetailsFilter>? FixRequested;
 
     /// <summary>The same, in "Colunas e tabelas".</summary>

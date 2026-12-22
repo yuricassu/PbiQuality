@@ -5,8 +5,8 @@ Continuação de `fase-12.md` (1.6.0). As tarefas daqui começam em T8 para não
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (regra 2 nova e quadro aprovados pelo usuário em 22/12/2026)
-- **Em andamento agora:** G1 e T8 a T11 em testes; T12 em desenvolvimento
-- **Próximo passo:** T13 e T14
+- **Em andamento agora:** integração da fase; todas as tarefas prontas
+- **Próximo passo:** gravação de teste com a ferramenta pronta, na cópia "ajuste" ⛳
 
 ## Objetivo
 
@@ -59,6 +59,8 @@ Entram duas propriedades: `Measure.DisplayFolder` e `Column.FormatString`. Texto
 | Formato de coluna nunca sugerido; só escolhido pela pessoa | `#,0` num código ou ano mostraria "2.025" | analytics-engineer |
 | O fluxo de gravação recusa formato que o validador não aceita | Hoje só a página verifica | dev-senior |
 | Os nomes novos vão no fim do enum (`MeasureDisplayFolder`, `ColumnFormatString`) | A 1.6.0 recusa o arquivo de backup inteiro em vez de ler errado | dev-senior |
+| A página da planilha se chama "Descrever por planilha" e mostra três passos: exportar, preencher e trazer de volta | Exportar e importar num lugar só; quem volta com a planilha pronta resolve num clique | sessão principal; o designer-ui concordou |
+| Na página de ajuste, o caminho para a planilha fica no painel da direita | No cabeçalho faltaria largura em 960, e embaixo dos filtros a lista perderia uma linha | sessão principal; o designer-ui concordou |
 | D13: só cabeçalho com avisos, chips e seleção; a caixa de descrição fica | A caixa tem nomes diferentes nos dois itens; risco maior que o ganho | dev-senior |
 
 ## Resultado da V1 (22/12/2026): aprovada
@@ -95,18 +97,18 @@ terminar) e foi refeita. A cópia voltou ao original.
 |---|---|---|---|
 | CA1 | Lido por fora, só mudam a pasta, o formato de coluna e as descrições confirmadas | cópia de teste + teste do TMSL | pendente |
 | CA2 | A planilha salva pelo Excel como "CSV UTF-8" e como CSV comum chega com os acentos certos; `;`, `,` e tab são reconhecidos | testes; Excel, se houver no computador | pendente |
-| CA3 | Célula vazia nunca apaga; troca e conflito vêm desmarcados; não encontrada não pode ser marcada | teste | pendente |
-| CA4 | Linha repetida com texto diferente é recusada com o número das linhas; descrição que só repete o nome é recusada, com o motivo | teste | pendente |
-| CA5 | Planilha de outro modelo é recusada; objeto renomeado depois de exportar é achado pelo Id | teste | pendente |
-| CA6 | 500 linhas: a prévia abre em até 2 s, rola sem travar, e os contadores batem com o que foi gravado | teste + captura | pendente |
-| CA7 | Trocar o nome de "Vendas" muda "Vendas" e "Vendas\YTD", não muda "Vendas Online" e avisa das colunas que ficam na pasta antiga | teste | pendente |
-| CA8 | Medida em duas pastas mostra as duas; trocar o nome de uma preserva a outra | teste | pendente |
-| CA9 | Formato de coluna só em número e data, em lote só do mesmo tipo, com o validador da 1.5.1; nenhum é sugerido | teste + captura | pendente |
-| CA10 | Desfazer e Restaurar devolvem exatamente os valores, inclusive vazios | teste + cópia | pendente |
-| CA11 | Backups da 1.0.0 à 1.6.0 continuam lidos; a 1.6.0 recusa um backup com os nomes novos | teste | pendente |
+| CA3 | Célula vazia nunca apaga; troca e conflito vêm desmarcados; não encontrada não pode ser marcada | teste | passou |
+| CA4 | Linha repetida com texto diferente é recusada com o número das linhas; descrição que só repete o nome é recusada, com o motivo | teste | passou |
+| CA5 | Planilha de outro modelo é recusada; objeto renomeado depois de exportar é achado pelo Id | teste | passou |
+| CA6 | 500 linhas: a prévia abre em até 2 s, rola sem travar, e os contadores batem com o que foi gravado | teste + captura | passou nos testes e na rolagem até o fim; contagem do gravado pendente |
+| CA7 | Trocar o nome de "Vendas" muda "Vendas" e "Vendas\YTD", não muda "Vendas Online" e avisa das colunas que ficam na pasta antiga | teste | passou |
+| CA8 | Medida em duas pastas mostra as duas; trocar o nome de uma preserva a outra | teste | passou |
+| CA9 | Formato de coluna só em número e data, em lote só do mesmo tipo, com o validador da 1.5.1; nenhum é sugerido | teste + captura | passou |
+| CA10 | Desfazer e Restaurar devolvem exatamente os valores, inclusive vazios | teste + cópia | passou nos testes; falta na cópia |
+| CA11 | Backups da 1.0.0 à 1.6.0 continuam lidos; a 1.6.0 recusa um backup com os nomes novos | teste | passou |
 | CA12 | Com 6 gravações na sessão, em 960x640, a lista mostra pelo menos 4 linhas | captura | pendente |
-| CA13 | Formato, descrição, ocultar e não resumir continuam como na 1.6.0 | testes + capturas | pendente |
-| CA14 | Temas claro e escuro, só pelo teclado, com nomes para o Narrador | captura e automação | pendente |
+| CA13 | Formato, descrição, ocultar e não resumir continuam como na 1.6.0 | testes + capturas | passou nos testes |
+| CA14 | Temas claro e escuro, só pelo teclado, com nomes para o Narrador | captura e automação | passou em parte: claro, escuro e Esc vistos na tela; confirmação pelo teclado sai na gravação de teste |
 
 ## Riscos
 
@@ -121,15 +123,15 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 
 | Id | Tarefa | Arquivos / área | Depende de | Etapa | Commit |
 |---|---|---|---|---|---|
-| G1 | Regra 2 nova escrita | `CLAUDE.md`, `revisor-pbi`, skill `pbi-tom-connection` | OK do usuário ⛳ | Testes | |
+| G1 | Regra 2 nova escrita | `CLAUDE.md`, `revisor-pbi`, skill `pbi-tom-connection` | OK do usuário ⛳ | Integrada | d870609 |
 | V1 | Pasta e formato de coluna numa cópia de teste | cópia em `artifacts/`; nada no código | G1 | Integrada | sem código |
-| T8 | Avisos compactos e código repetido das páginas (D13) | `MeasureDetailsPage`, `StructurePage`, `Views/Controls` | — | Testes | |
-| T9 | Ler a planilha e comparar com o modelo; exportação nova | `CsvText`, leitor e comparação novos, `RulesViewModel.Descriptions` | — | Testes | |
-| T10 | Gravar e restaurar as duas propriedades; D16 | `Changes`, `ModelWriter`, `ModelWriteFlow`, `ChangeText`, `WriteNotice`, `RestorePage` | G1 | Testes | |
-| T11 | Página "Importar descrições" | página e ViewModel novos, `MainViewModel`, `MainWindow`, `RulesPage` | T9, T10 | Testes | |
-| T12 | Pastas em "Ajustar medidas" | regras de pasta em `Analysis/Suggestions`, `MeasureDetails*`, `DetailsItem`, `DetailsConfirmation` | V1, T8, T10 | Pendente | |
-| T13 | Formato em "Colunas e tabelas" | `FormatGroup`, `MeasureFormats`, `DetailsItem`, `Structure*` | V1, T12 | Pendente | |
-| T14 | Atalho da DOC003, entradas da planilha nas páginas, versão e documentos | `RulesViewModel`, `CHANGELOG`, `README`, skills, roteiro | T11 a T13 | Pendente | |
+| T8 | Avisos compactos e código repetido das páginas (D13) | `MeasureDetailsPage`, `StructurePage`, `Views/Controls` | — | Integrada | d870609 |
+| T9 | Ler a planilha e comparar com o modelo; exportação nova | `CsvText`, leitor e comparação novos, `RulesViewModel.Descriptions` | — | Integrada | d870609 |
+| T10 | Gravar e restaurar as duas propriedades; D16 | `Changes`, `ModelWriter`, `ModelWriteFlow`, `ChangeText`, `WriteNotice`, `RestorePage` | G1 | Integrada | d870609 |
+| T11 | Página "Descrever por planilha" | página e ViewModel novos, `MainViewModel`, `MainWindow`, `RulesPage` | T9, T10 | Integrada | d870609 |
+| T12 | Pastas em "Ajustar medidas" | `Core/DisplayFolder`, `MeasureDetails*`, `DetailsItem`, `DetailsConfirmation` | V1, T8, T10 | Integrada | commit da T14 |
+| T13 | Formato em "Colunas e tabelas" | `FormatGroup`, `MeasureFormats`, `DetailsItem`, `Structure*` | V1, T12 | Integrada | commit da T14 |
+| T14 | Atalho da DOC003, entradas da planilha nas páginas, versão e documentos | `RulesViewModel`, `CHANGELOG`, `README`, skills, roteiro | T11 a T13 | Integrada | commit da T14 |
 
 T8 e T9 podem andar juntas, e a V1 junto delas; depois, T11 e T12. A T13 fica depois da T12 porque as duas mexem em `DetailsItem`.
 
@@ -155,6 +157,16 @@ T8 e T9 podem andar juntas, e a V1 junto delas; depois, T11 e T12. A T13 fica de
 | D4 | T9 | dev-senior | MENOR | Espaço no fim da descrição atual fazia texto igual parecer troca; planilha da 1.6.0 sem explicação | corrigido |
 | D5 | T9 | dev-senior | MENOR | `Services` usa textos de `ChangeText`, que fica em `ViewModels` | registrado |
 | D6 | T11 | sessão principal | MENOR | Descrição apagada depois da exportação falava em "descrição atual" | corrigido |
+| D7 | T11 | sessão principal | IMPORTANTE | Depois de escolher a planilha, o teclado ficava fora da página: Esc e setas não faziam nada | corrigido: o foco vai para a lista |
+| D8 | T11 | sessão principal | MENOR | Objeto repetido em muitas linhas mostrava todos os números | corrigido: mostra 5 e quantos faltam |
+| D9 | T12 | dev-senior | IMPORTANTE | Trocar o nome de uma pasta liberava, sem perguntar, a medida bloqueada porque mudou no Power BI | corrigido: ela fica de fora, e a tela diz |
+| D10 | T12 | designer-ui | IMPORTANTE | Trocar o nome editava o caminho inteiro: digitar "Receita" tirava a pasta de dentro de "Vendas" | corrigido: edita só o último nível e mostra como fica |
+| D11 | T12 | designer-ui | IMPORTANTE | A seção Pasta empurrava a descrição para fora da tela | corrigido: a pasta vem depois da descrição |
+| D12 | T13 | dev-senior | MENOR | No filtro "Com alteração", escolher o formato atual tirava a linha e o campo durante o uso | corrigido |
+| D14 | T13 | qa-tester | IMPORTANTE | O formato de coluna era gravado, mas "Colunas e tabelas" não mostrava o resultado nem o Desfazer | corrigido: cada página mostra tudo o que é dela, sem lista escrita à mão; teste até "sem formato" |
+| D15 | T8 | qa-tester | MENOR | Uma gravação com 3 resultados aparecia como "Mais 2 gravações" | corrigido: "Mais 2 resultados desta gravação" |
+| D18 | T14 | qa-tester | MENOR | O filtro "Sem pasta" conta todas as medidas soltas; a DOC003, só as de tabelas com mais de 20 | fica: o filtro também serve sem a regra |
+| D17 | T11 | dev-senior | MENOR | O aviso "o modelo foi lido de novo" depende da ordem de quem ouve a gravação | registrado: funciona hoje |
 
 ## Validação na cópia de teste
 
