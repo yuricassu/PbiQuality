@@ -326,7 +326,7 @@ public class MainViewModelTests
         Assert.Equal(ShellState.Error, vm.State);
         read = _ => Task.FromResult(model);
         await vm.RetryCommand.ExecuteAsync(null);
-        Assert.Equal("#,0", vm.Edits.Draft(m, MeasureProperty.FormatString));
+        Assert.Equal("#,0", vm.Edits.Draft(m, MeasureProperty.FormatString)?.Value);
         Assert.NotNull(vm.Edits.LastWrite(MeasureProperty.Expression));
 
         read = async ct => { await Task.Delay(Timeout.Infinite, ct); return model; };
@@ -334,12 +334,12 @@ public class MainViewModelTests
         vm.CancelCommand.Execute(null);
         await reload;
         Assert.Equal(ShellState.Ready, vm.State);
-        Assert.Equal("#,0", vm.Edits.Draft(m, MeasureProperty.FormatString));
+        Assert.Equal("#,0", vm.Edits.Draft(m, MeasureProperty.FormatString)?.Value);
         Assert.NotNull(vm.Edits.LastWrite(MeasureProperty.Expression));
 
         read = _ => Task.FromResult(model);
         await vm.ReloadCommand.ExecuteAsync(null);
-        Assert.Equal("#,0", vm.Edits.Draft(m, MeasureProperty.FormatString)); // a manual reload keeps the drafts
+        Assert.Equal("#,0", vm.Edits.Draft(m, MeasureProperty.FormatString)?.Value); // a manual reload keeps the drafts
         Assert.Null(vm.Edits.LastWrite(MeasureProperty.Expression));
     }
 

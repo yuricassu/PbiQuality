@@ -14,12 +14,15 @@ public enum DetailsFilter
 {
     WithoutFormat,
     WithoutDescription,
+    /// <summary>The measure has a format that shows wrong numbers in the visual.</summary>
+    BadFormat,
     ToWrite,
     Blocked,
+    All,
 }
 
 /// <summary>
-/// "Formato e descrição": fills in the format and the description of measures that have none. The selection says who
+/// "Formato e descrição": fills in the format and the description of measures that have none and changes the ones they have. The selection says who
 /// receives the format; a description is written for one measure at a time, never in bulk. Both are drafts in
 /// <see cref="EditSession"/> and all of them are written together, after a preview, a confirmation and a backup
 /// (CLAUDE.md rule 2).
@@ -89,17 +92,23 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
     public int IgnoredCount => _all.Count(i => (i.NeedsFormat && i.IsFormatIgnored) || (i.NeedsDescription && i.IsDescriptionIgnored));
     public int ToWriteCount => _all.Count(i => i.WillWrite);
     public int BlockedCount => _all.Count(i => i.BlockedReason is not null);
+    public int BadFormatCount => _all.Count(i => i.FormatProblem is not null);
+    public bool HasBadFormat => BadFormatCount > 0;
     public bool HasWithoutFormat => WithoutFormatCount > 0;
     public bool HasWithoutDescription => WithoutDescriptionCount > 0;
     public bool HasToWrite => ToWriteCount > 0;
     public bool HasBlocked => BlockedCount > 0;
 
     public bool NoMeasures => !IsLoading && !_loadFailed && _measureCount == 0;
-    public bool NothingPending => !IsLoading && _measureCount > 0 && !HasWithoutFormat && !HasWithoutDescription && !HasToWrite;
+    public bool NothingPending => !IsLoading && _measureCount > 0 && !HasWithoutFormat && !HasWithoutDescription && !HasBadFormat && !HasToWrite;
 
     public string NothingPendingText => IgnoredCount == 0 ? "Nenhuma medida precisa de formato nem de descrição."
         : $"Nenhuma medida pendente. {TableItem.Plural(IgnoredCount, "medida foi ignorada", "medidas foram ignoradas")} na página Regras.";
-    public bool HasList => !IsLoading && (HasWithoutFormat || HasWithoutDescription || HasBlocked || HasToWrite);
+    public int AllCount => _all.Count;
+
+    /// <summary>The message takes the place of the list until the user asks for every measure.</summary>
+    public bool ShowsNothingPending => NothingPending && !IsAllFilter;
+    public bool HasList => !IsLoading && (IsAllFilter || HasWithoutFormat || HasWithoutDescription || HasBadFormat || HasBlocked || HasToWrite);
     public bool NoResults => HasList && Visible.Count == 0;
     public bool CanEdit => !IsWriting;
 
@@ -108,14 +117,37 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
 
     public string WithoutFormatChip => $"Sem formato {WithoutFormatCount}";
     public string WithoutDescriptionChip => $"Sem descrição {WithoutDescriptionCount}";
+    public string BadFormatChip => $"Formato com problema {BadFormatCount}";
     public string ToWriteChip => $"A gravar {ToWriteCount}";
+    public string AllChip => $"Todas as medidas {AllCount}";
     public string BlockedChip => $"Não serão gravadas {BlockedCount}";
     public bool IsWithoutFormatFilter { get => Filter == DetailsFilter.WithoutFormat; set { if (value) Filter = DetailsFilter.WithoutFormat; } }
     public bool IsWithoutDescriptionFilter { get => Filter == DetailsFilter.WithoutDescription; set { if (value) Filter = DetailsFilter.WithoutDescription; } }
+    public bool IsBadFormatFilter { get => Filter == DetailsFilter.BadFormat; set { if (value) Filter = DetailsFilter.BadFormat; } }
     public bool IsToWriteFilter { get => Filter == DetailsFilter.ToWrite; set { if (value) Filter = DetailsFilter.ToWrite; } }
     public bool IsBlockedFilter { get => Filter == DetailsFilter.Blocked; set { if (value) Filter = DetailsFilter.Blocked; } }
 
-    public string CardTitle => HasToWrite ? $"{WhatText} a gravar" : "Nada a gravar ainda";
+    public bool IsAllFilter { get => Filter == DetailsFilter.All; set { if (value) Filter = DetailsFilter.All; } }
+
+    private int ReplacedCount => _all.Count(i => i.ReplacesFormat) + _all.Count(i => i.ReplacesDescription);
+
+    public string CardTitle => !HasToWrite ? "Nada a gravar ainda"
+        : OnlySwaps is { } kind ? $"{Swaps} de {kind} a gravar"
+        : $"{WhatText} a gravar" + (ReplacedCount == 0 ? "" : $" ({Swaps})");
+
+    /// <summary>"formato" or "descrição" when everything to write replaces a value of that one kind, or null.</summary>
+    private string? OnlySwaps
+    {
+        get
+        {
+            var writing = _all.Where(i => i.WillWrite).ToList();
+            return writing.All(i => i.ReplacesFormat && !i.WillWriteDescription) ? "formato"
+                : writing.All(i => i.ReplacesDescription && !i.WillWriteFormat) ? "descrição"
+                : null;
+        }
+    }
+
+    private string Swaps => TableItem.Plural(ReplacedCount, "troca", "trocas");
 
     /// <summary>"6 formatos e 2 descrições".</summary>
     private string WhatText => string.Join(" e ", new[]
@@ -130,7 +162,7 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
     {
         get
         {
-            if (!HasToWrite) return Announcement ?? "Selecione medidas e escolha um formato ou escreva a descrição.";
+            if (!HasToWrite) return Announcement ?? (IsAllFilter ? "Selecione medidas para trocar o formato, ou uma só para mudar a descrição." : "Selecione medidas e escolha um formato ou escreva a descrição.");
             var outside = ToWriteCount - Visible.Count(i => i.WillWrite);
             return string.Join(" ", new[] { Announcement, outside > 0 ? $"Inclui {outside} fora da lista atual." : null }.Where(s => s is not null));
         }
@@ -147,7 +179,30 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
     /// <summary>The measures listed when several are selected. Kept, so a choice does not rebuild the list on screen.</summary>
     public IReadOnlyList<DetailsItem> Rows { get; private set; } = [];
     public string? MoreRowsText => Selection.Count > MaxRows ? $"e mais {Selection.Count - MaxRows}" : null;
-    public bool CanClear => Selection.Any(i => i.WillWriteFormat);
+    public bool CanClear => Selection.Any(i => i.WillWriteFormat || i.IsChangingFormat);
+    public string ClearText => !CanStartFormat && Selection.Any(i => i.IsChangingFormat) ? "Cancelar troca" : "Limpar escolha";
+
+    // Measures that have a format: the field stays closed until asked for.
+    private List<DetailsItem> Startable => Selection.Where(i => i.CanStartFormat).ToList();
+    public bool CanStartFormat => Startable.Count > 0;
+    public string StartFormatTitle => IsMany ? "Formatos atuais" : "Formato";
+    public string StartFormatText => !IsMany ? "Trocar formato" : $"Trocar o formato de {TableItem.Plural(Startable.Count, "medida", "medidas")}";
+
+    /// <summary>What the selected measures have now: "3 com Moeda (R$) · 1 com #,0.0 · 2 sem formato".</summary>
+    public string? CurrentFormatsText
+    {
+        get
+        {
+            var measures = Selection.Where(i => i.AcceptsFormat).ToList();
+            if (!IsMany || measures.All(i => i.NeedsFormat)) return null;
+            var groups = measures.GroupBy(i => i.BeforeText).OrderByDescending(g => g.Count()).ToList();
+            return string.Join(" · ", groups.Take(3).Select(g => $"{g.Count()} {(g.First().HasFormat ? $"com {g.Key}" : g.Key.ToLowerInvariant())}"))
+                + (groups.Count > 3 ? $" · e mais {TableItem.Plural(groups.Count - 3, "formato", "formatos")}" : "");
+        }
+    }
+
+    /// <summary>Several formats at once, but a description only with its text on screen.</summary>
+    public bool CanKeepMine => BlockedSelection.Any(i => i.IsFormatStale || i.IsDescriptionStale) && !(IsMany && BlockedSelection.Any(i => i.IsDescriptionStale));
 
     private List<DetailsItem> BlockedSelection => Selection.Where(i => i.BlockedReason is not null).ToList();
 
@@ -200,7 +255,7 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
     {
         // The session belongs to the UI thread: read the drafts before leaving it.
         var drafts = _snapshot.Tables.SelectMany(t => t.Measures)
-            .Select(m => (m.Table, m.Name, Format: MeasureFormats.Find(_edits.Draft(m, MeasureProperty.FormatString)), Text: _edits.Draft(m, MeasureProperty.Description)))
+            .Select(m => (m.Table, m.Name, Format: _edits.Draft(m, MeasureProperty.FormatString), Text: _edits.Draft(m, MeasureProperty.Description)))
             .Where(d => d.Format is not null || d.Text is not null)
             .ToDictionary(d => (d.Table, d.Name), d => (d.Format, d.Text));
 
@@ -211,7 +266,7 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
                 var context = new RuleContext(_snapshot);
                 var items = context.Measures
                     .Select(m => (Measure: m, Draft: drafts.GetValueOrDefault((m.Table, m.Name))))
-                    .Where(x => x.Draft != default || MeasureWithoutFormat.IsPending(x.Measure) || MeasureWithoutDescription.PendingReason(x.Measure) is not null) // a draft is never hidden, even when it cannot be written
+                    .Where(x => x.Draft != default || !x.Measure.IsHidden) // a draft is never hidden, even when it cannot be written
                     .Select(x => new DetailsItem(x.Measure, FormatSuggester.Suggest(x.Measure, context), FormatSuggester.MultipliesBy100(context.Dax(x.Measure.Expression)),
                         x.Draft.Format, x.Draft.Text, OnDescriptionChanged))
                     .OrderBy(i => i.Table, StringComparer.CurrentCultureIgnoreCase)
@@ -228,7 +283,7 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
 
         MarkIgnored();
         IsLoading = false;
-        Filter = DefaultFilter;
+        Filter = _edits.ShowsAllMeasures ? DetailsFilter.All : DefaultFilter;
         Refresh();
         if (_requested is { } requested) Show(requested);
     }
@@ -280,23 +335,43 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
     private DetailsFilter DefaultFilter =>
         HasWithoutFormat ? DetailsFilter.WithoutFormat
         : HasWithoutDescription ? DetailsFilter.WithoutDescription
+        : HasBadFormat ? DetailsFilter.BadFormat
         : HasBlocked ? DetailsFilter.Blocked
         : HasToWrite ? DetailsFilter.ToWrite
         : DetailsFilter.WithoutFormat;
 
-    partial void OnFilterChanged(DetailsFilter value) => Refresh();
+    partial void OnFilterChanged(DetailsFilter value)
+    {
+        if (!IsLoading) _edits.ShowsAllMeasures = value == DetailsFilter.All;
+        Refresh();
+    }
     partial void OnSearchTextChanged(string value) => Refresh();
 
     /// <summary>The page reports what is selected in the list; what a filter hides leaves the selection, never the choices.</summary>
     public void SetSelection(IEnumerable<DetailsItem> items)
     {
         if (_refreshing) return; // the list reports every row removed; Refresh sets the final selection once
+        var before = Selection;
+        if (Groups.Any(g => g.HasRefusedText)) Announcement = "O formato próprio digitado não era válido e não foi guardado.";
         Selection = _all.Intersect(items).ToList();
+        foreach (var left in before.Except(Selection)) CloseUnused(left);
         Rows = IsMany ? Selection.Take(MaxRows).ToList() : [];
-        Groups.Clear();
-        var kinds = Selection.Where(i => i.NeedsFormat).GroupBy(i => i.IsDate).OrderBy(g => g.Key).ToList();
-        foreach (var g in kinds) Groups.Add(new FormatGroup(g.ToList(), kinds.Count > 1, Choose));
+        BuildGroups();
         OnPropertyChanged(string.Empty);
+    }
+
+    /// <summary>A field opened and left without a change closes, so coming back shows the current value again.</summary>
+    private static void CloseUnused(DetailsItem item)
+    {
+        if (item.IsChangingFormat && item.Choice is null) item.IsChangingFormat = false;
+        if (item.IsEditingDescription && !item.HasDescription) item.CancelDescription();
+    }
+
+    private void BuildGroups()
+    {
+        Groups.Clear();
+        var kinds = Selection.Where(i => i.ShowsFormatField).GroupBy(i => i.IsDate).OrderBy(g => g.Key).ToList();
+        foreach (var g in kinds) Groups.Add(new FormatGroup(g.ToList(), kinds.Count > 1, Choose, TypeFormat));
     }
 
     /// <summary>Adds and removes only what changed, so the list keeps its selection and scroll position.</summary>
@@ -325,20 +400,26 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
         {
             DetailsFilter.WithoutFormat => i.IsFormatPending,
             DetailsFilter.WithoutDescription => i.IsDescriptionPending,
+            DetailsFilter.BadFormat => i.FormatProblem is not null,
             DetailsFilter.ToWrite => i.WillWrite,
+            DetailsFilter.All => true,
             _ => i.BlockedReason is not null,
         };
         var q = SearchText.Trim();
         return inFilter && (q.Length == 0
             || i.Name.ContainsText(q)
-            || i.Table.ContainsText(q));
+            || i.Table.ContainsText(q)
+            || (i.HasFormat && (i.BeforeText.ContainsText(q) || i.Measure.FormatString!.ContainsText(q))));
     }
+
+    [RelayCommand]
+    private void ShowAll() => Filter = DetailsFilter.All;
 
     [RelayCommand]
     private void ClearFilters()
     {
         SearchText = "";
-        Filter = DefaultFilter;
+        if (!NothingPending) Filter = DefaultFilter;
     }
 
     // ---- Choosing (drafts) ----
@@ -349,7 +430,7 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
         SetChoices(items, format);
 
         var n = TableItem.Plural(items.Count, "medida", "medidas");
-        var names = items.Select(i => i.Choice?.Name).Distinct().ToList();
+        var names = items.Select(i => (i.Choice ?? (i.IsChangingFormat ? i.CurrentFormat : null))?.Name).Distinct().ToList();
         Announcement = names is [null] ? $"Escolha removida de {n}."
             : names is [var only] ? $"{only} para {n}."
             : $"Sugestões usadas em {n}.";
@@ -357,11 +438,22 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
         ShowChoices();
     }
 
+    /// <summary>One key typed in the box of the format. Like the description, it does not filter the list again.</summary>
+    private void TypeFormat(IReadOnlyList<DetailsItem> items, MeasureFormat? format)
+    {
+        if (IsWriting) return;
+        SetChoices(items, _ => format);
+        Announcement = null;
+        foreach (var name in TypingProperties) OnPropertyChanged(name);
+        ApplyCommand.NotifyCanExecuteChanged();
+    }
+
     private void SetChoices(IReadOnlyList<DetailsItem> items, Func<DetailsItem, MeasureFormat?> format)
     {
         foreach (var i in items)
         {
-            i.Choice = format(i);
+            var choice = format(i);
+            i.Choice = choice?.FormatString == i.Measure.FormatString ? null : choice; // what it already has is no change
             _edits.SetDraft(i.Measure, MeasureProperty.FormatString, i.Choice?.FormatString);
         }
     }
@@ -374,15 +466,62 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void ClearChoice() => Choose(Selection.Where(i => i.WillWriteFormat).ToList(), _ => null);
+    private void ClearChoice()
+    {
+        if (IsWriting) return;
+        var items = Selection.Where(i => i.WillWriteFormat || i.IsChangingFormat).ToList();
+        foreach (var i in items) i.IsChangingFormat = false;
+        Choose(items, _ => null);
+        BuildGroups();
+    }
+
+    [RelayCommand]
+    private void StartFormat()
+    {
+        if (IsWriting) return;
+        foreach (var i in Startable) i.IsChangingFormat = true;
+        BuildGroups();
+        OnPropertyChanged(string.Empty);
+    }
+
+    [RelayCommand]
+    private void StartDescription()
+    {
+        if (!IsWriting) Single?.StartDescription();
+    }
+
+    [RelayCommand]
+    private void CancelDescription()
+    {
+        if (IsWriting || Single is not { } item) return;
+        item.CancelDescription();
+        ShowChoices();
+    }
+
+    [RelayCommand]
+    private void KeepMine()
+    {
+        if (IsWriting || !CanKeepMine) return;
+        foreach (var i in BlockedSelection)
+        {
+            _edits.KeepDrafts(i.Measure);
+            i.KeepMine();
+        }
+        BuildGroups();
+        Announcement = "O que você escolheu será gravado sobre o valor atual.";
+        ShowChoices();
+    }
 
     [RelayCommand]
     private void Discard()
     {
         if (IsWriting) return;
         var blocked = BlockedSelection;
-        foreach (var i in blocked.Where(i => i.DescriptionBlockedReason is not null)) i.Description = "";
-        SetChoices(blocked.Where(i => i.FormatBlockedReason is not null).ToList(), _ => null); // what can still be written stays
+        foreach (var i in blocked.Where(i => i.DescriptionBlockedReason is not null)) i.CancelDescription();
+        var formats = blocked.Where(i => i.FormatBlockedReason is not null).ToList();
+        foreach (var i in formats) i.IsChangingFormat = false;
+        SetChoices(formats, _ => null); // what can still be written stays
+        BuildGroups();
         Announcement = $"Descartado em {TableItem.Plural(blocked.Count, "medida", "medidas")} o que não seria gravado.";
         ShowChoices();
     }
@@ -403,105 +542,8 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
     [
         nameof(ToWriteCount), nameof(HasToWrite), nameof(ToWriteChip), nameof(CardTitle), nameof(CardHint), nameof(ApplyText),
         nameof(BlockedCount), nameof(HasBlocked), nameof(BlockedChip), nameof(BlockedTitle), nameof(BlockedMessage), nameof(DiscardText),
+        nameof(CanKeepMine), nameof(CanClear), nameof(ClearText),
     ];
-
-    // ---- Writing ----
-
-    private bool CanApply() => !IsWriting && HasToWrite;
-
-    [RelayCommand(CanExecute = nameof(CanApply))]
-    private async Task ApplyAsync()
-    {
-        var formats = _all.Where(i => i.WillWriteFormat).ToList();
-        var descriptions = _all.Where(i => i.WillWriteDescription).ToList();
-        if (formats.Count + descriptions.Count == 0) return;
-
-        var hint = " (veja todas no filtro A gravar)";
-        var parts = new List<string>();
-        if (formats.Count > 0)
-        {
-            parts.Add(string.Join("\n", Lines(formats.Select(i => $"{i.Reference} ({i.Table}): sem formato → {i.Choice!.Name}. Exemplo: {i.Choice.Example}").ToList(), hint)));
-            parts.Add("Os valores não mudam; muda como aparecem nos visuais."
-                + (formats.Any(i => !i.IsDate) ? " Um cartão que hoje mostra \"1,57 Mil\" pode passar a mostrar \"1.574\"." : ""));
-        }
-        if (formats.Count(i => i.MultipliesTwice) is > 0 and var twice)
-            parts.Add($"Atenção: {TableItem.Plural(twice, "medida com porcentagem já multiplica por 100 no DAX e vai aparecer 100 vezes maior", "medidas com porcentagem já multiplicam por 100 no DAX e vão aparecer 100 vezes maiores")}.");
-        if (formats.Count > 0 && _snapshot.Tables.SelectMany(t => t.CalculationItems)
-            .Any(c => c.FormatStringExpression?.Contains("SELECTEDMEASUREFORMATSTRING", StringComparison.OrdinalIgnoreCase) == true))
-            parts.Add("Os grupos de cálculo deste modelo que usam o formato da medida também podem mudar de aparência.");
-        if (descriptions.Count > 0)
-            parts.Add(string.Join("\n", Lines(descriptions.Select(i =>
-                $"{i.Reference} ({i.Table}): {(i.CurrentDescription is { } now ? $"\"{Short(now)}\"" : "sem descrição")} → \"{Short(i.DescriptionToWrite)}\"").ToList(), hint)));
-        if (_all.Count(i => i.DescriptionProblem is not null) is > 0 and var refused)
-            parts.Add(TableItem.Plural(refused, "descrição recusada não será gravada. O motivo está na medida.", "descrições recusadas não serão gravadas. O motivo está em cada medida."));
-        parts.Add("Antes de gravar, os valores originais vão para um backup. O Ctrl+Z do Power BI não desfaz esta gravação: use Desfazer aqui. Depois, salve o arquivo no Power BI Desktop.");
-
-        string N(int count) => TableItem.Plural(count, "medida", "medidas");
-        var (title, primary) =
-            descriptions.Count == 0 ? ($"Gravar o formato de {N(formats.Count)}?", $"Gravar {N(formats.Count)}")
-            : formats.Count == 0 ? ($"Gravar a descrição de {N(descriptions.Count)}?", $"Gravar {N(descriptions.Count)}")
-            : ($"Gravar {WhatText}?", "Gravar tudo");
-        await RunAsync(
-            formats.Select(i => MeasureChange.ForFormat(i.Measure, i.Choice!.FormatString))
-                .Concat(descriptions.Select(i => MeasureChange.ForDescription(i.Measure, i.DescriptionToWrite))).ToList(),
-            WriteKind.Write, new(title, string.Join("\n\n", parts), primary));
-    }
-
-    private async Task UndoAsync(WriteNotice notice)
-    {
-        var isFormat = notice.Property == MeasureProperty.FormatString;
-        var changes = _writes.UndoChanges(notice.Batch);
-        if (changes.Count == 0)
-        {
-            ShowError("Nada a desfazer", $"{(isFormat ? "O formato" : "A descrição")} das medidas mudou no Power BI depois da gravação. Os valores originais continuam no backup.", null);
-            return;
-        }
-
-        var one = changes.Count == 1;
-        var removes = isFormat && changes.All(c => c.After.Length == 0);
-        var n = TableItem.Plural(changes.Count, "medida", "medidas");
-        var parts = new List<string>
-        {
-            string.Join("\n", Lines(changes.Select(c => $"[{c.Name}] ({c.Table})" + (removes ? "" : c.After.Length == 0 ? $": volta a ficar sem {(isFormat ? "formato" : "descrição")}" : $": volta a {(isFormat ? FormatName(c.After) : $"\"{Short(c.After)}\"")}")).ToList(), "")),
-            isFormat && !removes ? "Os visuais voltam a mostrar os valores como antes. O DAX e as descrições não mudam."
-                : isFormat ? (one ? "Ela volta" : "Elas voltam") + " a ficar sem formato, e os visuais voltam a mostrar os valores como antes. O DAX e as descrições não mudam."
-                : "O DAX e os formatos não mudam.",
-        };
-        if (notice.Batch.Changes.Count - changes.Count is > 0 and var kept)
-            parts.Add(TableItem.Plural(kept, "medida fica como está porque mudou", "medidas ficam como estão porque mudaram") + " no Power BI depois da gravação.");
-        parts.Add($"Antes, {(isFormat ? "o formato atual é salvo" : "a descrição atual é salva")} em:\n{_writes.BackupFolder}");
-
-        await RunAsync(changes, WriteKind.Undo, removes
-            ? new($"Remover o formato gravado em {n}?", string.Join("\n\n", parts), $"Remover de {n}")
-            : new($"Desfazer {(isFormat ? "o formato gravado" : "a descrição gravada")} em {n}?", string.Join("\n\n", parts), $"Desfazer em {n}"));
-    }
-
-    private async Task RunAsync(IReadOnlyList<MeasureChange> changes, WriteKind kind, WriteConfirmation question)
-    {
-        var failure = await _writes.RunAsync(changes, question, kind);
-        if (failure is not null) ShowError(failure.Title, failure.Message, failure.Detail);
-    }
-
-    /// <summary>The name in the list of formats, or the text itself.</summary>
-    internal static string FormatName(string formatString) => MeasureFormats.Find(formatString)?.Name ?? $"\"{formatString}\"";
-
-    /// <summary>The first lines and "e mais N".</summary>
-    private static IEnumerable<string> Lines(IReadOnlyList<string> all, string hint) =>
-        all.Count <= 5 ? all : all.Take(5).Append($"e mais {all.Count - 5}{hint}");
-
-    /// <summary>One line of a description, for the confirmation; the whole text is on the page.</summary>
-    private static string Short(string text)
-    {
-        var line = string.Join(" ", text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        return line.Length <= 100 ? line : line[..(char.IsHighSurrogate(line[98]) ? 98 : 99)] + "…";
-    }
-
-    [RelayCommand]
-    private void OpenBackupFolder()
-    {
-        try { _writes.OpenBackupFolder(_edits.LastBackupPath); }
-        catch (Exception ex) { ShowError("Não foi possível abrir a pasta", ex.Message, null); }
-    }
 
     private void ShowError(string title, string message, Exception? detail)
     {

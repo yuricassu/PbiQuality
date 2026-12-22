@@ -61,9 +61,29 @@ public partial class MeasureDetailsPage : Page
 
     private void OnDiscardClick(object sender, RoutedEventArgs e) => Dispatcher.BeginInvoke(() => MeasureList.Focus(), DispatcherPriority.Input);
 
+    private void OnEditDescriptionClick(object sender, RoutedEventArgs e) => Dispatcher.BeginInvoke(() =>
+    {
+        if (DescriptionBox.IsVisible)
+        {
+            DescriptionBox.Focus();
+            DescriptionBox.CaretIndex = DescriptionBox.Text.Length;
+        }
+        else StartDescriptionButton.Focus();
+    }, DispatcherPriority.Input);
+
+    /// <summary>The fix button disappears: the focus goes to the box it filled.</summary>
+    private void OnUseFixClick(object sender, RoutedEventArgs e) => Dispatcher.BeginInvoke(() =>
+    {
+        if (Find<TextBox>(((Button)sender).Parent is FrameworkElement { Parent: { } box } ? box : GroupsList) is not { } text) return;
+        text.Focus();
+        text.CaretIndex = text.Text.Length;
+    }, DispatcherPriority.Input);
+
     private void FocusField()
     {
         if (Find<ComboBox>(GroupsList) is { } field) field.Focus();
+        else if (StartFormatButton.IsVisible) StartFormatButton.Focus();
+        else if (StartDescriptionButton.IsVisible) StartDescriptionButton.Focus();
         else if (DescriptionBox.IsVisible) DescriptionBox.Focus();
         else MeasureList.Focus();
     }

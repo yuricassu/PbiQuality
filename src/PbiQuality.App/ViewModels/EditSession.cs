@@ -7,6 +7,10 @@ namespace PbiQuality.App.ViewModels;
 /// <summary>A draft whose measure was renamed, moved or deleted in Power BI: shown so typed text is never lost silently.</summary>
 public sealed record LostDraft(string Table, string Name, MeasureProperty Property, string Text);
 
+/// <param name="Value">What the user chose or typed.</param>
+/// <param name="Before">What the measure had at that moment: when it is no longer so, the choice was made over another value.</param>
+public sealed record MeasureDraft(string Value, string Before);
+
 /// <summary>
 /// What must survive reading the model again: the last write of each property (for Desfazer), the formats and
 /// descriptions chosen but not written yet and the list of reports. Lives in MainViewModel; every page of the
@@ -15,7 +19,7 @@ public sealed record LostDraft(string Table, string Name, MeasureProperty Proper
 public sealed class EditSession
 {
     private readonly Dictionary<MeasureProperty, WriteBatch> _writes = [];
-    private readonly Dictionary<(string Model, string Table, string Name, MeasureProperty Property), string> _drafts = [];
+    private readonly Dictionary<(string Model, string Table, string Name, MeasureProperty Property), MeasureDraft> _drafts = [];
     private readonly Dictionary<string, ReportChoices> _reports = [];
     private readonly List<(string Model, LostDraft Draft)> _lost = [];
     private string _model = "";
@@ -48,7 +52,7 @@ public sealed class EditSession
         foreach (var c in batch.Changes)
         {
             var key = (_model, c.Table, c.Name, c.Property);
-            if (_drafts.TryGetValue(key, out var draft) && MeasureWriteFlow.SameValue(c.Property, draft, c.After)) _drafts.Remove(key);
+            if (_drafts.TryGetValue(key, out var draft) && MeasureWriteFlow.SameValue(c.Property, draft.Value, c.After)) _drafts.Remove(key);
         }
     }
 
@@ -73,8 +77,8 @@ public sealed class EditSession
         var measures = snapshot.Tables.SelectMany(t => t.Measures).ToDictionary(m => (m.Table, m.Name));
         foreach (var (key, draft) in _drafts.Where(d => d.Key.Model == _model).ToList())
         {
-            if (!measures.TryGetValue((key.Table, key.Name), out var m)) _lost.Add((_model, new(key.Table, key.Name, key.Property, draft)));
-            else if (!MeasureWriteFlow.SameValue(key.Property, draft, MeasureChange.ValueOf(m, key.Property))) continue;
+            if (!measures.TryGetValue((key.Table, key.Name), out var m)) _lost.Add((_model, new(key.Table, key.Name, key.Property, draft.Value)));
+            else if (!MeasureWriteFlow.SameValue(key.Property, draft.Value, MeasureChange.ValueOf(m, key.Property))) continue;
             _drafts.Remove(key);
         }
     }
@@ -125,18 +129,33 @@ public sealed class EditSession
     public HistorySession History => _histories.TryGetValue(_model, out var history) ? history : _histories[_model] = new HistorySession();
 
     /// <summary>The value chosen for this measure of the open model and not written yet, or null.</summary>
-    public string? Draft(MeasureSnapshot measure, MeasureProperty property) =>
+    public MeasureDraft? Draft(MeasureSnapshot measure, MeasureProperty property) =>
         _drafts.GetValueOrDefault((_model, measure.Table, measure.Name, property));
 
-    /// <summary>Blank, null or the value the measure already has means there is no draft.</summary>
+    /// <summary>
+    /// Blank, null or the value the measure already has means there is no draft. Choosing a format again is a new choice, made
+    /// over the value now on screen; a description is set at each key, so it keeps the value it started from.
+    /// </summary>
     public void SetDraft(MeasureSnapshot measure, MeasureProperty property, string? value)
     {
         var key = (_model, measure.Table, measure.Name, property);
-        if (string.IsNullOrWhiteSpace(value) || MeasureWriteFlow.SameValue(property, value, MeasureChange.ValueOf(measure, property)))
+        var now = MeasureChange.ValueOf(measure, property);
+        if (string.IsNullOrWhiteSpace(value) || MeasureWriteFlow.SameValue(property, value, now))
             _drafts.Remove(key);
         else
-            _drafts[key] = value;
+            _drafts[key] = new(value, property == MeasureProperty.Description && _drafts.TryGetValue(key, out var old) ? old.Before : now);
     }
+
+    /// <summary>The user saw what the measure has now and keeps the drafts: they count as made over it.</summary>
+    public void KeepDrafts(MeasureSnapshot measure)
+    {
+        foreach (var property in new[] { MeasureProperty.FormatString, MeasureProperty.Description })
+            if (Draft(measure, property) is { } draft)
+                _drafts[(_model, measure.Table, measure.Name, property)] = draft with { Before = MeasureChange.ValueOf(measure, property) };
+    }
+
+    /// <summary>The page of formats was showing every measure: it opens like that again after a write.</summary>
+    public bool ShowsAllMeasures { get; set; }
 
     /// <summary>The question to ask before closing the window, or null when nothing would be lost.</summary>
     public string? CloseQuestion

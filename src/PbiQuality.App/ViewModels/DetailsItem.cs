@@ -1,7 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using PbiQuality.Analysis.Rules;
 using PbiQuality.Analysis.Suggestions;
+using PbiQuality.App.Services;
+using PbiQuality.Core;
 using PbiQuality.Core.Model;
 using Wpf.Ui.Controls;
 
@@ -12,6 +13,8 @@ public enum DetailsStatus
 {
     None,
     Suggested,
+    /// <summary>The format the measure has shows wrong numbers in the visual.</summary>
+    BadFormat,
     HasError,
     /// <summary>The description typed only repeats the name or the DAX.</summary>
     Refused,
@@ -19,28 +22,79 @@ public enum DetailsStatus
     Blocked,
 }
 
-/// <summary>One measure of the "Formato e descrição" page: what is known about it and the format and description not written yet.</summary>
+/// <summary>
+/// One measure of the "Formato e descrição" page: what is known about it and the format and description not written yet.
+/// What the measure already has is locked until the user asks to change it.
+/// </summary>
 public sealed partial class DetailsItem(
-    MeasureSnapshot measure, FormatSuggestion? suggestion, bool multipliesBy100, MeasureFormat? choice,
-    string? description = null, Action<DetailsItem>? descriptionChanged = null) : ObservableObject
+    MeasureSnapshot measure, FormatSuggestion? suggestion, bool multipliesBy100,
+    MeasureDraft? formatDraft = null, MeasureDraft? descriptionDraft = null, Action<DetailsItem>? descriptionChanged = null) : ObservableObject
 {
-    private MeasureFormat? _choice = choice;
-    private string _description = description ?? "";
-    private string _descriptionToWrite = Clean(description);
-    private string? _descriptionProblem = ProblemOf(measure, Clean(description));
+    private MeasureFormat? _choice = MeasureFormats.Resolve(formatDraft?.Value);
+    private string _description = descriptionDraft?.Value ?? "";
+    private string _descriptionToWrite = Clean(descriptionDraft?.Value);
+    private string? _descriptionProblem = ProblemOf(measure, Clean(descriptionDraft?.Value));
+
+    // What the measure had when the draft was made, only while that is no longer what it has.
+    private string? _formatBefore = Stale(formatDraft, measure, MeasureProperty.FormatString);
+    private string? _descriptionBefore = Stale(descriptionDraft, measure, MeasureProperty.Description);
+
+    private static string? Stale(MeasureDraft? draft, MeasureSnapshot measure, MeasureProperty property) =>
+        draft is null || MeasureWriteFlow.SameValue(property, draft.Before, MeasureChange.ValueOf(measure, property)) ? null : draft.Before;
 
     public MeasureSnapshot Measure { get; } = measure;
     public FormatSuggestion? Suggestion { get; } = suggestion;
     public bool MultipliesBy100 { get; } = multipliesBy100;
 
-    /// <summary>Changed only by the page view model, which also keeps the draft.</summary>
+    /// <summary>Changed only by the page view model, which also keeps the draft. A choice is made over the value on screen now.</summary>
     public MeasureFormat? Choice
     {
         get => _choice;
-        set { if (SetProperty(ref _choice, value)) OnPropertyChanged(string.Empty); } // almost everything below depends on it
+        set
+        {
+            _formatBefore = null;
+            _choice = value;
+            OnPropertyChanged(string.Empty); // almost everything below depends on it
+        }
     }
 
-    /// <summary>What the user is typing. Starts empty: the DAX is next to it, and nothing is ever filled in for them.</summary>
+    /// <summary>The user asked to change the format the measure has: only then the field appears.</summary>
+    public bool IsChangingFormat
+    {
+        get => _isChangingFormat;
+        set { if (SetProperty(ref _isChangingFormat, value)) OnPropertyChanged(string.Empty); }
+    }
+    private bool _isChangingFormat = formatDraft is not null && !string.IsNullOrWhiteSpace(measure.FormatString);
+
+    /// <summary>The same for the description, which starts from the text the measure has.</summary>
+    public bool IsEditingDescription { get; private set; } = descriptionDraft is not null && MeasureWithoutDescription.PendingReason(measure) is null;
+
+    public void StartDescription()
+    {
+        if (!CanStartDescription) return;
+        IsEditingDescription = true;
+        Description = Measure.Description!;
+    }
+
+    public void CancelDescription()
+    {
+        IsEditingDescription = false;
+        _descriptionBefore = null;
+        Description = "";
+        OnPropertyChanged(string.Empty); // when it was already empty
+    }
+
+    /// <summary>The user saw that the measure changed in Power BI and still wants what they chose.</summary>
+    public void KeepMine()
+    {
+        _formatBefore = _descriptionBefore = null;
+        OnPropertyChanged(string.Empty);
+    }
+
+    public bool IsFormatStale => _formatBefore is not null && Choice is not null;
+    public bool IsDescriptionStale => _descriptionBefore is not null && HasDescription;
+
+    /// <summary>What the user is typing. Starts empty, except when they ask to edit the text the measure has.</summary>
     public string Description
     {
         get => _description;
@@ -62,7 +116,7 @@ public sealed partial class DetailsItem(
         text.Replace("\r\n", "\n").Replace('\r', '\n').Replace('\v', '\n').Where(c => c is '\n' or '\t' || !char.IsControl(c))).Trim();
 
     private static string? ProblemOf(MeasureSnapshot measure, string text) =>
-        text.Length > 0 && MeasureWithoutDescription.PendingReason(measure) is not null ? DescriptionText.Problem(measure, text) : null;
+        text.Length > 0 && !measure.IsHidden ? DescriptionText.Problem(measure, text) : null;
 
     public string Name => Measure.Name;
     public string Table => Measure.Table;
@@ -84,11 +138,33 @@ public sealed partial class DetailsItem(
         return true;
     }
 
+    private bool IsTextOrBoolean => Measure.DataType is "String" or "Boolean";
+    private bool IsDynamic => !string.IsNullOrWhiteSpace(Measure.FormatStringExpression);
+    public bool HasFormat => !IsDynamic && !string.IsNullOrWhiteSpace(Measure.FormatString);
+
+    /// <summary>Why the format the measure has shows wrong numbers, or null. A date has other rules, not checked here.</summary>
+    public string? FormatProblem { get; } =
+        string.IsNullOrWhiteSpace(measure.FormatStringExpression) && !measure.IsHidden && measure.DataType is not ("String" or "Boolean") && !MeasureFormats.IsDate(measure.DataType)
+            ? CustomFormat.KnownProblem(measure.FormatString) : null;
+
+    /// <summary>Can receive a format, whether or not it has one.</summary>
+    public bool AcceptsFormat => !IsDynamic && !IsTextOrBoolean && !Measure.IsHidden;
+
+    /// <summary>The field of the format is open: nothing to replace, or the user asked to replace it.</summary>
+    public bool ShowsFormatField => AcceptsFormat && (!HasFormat || IsChangingFormat);
+    public bool CanStartFormat => AcceptsFormat && !ShowsFormatField;
+
+    /// <summary>Why this measure has no format field, or null.</summary>
+    public string? NoFormatReason =>
+        IsDynamic ? "Formato dinâmico: vem de uma expressão DAX e não é trocado aqui."
+        : IsTextOrBoolean ? "Medida de texto ou verdadeiro/falso não usa formato de número."
+        : null;
+
     public bool IsFormatPending => NeedsFormat && !IsFormatIgnored;
     public bool IsDescriptionPending => NeedsDescription && !IsDescriptionIgnored;
 
     /// <summary>A text that will not be written can be copied or discarded, not edited.</summary>
-    public bool IsDescriptionReadOnly => !NeedsDescription;
+    public bool IsDescriptionReadOnly => DescriptionBlockedReason is not null;
     public bool IsDate { get; } = MeasureFormats.IsDate(measure.DataType);
     public bool HasError => Measure.ErrorMessage is not null;
     public bool IsVariant => Measure.DataType == "Variant" && !HasError && NeedsFormat;
@@ -96,31 +172,46 @@ public sealed partial class DetailsItem(
     /// <summary>Why the format chosen will not be written (the model changed after it was chosen), or null.</summary>
     public string? FormatBlockedReason =>
         Choice is null ? null
-        : !string.IsNullOrWhiteSpace(Measure.FormatStringExpression) ? "A medida agora usa formato dinâmico."
-        : !string.IsNullOrWhiteSpace(Measure.FormatString) ? "A medida já tem formato no Power BI. Esta página só preenche o que falta."
+        : IsDynamic ? "A medida agora usa formato dinâmico."
         : Measure.IsHidden ? "A medida agora está oculta."
-        : !NeedsFormat ? "A medida agora é de texto ou verdadeiro/falso."
+        : IsTextOrBoolean ? "A medida agora é de texto ou verdadeiro/falso."
         : Choice.IsDate != IsDate ? "O tipo da medida mudou. Escolha outro formato."
-        : null;
+        : _formatBefore is null ? null
+        : _formatBefore.Length == 0 ? $"A medida já tem formato no Power BI, definido depois da sua escolha: {BeforeText}."
+        : !HasFormat ? "A medida perdeu o formato no Power BI depois da sua escolha."
+        : $"O formato mudou no Power BI depois da sua escolha. Agora é: {BeforeText}.";
 
-    public bool HasDescription => DescriptionToWrite.Length > 0;
+    private bool IsSameDescription => MeasureWriteFlow.SameValue(MeasureProperty.Description, DescriptionToWrite, Measure.Description ?? "");
+
+    /// <summary>There is a text other than the one the measure already has.</summary>
+    public bool HasDescription => DescriptionToWrite.Length > 0 && !(IsEditingDescription && IsSameDescription);
 
     /// <summary>Same as <see cref="FormatBlockedReason"/> for the description typed.</summary>
     public string? DescriptionBlockedReason =>
-        !HasDescription || NeedsDescription ? null
+        !HasDescription ? null
         : Measure.IsHidden ? "A medida agora está oculta."
-        : "A medida já tem descrição no Power BI. Esta página só preenche o que falta.";
+        : _descriptionBefore is null ? null
+        : _descriptionBefore.Length == 0 ? "A medida já tem descrição no Power BI, escrita depois da sua."
+        : "A descrição mudou no Power BI depois que você escreveu a sua.";
 
     /// <summary>Why the text is refused (it only repeats the name or the DAX), or null.</summary>
-    public string? DescriptionProblem => _descriptionProblem;
-    public string DescriptionProblemText => DescriptionProblem is { } p ? $"{p} Não será gravada." : "";
+    public string? DescriptionProblem => HasDescription ? _descriptionProblem : null;
+    public string DescriptionProblemText =>
+        DescriptionProblem is { } p ? $"{p} Não será gravada."
+        : IsEditingDescription && DescriptionToWrite.Length == 0 ? "A descrição não pode ficar vazia; a atual será mantida. Para apagar, use o Power BI Desktop."
+        : "";
 
     public string? BlockedReason => FormatBlockedReason is { } f && DescriptionBlockedReason is { } d
         ? (f == d ? f : $"Formato: {f} Descrição: {d}")
         : FormatBlockedReason ?? DescriptionBlockedReason;
 
     public bool WillWriteFormat => Choice is not null && FormatBlockedReason is null;
-    public bool WillWriteDescription => HasDescription && NeedsDescription && DescriptionProblem is null;
+    public bool WillWriteDescription => HasDescription && DescriptionBlockedReason is null && DescriptionProblem is null;
+
+    /// <summary>Replaces a value somebody already chose, instead of filling in a missing one.</summary>
+    public bool ReplacesFormat => WillWriteFormat && HasFormat;
+    public bool ReplacesDescription => WillWriteDescription && !NeedsDescription;
+    public bool Replaces => ReplacesFormat || ReplacesDescription;
     public bool WillWrite => WillWriteFormat || WillWriteDescription;
     public bool MultipliesTwice => WillWriteFormat && MultipliesBy100 && Choice!.IsPercentage;
 
@@ -130,6 +221,7 @@ public sealed partial class DetailsItem(
         : DescriptionProblem is not null ? DetailsStatus.Refused
         : WillWrite ? DetailsStatus.Chosen
         : HasError ? DetailsStatus.HasError
+        : FormatProblem is not null ? DetailsStatus.BadFormat
         : Suggestion is not null ? DetailsStatus.Suggested
         : DetailsStatus.None;
 
@@ -139,8 +231,9 @@ public sealed partial class DetailsItem(
         DetailsStatus.Chosen => ChosenText,
         DetailsStatus.Refused => "Descrição recusada",
         DetailsStatus.HasError => "Com erro",
+        DetailsStatus.BadFormat => "Formato com problema",
         DetailsStatus.Suggested => "Sugestão",
-        _ => "",
+        _ => NeedsFormat ? "" : BeforeText,
     };
 
     private string ChosenText => (WillWriteFormat, WillWriteDescription) switch
@@ -152,28 +245,40 @@ public sealed partial class DetailsItem(
 
     public SymbolRegular StatusIcon => Status switch
     {
-        DetailsStatus.Chosen => SymbolRegular.Edit16,
-        DetailsStatus.Refused or DetailsStatus.HasError => SymbolRegular.Warning16,
+        DetailsStatus.Chosen => Replaces ? SymbolRegular.ArrowSwap20 : SymbolRegular.Edit16,
+        DetailsStatus.Refused or DetailsStatus.HasError or DetailsStatus.BadFormat => SymbolRegular.Warning16,
         DetailsStatus.Suggested => SymbolRegular.Lightbulb16,
         _ => SymbolRegular.Info16,
     };
 
     public string BeforeText =>
-        !string.IsNullOrWhiteSpace(Measure.FormatStringExpression) ? "Formato dinâmico"
-        : string.IsNullOrWhiteSpace(Measure.FormatString) ? "Sem formato"
-        : MeasureFormats.Find(Measure.FormatString)?.Name ?? Measure.FormatString;
+        IsDynamic ? "Formato dinâmico"
+        : HasFormat ? MeasureFormats.Find(Measure.FormatString)?.Name ?? Measure.FormatString!
+        : IsTextOrBoolean ? "Não usa formato"
+        : "Sem formato";
+
+    /// <summary>"Moeda (R$) · ex.: R$ 1.234,50"; no example for a text this tool does not know.</summary>
+    public string CurrentFormatText => BeforeText + (CurrentFormat is { } f ? $" · ex.: {f.Example}" : "");
+
+    /// <summary>The format the measure has, when this tool knows it.</summary>
+    public MeasureFormat? CurrentFormat { get; } =
+        string.IsNullOrWhiteSpace(measure.FormatStringExpression) && MeasureFormats.IsDate(measure.DataType) is var date
+        && MeasureFormats.Resolve(measure.FormatString) is { } current && current.IsDate == date ? current : null;
 
     public string AfterText => WillWriteFormat ? Choice!.Name : "Sem mudança";
     public string ExampleText => WillWriteFormat ? Choice!.Example : "";
 
-    /// <summary>The text in the model, or null when there is none. Only one that says nothing can be replaced.</summary>
+    /// <summary>The text in the model, or null when there is none.</summary>
     public string? CurrentDescription => string.IsNullOrWhiteSpace(Measure.Description) ? null : Measure.Description;
 
     public string CurrentDescriptionLabel => NeedsDescription
         ? $"Texto atual. {DescriptionText.Problem(Measure, Measure.Description)} Será substituído se você gravar outro."
-        : "Texto atual, que será mantido:";
+        : DescriptionBlockedReason is not null ? "Texto atual, que será mantido:"
+        : IsEditingDescription ? "Texto atual, que será substituído:" : "Texto atual:";
 
-    public bool ShowsDescriptionBox => NeedsDescription || HasDescription;
+    public bool ShowsDescriptionBox => NeedsDescription || IsEditingDescription || HasDescription;
+    public bool ShowsDescription => ShowsDescriptionBox || CanStartDescription;
+    public bool CanStartDescription => !ShowsDescriptionBox && !Measure.IsHidden && CurrentDescription is not null;
 
     /// <summary>The line of this measure when several are selected.</summary>
     public string Summary => FormatSummary
@@ -186,6 +291,7 @@ public sealed partial class DetailsItem(
         : WillWriteFormat && Choice is { } c ? $"{BeforeText} → {c.Name} · Exemplo: {c.Example}"
         : Suggestion is { } s ? $"{BeforeText} · Sugestão: {s.Format.Name}. {s.Reason}"
         : HasError ? $"{BeforeText} · Com erro no Power BI"
+        : FormatProblem is { } p ? $"{BeforeText} · {p}"
         : BeforeText;
 
     public override string ToString() => AutomationName;
@@ -201,6 +307,7 @@ public sealed partial class DetailsItem(
         DetailsStatus.Chosen => $"{Missing}, a gravar: {ChosenText}",
         DetailsStatus.Refused => $"{Missing}, {DescriptionProblemText}" + (WillWriteFormat ? $" A gravar: {Choice!.Name}" : ""),
         DetailsStatus.HasError => $"{Missing}, com erro no Power BI",
+        DetailsStatus.BadFormat => $"{Missing}, com problema: {FormatProblem}",
         DetailsStatus.Suggested => $"{Missing}, sugestão {Suggestion!.Format.Name}",
         _ => Missing,
     };
@@ -209,64 +316,7 @@ public sealed partial class DetailsItem(
     {
         (true, true) => "sem formato e sem descrição útil",
         (true, false) => "sem formato",
-        _ => "sem descrição útil",
+        (false, true) => "sem descrição útil",
+        _ => HasFormat ? $"formato {BeforeText}" : BeforeText.ToLowerInvariant(),
     };
-}
-
-/// <summary>
-/// The format field for the selected measures of one kind (numbers or dates): a format fits only one kind, so a mixed
-/// selection has two fields. Choosing applies to all its measures at once, as a draft.
-/// </summary>
-public sealed partial class FormatGroup(IReadOnlyList<DetailsItem> items, bool isMixed, Action<IReadOnlyList<DetailsItem>, Func<DetailsItem, MeasureFormat?>> choose) : ObservableObject
-{
-    public IReadOnlyList<MeasureFormat> Options { get; } = MeasureFormats.For(items[0].Measure);
-
-    public string Label => !isMixed ? "Formato"
-        : $"{(items[0].IsDate ? "Formato das datas" : "Formato dos números")} ({TableItem.Plural(items.Count, "medida", "medidas")})";
-
-    public string AutomationName => isMixed ? Label : items.Count == 1 ? $"Formato de {items[0].Name}" : $"Formato, {items.Count} medidas";
-
-    // A choice of the other kind (the measure's type changed) is not in this field's list.
-    private List<MeasureFormat?> Choices => items.Select(i => i.WillWriteFormat ? i.Choice : null).Distinct().ToList();
-
-    /// <summary>
-    /// The format all of them share, or null. Setting null does nothing: WPF does it when the list goes away,
-    /// and only "Limpar escolha" clears.
-    /// </summary>
-    public MeasureFormat? Selected
-    {
-        get => Choices is [var only] ? only : null;
-        set { if (value is not null && value != Selected) choose(items, _ => value); }
-    }
-
-    public string? Placeholder => Selected is not null ? null : Choices.Count == 1 ? "Escolha um formato" : "Formatos diferentes na seleção";
-
-    // One measure shows its suggestion even after another choice; several only offer it where there is no choice yet.
-    private FormatSuggestion? Single => items.Count == 1 && items[0].Suggestion is { } s && s.Format != items[0].Choice ? s : null;
-
-    private List<DetailsItem> Suggestable => items.Count == 1
-        ? items.Where(_ => Single is not null).ToList()
-        : items.Where(i => !i.WillWriteFormat && i.Suggestion is not null).ToList();
-
-    public bool HasSuggestion => Suggestable.Count > 0;
-    public string SuggestionTitle => Single is { } s ? $"Sugestão: {s.Format.Name}" : TableItem.Plural(Suggestable.Count, "medida tem sugestão", "medidas têm sugestão");
-    public string SuggestionReason => Single?.Reason ?? "O motivo está em cada linha abaixo.";
-    public string UseText => items.Count == 1 ? "Usar" : $"Usar sugestões ({Suggestable.Count})";
-    public string UseAutomationName => Single is { } s ? $"Usar sugestão: {s.Format.Name}. {s.Reason}" : UseText;
-
-    [RelayCommand]
-    private void UseSuggestion() => choose(Suggestable, i => i.Suggestion!.Format);
-
-    private int TwiceCount => items.Count(i => i.MultipliesTwice);
-    public bool HasTwice => TwiceCount > 0;
-
-    public string TwiceTitle => items.Count == 1 ? "O DAX já multiplica por 100"
-        : TableItem.Plural(TwiceCount, "medida já multiplica por 100 no DAX", "medidas já multiplicam por 100 no DAX");
-
-    public string TwiceMessage => "Com porcentagem, 12,5 aparece como 1.250%. Tire o × 100 do DAX ou escolha um formato de número.";
-    public string? Warning => HasTwice ? null : Choices.FirstOrDefault(c => c?.Warning is not null)?.Warning;
-
-    public override string ToString() => AutomationName;
-
-    internal void Refresh() => OnPropertyChanged(string.Empty);
 }

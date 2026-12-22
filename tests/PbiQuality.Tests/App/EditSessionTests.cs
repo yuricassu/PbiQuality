@@ -26,6 +26,39 @@ public class EditSessionTests
     private static WriteBatch Batch(params MeasureChange[] changes) => new("id", changes, [], "b.json", Kind: WriteKind.Write);
 
     [Fact]
+    public void Draft_keeps_the_value_seen_when_it_was_chosen()
+    {
+        var session = new EditSession();
+        var before = M.Measure("m", "1", format: "0");
+        session.SetDraft(before, Format, "#,0");
+
+        var draft = session.Draft(M.Measure("m", "1", format: "0.0"), Format); // changed in Power BI since then
+
+        Assert.Equal(new MeasureDraft("#,0", "0"), draft);
+    }
+
+    [Fact]
+    public void Typing_on_keeps_the_description_it_started_from_and_a_new_format_choice_does_not()
+    {
+        var session = new EditSession();
+        var seen = M.Measure("m", "1", format: "0", description: "antiga");
+        session.SetDraft(seen, Description, "nova");
+        session.SetDraft(seen, Format, "#,0");
+
+        var changed = seen with { Description = "outra", FormatString = "0.0" }; // in Power BI
+        session.SetDraft(changed, Description, "nova!");
+        session.SetDraft(changed, Format, "#,0.00");
+
+        Assert.Equal(new MeasureDraft("nova!", "antiga"), session.Draft(changed, Description));
+        Assert.Equal(new MeasureDraft("#,0.00", "0.0"), session.Draft(changed, Format));
+
+        session.SetDraft(changed, Description, "outra"); // what the measure has
+        Assert.Null(session.Draft(changed, Description));
+        session.SetDraft(changed, Description, "de novo");
+        Assert.Equal("outra", session.Draft(changed, Description)!.Before);
+    }
+
+    [Fact]
     public void Formats_can_still_be_undone_after_descriptions_are_written()
     {
         var session = Open(A);
@@ -70,7 +103,7 @@ public class EditSessionTests
         session.OpenModel(M.Model([A with { FormatString = "#,0", Description = "linha 1\r\nlinha 2" }, B]), File);
 
         Assert.Null(session.Draft(A, Description)); // the model already has it
-        Assert.Equal("0%", session.Draft(B, Format));
+        Assert.Equal("0%", session.Draft(B, Format)?.Value);
     }
 
     [Fact]
@@ -82,7 +115,7 @@ public class EditSessionTests
         session.AddWrite(new WriteBatch("id", [], [new SkippedChange(MeasureChange.ForFormat(A, "#,0"), SkipReason.ChangedSinceRead)], "b.json", Kind: WriteKind.Write));
         session.OpenModel(M.Model([A with { FormatString = "0" }]), File);
 
-        Assert.Equal("#,0", session.Draft(A, Format));
+        Assert.Equal("#,0", session.Draft(A, Format)?.Value);
         session.OpenModel(M.Model([A with { FormatString = "0" }]), File); // still there after another read
         Assert.Equal([new LostDraft("medidas", "b", Format, "#,0")], session.LostDrafts);
         session.DismissLostDrafts();
@@ -101,7 +134,7 @@ public class EditSessionTests
         Assert.Contains("em 1 medida (1 em outro arquivo lido nesta sessão).", session.CloseQuestion); // still lost if the window closes
 
         session.OpenModel(M.Model([A]), File);
-        Assert.Equal("#,0", session.Draft(A, Format));
+        Assert.Equal("#,0", session.Draft(A, Format)?.Value);
     }
 
     [Fact]
@@ -114,7 +147,7 @@ public class EditSessionTests
 
         session.OpenModel(M.Model([A, B]) with { DatabaseId = "novo" }, File with { Port = 9, FilePath = @"c:\X\vendas.pbix" });
 
-        Assert.Equal("#,0", session.Draft(A, Format));
+        Assert.Equal("#,0", session.Draft(A, Format)?.Value);
         Assert.Equal(["r.pbix"], session.SessionReports!.Added);
         Assert.Null(session.LastWrite(Format));
     }
@@ -129,7 +162,7 @@ public class EditSessionTests
 
         session.OpenModel(M.Model([A]), File with { FileName = "vendas 2026" }); // same model, the path is of the old file
 
-        Assert.Equal("#,0", session.Draft(A, Format));
+        Assert.Equal("#,0", session.Draft(A, Format)?.Value);
         Assert.Equal(["r.pbix"], session.SessionReports!.Added);
         Assert.Single(session.SessionIgnores);
     }

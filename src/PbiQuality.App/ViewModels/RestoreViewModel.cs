@@ -127,7 +127,7 @@ public sealed partial class RestoreRow(RestoreItem item, Action changed) : Obser
     {
         (0, MeasureProperty.FormatString) => "(sem formato)",
         (0, MeasureProperty.Description) => "(sem descrição)",
-        (_, MeasureProperty.FormatString) => MeasureDetailsViewModel.FormatName(value),
+        (_, MeasureProperty.FormatString) => DetailsConfirmation.FormatName(value),
         (_, MeasureProperty.Expression) => Display.Dax(value),
         _ => value,
     };

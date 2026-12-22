@@ -42,8 +42,8 @@ public sealed class WriteNotice(WriteBatch batch, MeasureProperty property, Func
                 (_, WriteKind.Undo, false) => $"Descrição desfeita em {n}",
                 (_, WriteKind.Restore, true) => $"Formato restaurado do backup em {n}",
                 (_, WriteKind.Restore, false) => $"Descrição restaurada do backup em {n}",
-                (_, _, true) => $"Formato gravado em {n}",
-                (_, _, false) => $"Descrição gravada em {n}",
+                (_, _, true) => Batch.Changes.All(c => c.Before.Length > 0) ? $"Formato trocado em {n}" : $"Formato gravado em {n}",
+                (_, _, false) => Batch.Changes.All(c => c.Before.Length > 0) ? $"Descrição trocada em {n}" : $"Descrição gravada em {n}",
             };
         }
     }

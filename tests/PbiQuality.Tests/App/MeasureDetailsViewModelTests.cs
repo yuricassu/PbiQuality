@@ -172,7 +172,7 @@ public class MeasureDetailsViewModelTests
         Assert.Equal(2, vm.ToWriteCount);
         Assert.Equal("Moeda (R$)", Item(vm, "a").StatusText);
         Assert.Null(Item(vm, "c").Choice);
-        Assert.Equal("\"R$\"\\ #,0.00;-\"R$\"\\ #,0.00;\"R$\"\\ #,0.00", edits.Draft(Item(vm, "b").Measure, Format));
+        Assert.Equal("\"R$\"\\ #,0.00;-\"R$\"\\ #,0.00;\"R$\"\\ #,0.00", edits.Draft(Item(vm, "b").Measure, Format)?.Value);
         Assert.Equal("Moeda (R$) para 2 medidas.", vm.Announcement);
     }
 
@@ -980,5 +980,481 @@ public class MeasureDetailsViewModelTests
         await writes.RunAsync([new MeasureChange("t", "m", "a", "b")], new("x", "x", "x"), WriteKind.Write);
         Assert.NotNull(vm.ErrorTitle);
         Assert.False(vm.NoMeasures);
+    }
+
+    // ---- Changing what a measure already has ----
+
+    private const string Reais = "\"R$\"\\ #,0.00;-\"R$\"\\ #,0.00;\"R$\"\\ #,0.00";
+
+    private static MeasureSnapshot Done(string name, string format = Reais, string description = "Soma do valor vendido.") =>
+        M.Measure(name, "SUM('vendas'[valor])", format: format, description: description);
+
+    private static async Task<MeasureDetailsViewModel> OpenAll(ModelSnapshot model, EditSession? edits = null, Services? services = null)
+    {
+        var vm = await Open(model, edits, services);
+        vm.ShowAllCommand.Execute(null);
+        return vm;
+    }
+
+    private static void Change(MeasureDetailsViewModel vm, string format, params string[] names)
+    {
+        vm.SetSelection(vm.Visible.Where(i => names.Contains(i.Name)).ToList());
+        vm.StartFormatCommand.Execute(null);
+        var group = Assert.Single(vm.Groups);
+        group.Selected = group.Options.Single(f => f.Name == format);
+    }
+
+    [Fact]
+    public async Task Every_visible_measure_is_one_filter_away_and_the_page_still_opens_on_what_is_missing()
+    {
+        var vm = await Open(M0("a"), Done("pronta"), Done("oculta") with { IsHidden = true }, M0("texto", type: "String"));
+
+        Assert.Equal(DetailsFilter.WithoutFormat, vm.Filter);
+        Assert.Equal(["a"], vm.Visible.Select(i => i.Name));
+        vm.IsAllFilter = true;
+
+        Assert.Equal(["a", "pronta", "texto"], vm.Visible.Select(i => i.Name));
+        Assert.Equal("Todas as medidas 3", vm.AllChip);
+        Assert.Equal(["", "Moeda (R$)", "Não usa formato"], vm.Visible.Select(i => i.StatusText));
+        Assert.Equal("pronta, tabela medidas, formato Moeda (R$)", Item(vm, "pronta").AutomationName);
+        vm.SearchText = "moeda";
+        Assert.Equal(["pronta"], vm.Visible.Select(i => i.Name));
+    }
+
+    [Fact]
+    public async Task With_nothing_missing_the_message_leads_to_every_measure_and_a_reread_stays_there()
+    {
+        var edits = new EditSession();
+        var vm = await Open(M.Model([Done("a")]), edits);
+        Assert.True(vm.ShowsNothingPending);
+        Assert.False(vm.HasList);
+
+        vm.ShowAllCommand.Execute(null);
+        Assert.False(vm.ShowsNothingPending);
+        Assert.Equal(["a"], vm.Visible.Select(i => i.Name));
+        vm.SearchText = "zzz";
+        vm.ClearFiltersCommand.Execute(null);
+        Assert.True(vm.IsAllFilter); // there is no other list to go to
+
+        Assert.True((await Open(M.Model([Done("a")]), edits)).IsAllFilter);
+        Assert.False((await Open(M.Model([Done("a")]))).IsAllFilter);
+    }
+
+    [Fact]
+    public async Task The_field_of_a_measure_with_format_opens_only_when_asked_and_starts_at_what_it_has()
+    {
+        var vm = await OpenAll(M.Model([Done("a"), Done("b")]));
+        vm.SetSelection([Item(vm, "a")]);
+        Assert.Empty(vm.Groups);
+        Assert.Equal("Trocar formato", vm.StartFormatText);
+        Assert.Equal("Moeda (R$) · ex.: R$ 1.234,50", vm.Single!.CurrentFormatText);
+
+        vm.StartFormatCommand.Execute(null);
+        Assert.Equal("Moeda (R$)", Assert.Single(vm.Groups).Selected!.Name);
+        Assert.False(vm.CanStartFormat);
+        Assert.False(vm.HasToWrite);
+
+        vm.SetSelection([Item(vm, "b")]);
+        vm.SetSelection([Item(vm, "a")]);
+        Assert.Empty(vm.Groups); // left without a choice: closed again
+    }
+
+    [Fact]
+    public async Task Changing_several_formats_shows_each_one_before_and_after_and_undo_brings_each_back()
+    {
+        var s = new Services();
+        var edits = new EditSession();
+        var vm = await OpenAll(M.Model([Done("a"), Done("b", "0.000 \"kg\""), Done("c", "#,0")]), edits, s);
+        vm.SetSelection(vm.Visible.ToList());
+        Assert.Equal("1 com Moeda (R$) · 1 com 0.000 \"kg\" · 1 com Número inteiro", vm.CurrentFormatsText);
+        Assert.Equal("Trocar o formato de 3 medidas", vm.StartFormatText);
+
+        Change(vm, "Número inteiro", "a", "b", "c");
+
+        Assert.Equal(2, vm.ToWriteCount); // c already has it
+        Assert.Equal("Número inteiro", vm.Groups[0].Selected!.Name);
+        Assert.Equal("2 trocas de formato a gravar", vm.CardTitle);
+        Assert.Equal(SymbolRegular.ArrowSwap20, Item(vm, "a").StatusIcon);
+
+        await vm.ApplyCommand.ExecuteAsync(null);
+        Assert.StartsWith("Trocar o formato de 2 medidas?", s.Questions[0]);
+        Assert.Contains("O formato que elas têm hoje será substituído.", s.Questions[0]);
+        Assert.Contains("[a] (medidas): Moeda (R$) → Número inteiro. Exemplo: 1.235", s.Questions[0]);
+        Assert.Contains("[b] (medidas): 0.000 \"kg\" → Número inteiro", s.Questions[0]);
+        Assert.Equal([new("medidas", "a", Reais, "#,0", Format), new("medidas", "b", "0.000 \"kg\"", "#,0", Format)], s.Written);
+
+        var undo = new Services();
+        vm = await Open(M.Model([Done("a", "#,0"), Done("b", "#,0"), Done("c", "#,0")]), edits, undo);
+        Assert.Equal("Formato trocado em 2 medidas", Assert.Single(vm.LastWrites).Title);
+        await vm.LastWrites[0].UndoCommand.ExecuteAsync(null);
+        Assert.Equal([Reais, "0.000 \"kg\""], undo.Written.Select(c => c.After));
+    }
+
+    [Fact]
+    public async Task A_mix_of_new_and_changed_says_how_many_are_changes()
+    {
+        var s = new Services();
+        var vm = await OpenAll(M.Model([M0("a"), Done("b"), M0("c")]), services: s);
+        vm.SetSelection(vm.Visible.ToList());
+        Assert.Equal("2 sem formato · 1 com Moeda (R$)", vm.CurrentFormatsText);
+
+        Assert.Equal("Formato para 2 medidas", vm.Groups[0].Label);
+        Change(vm, "Número inteiro", "a", "b", "c");
+        Assert.Equal("Formato para 3 medidas (2 sem formato e 1 para trocar)", vm.Groups[0].Label);
+        Assert.Equal("3 formatos a gravar (1 troca)", vm.CardTitle);
+        await vm.ApplyCommand.ExecuteAsync(null);
+
+        Assert.StartsWith("Gravar o formato de 3 medidas?\n1 medida já tem formato, que será substituído; as outras 2 estão sem formato.", s.Questions[0]);
+        Assert.Contains("[b] (medidas): Moeda (R$) →", s.Questions[0].Split("\n\n")[1].Split('\n')[0]); // changes first
+    }
+
+    [Fact]
+    public async Task Canceling_a_change_or_choosing_what_it_has_writes_nothing()
+    {
+        var edits = new EditSession();
+        var vm = await OpenAll(M.Model([Done("a")]), edits);
+        Change(vm, "Número inteiro", "a");
+        vm.Groups[0].Selected = vm.Groups[0].Options.Single(f => f.Name == "Moeda (R$)");
+        Assert.False(vm.HasToWrite);
+        Assert.Null(edits.CloseQuestion);
+
+        vm.Groups[0].Selected = vm.Groups[0].Options[0];
+        Assert.Equal("Cancelar troca", vm.ClearText);
+        vm.ClearChoiceCommand.Execute(null);
+        Assert.False(vm.HasToWrite);
+        Assert.Empty(vm.Groups);
+        Assert.True(vm.CanStartFormat);
+        Assert.Null(edits.CloseQuestion);
+    }
+
+    [Fact]
+    public async Task Dynamic_formats_and_text_measures_have_no_field_and_say_why()
+    {
+        var vm = await OpenAll(M.Model([Done("d") with { FormatStringExpression = "\"0\"" }, Done("t") with { DataType = "String", FormatString = null }]));
+
+        foreach (var (name, reason) in new[] { ("d", "dinâmico"), ("t", "texto") })
+        {
+            vm.SetSelection([Item(vm, name)]);
+            Assert.Empty(vm.Groups);
+            Assert.False(vm.CanStartFormat);
+            Assert.Contains(reason, vm.Single!.NoFormatReason);
+            Assert.True(vm.Single.CanStartDescription);
+        }
+    }
+
+    [Fact]
+    public async Task A_change_made_over_another_value_waits_for_the_user()
+    {
+        var edits = new EditSession();
+        Change(await OpenAll(M.Model([Done("a")]), edits), "Número inteiro", "a");
+
+        var s = new Services();
+        var vm = await Open(M.Model([Done("a", "0.0")]), edits, s);
+        Assert.Equal((0, 1), (vm.ToWriteCount, vm.BlockedCount));
+        vm.SetSelection(vm.Visible.ToList());
+        Assert.Equal("O formato mudou no Power BI depois da sua escolha. Agora é: 0.0.", vm.BlockedMessage);
+        Assert.True(vm.CanKeepMine);
+
+        vm.KeepMineCommand.Execute(null);
+        await vm.ApplyCommand.ExecuteAsync(null);
+        Assert.Equal([new MeasureChange("medidas", "a", "0.0", "#,0", Format)], s.Written);
+    }
+
+    [Fact]
+    public async Task Keeping_the_choice_lasts_after_another_read()
+    {
+        var edits = new EditSession();
+        Change(await OpenAll(M.Model([Done("a")]), edits), "Número inteiro", "a");
+        var changed = M.Model([Done("a", "0.0")]);
+        var vm = await Open(changed, edits);
+        vm.SetSelection(vm.Visible.ToList());
+        vm.KeepMineCommand.Execute(null);
+
+        Assert.Equal((1, 0), await Open(changed, edits) is var again ? (again.ToWriteCount, again.BlockedCount) : default);
+    }
+
+    [Fact]
+    public async Task A_description_is_edited_from_the_text_the_measure_has()
+    {
+        var s = new Services();
+        var edits = new EditSession();
+        var vm = await OpenAll(M.Model([Done("a"), Done("b")]), edits, s);
+        vm.SetSelection([Item(vm, "a")]);
+        Assert.True(vm.Single!.CanStartDescription);
+        Assert.False(vm.Single.ShowsDescriptionBox);
+
+        vm.StartDescriptionCommand.Execute(null);
+        Assert.Equal("Soma do valor vendido.", vm.Single.Description);
+        Assert.False(vm.HasToWrite); // the same text is no change
+        Assert.Null(edits.CloseQuestion);
+
+        vm.Single.Description = "";
+        Assert.Contains("não pode ficar vazia", vm.Single.DescriptionProblemText);
+        Assert.False(vm.HasToWrite);
+        vm.Single.Description = "A!";
+        Assert.Contains("só repete o nome", vm.Single.DescriptionProblemText);
+        Assert.False(vm.HasToWrite);
+
+        vm.Single.Description = "Soma do valor vendido, sem devoluções.";
+        Assert.Equal("1 troca de descrição a gravar", vm.CardTitle);
+        await vm.ApplyCommand.ExecuteAsync(null);
+        Assert.StartsWith("Trocar a descrição de 1 medida?", s.Questions[0]);
+        Assert.Contains("\"Soma do valor vendido.\" → \"Soma do valor vendido, sem devoluções.\"", s.Questions[0]);
+        Assert.Equal([new MeasureChange("medidas", "a", "Soma do valor vendido.", "Soma do valor vendido, sem devoluções.", MeasureProperty.Description)], s.Written);
+    }
+
+    [Fact]
+    public async Task Leaving_or_canceling_the_edit_brings_the_text_back()
+    {
+        var edits = new EditSession();
+        var vm = await OpenAll(M.Model([Done("a"), Done("b")]), edits);
+        vm.SetSelection([Item(vm, "a")]);
+        vm.StartDescriptionCommand.Execute(null);
+        vm.SetSelection([Item(vm, "b")]);
+        Assert.True(Item(vm, "a").CanStartDescription);
+
+        vm.StartDescriptionCommand.Execute(null);
+        vm.Single!.Description = "Outra coisa.";
+        vm.CancelDescriptionCommand.Execute(null);
+        Assert.True(vm.Single.CanStartDescription);
+        Assert.False(vm.HasToWrite);
+        Assert.Null(edits.CloseQuestion);
+    }
+
+    [Fact]
+    public async Task A_description_that_changed_in_the_model_is_not_overwritten_without_asking()
+    {
+        var edits = new EditSession();
+        var vm = await OpenAll(M.Model([Done("a")]), edits);
+        vm.SetSelection([Item(vm, "a")]);
+        vm.StartDescriptionCommand.Execute(null);
+        vm.Single!.Description = "Minha versão.";
+
+        vm = await Open(M.Model([Done("a", description: "Versão do colega.")]), edits);
+        vm.SetSelection(vm.Visible.ToList());
+        Assert.Equal((0, 1), (vm.ToWriteCount, vm.BlockedCount));
+        Assert.Contains("mudou no Power BI", vm.BlockedMessage);
+        Assert.True(vm.Single!.IsDescriptionReadOnly);
+        Assert.Equal("Versão do colega.", vm.Single.CurrentDescription);
+
+        vm.KeepMineCommand.Execute(null);
+        Assert.Equal((1, 0), (vm.ToWriteCount, vm.BlockedCount));
+        Assert.False(vm.Single.IsDescriptionReadOnly);
+    }
+
+    // ---- A format typed by the user ----
+
+    private static async Task<(MeasureDetailsViewModel Vm, FormatGroup Group)> OpenOwn(ModelSnapshot model, EditSession? edits = null, Services? services = null)
+    {
+        var vm = await OpenAll(model, edits, services);
+        vm.SetSelection(vm.Visible.ToList());
+        vm.StartFormatCommand.Execute(null);
+        var group = Assert.Single(vm.Groups);
+        group.Selected = FormatGroup.Own;
+        return (vm, group);
+    }
+
+    [Fact]
+    public async Task A_typed_format_is_written_once_it_is_accepted_and_survives_a_reread()
+    {
+        var s = new Services();
+        var edits = new EditSession();
+        var (vm, g) = await OpenOwn(M.Model([M0("a"), M0("b")]), edits);
+        Assert.Null(g.OwnProblem); // empty is not a mistake yet
+        Assert.False(vm.HasToWrite);
+
+        g.OwnText = "#,0.0 kg";
+        Assert.False(vm.HasToWrite);
+        Assert.NotNull(g.OwnProblem);
+        Assert.Equal("Usar #,0.0\" kg\"", g.UseFixText);
+        g.UseFixCommand.Execute(null);
+        Assert.Null(g.OwnProblem);
+        Assert.Equal(new("1.234,5", "1.234,5 kg", "-1.234,5 kg", "0,0 kg"), g.OwnExample);
+        Assert.Equal(2, vm.ToWriteCount);
+
+        vm = await Open(M.Model([M0("a"), M0("b")]), edits, s);
+        vm.SetSelection(vm.Visible.ToList());
+        Assert.Equal(FormatGroup.Own, vm.Groups[0].Selected);
+        Assert.Equal("#,0.0\" kg\"", vm.Groups[0].OwnText);
+        await vm.ApplyCommand.ExecuteAsync(null);
+        Assert.Contains("[a] (medidas): sem formato → Formato próprio #,0.0\" kg\". Exemplo: 1.234,5 kg", s.Questions[0]);
+        Assert.All(s.Written, c => Assert.Equal("#,0.0\" kg\"", c.After));
+        Assert.Equal(2, s.Written.Count);
+    }
+
+    [Theory]
+    [InlineData("#.##0,00")]
+    [InlineData("0,00")]
+    [InlineData("abc")]
+    [InlineData("#,0 kg")]
+    [InlineData("#,0,\" mil")]
+    [InlineData("#,0,\" mil\"")]
+    [InlineData("#,0.0,,\" Mi\"")]
+    [InlineData("[Red]#,0")]
+    [InlineData("0;0;0;0")]
+    [InlineData("\"texto\"")]
+    [InlineData("  ")]
+    public async Task A_refused_text_takes_back_the_choice_and_is_never_written(string text)
+    {
+        var edits = new EditSession();
+        var (vm, g) = await OpenOwn(M.Model([M0("a")]), edits);
+        g.OwnText = "0.0";
+        Assert.True(vm.HasToWrite);
+
+        g.OwnText = text;
+
+        Assert.False(vm.HasToWrite);
+        Assert.False(vm.ApplyCommand.CanExecute(null));
+        Assert.Null(edits.CloseQuestion);
+        Assert.Null(g.OwnExample);
+    }
+
+    [Fact]
+    public async Task Typing_does_not_take_the_measure_out_of_the_list()
+    {
+        var (vm, g) = await OpenOwn(M.Model([M0("a")]));
+        g.OwnText = "0.0";
+        vm.IsToWriteFilter = true;
+        g = vm.Groups[0];
+
+        g.OwnText = "0.0 x";
+        Assert.Single(vm.Visible);
+        Assert.Same(g, vm.Groups[0]); // the box is not rebuilt: it would lose the focus
+
+        vm.SetSelection([]);
+        Assert.Contains("não foi guardado", vm.CardHint);
+        vm.DropStaleRows();
+        Assert.False(vm.IsToWriteFilter);
+    }
+
+    [Fact]
+    public async Task The_box_starts_at_what_was_chosen_and_the_list_closes_it()
+    {
+        var (vm, g) = await OpenOwn(M.Model([Done("a")]));
+        Assert.Equal(Reais, g.OwnText);
+        Assert.False(vm.HasToWrite);
+
+        g.OwnText = "0.0";
+        g.Selected = g.Options.Single(f => f.Name == "Número inteiro");
+        Assert.False(g.IsOwn);
+        Assert.Equal("Número inteiro", g.Selected!.Name);
+        Assert.Equal("Número inteiro", Item(vm, "a").StatusText);
+
+        vm.ClearChoiceCommand.Execute(null);
+        Assert.False(vm.HasToWrite);
+    }
+
+    [Fact]
+    public async Task Dates_only_have_the_list()
+    {
+        var vm = await Open(M0("d", type: "DateTime"));
+        vm.SetSelection(vm.Visible.ToList());
+
+        Assert.DoesNotContain(FormatGroup.Own, vm.Groups[0].Options);
+    }
+
+    [Fact]
+    public async Task A_format_that_goes_wrong_in_the_visual_has_its_own_filter_and_opens_with_the_fix()
+    {
+        var s = new Services();
+        var vm = await Open(M.Model([Done("certa"), Done("mil", "#,0,\" mil\""), Done("estranha", "[$-416]#,0.00"), Done("oculta", "0,00") with { IsHidden = true },
+            Done("data", "0,00") with { DataType = "DateTime" }]), services: s);
+
+        Assert.True(vm.IsBadFormatFilter); // nothing else is pending
+        Assert.Equal("Formato com problema 1", vm.BadFormatChip);
+        Assert.Equal(["mil"], vm.Visible.Select(i => i.Name));
+        Assert.Equal("Formato com problema", vm.Visible[0].StatusText);
+
+        vm.SetSelection(vm.Visible.ToList());
+        vm.StartFormatCommand.Execute(null);
+        var g = vm.Groups[0];
+        Assert.Equal("#,0,\" mil\"", g.OwnText);
+        Assert.False(vm.HasToWrite);
+        g.UseFixCommand.Execute(null);
+        await vm.ApplyCommand.ExecuteAsync(null);
+        Assert.Equal([new MeasureChange("medidas", "mil", "#,0,\" mil\"", "#,0,.0\" mil\"", Format)], s.Written);
+    }
+
+    [Fact]
+    public async Task The_page_still_opens_on_what_is_missing_when_there_is_also_a_bad_format()
+    {
+        var vm = await Open(M0("a"), Done("mil", "#,0,\" mil\""));
+        Assert.Equal(DetailsFilter.WithoutFormat, vm.Filter);
+        Assert.True(vm.HasBadFormat);
+    }
+
+    [Fact]
+    public async Task Several_stale_descriptions_are_kept_one_at_a_time()
+    {
+        var edits = new EditSession();
+        var vm = await OpenAll(M.Model([Done("a"), Done("b")]), edits);
+        foreach (var name in new[] { "a", "b" })
+        {
+            vm.SetSelection([Item(vm, name)]);
+            vm.StartDescriptionCommand.Execute(null);
+            vm.Single!.Description = $"Texto novo de {name}, meu.";
+        }
+
+        vm = await OpenAll(M.Model([Done("a", description: "Outro texto."), Done("b", description: "Mais um texto.")]), edits);
+        vm.SetSelection(vm.Visible.ToList());
+        Assert.False(vm.CanKeepMine);
+        vm.KeepMineCommand.Execute(null);
+        Assert.False(vm.HasToWrite);
+
+        vm.SetSelection([Item(vm, "a")]);
+        vm.KeepMineCommand.Execute(null);
+        Assert.Equal(1, vm.ToWriteCount);
+    }
+
+    [Fact]
+    public async Task Thousands_of_measures_change_filter_without_a_noticeable_wait()
+    {
+        var vm = await Open(M.Model([.. Enumerable.Range(0, 3000).Select(i => i % 3 == 0 ? M0($"m{i:0000}") : Done($"m{i:0000}"))]));
+        var elapsed = TimeSpan.Zero;
+        var ui = new Thread(() =>
+        {
+            var list = new System.Windows.Controls.ListView { ItemsSource = vm.Visible, Height = 600, Width = 400 };
+            list.Measure(new(400, 600));
+            list.Arrange(new(0, 0, 400, 600));
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            vm.IsAllFilter = true;
+            list.SelectAll();
+            vm.SetSelection(list.SelectedItems.OfType<DetailsItem>().ToList());
+            vm.StartFormatCommand.Execute(null);
+            vm.Groups[0].Selected = FormatGroup.Own;
+            vm.Groups[0].OwnText = "#,0.0";
+            elapsed = clock.Elapsed;
+        });
+        ui.SetApartmentState(ApartmentState.STA); // WPF controls need it
+        ui.Start();
+        ui.Join();
+        Assert.Equal(3000, vm.ToWriteCount);
+        Assert.True(elapsed < TimeSpan.FromSeconds(3), $"{elapsed.TotalMilliseconds:0} ms");
+    }
+
+    [Fact]
+    public async Task Coming_back_after_a_refused_text_starts_again_at_the_current_format()
+    {
+        var (vm, g) = await OpenOwn(M.Model([Done("a")]));
+        g.OwnText = "0,00";
+        vm.SetSelection([]);
+        vm.SetSelection(vm.Visible.ToList());
+
+        Assert.Empty(vm.Groups);
+        vm.StartFormatCommand.Execute(null);
+        Assert.Equal("Moeda (R$)", vm.Groups[0].Selected!.Name);
+    }
+
+    [Fact]
+    public async Task A_typed_text_that_is_in_the_list_shows_as_the_list_option_later()
+    {
+        var (vm, g) = await OpenOwn(M.Model([M0("a")]));
+        g.OwnText = "#,0";
+        Assert.True(g.IsOwn); // not while typing: "#,0.00" goes through "#,0"
+
+        vm.SetSelection([]);
+        vm.SetSelection(vm.Visible.ToList());
+        Assert.False(vm.Groups[0].IsOwn);
+        Assert.Equal("Número inteiro", vm.Groups[0].Selected!.Name);
     }
 }
