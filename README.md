@@ -3,7 +3,7 @@
 Ferramenta externa do Power BI Desktop que avalia a qualidade do modelo e do relatório aberto. Tudo roda na sua
 máquina: nada é enviado para a internet.
 
-Versão atual: **1.5.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
+Versão atual: **1.5.1** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
 
 ## O que faz
 
@@ -19,9 +19,9 @@ Versão atual: **1.5.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limita�
   sai da nota, continua à vista numa lista própria e pode voltar a ser avaliado. Fica guardado só neste computador.
 - **Formatar DAX**: formatação local das medidas (estilo SQLBI), com prévia antes/depois. Só grava as medidas que
   você marcar, depois de confirmar, com backup das expressões originais e Desfazer da última gravação.
-- **Formato e descrição**: preenche o formato e a descrição das medidas que não têm. O formato pode ir para várias de uma
-  vez, com sugestão e exemplo; a descrição é escrita uma por vez, com o DAX à vista. Também com prévia, confirmação,
-  backup e Desfazer.
+- **Formato e descrição**: preenche o formato e a descrição das medidas que não têm e troca os que já existem. O formato
+  pode ir para várias de uma vez, da lista pronta ou escrito por você, com o exemplo de como o Power BI mostra; a descrição
+  é escrita uma por vez, com o DAX à vista. Também com prévia, confirmação, backup e Desfazer.
 - **Restaurar de um backup**: volta a valores guardados antes de uma gravação, mesmo depois de fechar a ferramenta. Compara
   cada valor com o atual e só grava o que você marcar e confirmar.
 - **Relatório HTML**: um arquivo único, que abre sem internet, com a nota e o porquê, o que corrigir primeiro,

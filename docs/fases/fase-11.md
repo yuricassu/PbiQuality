@@ -4,7 +4,7 @@
 
 - **Etapa da fase:** 1.5.0 concluída em 21/12/2026 (tag `v1.5.0`); 1.5.1 não iniciada
 - **Em andamento agora:** nada
-- **Próximo passo:** quadro de tarefas da 1.5.1 (⛳ aprovação do usuário): trocar o que já existe e formato próprio
+- **Próximo passo:** a 1.5.1 (trocar o que já existe e formato próprio) tem registro próprio, em `fase-11b.md`
 
 ## Objetivo
 
@@ -80,15 +80,14 @@ Feito num modelo de teste, só na memória, com 31 textos. **O motor grava qualq
 | Texto | Como fica 1234567,891 |
 |---|---|
 | `#,0.00` | 1.234.567,89 |
-| `#,0.0,," Mi"` | 1.234.567,9 Mi: com casas decimais, o `FORMAT` não dividiu por milhão; falta ver o visual |
+| `#,0.0,," Mi"` | 1.234.567,9 Mi: com casas decimais, o `FORMAT` não dividiu por milhão (o visual também não) |
 | `#,0," mil"` | 1.235 mil |
 | `#.##0,00` (jeito brasileiro) | 1234567,89100 |
 | `abc` | ab15/02/5280 21:23:02 |
 
 - Por isso o validador é obrigatório, e o jeito brasileiro precisa de aviso próprio.
-- O exemplo pode vir do próprio motor, por uma consulta `FORMAT` só de leitura, em vez de uma imitação em .NET.
-- Falta ver, antes da 1.5.1: a aparência num cartão e numa tabela (o visual pode diferir do `FORMAT`) e se o painel do Desktop
-  acompanha a troca numa medida com a anotação `PBI_FormatHint`, que a regra 2 não deixa gravar.
+- A tabela mostra o `FORMAT` do motor. **O visual difere** (visto depois, em `fase-11b.md`): nele, `#,0," mil"` não divide por mil.
+  Por isso o exemplo não pode vir do motor.
 
 ## Quadro de tarefas
 

@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.5.1] - 2026-12-22
+
+### Adicionado
+- Em Formato e descrição, o filtro "Todas as medidas": agora dá para trocar o formato e a descrição que a medida já tem. O formato,
+  em várias medidas de uma vez; a descrição, uma por vez, a partir do texto atual.
+- "Formato próprio…", no fim da lista de formatos de número: você escreve o código e vê como o Power BI mostra um valor positivo,
+  um negativo e o zero. Um código que sai errado no relatório é recusado, com o motivo e, quando dá, a correção pronta para usar.
+  O jeito brasileiro (`#.##0,00`) é o caso mais comum.
+- "Formato com problema": aponta medidas que já têm um formato que mostra o número errado, como `#,0," mil"`, que não divide por mil.
+- Mais formatos prontos: 1 casa, porcentagem com 1 casa, variação com sinal, R$ com negativo entre parênteses, data com hora e
+  minuto, mês e ano.
+- A busca da página também encontra pelo formato.
+
+### Segurança
+- O valor que já existe fica travado até você pedir a troca, e a confirmação diz quantos valores serão substituídos.
+- Se o formato ou a descrição mudou no Power BI depois da sua escolha, a medida não é gravada até você decidir.
+
+### Limitações conhecidas
+- Formato próprio só para números; datas usam a lista pronta. Formato dinâmico não é trocado.
+- Não dá para apagar um formato ou uma descrição aqui; use o Power BI Desktop.
+- Formatos em mil ou milhão saem errados num cartão com unidade de exibição automática. A tela avisa.
+- "Formato com problema" só acusa o que foi conferido numa tabela do Power BI Desktop, e não desconta da nota.
+
 ## [1.5.0] - 2026-12-21
 
 ### Adicionado
