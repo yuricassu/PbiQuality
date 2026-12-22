@@ -207,6 +207,17 @@ public class RulesViewModelTests
     }
 
     [Fact]
+    public async Task A_result_that_cannot_be_shown_is_told_to_the_other_pages()
+    {
+        var vm = new RulesViewModel(Model, _ => { });
+        var failed = 0;
+        vm.ShowFailed += () => failed++;
+        vm.Completed += _ => throw new InvalidOperationException("x");
+        await vm.RunAsync(null);
+        Assert.Equal((1, false), (failed, vm.IsLoading));
+    }
+
+    [Fact]
     public async Task Copy_failure_is_reported_not_thrown()
     {
         var vm = new RulesViewModel(Model, _ => throw new System.Runtime.InteropServices.ExternalException("ocupado"));

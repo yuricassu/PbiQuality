@@ -322,7 +322,7 @@ public class DocAndUsageRuleTests
     public void DOC006_column_without_a_useful_description()
     {
         var sales = new TableSnapshot { Name = "t" };
-        var model = WithTable(sales, "Preço", "Código", "escrita", "oculta");
+        var model = WithTable(sales, "Preço", "Código", "escrita", "oculta", "UF", "Mês");
         model = model with
         {
             Tables = model.Tables.Select(t => t.Name != "t" ? t : t with
@@ -332,6 +332,8 @@ public class DocAndUsageRuleTests
                     "Código" => c with { Description = "CODIGO" },
                     "escrita" => c with { Description = "Preço com imposto, em reais." },
                     "oculta" => c with { IsHidden = true },
+                    "UF" => c with { Description = "T UF" }, // the table before the name says nothing more
+                    "Mês" => c with { Description = "t Mês de 1 a 12" },
                     _ => c,
                 }).ToList(),
             }).ToList(),
@@ -339,7 +341,7 @@ public class DocAndUsageRuleTests
 
         var findings = M.Run(new ColumnWithoutDescription(), model);
 
-        Assert.Equal([("Preço", "Sem descrição."), ("Código", "A descrição só repete o nome da coluna.")], findings.Select(f => (f.Target!.Name, f.Detail)));
+        Assert.Equal([("Preço", "Sem descrição."), ("Código", "A descrição só repete o nome da coluna."), ("UF", "A descrição só repete o nome da tabela e da coluna.")], findings.Select(f => (f.Target!.Name, f.Detail)));
         Assert.All(findings, f => Assert.Equal((Severity.Info, FindingKind.Problem), (f.Severity, f.Kind)));
     }
 

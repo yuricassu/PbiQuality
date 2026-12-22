@@ -49,11 +49,11 @@ public partial class MainWindow : FluentWindow
     /// <summary>Narrower than this, Windows apps show only the icons of the menu (as Settings does).</summary>
     private const double WideWindow = 1008;
 
-    /// <summary>Only when the limit is crossed: in between, the choice of the user stays.</summary>
+    /// <summary>Only when the window opens or the limit is crossed: in between, the choice of the user stays.</summary>
     private void OnSizeChanged(object sender, System.Windows.SizeChangedEventArgs e)
     {
         var wide = e.NewSize.Width >= WideWindow;
-        if (wide != e.PreviousSize.Width >= WideWindow) RootNavigation.SetCurrentValue(NavigationView.IsPaneOpenProperty, wide);
+        if (e.PreviousSize.Width == 0 || wide != e.PreviousSize.Width >= WideWindow) RootNavigation.SetCurrentValue(NavigationView.IsPaneOpenProperty, wide);
         ShowMenuTitles();
     }
 

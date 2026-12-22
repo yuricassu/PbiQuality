@@ -157,6 +157,7 @@ public class RestoreColumnTests
         Assert.Equal("Descrição de vendas", ChangeText.Summarize([TableText]));
         Assert.Equal("Formato de 2 medidas", ChangeText.Summarize([Format("a"), Format("b")]));
         Assert.Equal("Formato de 1 medida; visibilidade de 1 e resumo de 1 coluna; descrição de 1 tabela", ChangeText.Summarize([TableText, Summary, Hidden, Format("a")]));
+        Assert.Equal("Visibilidade de 1, resumo de 1 e descrição de 1 coluna", ChangeText.Summarize([Summary, new("vendas", "ano", "", "x", ModelProperty.ColumnDescription), Hidden]));
 
         static BackupRow Row(int matches, int objects, params ModelChange[] changes) => new(new BackupEntry("p", Backup(changes), BackupOrigin.Unknown), matches, objects);
         Assert.Equal("a coluna existe neste modelo", Row(1, 1, Hidden, Summary).MatchText);

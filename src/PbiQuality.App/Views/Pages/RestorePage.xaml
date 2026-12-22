@@ -50,7 +50,7 @@
             <DockPanel Margin="0,0,0,12">
                 <ui:Button DockPanel.Dock="Right" Content="Abrir pasta dos backups" Icon="{ui:SymbolIcon FolderOpen24}" Margin="12,0,0,0" Command="{Binding OpenFolderCommand}" />
                 <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center"
-                              Text="Só voltam o formato, a descrição e a formatação do DAX. Antes de gravar, os valores atuais vão para um backup novo." />
+                              Text="Só volta o que a ferramenta gravou em medidas, colunas e tabelas. Antes de gravar, os valores atuais vão para um backup novo." />
             </DockPanel>
             <StackPanel Margin="0,0,0,12" Visibility="{Binding ErrorTitle, Converter={StaticResource EmptyToCollapsed}}">
                 <ui:InfoBar Severity="Error" IsOpen="True" IsClosable="False" Title="{Binding ErrorTitle}" Message="{Binding ErrorMessage}" />

@@ -96,7 +96,8 @@ internal static class ChangeText
         {
             var parts = kind.GroupBy(c => c.Property).OrderBy(g => g.Key).Select(g => (Name: NameInside(g.Key), Count: g.Count())).ToList();
             var (one, many) = Noun(kind.Key);
-            return string.Join(" e ", parts.Select((p, i) => $"{p.Name} de {(i == parts.Count - 1 ? TableItem.Plural(p.Count, one, many) : p.Count)}"));
+            var texts = parts.Select((p, i) => $"{p.Name} de {(i == parts.Count - 1 ? TableItem.Plural(p.Count, one, many) : p.Count)}").ToList();
+            return texts is [var single] ? single : $"{string.Join(", ", texts[..^1])} e {texts[^1]}";
         })));
     }
 

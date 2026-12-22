@@ -5,8 +5,8 @@ A segunda metade (pastas das medidas, formato de coluna e descrições por plani
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (regra 2 nova e quadro aprovados pelo usuário em 22/12/2026)
-- **Em andamento agora:** T5, T6 e T7 em teste, juntas
-- **Próximo passo:** integração da fase
+- **Em andamento agora:** fechamento; a gravação de teste passou
+- **Próximo passo:** instalação ⛳, botão no Power BI e tag ⛳
 
 ## Objetivo
 
@@ -98,20 +98,20 @@ A anotação não precisa ser gravada. Não testado: arquivo .pbix e DirectQuery
 
 | Id | Critério | Como verificar | Resultado |
 |---|---|---|---|
-| CA1 | Só mudam as propriedades aprovadas, nos objetos escolhidos | teste que compara o modelo inteiro antes e depois; leitura por fora na cópia | pendente |
-| CA2 | Um visual que usa uma coluna continua igual depois de ela ser oculta | Power BI, na cópia | pendente |
-| CA3 | "Não resumir" continua depois de salvar, reabrir e atualizar os dados, e os visuais que já usam a coluna não mudam | V0 e Power BI, na cópia | pendente |
-| CA4 | Antes de ocultar, a tela diz em que relatórios e páginas a coluna aparece, ou que nenhum relatório foi lido | teste e captura | pendente |
-| CA5 | O atalho não marca em lote sem relatório lido, e deixa desmarcada a coluna usada em visual | teste | pendente |
-| CA6 | Não oculta a última coluna visível de uma tabela sem medidas visíveis, nem somando várias escolhas do mesmo lote | teste | pendente |
-| CA7 | Grupo de cálculo, parâmetro de campo e tabela de data automática não podem ser alterados, e a tela diz por quê | teste e captura | pendente |
-| CA8 | Descrição que só repete o nome (ou tabela e nome) não é gravada, e a tela diz por quê | teste | pendente |
-| CA9 | Corrigir MOD004, MOD007, MOD010, DOC005 e DOC006 tira o achado na releitura e conta como resolvido | teste e captura | pendente |
-| CA10 | Desfazer e Restaurar devolvem cada valor exatamente | teste e cópia | pendente |
-| CA11 | Backups da 1.0 à 1.5.1 continuam abrindo; a 1.5.1 recusa um backup com colunas, sem restaurar parte dele | teste | pendente |
-| CA12 | Formato e descrição continua como na 1.5.1 | testes atuais e qa-tester | pendente |
-| CA13 | 3.000 colunas: filtrar, selecionar tudo e marcar para ocultar em até 0,5 s | teste com tempo | pendente |
-| CA14 | 960x640 e 1200x780, claro e escuro, só com o teclado e com nomes para o Narrador | captura e automação | pendente |
+| CA1 | Só mudam as propriedades aprovadas, nos objetos escolhidos | teste que compara o modelo inteiro antes e depois; leitura por fora na cópia | passou (testes e cópia) |
+| CA2 | Um visual que usa uma coluna continua igual depois de ela ser oculta | Power BI, na cópia | passou (V0 e pela ferramenta, na cópia) |
+| CA3 | "Não resumir" continua depois de salvar, reabrir e atualizar os dados, e os visuais que já usam a coluna não mudam | V0 e Power BI, na cópia | passou (V0 e pela ferramenta, na cópia) |
+| CA4 | Antes de ocultar, a tela diz em que relatórios e páginas a coluna aparece, ou que nenhum relatório foi lido | teste e captura | passou |
+| CA5 | O atalho não marca em lote sem relatório lido, e deixa desmarcada a coluna usada em visual | teste | passou |
+| CA6 | Não oculta a última coluna visível de uma tabela sem medidas visíveis, nem somando várias escolhas do mesmo lote | teste | passou |
+| CA7 | Grupo de cálculo, parâmetro de campo e tabela de data automática não podem ser alterados, e a tela diz por quê | teste e captura | passou |
+| CA8 | Descrição que só repete o nome (ou tabela e nome) não é gravada, e a tela diz por quê | teste | passou |
+| CA9 | Corrigir MOD004, MOD007, MOD010, DOC005 e DOC006 tira o achado na releitura e conta como resolvido | teste e captura | passou |
+| CA10 | Desfazer e Restaurar devolvem cada valor exatamente | teste e cópia | passou (testes e cópia) |
+| CA11 | Backups da 1.0 à 1.5.1 continuam abrindo; a 1.5.1 recusa um backup com colunas, sem restaurar parte dele | teste | passou |
+| CA12 | Formato e descrição continua como na 1.5.1 | testes atuais e qa-tester | passou |
+| CA13 | 3.000 colunas: filtrar, selecionar tudo e marcar para ocultar em até 0,5 s | teste com tempo | passou |
+| CA14 | 960x640 e 1200x780, claro e escuro, só com o teclado e com nomes para o Narrador | captura e automação | passou; Narrador não testado ao vivo |
 
 ## Riscos
 
@@ -130,9 +130,9 @@ A anotação não precisa ser gravada. Não testado: arquivo .pbix e DirectQuery
 | T2 | Gravação genérica, com proteções | `PbiQuality.Tom/ModelWriter.cs`, testes | T0 | esteira | Integrada | 3973196 |
 | T3 | Separar o código comum de Formato e descrição, sem mudar comportamento | `MeasureDetailsViewModel*`, `EditSession`, `DetailsConfirmation`, `WriteNotice` | T0 | esteira | Integrada | 63e0a8f |
 | T4 | Desfazer e Restaurar para colunas e tabelas | `MeasureWriteFlow`, `RestorePlanner`, `RestoreViewModel`, `RestorePage` | T1, T2, T3 | esteira | Integrada | 3973196 |
-| T5 | Página "Colunas e tabelas": ocultar e não resumir | ViewModel, página e menu novos | V0, T4 | esteira | Testes | |
-| T6 | Descrição de tabela e de coluna na página | os mesmos da T5; `Analysis` (texto que não serve) | T5 | esteira | Testes | |
-| T7 | Atalhos nas regras; versão 1.6.0 e documentos | `RulesViewModel`, `RulesPage`, `CHANGELOG`, `README`, skills | T5, T6 | esteira | Testes | |
+| T5 | Página "Colunas e tabelas": ocultar e não resumir | ViewModel, página e menu novos | V0, T4 | esteira | Integrada | cecb96c |
+| T6 | Descrição de tabela e de coluna na página | os mesmos da T5; `Analysis` (texto que não serve) | T5 | esteira | Integrada | cecb96c |
+| T7 | Atalhos nas regras; versão 1.6.0 e documentos | `RulesViewModel`, `RulesPage`, `CHANGELOG`, `README`, skills | T5, T6 | esteira | Integrada | cecb96c |
 
 A V0 corre junto com a T0. T1, T2 e T3 não tocam os mesmos arquivos: uma é testada enquanto a outra é feita.
 
@@ -167,7 +167,20 @@ A V0 corre junto com a T0. T1, T2 e T3 não tocam os mesmos arquivos: uma é tes
 | D11 | T5 | designer-ui | Menor | Linha da tabela igual à da coluna; "·" lido pelo Narrador; contagem do chip diferente da do botão | Corrigido, com teste do nome lido |
 | D12 | T6 | qa-tester | Menor | "Tabela vendas" e "coluna tabela" (invertidos) são aceitos como descrição | Aceito: a verificação cobre a repetição comum |
 | D13 | T5 | dev-senior | Menor | XAML e seleção repetidos entre as duas páginas de ajuste | Fica para depois da 1.6.0 |
+| D14 | T5 | qa-tester | Menor | Se a janela já abrisse estreita, o menu ficava aberto | Corrigido; não visto numa tela pequena |
+| D15 | T4 | sessão principal | Menor | A tela de restaurar dizia que só voltavam formato, descrição e DAX, e o resumo do backup repetia o "e" | Corrigido, com teste do resumo |
 
-## Validação na cópia de teste
+## Validação na cópia de teste (22/12/2026): aprovada
 
-Pendente. As gravações da integração terão um pedido próprio.
+Projeto `artifacts/v12`, com o OK do usuário ("Pode gravar"), pela versão de desenvolvimento. Modelo lido por fora depois de cada passo.
+
+| Passo | Resultado |
+|---|---|
+| Gravar 5 alterações: ocultar `vendas[id_produto]`, "Não resumir" em `vendas[ano]` e `produto[id]`, descrever `vendas[dobro]` e `produto` | só esses 5 valores mudaram; contadores da página caíram de 2, 3 e 9 para 1, 1 e 7 |
+| Visuais que usam as colunas | iguais |
+| Salvar e comparar os arquivos do modelo com os originais | só as 5 alterações, mais uma marca do próprio Power BI |
+| Fechar, reabrir e atualizar os dados | nada voltou; visuais iguais |
+| Restaurar os 5 valores do backup | idêntico ao original; abriu "Colunas e tabelas", com os avisos |
+| Desfazer, um botão por vez | cada um mudou só o seu tipo; no fim, idêntico ao gravado |
+
+O projeto voltou ao original no fim. Não testado: arquivo .pbix, DirectQuery e o Narrador ao vivo.
