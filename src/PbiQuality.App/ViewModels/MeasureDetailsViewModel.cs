@@ -27,38 +27,21 @@ public enum DetailsFilter
 /// <see cref="EditSession"/> and all of them are written together, after a preview, a confirmation and a backup
 /// (CLAUDE.md rule 2).
 /// </summary>
-public sealed partial class MeasureDetailsViewModel : ObservableObject
+public sealed partial class MeasureDetailsViewModel : WritePageViewModel
 {
     private const int MaxRows = 50;
 
     private readonly ModelSnapshot _snapshot;
-    private readonly ModelWriteFlow _writes;
-    private readonly EditSession _edits;
     private List<DetailsItem> _all = [];
     private HashSet<(string RuleId, string Table, string Name)> _ignored = [];
     private int _measureCount;
-    private bool _loadFailed;
     private bool _refreshing;
     private DetailsFilter? _requested; // asked for while still loading
 
     public MeasureDetailsViewModel(ModelSnapshot snapshot, ModelWriteFlow writes, EditSession edits)
-    {
-        _snapshot = snapshot;
-        _writes = writes;
-        _edits = edits;
-        LastWrites = new[] { ModelProperty.FormatString, ModelProperty.Description }
-            .Where(p => edits.LastWrite(p) is not null)
-            .Select(p => new WriteNotice(edits.LastWrite(p)!, p, () => !IsWriting, UndoAsync)).ToList();
+        : base(writes, edits, ModelProperty.FormatString, ModelProperty.Description) => _snapshot = snapshot;
 
-        // Same lifetime as this page. Blocks it while any page writes.
-        _writes.WritingChanged += writing =>
-        {
-            if (writing && !_loadFailed) ErrorTitle = ErrorMessage = ErrorDetail = null; // without its error, a page that failed would be blank
-            IsWriting = writing;
-            foreach (var w in LastWrites) w.UndoCommand.NotifyCanExecuteChanged();
-        };
-        _writes.ProgressChanged += text => ProgressText = text;
-    }
+    protected override void OnCanWriteChanged() => ApplyCommand.NotifyCanExecuteChanged();
 
     public ObservableCollection<DetailsItem> Visible { get; } = [];
     public ObservableCollection<FormatGroup> Groups { get; } = [];
@@ -67,16 +50,6 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
     [ObservableProperty] private DetailsFilter _filter = DetailsFilter.WithoutFormat;
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private IReadOnlyList<DetailsItem> _selection = [];
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
-    [NotifyPropertyChangedFor(nameof(CanEdit))]
-    private bool _isWriting;
-
-    [ObservableProperty] private string _progressText = "";
-    [ObservableProperty] private string? _errorTitle;
-    [ObservableProperty] private string? _errorMessage;
-    [ObservableProperty] private string? _errorDetail;
 
     /// <summary>What the last choice did, also for screen readers.</summary>
     [ObservableProperty]
@@ -99,7 +72,7 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
     public bool HasToWrite => ToWriteCount > 0;
     public bool HasBlocked => BlockedCount > 0;
 
-    public bool NoMeasures => !IsLoading && !_loadFailed && _measureCount == 0;
+    public bool NoMeasures => !IsLoading && !LoadFailed && _measureCount == 0;
     public bool NothingPending => !IsLoading && _measureCount > 0 && !HasWithoutFormat && !HasWithoutDescription && !HasBadFormat && !HasToWrite;
 
     public string NothingPendingText => IgnoredCount == 0 ? "Nenhuma medida precisa de formato nem de descrição."
@@ -110,7 +83,6 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
     public bool ShowsNothingPending => NothingPending && !IsAllFilter;
     public bool HasList => !IsLoading && (IsAllFilter || HasWithoutFormat || HasWithoutDescription || HasBadFormat || HasBlocked || HasToWrite);
     public bool NoResults => HasList && Visible.Count == 0;
-    public bool CanEdit => !IsWriting;
 
     public string WithoutFormatText => TableItem.Plural(WithoutFormatCount, "medida sem formato", "medidas sem formato");
     public string Subtitle => HasList ? $"{WithoutFormatText} · {WithoutDescriptionCount} sem descrição útil{(IgnoredCount == 0 ? "" : $" · {TableItem.Plural(IgnoredCount, "ignorada em Regras", "ignoradas em Regras")}")}" : "";
@@ -224,30 +196,6 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
     public string DiscardText => BlockedSelection.Count > 1 ? "Descartar o que não será gravado"
         : BlockedSelection is [{ FormatBlockedReason: null }] ? "Descartar descrição" : "Descartar escolha";
 
-    // ---- Last writes: formats and descriptions are undone apart ----
-
-    public IReadOnlyList<WriteNotice> LastWrites { get; }
-    public bool HasLastWrite => LastWrites.Count > 0;
-
-    // ---- Drafts whose measure is gone ----
-
-    public bool HasLost => _edits.LostDrafts.Count > 0;
-    public string LostTitle => TableItem.Plural(_edits.LostDrafts.Count, "rascunho ficou sem medida", "rascunhos ficaram sem medida");
-
-    public string LostMessage =>
-        string.Join("\n", _edits.LostDrafts // all of them: no other place shows them
-            .Select(l => $"[{l.Name}] ({l.Table}): {(l.Property == ModelProperty.FormatString ? MeasureFormats.Find(l.Text)?.Name : null) ?? l.Text}"))
-        + (_edits.LostDrafts.Count == 1
-            ? "\nA medida pode ter sido renomeada, movida ou excluída no Power BI."
-            : "\nAs medidas podem ter sido renomeadas, movidas ou excluídas no Power BI.");
-
-    [RelayCommand]
-    private void DismissLost()
-    {
-        _edits.DismissLostDrafts();
-        OnPropertyChanged(nameof(HasLost));
-    }
-
     // ---- Loading, filters and selection ----
 
     /// <summary>Finds the measures and their suggestions off the UI thread. Same measures as the rules, so the numbers match.</summary>
@@ -255,7 +203,7 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
     {
         // The session belongs to the UI thread: read the drafts before leaving it.
         var drafts = _snapshot.Tables.SelectMany(t => t.Measures)
-            .Select(m => (m.Table, m.Name, Format: _edits.Draft(m, ModelProperty.FormatString), Text: _edits.Draft(m, ModelProperty.Description)))
+            .Select(m => (m.Table, m.Name, Format: Edits.Draft(m, ModelProperty.FormatString), Text: Edits.Draft(m, ModelProperty.Description)))
             .Where(d => d.Format is not null || d.Text is not null)
             .ToDictionary(d => (d.Table, d.Name), d => (d.Format, d.Text));
 
@@ -277,13 +225,13 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
         }
         catch (Exception ex) // only this page fails; the model was read
         {
-            _loadFailed = true;
+            LoadFailed = true;
             ShowError("Não foi possível procurar as medidas sem formato ou descrição", "O resto da análise não foi afetado.", ex);
         }
 
         MarkIgnored();
         IsLoading = false;
-        Filter = _edits.ShowsAllMeasures ? DetailsFilter.All : DefaultFilter;
+        Filter = Edits.ShowsAllMeasures ? DetailsFilter.All : DefaultFilter;
         Refresh();
         if (_requested is { } requested) Show(requested);
     }
@@ -342,7 +290,7 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
 
     partial void OnFilterChanged(DetailsFilter value)
     {
-        if (!IsLoading) _edits.ShowsAllMeasures = value == DetailsFilter.All;
+        if (!IsLoading) Edits.ShowsAllMeasures = value == DetailsFilter.All;
         Refresh();
     }
     partial void OnSearchTextChanged(string value) => Refresh();
@@ -374,19 +322,12 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
         foreach (var g in kinds) Groups.Add(new FormatGroup(g.ToList(), kinds.Count > 1, Choose, TypeFormat));
     }
 
-    /// <summary>Adds and removes only what changed, so the list keeps its selection and scroll position.</summary>
     private void Refresh()
     {
         var target = _all.Where(Matches).ToList();
         var keep = target.ToHashSet();
         _refreshing = true;
-        try
-        {
-            for (var i = Visible.Count - 1; i >= 0; i--)
-                if (!keep.Contains(Visible[i])) Visible.RemoveAt(i);
-            for (var i = 0; i < target.Count; i++)
-                if (i >= Visible.Count || Visible[i] != target[i]) Visible.Insert(i, target[i]);
-        }
+        try { ListUpdate.Apply(Visible, target); }
         finally { _refreshing = false; }
 
         if (Selection.Any(i => !keep.Contains(i))) SetSelection(Selection.Where(keep.Contains).ToList());
@@ -454,7 +395,7 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
         {
             var choice = format(i);
             i.Choice = choice?.FormatString == i.Measure.FormatString ? null : choice; // what it already has is no change
-            _edits.SetDraft(i.Measure, ModelProperty.FormatString, i.Choice?.FormatString);
+            Edits.SetDraft(i.Measure, ModelProperty.FormatString, i.Choice?.FormatString);
         }
     }
 
@@ -504,7 +445,7 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
         if (IsWriting || !CanKeepMine) return;
         foreach (var i in BlockedSelection)
         {
-            _edits.KeepDrafts(i.Measure);
+            Edits.KeepDrafts(i.Measure);
             i.KeepMine();
         }
         BuildGroups();
@@ -532,7 +473,7 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
     /// </summary>
     private void OnDescriptionChanged(DetailsItem item)
     {
-        _edits.SetDraft(item.Measure, ModelProperty.Description, item.DescriptionToWrite);
+        Edits.SetDraft(item.Measure, ModelProperty.Description, item.DescriptionToWrite);
         Announcement = null;
         foreach (var name in TypingProperties) OnPropertyChanged(name);
         ApplyCommand.NotifyCanExecuteChanged();
@@ -544,11 +485,4 @@ public sealed partial class MeasureDetailsViewModel : ObservableObject
         nameof(BlockedCount), nameof(HasBlocked), nameof(BlockedChip), nameof(BlockedTitle), nameof(BlockedMessage), nameof(DiscardText),
         nameof(CanKeepMine), nameof(CanClear), nameof(ClearText),
     ];
-
-    private void ShowError(string title, string message, Exception? detail)
-    {
-        ErrorTitle = title;
-        ErrorMessage = message;
-        ErrorDetail = detail is null ? null : $"{detail.GetType().Name}: {detail.Message}";
-    }
 }

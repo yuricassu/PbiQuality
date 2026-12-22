@@ -6,11 +6,14 @@ using Wpf.Ui.Controls;
 namespace PbiQuality.App.ViewModels;
 
 /// <summary>
-/// The result of the last write of formats or of descriptions, with its own Desfazer: undoing one leaves the other alone.
+/// The result of the last write of one property, with its own Desfazer: undoing it leaves the others alone.
 /// </summary>
 public sealed class WriteNotice(WriteBatch batch, ModelProperty property, Func<bool> canUndo, Func<WriteNotice, Task> undo)
 {
     private readonly bool _isFormat = property == ModelProperty.FormatString;
+    private readonly (string One, string Many) _noun = ChangeText.Noun(ModelChange.KindOf(property));
+    private readonly string _name = ChangeText.NameInside(property);
+    private readonly string _o = ChangeText.IsMasculine(property) ? "o" : "a"; // the ending of what agrees with the name
 
     public WriteBatch Batch { get; } = batch;
     public ModelProperty Property { get; } = property;
@@ -21,29 +24,38 @@ public sealed class WriteNotice(WriteBatch batch, ModelProperty property, Func<b
 
     public override string ToString() => Title;
 
-    public string UndoText => _isFormat ? "Desfazer formatos" : "Desfazer descrições";
+    public string UndoText => Property switch
+    {
+        ModelProperty.FormatString => "Desfazer formatos",
+        ModelProperty.Description => "Desfazer descrições",
+        ModelProperty.ColumnIsHidden => "Desfazer visibilidade",
+        ModelProperty.ColumnSummarizeBy => "Desfazer resumo",
+        ModelProperty.ColumnDescription => "Desfazer descrições das colunas",
+        _ => "Desfazer descrições das tabelas",
+    };
     public InfoBarSeverity Severity => Batch is { Changes.Count: > 0, Skipped.Count: 0 } ? InfoBarSeverity.Success : InfoBarSeverity.Warning;
 
-    /// <summary>The write left every measure without a value: before it, none of them had one.</summary>
+    /// <summary>The write left every object without a value: before it, none of them had one.</summary>
     private bool RemovedAll => Batch.Changes.All(c => c.After.Length == 0);
 
     public string Title
     {
         get
         {
-            var n = TableItem.Plural(Batch.Changes.Count, "medida", "medidas");
-            return (Batch.Changes.Count, Batch.Kind, _isFormat) switch
+            var n = TableItem.Plural(Batch.Changes.Count, _noun.One, _noun.Many);
+            var name = ChangeText.Property(Property);
+            var none = _o == "o" ? "Nenhum" : "Nenhuma";
+            return (Batch.Changes.Count, Batch.Kind, Property) switch
             {
-                (0, WriteKind.Write, true) => "Nenhum formato foi gravado",
-                (0, WriteKind.Write, false) => "Nenhuma descrição foi gravada",
-                (0, _, true) => "Nenhum formato foi restaurado",
-                (0, _, false) => "Nenhuma descrição foi restaurada",
-                (_, WriteKind.Undo, true) => RemovedAll ? $"Formato removido de {n}" : $"Formato desfeito em {n}",
-                (_, WriteKind.Undo, false) => $"Descrição desfeita em {n}",
-                (_, WriteKind.Restore, true) => $"Formato restaurado do backup em {n}",
-                (_, WriteKind.Restore, false) => $"Descrição restaurada do backup em {n}",
-                (_, _, true) => Batch.Changes.All(c => c.Before.Length > 0) ? $"Formato trocado em {n}" : $"Formato gravado em {n}",
-                (_, _, false) => Batch.Changes.All(c => c.Before.Length > 0) ? $"Descrição trocada em {n}" : $"Descrição gravada em {n}",
+                (0, WriteKind.Write, ModelProperty.ColumnIsHidden) => "Nenhuma coluna foi ocultada",
+                (0, WriteKind.Write, _) => $"{none} {_name} foi gravad{_o}",
+                (0, _, _) => $"{none} {_name} foi restaurad{_o}",
+                (_, WriteKind.Undo, ModelProperty.FormatString) when RemovedAll => $"Formato removido de {n}",
+                (_, WriteKind.Undo, _) => $"{name} desfeit{_o} em {n}",
+                (_, WriteKind.Restore, _) => $"{name} restaurad{_o} do backup em {n}",
+                (var count, _, ModelProperty.ColumnIsHidden) => count == 1 ? "1 coluna ocultada" : $"{count} colunas ocultadas",
+                (_, _, ModelProperty.ColumnSummarizeBy) => $"Não resumir gravado em {n}",
+                _ => Batch.Changes.All(c => c.Before.Length > 0) ? $"{name} trocad{_o} em {n}" : $"{name} gravad{_o} em {n}",
             };
         }
     }
@@ -67,12 +79,15 @@ public sealed class WriteNotice(WriteBatch batch, ModelProperty property, Func<b
     private IEnumerable<string> Skipped()
     {
         int Count(SkipReason r) => Batch.Skipped.Count(s => s.Reason == r);
-        var what = _isFormat ? "o formato" : "a descrição";
+        var what = $"{_o} {_name}";
+        var (one, many) = _noun;
         if (Count(SkipReason.DynamicFormat) is > 0 and var d)
             yield return TableItem.Plural(d, "medida foi pulada porque agora usa formato dinâmico.", "medidas foram puladas porque agora usam formato dinâmico.");
         if (Count(SkipReason.ChangedSinceRead) is > 0 and var c)
-            yield return TableItem.Plural(c, $"medida foi pulada porque {what} dela mudou no Power BI desde a leitura.", $"medidas foram puladas porque {what} delas mudou no Power BI desde a leitura.");
+            yield return TableItem.Plural(c, $"{one} foi pulada porque {what} dela mudou no Power BI desde a leitura.", $"{many} foram puladas porque {what} delas mudou no Power BI desde a leitura.");
         if (Count(SkipReason.NotFound) is > 0 and var n)
-            yield return TableItem.Plural(n, "medida foi pulada porque não existe mais com esse nome e tabela.", "medidas foram puladas porque não existem mais com esse nome e tabela.");
+            yield return TableItem.Plural(n, $"{one} foi pulada porque não existe mais com esse nome e tabela.", $"{many} foram puladas porque não existem mais com esse nome e tabela.");
+        if (Count(SkipReason.Protected) is > 0 and var p)
+            yield return TableItem.Plural(p, $"{one} foi pulada porque o próprio Power BI mantém a tabela.", $"{many} foram puladas porque o próprio Power BI mantém a tabela.");
     }
 }

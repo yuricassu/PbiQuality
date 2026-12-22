@@ -34,7 +34,33 @@ public class EditSessionTests
 
         var draft = session.Draft(M.Measure("m", "1", format: "0.0"), Format); // changed in Power BI since then
 
-        Assert.Equal(new MeasureDraft("#,0", "0"), draft);
+        Assert.Equal(new ValueDraft("#,0", "0"), draft);
+    }
+
+    [Fact]
+    public void Drafts_of_a_column_a_measure_and_a_table_with_the_same_name_do_not_mix()
+    {
+        const ModelProperty hidden = ModelProperty.ColumnIsHidden, column = ModelProperty.ColumnDescription, table = ModelProperty.TableDescription;
+        static ModelSnapshot Model(string columnName, string description) =>
+            M.Model([M.Measure("ano", "1", description: null) with { Table = "vendas" }], extraVendas: [M.Col("vendas", columnName, description: description)]);
+        var session = new EditSession();
+        session.OpenModel(Model("ano", ""), File);
+        session.SetDraft("vendas", "ano", hidden, ModelChange.True, ModelChange.False);
+        session.SetDraft("vendas", "ano", column, "Ano da venda", "");
+        session.SetDraft("vendas", "", table, "Uma linha por venda", "");
+        Assert.Equal("Há alterações ainda não gravadas em 1 coluna e 1 tabela. Fechar agora descarta o que você preencheu.\n\nFechar mesmo assim?", session.CloseQuestion);
+
+        session.OpenModel(Model("ano", "Ano da venda"), File); // somebody wrote the same text in Power BI
+        Assert.Null(session.Draft("vendas", "ano", column));
+        Assert.Equal(new ValueDraft("true", "false"), session.Draft("vendas", "ano", hidden));
+
+        session.OpenModel(Model("Ano", ""), File); // renamed: the measure [ano] does not take its place
+        Assert.Equal(new LostDraft("vendas", "ano", hidden, "true"), Assert.Single(session.LostDrafts));
+        session.DismissLostDrafts([ModelObjectKind.Measure]);
+        Assert.Contains("1 escolha de item que não existe mais", session.CloseQuestion);
+        session.DismissLostDrafts([ModelObjectKind.Column]);
+        Assert.Empty(session.LostDrafts);
+        Assert.NotNull(session.Draft("vendas", "", table));
     }
 
     [Fact]
@@ -49,8 +75,8 @@ public class EditSessionTests
         session.SetDraft(changed, Description, "nova!");
         session.SetDraft(changed, Format, "#,0.00");
 
-        Assert.Equal(new MeasureDraft("nova!", "antiga"), session.Draft(changed, Description));
-        Assert.Equal(new MeasureDraft("#,0.00", "0.0"), session.Draft(changed, Format));
+        Assert.Equal(new ValueDraft("nova!", "antiga"), session.Draft(changed, Description));
+        Assert.Equal(new ValueDraft("#,0.00", "0.0"), session.Draft(changed, Format));
 
         session.SetDraft(changed, Description, "outra"); // what the measure has
         Assert.Null(session.Draft(changed, Description));
@@ -118,7 +144,7 @@ public class EditSessionTests
         Assert.Equal("#,0", session.Draft(A, Format)?.Value);
         session.OpenModel(M.Model([A with { FormatString = "0" }]), File); // still there after another read
         Assert.Equal([new LostDraft("medidas", "b", Format, "#,0")], session.LostDrafts);
-        session.DismissLostDrafts();
+        session.DismissLostDrafts([ModelObjectKind.Measure]);
         Assert.Empty(session.LostDrafts);
         Assert.Contains("1 medida.", session.CloseQuestion);
     }

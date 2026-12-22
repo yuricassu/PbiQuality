@@ -13,6 +13,34 @@ internal static class ChangeText
         _ => table,
     };
 
+    /// <summary>" (tabela)" after the reference of a measure, whose name does not say it, and of a table, which could be taken for something else.</summary>
+    public static string Where(string table, ModelProperty property) => ModelChange.KindOf(property) switch
+    {
+        ModelObjectKind.Measure => $" ({table})",
+        ModelObjectKind.Table => " (tabela)",
+        _ => "",
+    };
+
+    /// <summary>"O formato", "A descrição".</summary>
+    public static string WithArticle(ModelProperty property) => $"{(IsMasculine(property) ? "O" : "A")} {NameInside(property)}";
+
+    /// <summary>The name of the property in the middle of a sentence.</summary>
+    public static string NameInside(ModelProperty property) => property == ModelProperty.Expression ? "DAX" : Property(property).ToLowerInvariant();
+
+    public static bool IsMasculine(ModelProperty property) => property is ModelProperty.Expression or ModelProperty.FormatString or ModelProperty.ColumnSummarizeBy;
+
+    /// <summary>A description as it is written: no blank ends, the line endings the model uses and no control characters.</summary>
+    /// <remarks>Word pastes a line break as \v; a control character could make the Desktop refuse the whole batch.</remarks>
+    public static string Clean(string? text) => text is null ? "" : string.Concat(
+        text.Replace("\r\n", "\n").Replace('\r', '\n').Replace('\v', '\n').Where(c => c is '\n' or '\t' || !char.IsControl(c))).Trim();
+
+    /// <summary>One line of a text, for a confirmation; the whole of it is on the page.</summary>
+    public static string Short(string text) => RestoreRow.OneLine(text, 100);
+
+    /// <summary>The first lines and "e mais N".</summary>
+    public static IEnumerable<string> Lines(IReadOnlyList<string> all, string hint = "") =>
+        all.Count <= 5 ? all : all.Take(5).Append($"e mais {all.Count - 5}{hint}");
+
     public static string Property(ModelProperty property) => property switch
     {
         ModelProperty.Expression => "DAX",
@@ -63,11 +91,10 @@ internal static class ChangeText
     /// <summary>What a backup holds: "Formato de 3 e descrição de 2 medidas; visibilidade de 4 colunas", or "Formato de [Total]".</summary>
     public static string Summarize(IReadOnlyList<ModelChange> changes)
     {
-        static string Lower(ModelProperty p) => p == ModelProperty.Expression ? "DAX" : Property(p).ToLowerInvariant();
-        if (changes is [var only]) return Upper($"{Lower(only.Property)} de {Reference(only.Table, only.Name, only.Property)}");
+        if (changes is [var only]) return Upper($"{NameInside(only.Property)} de {Reference(only.Table, only.Name, only.Property)}");
         return Upper(string.Join("; ", changes.GroupBy(c => ModelChange.KindOf(c.Property)).OrderBy(g => g.Key).Select(kind =>
         {
-            var parts = kind.GroupBy(c => c.Property).OrderBy(g => g.Key).Select(g => (Name: Lower(g.Key), Count: g.Count())).ToList();
+            var parts = kind.GroupBy(c => c.Property).OrderBy(g => g.Key).Select(g => (Name: NameInside(g.Key), Count: g.Count())).ToList();
             var (one, many) = Noun(kind.Key);
             return string.Join(" e ", parts.Select((p, i) => $"{p.Name} de {(i == parts.Count - 1 ? TableItem.Plural(p.Count, one, many) : p.Count)}"));
         })));

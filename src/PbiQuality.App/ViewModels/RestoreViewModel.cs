@@ -127,9 +127,6 @@ public sealed partial class RestoreRow(RestoreItem item, Action changed) : Obser
 
     private string Text(string value) => ChangeText.Value(Item.Property, value);
 
-    /// <summary>A measure says which table it is in; the reference of the others already does.</summary>
-    internal string Where => Kind == ModelObjectKind.Measure ? $" ({Table})" : Kind == ModelObjectKind.Table ? " (tabela)" : "";
-
     public string AccessibleName => $"{Reference}, {Kind switch { ModelObjectKind.Measure => Table, ModelObjectKind.Column => "coluna", _ => "tabela" }}, {PropertyText}, {(HasCurrent ? $"atual {CurrentLine}, " : "")}no backup {SavedLine}. {StateText}"
         + (CanSelect ? IsSelected ? " Marcada." : " Desmarcada." : "");
     public override string ToString() => AccessibleName;
@@ -314,7 +311,7 @@ public sealed partial class RestoreViewModel : ObservableObject
         var marked = Marked;
         ErrorTitle = ErrorMessage = ErrorDetail = null;
 
-        var lines = marked.Take(5).Select(r => $"{r.Reference}{r.Where}: " + (r.IsDax ? "a organização do DAX de antes" : $"{Short(r.CurrentText)} → {Short(r.SavedText)}")).ToList();
+        var lines = marked.Take(5).Select(r => $"{r.Reference}{ChangeText.Where(r.Table, r.Item.Property)}: " + (r.IsDax ? "a organização do DAX de antes" : $"{Short(r.CurrentText)} → {Short(r.SavedText)}")).ToList();
         if (marked.Count > 5) lines.Add($"e mais {marked.Count - 5} (veja todos na lista)");
         var parts = new List<string> { $"Backup de {backup.When}.", string.Join("\n", lines) };
         if (marked.Count(r => r.Item.State == RestoreState.Changed) is > 0 and var newer)

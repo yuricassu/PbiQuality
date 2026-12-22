@@ -5,8 +5,8 @@ A segunda metade (pastas das medidas, formato de coluna e descrições por plani
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (regra 2 nova e quadro aprovados pelo usuário em 22/12/2026)
-- **Em andamento agora:** T0, T1, T2 e T4 em teste; T3
-- **Próximo passo:** T5
+- **Em andamento agora:** T3 em teste; T5
+- **Próximo passo:** T6
 
 ## Objetivo
 
@@ -120,14 +120,14 @@ A anotação não precisa ser gravada. Não testado: arquivo .pbix e DirectQuery
 
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Etapa | Commit |
 |---|---|---|---|---|---|---|
-| G0 | ⛳ Regra 2 nova | `CLAUDE.md`, `revisor-pbi`, skill `pbi-tom-connection` | OK do usuário | esteira | Concluída | |
-| V0 | Prova na cópia: gravar cada propriedade, salvar, reabrir e atualizar os dados | nenhum do projeto; resultado neste arquivo | G0 | esteira | Concluída | |
-| T0 | Alteração genérica no lugar de `MeasureChange` | `Core/Changes.cs` e a troca nos usos | G0 | esteira | Testes | |
-| T1 | Backup com colunas e tabelas; leitura dos antigos | `BackupStore`, `BackupReader`, testes | T0 | esteira | Testes | |
-| T2 | Gravação genérica, com proteções | `PbiQuality.Tom/ModelWriter.cs`, testes | T0 | esteira | Testes | |
-| T3 | Separar o código comum de Formato e descrição, sem mudar comportamento | `MeasureDetailsViewModel*`, `EditSession`, `DetailsConfirmation`, `WriteNotice` | T0 | esteira | Desenvolvimento | |
-| T4 | Desfazer e Restaurar para colunas e tabelas | `MeasureWriteFlow`, `RestorePlanner`, `RestoreViewModel`, `RestorePage` | T1, T2, T3 | esteira | Testes | |
-| T5 | Página "Colunas e tabelas": ocultar e não resumir | ViewModel, página e menu novos | V0, T4 | esteira | Pendente | |
+| G0 | ⛳ Regra 2 nova | `CLAUDE.md`, `revisor-pbi`, skill `pbi-tom-connection` | OK do usuário | esteira | Integrada | 3973196 |
+| V0 | Prova na cópia: gravar cada propriedade, salvar, reabrir e atualizar os dados | nenhum do projeto; resultado neste arquivo | G0 | esteira | Integrada | 3973196 |
+| T0 | Alteração genérica no lugar de `MeasureChange` | `Core/Changes.cs` e a troca nos usos | G0 | esteira | Integrada | 3973196 |
+| T1 | Backup com colunas e tabelas; leitura dos antigos | `BackupStore`, `BackupReader`, testes | T0 | esteira | Integrada | 3973196 |
+| T2 | Gravação genérica, com proteções | `PbiQuality.Tom/ModelWriter.cs`, testes | T0 | esteira | Integrada | 3973196 |
+| T3 | Separar o código comum de Formato e descrição, sem mudar comportamento | `MeasureDetailsViewModel*`, `EditSession`, `DetailsConfirmation`, `WriteNotice` | T0 | esteira | Testes | |
+| T4 | Desfazer e Restaurar para colunas e tabelas | `MeasureWriteFlow`, `RestorePlanner`, `RestoreViewModel`, `RestorePage` | T1, T2, T3 | esteira | Integrada | 3973196 |
+| T5 | Página "Colunas e tabelas": ocultar e não resumir | ViewModel, página e menu novos | V0, T4 | esteira | Desenvolvimento | |
 | T6 | Descrição de tabela e de coluna na página | os mesmos da T5; `Analysis` (texto que não serve) | T5 | esteira | Pendente | |
 | T7 | Atalhos nas regras; versão 1.6.0 e documentos | `RulesViewModel`, `RulesPage`, `CHANGELOG`, `README`, skills | T5, T6 | esteira | Pendente | |
 
@@ -155,7 +155,7 @@ A V0 corre junto com a T0. T1, T2 e T3 não tocam os mesmos arquivos: uma é tes
 | D2 | T1 | sessão principal | Menor | Os testes internos `IsOffered` e `IsValid` iam para o arquivo de backup | Corrigido, com teste dos campos gravados |
 | D3 | T1 | dev-senior | Menor | Backup editado à mão podia pedir para mostrar uma coluna | Corrigido: só backup de Desfazer ou Restaurar traz a volta |
 | D4 | T2 | dev-senior | Menor | A proteção olhava todas as colunas da tabela a cada alteração | Corrigido: uma vez por tabela |
-| D5 | T3 | dev-senior | Importante | Rascunhos, avisos e textos ainda supõem medida | Pendente: T3 |
+| D5 | T3 | dev-senior | Importante | Rascunhos, avisos e textos ainda supõem medida | Corrigido na T3, com testes |
 | D6 | T5 | dev-senior e qa-tester | Importante | Restaurar coluna ou tabela leva a "Formato e descrição", sem o aviso nem o Desfazer | Pendente: T5, antes de instalar |
 | D7 | T4 | qa-tester | Menor | Numa tabela protegida, o motivo dizia que ela "é de uma tabela" | Corrigido, com teste |
 

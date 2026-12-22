@@ -3,6 +3,8 @@ using PbiQuality.App.Services;
 using PbiQuality.Core;
 using PbiQuality.Core.Model;
 
+using static PbiQuality.App.ViewModels.ChangeText;
+
 namespace PbiQuality.App.ViewModels;
 
 /// <summary>The questions "Formato e descrição" asks before writing and before undoing. Only text: nothing here writes.</summary>
@@ -53,42 +55,35 @@ internal static class DetailsConfirmation
     }
 
     /// <param name="changes">What can still be undone, from <see cref="ModelWriteFlow.UndoChanges"/>.</param>
-    /// <param name="kept">Measures left alone because they changed after the write.</param>
+    /// <param name="kept">Objects left alone because they changed after the write.</param>
     public static WriteConfirmation ForUndo(IReadOnlyList<ModelChange> changes, ModelProperty property, int kept, string backupFolder)
     {
-        var isFormat = property == ModelProperty.FormatString;
+        var (isFormat, isDescription) = (property == ModelProperty.FormatString, property is ModelProperty.Description or ModelProperty.ColumnDescription or ModelProperty.TableDescription);
+        var (noun, nouns) = Noun(ModelChange.KindOf(property));
         var one = changes.Count == 1;
         var removes = isFormat && changes.All(c => c.After.Length == 0);
-        var n = Measures(changes.Count);
+        var n = TableItem.Plural(changes.Count, noun, nouns);
+        var (name, masculine) = (NameInside(property), IsMasculine(property));
         var parts = new List<string>
         {
-            string.Join("\n", Lines(changes.Select(c => $"[{c.Name}] ({c.Table})" + (removes ? "" : c.After.Length == 0 ? $": volta a ficar sem {(isFormat ? "formato" : "descrição")}" : $": volta a {(isFormat ? FormatName(c.After) : $"\"{Short(c.After)}\"")}")).ToList(), "")),
+            string.Join("\n", Lines(changes.Select(c => Reference(c.Table, c.Name, property) + Where(c.Table, property) + (removes ? "" : c.After.Length == 0 ? $": volta a ficar sem {name}"
+                : $": volta a {(isDescription ? $"\"{Short(c.After)}\"" : Value(property, c.After))}")).ToList())),
             isFormat && !removes ? "Os visuais voltam a mostrar os valores como antes. O DAX e as descrições não mudam."
                 : isFormat ? (one ? "Ela volta" : "Elas voltam") + " a ficar sem formato, e os visuais voltam a mostrar os valores como antes. O DAX e as descrições não mudam."
-                : "O DAX e os formatos não mudam.",
+                : property == ModelProperty.Description ? "O DAX e os formatos não mudam."
+                : "Nada mais muda no modelo.",
         };
         if (kept > 0)
-            parts.Add(TableItem.Plural(kept, "medida fica como está porque mudou", "medidas ficam como estão porque mudaram") + " no Power BI depois da gravação.");
-        parts.Add($"Antes, {(isFormat ? "o formato atual é salvo" : "a descrição atual é salva")} em:\n{backupFolder}");
+            parts.Add(TableItem.Plural(kept, $"{noun} fica como está porque mudou", $"{nouns} ficam como estão porque mudaram") + " no Power BI depois da gravação.");
+        parts.Add($"Antes, {(masculine ? "o" : "a")} {name} atual é {(masculine ? "salvo" : "salva")} em:\n{backupFolder}");
 
         return removes
             ? new($"Remover o formato gravado em {n}?", string.Join("\n\n", parts), $"Remover de {n}")
-            : new($"Desfazer {(isFormat ? "o formato gravado" : "a descrição gravada")} em {n}?", string.Join("\n\n", parts), $"Desfazer em {n}");
+            : new($"Desfazer {(masculine ? "o" : "a")} {name} {(masculine ? "gravado" : "gravada")} em {n}?", string.Join("\n\n", parts), $"Desfazer em {n}");
     }
 
     /// <summary>The name in the list of formats, or the text itself. Not in quotes: the text may have its own.</summary>
     public static string FormatName(string formatString) => MeasureFormats.Find(formatString)?.Name ?? formatString;
 
     private static string Measures(int count) => TableItem.Plural(count, "medida", "medidas");
-
-    /// <summary>The first lines and "e mais N".</summary>
-    private static IEnumerable<string> Lines(IReadOnlyList<string> all, string hint) =>
-        all.Count <= 5 ? all : all.Take(5).Append($"e mais {all.Count - 5}{hint}");
-
-    /// <summary>One line of a description, for the confirmation; the whole text is on the page.</summary>
-    private static string Short(string text)
-    {
-        var line = string.Join(" ", text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        return line.Length <= 100 ? line : line[..(char.IsHighSurrogate(line[98]) ? 98 : 99)] + "…";
-    }
 }

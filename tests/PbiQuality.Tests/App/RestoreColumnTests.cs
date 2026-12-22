@@ -120,6 +120,35 @@ public class RestoreColumnTests
         Assert.All(rows, r => Assert.False(r.CanSelect));
     }
 
+    private static WriteNotice Notice(WriteKind kind, ModelProperty property, IReadOnlyList<ModelChange> changes, params SkippedChange[] skipped) =>
+        new(new WriteBatch("id", changes, skipped, "b.json", kind), property, () => true, _ => Task.CompletedTask);
+
+    [Fact]
+    public void Each_result_names_the_property_and_the_object()
+    {
+        string Title(WriteKind kind, params ModelChange[] c) => Notice(kind, c[0].Property, c).Title;
+        Assert.Equal(["1 coluna ocultada", "2 colunas ocultadas", "Não resumir gravado em 1 coluna", "Descrição gravada em 1 coluna", "Descrição gravada em 1 tabela"],
+            new[] { Title(WriteKind.Write, Hidden), Title(WriteKind.Write, Hidden, Hidden with { Name = "mes" }), Title(WriteKind.Write, Summary), Title(WriteKind.Write, Text), Title(WriteKind.Write, TableText) });
+        Assert.Equal(["Visibilidade desfeita em 1 coluna", "Resumo desfeito em 1 coluna", "Descrição desfeita em 1 tabela"],
+            new[] { Title(WriteKind.Undo, Hidden.Reverse()), Title(WriteKind.Undo, Summary.Reverse()), Title(WriteKind.Undo, TableText.Reverse()) });
+        Assert.Equal(["Visibilidade restaurada do backup em 1 coluna", "Resumo restaurado do backup em 1 coluna"], new[] { Title(WriteKind.Restore, Hidden.Reverse()), Title(WriteKind.Restore, Summary.Reverse()) });
+
+        var none = Notice(WriteKind.Write, ModelProperty.ColumnIsHidden, [], new SkippedChange(Hidden, SkipReason.Protected), new SkippedChange(Hidden, SkipReason.ChangedSinceRead));
+        Assert.Equal("Nenhuma coluna foi ocultada", none.Title);
+        Assert.StartsWith("1 coluna foi pulada porque a visibilidade dela mudou no Power BI desde a leitura. 1 coluna foi pulada porque o próprio Power BI mantém a tabela.", none.Message);
+        Assert.Equal("Nenhum resumo foi restaurado", Notice(WriteKind.Restore, ModelProperty.ColumnSummarizeBy, []).Title);
+    }
+
+    [Fact]
+    public void The_question_before_undoing_says_the_value_that_comes_back()
+    {
+        var hidden = DetailsConfirmation.ForUndo([Hidden.Reverse()], ModelProperty.ColumnIsHidden, kept: 2, "b");
+        Assert.Equal(("Desfazer a visibilidade gravada em 1 coluna?", "Desfazer em 1 coluna"), (hidden.Title, hidden.Primary));
+        Assert.Equal("vendas[ano]: volta a Visível\n\nNada mais muda no modelo.\n\n2 colunas ficam como estão porque mudaram no Power BI depois da gravação.\n\nAntes, a visibilidade atual é salva em:\nb", hidden.Message);
+        Assert.Contains("vendas[ano]: volta a Soma", DetailsConfirmation.ForUndo([Summary.Reverse()], ModelProperty.ColumnSummarizeBy, 0, "b").Message);
+        Assert.Contains("vendas (tabela): volta a ficar sem descrição", DetailsConfirmation.ForUndo([TableText.Reverse()], ModelProperty.TableDescription, 0, "b").Message);
+    }
+
     [Fact]
     public void The_list_says_what_the_backup_holds()
     {

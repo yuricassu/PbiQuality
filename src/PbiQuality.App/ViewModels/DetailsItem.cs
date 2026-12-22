@@ -28,18 +28,18 @@ public enum DetailsStatus
 /// </summary>
 public sealed partial class DetailsItem(
     MeasureSnapshot measure, FormatSuggestion? suggestion, bool multipliesBy100,
-    MeasureDraft? formatDraft = null, MeasureDraft? descriptionDraft = null, Action<DetailsItem>? descriptionChanged = null) : ObservableObject
+    ValueDraft? formatDraft = null, ValueDraft? descriptionDraft = null, Action<DetailsItem>? descriptionChanged = null) : ObservableObject
 {
     private MeasureFormat? _choice = MeasureFormats.Resolve(formatDraft?.Value);
     private string _description = descriptionDraft?.Value ?? "";
-    private string _descriptionToWrite = Clean(descriptionDraft?.Value);
-    private string? _descriptionProblem = ProblemOf(measure, Clean(descriptionDraft?.Value));
+    private string _descriptionToWrite = ChangeText.Clean(descriptionDraft?.Value);
+    private string? _descriptionProblem = ProblemOf(measure, ChangeText.Clean(descriptionDraft?.Value));
 
     // What the measure had when the draft was made, only while that is no longer what it has.
     private string? _formatBefore = Stale(formatDraft, measure, ModelProperty.FormatString);
     private string? _descriptionBefore = Stale(descriptionDraft, measure, ModelProperty.Description);
 
-    private static string? Stale(MeasureDraft? draft, MeasureSnapshot measure, ModelProperty property) =>
+    private static string? Stale(ValueDraft? draft, MeasureSnapshot measure, ModelProperty property) =>
         draft is null || ModelWriteFlow.SameValue(property, draft.Before, ModelChange.ValueOf(measure, property)) ? null : draft.Before;
 
     public MeasureSnapshot Measure { get; } = measure;
@@ -101,7 +101,7 @@ public sealed partial class DetailsItem(
         set
         {
             if (!SetProperty(ref _description, value ?? "")) return;
-            _descriptionToWrite = Clean(_description);
+            _descriptionToWrite = ChangeText.Clean(_description);
             _descriptionProblem = ProblemOf(Measure, _descriptionToWrite);
             OnPropertyChanged(string.Empty);
             descriptionChanged?.Invoke(this);
@@ -110,10 +110,6 @@ public sealed partial class DetailsItem(
 
     /// <summary>The text as it is written: no blank ends, the line endings the model uses and no control characters.</summary>
     public string DescriptionToWrite => _descriptionToWrite;
-
-    // Word pastes a line break as \v; a control character could make the Desktop refuse the whole batch.
-    private static string Clean(string? text) => text is null ? "" : string.Concat(
-        text.Replace("\r\n", "\n").Replace('\r', '\n').Replace('\v', '\n').Where(c => c is '\n' or '\t' || !char.IsControl(c))).Trim();
 
     private static string? ProblemOf(MeasureSnapshot measure, string text) =>
         text.Length > 0 && !measure.IsHidden ? DescriptionText.Problem(measure, text) : null;
