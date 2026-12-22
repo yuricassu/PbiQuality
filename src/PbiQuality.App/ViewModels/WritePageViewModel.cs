@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PbiQuality.App.Services;
 using PbiQuality.Core;
+using Wpf.Ui.Controls;
 
 namespace PbiQuality.App.ViewModels;
 
@@ -20,11 +21,15 @@ public abstract partial class WritePageViewModel : ObservableObject
         _kinds = properties.Select(ModelChange.KindOf).Distinct().ToArray();
         LastWrites = properties.Where(p => edits.LastWrite(p) is not null)
             .Select(p => new WriteNotice(edits.LastWrite(p)!, p, () => !IsWriting, UndoAsync)).ToList();
+        // Two fit; from three on, the list would lose its height to them.
+        var recent = LastWrites.OrderByDescending(w => edits.OrderOf(w.Property)).ThenByDescending(w => w.Severity == InfoBarSeverity.Warning).ToList();
+        FirstWrites = recent.Take(recent.Count <= 2 ? 2 : 1).ToList();
+        MoreWrites = recent.Skip(FirstWrites.Count).ToList();
         var here = LastWrites.Select(w => w.Batch.BackupPath).ToHashSet();
         var others = Enum.GetValues<ModelProperty>().Except(properties)
-            .Where(p => edits.LastWrite(p) is { Kind: WriteKind.Restore } w && here.Contains(w.BackupPath))
+            .Where(p => edits.LastWrite(p) is { } w && here.Contains(w.BackupPath))
             .Select(WritePages.Of).Distinct().Select(WritePages.NameOf).ToList();
-        AlsoText = others.Count == 0 ? null : $"O backup restaurado tinha mais alterações. O resultado delas, com o Desfazer, está em {string.Join(" e em ", others)}.";
+        AlsoText = others.Count == 0 ? null : $"Esta gravação teve mais alterações. O resultado delas, com o Desfazer, está em {string.Join(" e em ", others)}.";
 
         // Same lifetime as the page. Blocks it while any page writes.
         writes.WritingChanged += writing =>
@@ -63,7 +68,23 @@ public abstract partial class WritePageViewModel : ObservableObject
     public IReadOnlyList<WriteNotice> LastWrites { get; }
     public bool HasLastWrite => LastWrites.Count > 0;
 
-    /// <summary>A restore may write what belongs to several pages: each one shows its part and names the others.</summary>
+    /// <summary>Always on screen: all of them, or only the most recent when there are several.</summary>
+    public IReadOnlyList<WriteNotice> FirstWrites { get; }
+
+    /// <summary>One click away, each with its own Desfazer.</summary>
+    public IReadOnlyList<WriteNotice> MoreWrites { get; }
+    public bool HasMoreWrites => MoreWrites.Count > 0;
+
+    public string MoreWritesText
+    {
+        get
+        {
+            var warnings = MoreWrites.Count(w => w.Severity == InfoBarSeverity.Warning);
+            return $"Mais {TableItem.Plural(MoreWrites.Count, "gravação", "gravações")} nesta sessão{(warnings == 0 ? "" : $", {warnings} com aviso")}";
+        }
+    }
+
+    /// <summary>A restore or a spreadsheet may write what belongs to several pages: each one shows its part and names the others.</summary>
     public string? AlsoText { get; }
 
     private async Task UndoAsync(WriteNotice notice)

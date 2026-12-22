@@ -9,7 +9,7 @@ namespace PbiQuality.Core;
 /// </summary>
 /// <remarks>
 /// The names go into the backup files. The first three keep the name and number they had when only measures were written;
-/// the others say the object, so versions up to 1.5.1 refuse the file instead of taking a column for a measure.
+/// the others say the object, so versions that do not know them refuse the file instead of taking one thing for another.
 /// </remarks>
 public enum ModelProperty
 {
@@ -32,6 +32,12 @@ public enum ModelProperty
 
     /// <summary>The name of the object is "" and the table is the object.</summary>
     TableDescription,
+
+    /// <summary>Display folder of a measure ("Vendas\Margem"), only a text on the measure: no folder object exists.</summary>
+    MeasureDisplayFolder,
+
+    /// <summary>Format string of a column of numbers or dates.</summary>
+    ColumnFormatString,
 }
 
 public enum ModelObjectKind
@@ -68,6 +74,12 @@ public sealed record ModelChange(
     public static ModelChange ForDescription(TableSnapshot table, string description) =>
         new(table.Name, "", ValueOf(table, ModelProperty.TableDescription), description, ModelProperty.TableDescription);
 
+    public static ModelChange ForFolder(MeasureSnapshot measure, string folder) =>
+        new(measure.Table, measure.Name, ValueOf(measure, ModelProperty.MeasureDisplayFolder), folder, ModelProperty.MeasureDisplayFolder);
+
+    public static ModelChange ForFormat(ColumnSnapshot column, string formatString) =>
+        new(column.Table, column.Name, ValueOf(column, ModelProperty.ColumnFormatString), formatString, ModelProperty.ColumnFormatString);
+
     public static ModelChange Hide(ColumnSnapshot column) =>
         new(column.Table, column.Name, ValueOf(column, ModelProperty.ColumnIsHidden), True, ModelProperty.ColumnIsHidden);
 
@@ -77,8 +89,9 @@ public sealed record ModelChange(
     /// <summary>The kind of object a property belongs to.</summary>
     public static ModelObjectKind KindOf(ModelProperty property) => property switch
     {
-        ModelProperty.Expression or ModelProperty.FormatString or ModelProperty.Description => ModelObjectKind.Measure,
-        ModelProperty.ColumnIsHidden or ModelProperty.ColumnSummarizeBy or ModelProperty.ColumnDescription => ModelObjectKind.Column,
+        ModelProperty.Expression or ModelProperty.FormatString or ModelProperty.Description or ModelProperty.MeasureDisplayFolder => ModelObjectKind.Measure,
+        ModelProperty.ColumnIsHidden or ModelProperty.ColumnSummarizeBy or ModelProperty.ColumnDescription
+            or ModelProperty.ColumnFormatString => ModelObjectKind.Column,
         ModelProperty.TableDescription => ModelObjectKind.Table,
         _ => throw NotWritten(property),
     };
@@ -89,6 +102,7 @@ public sealed record ModelChange(
         ModelProperty.Expression => measure.Expression,
         ModelProperty.FormatString => measure.FormatString ?? "",
         ModelProperty.Description => measure.Description ?? "",
+        ModelProperty.MeasureDisplayFolder => measure.DisplayFolder ?? "",
         _ => throw NotWritten(property),
     };
 
@@ -98,6 +112,7 @@ public sealed record ModelChange(
         ModelProperty.ColumnIsHidden => column.IsHidden ? True : False,
         ModelProperty.ColumnSummarizeBy => column.SummarizeBy,
         ModelProperty.ColumnDescription => column.Description ?? "",
+        ModelProperty.ColumnFormatString => column.FormatString ?? "",
         _ => throw NotWritten(property),
     };
 
@@ -106,7 +121,7 @@ public sealed record ModelChange(
         property == ModelProperty.TableDescription ? table.Description ?? "" : throw NotWritten(property);
 
     /// <summary>
-    /// Whether a page may write this. Hiding and "None" go one way only (CLAUDE.md rule 2); Desfazer and Restaurar, which
+    /// Whether a page may write this. Hiding, "None" and formats go one way only (CLAUDE.md rule 2); Desfazer and Restaurar, which
     /// bring back a value the object already had, do not ask.
     /// </summary>
     [JsonIgnore]
@@ -114,6 +129,9 @@ public sealed record ModelChange(
     {
         ModelProperty.ColumnIsHidden => After == True,
         ModelProperty.ColumnSummarizeBy => After == NoSummary,
+        // ";" puts a measure in two folders: kept when it is already there, never added.
+        ModelProperty.MeasureDisplayFolder => After == DisplayFolder.Clean(After) && !After.Any(char.IsControl) && After.Count(c => c == ';') <= Before.Count(c => c == ';'),
+        ModelProperty.ColumnFormatString => After.Length > 0,
         _ => Enum.IsDefined(Property),
     };
 

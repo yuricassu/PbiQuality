@@ -28,6 +28,7 @@ public partial class MainWindow : FluentWindow
         vm.DetailsPageRequested += () => RootNavigation.Navigate(typeof(MeasureDetailsPage));
         vm.StructurePageRequested += () => RootNavigation.Navigate(typeof(StructurePage));
         vm.RestorePageRequested += () => RootNavigation.Navigate(typeof(RestorePage));
+        vm.SheetPageRequested += () => RootNavigation.Navigate(typeof(SheetPage));
         SizeChanged += OnSizeChanged;
         RootNavigation.PaneOpened += (_, _) => ShowMenuTitles();
         RootNavigation.PaneClosed += (_, _) => ShowMenuTitles();

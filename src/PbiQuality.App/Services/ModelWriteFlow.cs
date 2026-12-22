@@ -1,3 +1,5 @@
+using PbiQuality.Analysis.Suggestions;
+using PbiQuality.App.ViewModels;
 using PbiQuality.Core;
 using PbiQuality.Core.Model;
 using PbiQuality.Dax;
@@ -67,7 +69,10 @@ public sealed class ModelWriteFlow(
         if (changes.Any(c => c.Property == ModelProperty.Expression && !DaxFormatter.SameCode(c.Before, c.After)))
             return new(nothing, "O DAX novo não é a mesma fórmula do atual. A ferramenta só grava a formatação.", null);
         if (kind == WriteKind.Write && !changes.All(c => c.IsOffered))
-            return new(nothing, "A ferramenta só oculta colunas e só muda o resumo para Não resumir.", null);
+            return new(nothing, "Uma das alterações não é oferecida pela ferramenta.", null);
+        // Pages only offer formats that passed the check; this holds for any other caller.
+        if (kind == WriteKind.Write && changes.Any(c => c.Property is ModelProperty.FormatString or ModelProperty.ColumnFormatString && MeasureFormats.Resolve(c.After)?.FormatString != c.After))
+            return new(nothing, "Um dos formatos não é aceito pela ferramenta.", null);
         if (_busy) return new(nothing, "Outra gravação ainda está em andamento.", null);
         _busy = true;
         try
@@ -150,5 +155,5 @@ public sealed class ModelWriteFlow(
 
     /// <summary>DAX and descriptions are compared without line ending differences; anything else must match exactly.</summary>
     internal static bool SameValue(ModelProperty property, string a, string b) =>
-        property is ModelProperty.FormatString or ModelProperty.ColumnIsHidden or ModelProperty.ColumnSummarizeBy ? a == b : DaxFormatter.Normalize(a) == DaxFormatter.Normalize(b);
+        property is ModelProperty.Expression || ChangeText.IsDescription(property) ? DaxFormatter.Normalize(a) == DaxFormatter.Normalize(b) : a == b;
 }

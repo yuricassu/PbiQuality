@@ -21,8 +21,8 @@ No PowerShell, rode somente comandos de leitura (`git status`, `git diff`, `git 
 
 **Segurança do modelo do usuário**
 - Nada chama `SaveChanges`, altera propriedades TOM ou grava arquivo .pbix/.pbip sem passar pelo fluxo prévia → confirmação → backup.
-- Só `Measure.Expression`, `Measure.FormatString`, `Measure.Description`, `Column.IsHidden`, `Column.SummarizeBy`, `Column.Description` e `Table.Description` são gravados; nenhuma outra propriedade (nem anotação) ou objeto.
-- `Column.IsHidden` só vai de visível para oculta e `Column.SummarizeBy` só vai para `None`; o contrário só por Desfazer ou Restaurar. Nada é criado, renomeado nem excluído.
+- Só `Measure.Expression`, `Measure.FormatString`, `Measure.Description`, `Measure.DisplayFolder`, `Column.IsHidden`, `Column.SummarizeBy`, `Column.FormatString`, `Column.Description` e `Table.Description` são gravados; nenhuma outra propriedade (nem anotação) ou objeto.
+- `Column.IsHidden` só vai de visível para oculta e `Column.SummarizeBy` só vai para `None`; o contrário só por Desfazer ou Restaurar. Nada é criado, renomeado nem excluído (a pasta é só um texto na medida; o nome das medidas não muda).
 - O .pbix é aberto só para leitura e com `FileShare.ReadWrite`.
 
 **Sem rede**

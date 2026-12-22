@@ -32,6 +32,12 @@ public sealed class EditSession
     /// <summary>The last write of this property, whole even when others were written after it.</summary>
     public WriteBatch? LastWrite(ModelProperty property) => _writes.GetValueOrDefault(property);
 
+    private readonly Dictionary<ModelProperty, int> _writeOrder = [];
+    private int _writeCount;
+
+    /// <summary>The higher, the more recent the last write of this property; the same for what was written together.</summary>
+    public int OrderOf(ModelProperty property) => _writeOrder.GetValueOrDefault(property);
+
     /// <summary>The backup of the most recent write, whatever it wrote.</summary>
     public string? LastBackupPath { get; private set; }
 
@@ -42,12 +48,16 @@ public sealed class EditSession
     public void AddWrite(WriteBatch batch)
     {
         LastBackupPath = batch.BackupPath;
+        _writeCount++;
         foreach (var property in batch.Changes.Concat(batch.Skipped.Select(s => s.Change)).Select(c => c.Property).Distinct().ToList())
+        {
+            _writeOrder[property] = _writeCount;
             _writes[property] = batch with
             {
                 Changes = batch.Changes.Where(c => c.Property == property).ToList(),
                 Skipped = batch.Skipped.Where(s => s.Change.Property == property).ToList(),
             };
+        }
 
         foreach (var c in batch.Changes)
         {
@@ -149,7 +159,7 @@ public sealed class EditSession
         if (string.IsNullOrWhiteSpace(value) || ModelWriteFlow.SameValue(property, value, now))
             _drafts.Remove(key);
         else
-            _drafts[key] = new(value, property is ModelProperty.Description or ModelProperty.ColumnDescription or ModelProperty.TableDescription && _drafts.TryGetValue(key, out var old) ? old.Before : now);
+            _drafts[key] = new(value, ChangeText.IsDescription(property) && _drafts.TryGetValue(key, out var old) ? old.Before : now);
     }
 
     /// <inheritdoc cref="SetDraft(string, string, ModelProperty, string?, string)"/>

@@ -13,6 +13,8 @@ public class RestoreColumnTests
     private static readonly ModelChange Hidden = new("vendas", "ano", "false", "true", ModelProperty.ColumnIsHidden);
     private static readonly ModelChange Summary = new("vendas", "ano", "Sum", "None", ModelProperty.ColumnSummarizeBy);
     private static readonly ModelChange Text = new("vendas", "ano", "", "Ano", ModelProperty.ColumnDescription);
+    private static readonly ModelChange Folder = new("vendas", "Total", "", @"Vendas\YTD", ModelProperty.MeasureDisplayFolder);
+    private static readonly ModelChange ColumnFormat = new("vendas", "ano", "", "0", ModelProperty.ColumnFormatString);
     private static readonly ModelChange TableText = new("vendas", "", "", "Vendas do mês", ModelProperty.TableDescription);
 
     private static ModelBackup Backup(params ModelChange[] changes) => new("v", "s", "id", new DateTime(2026, 12, 22), "1.6.0", changes);
@@ -28,8 +30,8 @@ public class RestoreColumnTests
     [Fact]
     public void A_backup_with_columns_and_tables_reads_back()
     {
-        var json = JsonSerializer.Serialize(Backup(Hidden, Summary, Text, TableText), JsonFiles.Options);
-        Assert.Equal([Hidden, Summary, Text, TableText], BackupReader.Parse(json).Changes);
+        var json = JsonSerializer.Serialize(Backup(Hidden, Summary, Text, TableText, Folder, ColumnFormat), JsonFiles.Options);
+        Assert.Equal([Hidden, Summary, Text, TableText, Folder, ColumnFormat], BackupReader.Parse(json).Changes);
     }
 
     // As version 1.5.1 read them.
@@ -46,6 +48,45 @@ public class RestoreColumnTests
             Assert.Single(JsonSerializer.Deserialize<OldBackup>(JsonSerializer.Serialize(Backup(measure), JsonFiles.Options), OldOptions)!.Changes));
         foreach (var change in new[] { Hidden, Summary, Text, TableText }) // one is enough to refuse the file whole
             Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<OldBackup>(JsonSerializer.Serialize(Backup(measure, change), JsonFiles.Options), OldOptions));
+    }
+
+    // As version 1.6.0 read them.
+    private enum Property160 { Expression, FormatString, Description, ColumnIsHidden, ColumnSummarizeBy, ColumnDescription, TableDescription }
+    private sealed record Change160(string Table, string Name, string Before, string After, Property160 Property = Property160.Expression);
+    private sealed record Backup160(string File, IReadOnlyList<Change160> Changes);
+
+    [Fact]
+    public void Version_1_6_0_refuses_a_backup_with_folders_or_column_formats_and_still_reads_the_others()
+    {
+        Assert.Equal(4, JsonSerializer.Deserialize<Backup160>(JsonSerializer.Serialize(Backup(Hidden, Summary, Text, TableText), JsonFiles.Options), OldOptions)!.Changes.Count);
+        foreach (var change in new[] { Folder, ColumnFormat })
+            Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Backup160>(JsonSerializer.Serialize(Backup(Hidden, change), JsonFiles.Options), OldOptions));
+    }
+
+    [Theory]
+    [InlineData(ModelProperty.MeasureDisplayFolder, "", "A", "Pasta gravada em 1 medida", "Pasta desfeita em 1 medida", "Desfazer pastas")]
+    [InlineData(ModelProperty.MeasureDisplayFolder, "A", "B", "Pasta trocada em 1 medida", "Pasta desfeita em 1 medida", "Desfazer pastas")]
+    [InlineData(ModelProperty.MeasureDisplayFolder, "A", "", "1 medida fora de pasta", "Pasta desfeita em 1 medida", "Desfazer pastas")]
+    [InlineData(ModelProperty.ColumnFormatString, "", "0", "Formato gravado em 1 coluna", "Formato removido de 1 coluna", "Desfazer formatos das colunas")]
+    [InlineData(ModelProperty.ColumnFormatString, "0", "#,0", "Formato trocado em 1 coluna", "Formato desfeito em 1 coluna", "Desfazer formatos das colunas")]
+    public void Folders_and_column_formats_have_their_own_notice(ModelProperty property, string before, string after, string written, string undone, string undo)
+    {
+        var change = new ModelChange("t", "x", before, after, property);
+        var notice = Notice(WriteKind.Write, property, [change]);
+        Assert.Equal((written, undo), (notice.Title, notice.UndoText));
+        Assert.Equal(undone, Notice(WriteKind.Undo, property, [change.Reverse()]).Title);
+    }
+
+    [Fact]
+    public void Every_property_that_is_written_has_its_name_and_its_page()
+    {
+        foreach (var property in Enum.GetValues<ModelProperty>().Where(p => p != ModelProperty.Expression))
+        {
+            Assert.Equal(ChangeText.IsDescription(property), ChangeText.Property(property) == "Descrição");
+            Assert.NotEmpty(Notice(WriteKind.Write, property, [new("t", "x", "", "y", property)]).UndoText);
+            Assert.Equal(ModelChange.KindOf(property) == ModelObjectKind.Measure ? WritePage.Measures : WritePage.Structure, WritePages.Of(property));
+        }
+        Assert.Equal("(sem pasta)", ChangeText.Value(ModelProperty.MeasureDisplayFolder, ""));
     }
 
     [Theory]
@@ -106,7 +147,7 @@ public class RestoreColumnTests
         Assert.Equal(["vendas[ano]", "vendas[ano]", "vendas[ano]", "vendas"], rows.Select(r => r.Reference));
         Assert.Equal(["Coluna · Visibilidade", "Coluna · Resumo", "Coluna · Descrição", "Tabela · Descrição"], rows.Select(r => r.Caption));
         Assert.Equal([("Oculta", "Visível"), ("Não resumir", "Soma"), ("Ano", "(sem descrição)"), ("Vendas do mês", "(sem descrição)")],
-            rows.Select(r => (r.CurrentText, r.SavedText)));
+            rows.Select(r => (r.CurrentText, r.NewText)));
         Assert.StartsWith("vendas[ano], coluna, Visibilidade, atual Oculta, no backup Visível.", rows[0].AccessibleName);
         Assert.StartsWith("vendas, tabela, Descrição, ", rows[3].AccessibleName);
     }

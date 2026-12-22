@@ -1,8 +1,8 @@
 using System.IO;
-using System.Text;
 using CommunityToolkit.Mvvm.Input;
 using PbiQuality.Analysis.Overview;
 using PbiQuality.Analysis.Usage;
+using PbiQuality.App.Services;
 using PbiQuality.Core;
 
 namespace PbiQuality.App.ViewModels;
@@ -36,25 +36,21 @@ public sealed partial class RulesViewModel
         }
     }
 
-    private string DescriptionsCsv(IReadOnlyList<FindingRow> rows)
-    {
-        var type = rows.FirstOrDefault()?.Finding.Target?.ObjectType; // one rule, one type of object
-        var current = _baseContext.Model.Tables.SelectMany(t => type switch
-        {
-            ObjectTypes.Table => [(t.Name, t.Name, t.Description)],
-            ObjectTypes.Column => t.Columns.Select(c => (t.Name, c.Name, c.Description)),
-            _ => t.Measures.Select(m => (t.Name, m.Name, m.Description)),
-        }).ToLookup(x => (x.Item1, x.Item2), x => x.Item3);
+    private readonly string? _fileName;
 
-        var csv = new StringBuilder().AppendRow("Tabela", "Nome", "Tipo", "O que falta", "Descrição atual", "Usado nos relatórios lidos");
-        foreach (var row in rows)
-        {
-            if (row.Finding.Target is not { } target) continue;
-            csv.AppendRow(target.Table ?? target.Name, target.Name, row.Type, row.Detail, current[(target.Table ?? target.Name, target.Name)].FirstOrDefault() ?? "",
-                row.IsInReport switch { true => "Sim", false => "Não", null => "" });
-        }
-        return csv.ToString();
+    /// <summary>For a spreadsheet of the whole model: what the rules say is missing or, with <paramref name="all"/>, every object that can be described.</summary>
+    public IReadOnlyList<SheetTarget> DescriptionTargets(bool all)
+    {
+        var pending = _all.Where(r => r.IsAboutDescriptions).SelectMany(r => r.Objects).Where(o => o.Finding.Target is not null)
+            .Select(o => new SheetTarget(o.Finding.Target!, o.Detail, o.IsInReport)).ToList();
+        if (!all) return pending;
+        var missing = pending.ToLookup(p => p.Object);
+        var inReport = InReport(LastRunUsage);
+        return DescriptionSheet.Objects(_baseContext.Model).Select(o => missing[o].FirstOrDefault() ?? new SheetTarget(o, "", inReport?.Invoke(o))).ToList();
     }
+
+    private string DescriptionsCsv(IReadOnlyList<FindingRow> rows) => DescriptionSheet.Export(_baseContext.Model, _fileName,
+        rows.Where(r => r.Finding.Target is not null).Select(r => new SheetTarget(r.Finding.Target!, r.Detail, r.IsInReport)));
 
     /// <summary>
     /// Tells whether a report that was read shows the object. Null when no report was read; its answer is null when the

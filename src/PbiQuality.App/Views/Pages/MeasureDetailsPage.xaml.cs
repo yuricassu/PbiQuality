@@ -1,4 +1,3 @@
-using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -6,46 +5,24 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using PbiQuality.App.ViewModels;
+using PbiQuality.App.Views.Controls;
 
 namespace PbiQuality.App.Views.Pages;
 
 /// <summary>View-only concerns: the list selection (virtualized, so it cannot be bound), the keyboard focus and screen reader notices.</summary>
 public partial class MeasureDetailsPage : Page
 {
-    private bool _updatingSelectAll;
-
     public MeasureDetailsPage()
     {
         InitializeComponent();
-        ((INotifyCollectionChanged)MeasureList.Items).CollectionChanged += (_, _) => UpdateSelectAll();
+        _ = new SelectAllBox(SelectAll, MeasureList, OnSelected);
     }
 
-    private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void OnSelected()
     {
-        if (Root.DataContext is MeasureDetailsViewModel vm)
-        {
-            vm.SetSelection(MeasureList.SelectedItems.OfType<DetailsItem>().ToList());
-            Dispatcher.BeginInvoke(vm.DropStaleRows, DispatcherPriority.Input); // the list cannot lose rows while it reports the selection
-        }
-        UpdateSelectAll();
-    }
-
-    /// <summary>Checked and Unchecked rather than Click: a screen reader toggles the box without clicking it.</summary>
-    private void OnSelectAllToggled(object sender, RoutedEventArgs e)
-    {
-        if (_updatingSelectAll) return;
-        if (MeasureList.SelectedItems.Count == MeasureList.Items.Count) MeasureList.UnselectAll();
-        else MeasureList.SelectAll();
-        UpdateSelectAll();
-    }
-
-    private void UpdateSelectAll()
-    {
-        _updatingSelectAll = true;
-        SelectAll.IsChecked = MeasureList.SelectedItems.Count == 0 ? false
-            : MeasureList.SelectedItems.Count == MeasureList.Items.Count ? true
-            : null;
-        _updatingSelectAll = false;
+        if (Root.DataContext is not MeasureDetailsViewModel vm) return;
+        vm.SetSelection(MeasureList.SelectedItems.OfType<DetailsItem>().ToList());
+        Dispatcher.BeginInvoke(vm.DropStaleRows, DispatcherPriority.Input); // the list cannot lose rows while it reports the selection
     }
 
     private void OnListKeyDown(object sender, KeyEventArgs e)

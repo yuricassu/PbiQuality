@@ -111,6 +111,8 @@ public class UsageViewModelTests
         public string? Written { get; private set; }
         public string? PickReport() => null;
         public string? PickCsvDestination(string suggestedName) => "saida.csv";
+        public string? PickCsv() => null;
+        public Task<byte[]> ReadBytesAsync(string path, int maxBytes) => throw new NotSupportedException();
         public Task WriteTextAsync(string path, string content) { Written = content; return Task.CompletedTask; }
     }
 

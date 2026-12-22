@@ -51,6 +51,12 @@
                 </Style.Triggers>
             </Style>
 
+            <!-- One filter of a list; the content is a ChipText. The ones in the same panel exclude each other. -->
+            <Style x:Key="FilterChip" TargetType="RadioButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+                <Setter Property="Margin" Value="0,0,4,4" />
+                <Setter Property="Padding" Value="10,3" />
+            </Style>
+
             <!-- Every text follows the theme: the named styles below build on this one -->
             <Style x:Key="TextBase" TargetType="ui:TextBlock">
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />

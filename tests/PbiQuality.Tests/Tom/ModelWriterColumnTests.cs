@@ -32,7 +32,8 @@ public class ModelWriterColumnTests
     public void Rule_2_lists_every_property_that_can_be_written() =>
         // A new value here means a new rule 2 in CLAUDE.md, approved by the user before the code.
         Assert.Equal(
-            ["Expression", "FormatString", "Description", "ColumnIsHidden", "ColumnSummarizeBy", "ColumnDescription", "TableDescription"],
+            ["Expression", "FormatString", "Description", "ColumnIsHidden", "ColumnSummarizeBy", "ColumnDescription", "TableDescription",
+                "MeasureDisplayFolder", "ColumnFormatString"], // the last two approved for 1.6.1
             Enum.GetNames<ModelProperty>());
 
     [Theory]
@@ -43,6 +44,9 @@ public class ModelWriterColumnTests
     [InlineData("dobro", ModelProperty.ColumnSummarizeBy, "Sum", "None")]
     [InlineData("dobro", ModelProperty.ColumnDescription, "", "O dobro.")]
     [InlineData("", ModelProperty.TableDescription, "", "Uma linha por venda.")]
+    [InlineData("ano", ModelProperty.ColumnFormatString, "0", "#,0")]
+    [InlineData("dobro", ModelProperty.ColumnFormatString, "", "#,0.00")]
+    [InlineData("ano total", ModelProperty.MeasureDisplayFolder, "", @"Vendas\YTD")]
     public void Only_the_requested_property_changes_in_the_whole_model_and_undo_brings_it_back(string name, ModelProperty property, string before, string after)
     {
         var (model, expected) = (BuildModel(), BuildModel());
@@ -52,6 +56,8 @@ public class ModelWriterColumnTests
             case ModelProperty.ColumnIsHidden: table.Columns[name].IsHidden = true; break;
             case ModelProperty.ColumnSummarizeBy: table.Columns[name].SummarizeBy = AggregateFunction.None; break;
             case ModelProperty.ColumnDescription: table.Columns[name].Description = after; break;
+            case ModelProperty.ColumnFormatString: table.Columns[name].FormatString = after; break;
+            case ModelProperty.MeasureDisplayFolder: table.Measures[name].DisplayFolder = after; break;
             default: table.Description = after; break;
         }
         var original = Serialize(model);
@@ -69,6 +75,7 @@ public class ModelWriterColumnTests
     [InlineData(ModelProperty.ColumnIsHidden, "true", "false")]
     [InlineData(ModelProperty.ColumnSummarizeBy, "Count", "None")]
     [InlineData(ModelProperty.ColumnDescription, "outra", "nova")]
+    [InlineData(ModelProperty.ColumnFormatString, "0.00", "#,0")]
     public void What_changed_since_the_read_is_left_alone(ModelProperty property, string before, string after)
     {
         var model = BuildModel();
@@ -127,6 +134,18 @@ public class ModelWriterColumnTests
     public void Every_summarization_of_the_engine_can_be_restored() =>
         Assert.All(Enum.GetNames<AggregateFunction>(), f => Assert.True(new ModelChange("t", "c", f, "None", ModelProperty.ColumnSummarizeBy).IsValid, f));
 
+    [Theory]
+    [InlineData("", @"A\B", true)]
+    [InlineData("A", "", true)]        // out of the folder
+    [InlineData("A;B", "C;B", true)]   // renaming one of its two folders
+    [InlineData("A", "A;B", false)]    // the tool never puts a measure in two folders
+    [InlineData("A", "A\nB", false)]
+    public void A_folder_is_offered_without_adding_a_second_one(string before, string after, bool offered)
+    {
+        var change = new ModelChange("t", "m", before, after, ModelProperty.MeasureDisplayFolder);
+        Assert.Equal((offered, true, true), (change.IsOffered, change.IsValid, change.Reverse().IsValid)); // whatever the model had can come back
+    }
+
     [Fact]
     public void The_factories_take_the_value_read()
     {
@@ -135,6 +154,9 @@ public class ModelWriterColumnTests
         Assert.Equal(new ModelChange("vendas", "ano", "Sum", "None", ModelProperty.ColumnSummarizeBy), ModelChange.DoNotSummarize(c));
         Assert.Equal(new ModelChange("vendas", "ano", "", "x", ModelProperty.ColumnDescription), ModelChange.ForDescription(c, "x"));
         Assert.Equal(new ModelChange("vendas", "", "", "x", ModelProperty.TableDescription), ModelChange.ForDescription(new Core.Model.TableSnapshot { Name = "vendas" }, "x"));
+        Assert.Equal(new ModelChange("vendas", "ano", "", "0", ModelProperty.ColumnFormatString), ModelChange.ForFormat(c, "0"));
+        var m = new Core.Model.MeasureSnapshot { Table = "vendas", Name = "a", Expression = "1", DisplayFolder = "A" };
+        Assert.Equal(new ModelChange("vendas", "a", "A", "B", ModelProperty.MeasureDisplayFolder), ModelChange.ForFolder(m, "B"));
         Assert.All(new[] { ModelChange.Hide(c), ModelChange.DoNotSummarize(c) }, change => Assert.Equal((true, false), (change.IsOffered, change.Reverse().IsOffered)));
     }
 }

@@ -59,41 +59,32 @@ public sealed class BackupRow(BackupEntry entry, int matches, int objects)
 }
 
 /// <summary>One value of the chosen backup next to the one in the model.</summary>
-public sealed partial class RestoreRow(RestoreItem item, Action changed) : ObservableObject
+public sealed class RestoreRow(RestoreItem item, Action changed) : ValueRow(item.State == RestoreState.AsWritten, changed)
 {
-    [ObservableProperty] private bool _isSelected = item.State == RestoreState.AsWritten;
-
-    partial void OnIsSelectedChanged(bool value)
-    {
-        OnPropertyChanged(nameof(AccessibleName));
-        changed();
-    }
-
     public RestoreItem Item { get; } = item;
-    public bool CanSelect => Item.CanRestore;
-    public string Reference => ChangeText.Reference(Item.Table, Item.Name, Item.Property);
+    public override bool CanSelect => Item.CanRestore;
+    public override string Reference => ChangeText.Reference(Item.Table, Item.Name, Item.Property);
     private ModelObjectKind Kind => ModelChange.KindOf(Item.Property);
     public string Table => Item.Table;
     public bool IsDax => Item.Property == ModelProperty.Expression;
     public string PropertyText => ChangeText.Property(Item.Property);
-    public string Caption => Kind switch
+    public override string Caption => Kind switch
     {
         ModelObjectKind.Measure => $"Tabela {Table} · {PropertyText}",
         ModelObjectKind.Column => $"Coluna · {PropertyText}",
         _ => $"Tabela · {PropertyText}",
     };
 
-    public bool HasCurrent => Item.State != RestoreState.Missing;
-    /// <summary>"(sem formato)" is about the value, not the value: the page shows it dimmed.</summary>
-    public bool IsCurrentEmpty => Item.Current.Length == 0;
-    public bool IsSavedEmpty => Item.Saved.Length == 0;
-    public string CurrentText => Text(Item.Current);
-    public string SavedText => Text(Item.Saved);
+    public override bool HasCurrent => Item.State != RestoreState.Missing;
+    public override bool IsCurrentEmpty => Item.Current.Length == 0;
+    public override bool IsNewEmpty => Item.Saved.Length == 0;
+    public override string CurrentText => Text(Item.Current);
+    public override string NewText => Text(Item.Saved);
 
     /// <summary>Restoring would discard newer work.</summary>
-    public bool IsWarning => Item.State == RestoreState.Changed;
+    public override bool IsWarning => Item.State == RestoreState.Changed;
 
-    public string? StateText => Item.State switch
+    public override string? StateText => Item.State switch
     {
         RestoreState.Changed when LosesComments => "Mudou depois deste backup. Restaurar apaga comentários do DAX atual que não estão nele.",
         RestoreState.Changed => "Mudou depois deste backup. Restaurar descarta essa mudança.",
@@ -110,26 +101,14 @@ public sealed partial class RestoreRow(RestoreItem item, Action changed) : Obser
     public bool LosesComments => _losesComments ??= IsDax && Item.CanRestore && DaxFormatter.LosesComments(Item.Current, Item.Saved);
     private bool? _losesComments;
 
-    /// <summary>Text of one line for the row: the whole DAX is in the panel of the comparison.</summary>
-    public string CurrentLine => OneLine(CurrentText, 200);
-    public string SavedLine => OneLine(SavedText, 200);
-
-    internal static string OneLine(string text, int max)
-    {
-        var line = string.Join(" ", text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        return line.Length <= max ? line : line[..(char.IsHighSurrogate(line[max - 2]) ? max - 2 : max - 1)] + "…";
-    }
-
-    /// <summary>The row shows one line of each text: a longer one opens below it, to be read and copied.</summary>
-    public bool CanCompare => IsDax || CurrentLine != CurrentText || SavedLine != SavedText || SavedLine.Length > 60;
-    public string CompareText => HasCurrent ? "Comparar os textos" : "Ver o texto do backup";
-    [ObservableProperty] private bool _isExpanded; // kept while the list recycles its rows
+    public override bool CanCompare => IsDax || base.CanCompare;
+    public override string NewLabel => "No backup";
+    public override string CompareText => HasCurrent ? base.CompareText : "Ver o texto do backup";
+    public override string SelectName => $"Restaurar {Reference}";
 
     private string Text(string value) => ChangeText.Value(Item.Property, value);
 
-    public string AccessibleName => $"{Reference}, {Kind switch { ModelObjectKind.Measure => Table, ModelObjectKind.Column => "coluna", _ => "tabela" }}, {PropertyText}, {(HasCurrent ? $"atual {CurrentLine}, " : "")}no backup {SavedLine}. {StateText}"
-        + (CanSelect ? IsSelected ? " Marcada." : " Desmarcada." : "");
-    public override string ToString() => AccessibleName;
+    public override string AccessibleName => $"{Reference}, {Kind switch { ModelObjectKind.Measure => Table, ModelObjectKind.Column => "coluna", _ => "tabela" }}, {PropertyText}, {(HasCurrent ? $"atual {CurrentLine}, " : "")}no backup {NewLine}. {StateText}" + MarkText;
 }
 
 /// <summary>
@@ -311,7 +290,7 @@ public sealed partial class RestoreViewModel : ObservableObject
         var marked = Marked;
         ErrorTitle = ErrorMessage = ErrorDetail = null;
 
-        var lines = marked.Take(5).Select(r => $"{r.Reference}{ChangeText.Where(r.Table, r.Item.Property)}: " + (r.IsDax ? "a organização do DAX de antes" : $"{Short(r.CurrentText)} → {Short(r.SavedText)}")).ToList();
+        var lines = marked.Take(5).Select(r => $"{r.Reference}{ChangeText.Where(r.Table, r.Item.Property)}: " + (r.IsDax ? "a organização do DAX de antes" : $"{Short(r.CurrentText)} → {Short(r.NewText)}")).ToList();
         if (marked.Count > 5) lines.Add($"e mais {marked.Count - 5} (veja todos na lista)");
         var parts = new List<string> { $"Backup de {backup.When}.", string.Join("\n", lines) };
         if (marked.Count(r => r.Item.State == RestoreState.Changed) is > 0 and var newer)
@@ -327,7 +306,7 @@ public sealed partial class RestoreViewModel : ObservableObject
         if (failure is not null) ShowError(failure.Title, failure.Message, failure.Detail);
     }
 
-    private static string Short(string text) => RestoreRow.OneLine(text, 60);
+    private static string Short(string text) => ValueRow.OneLine(text, 60);
 
     private void ShowError(string title, string message, Exception? detail) =>
         (ErrorTitle, ErrorMessage, ErrorDetail) = (title, message, detail is null ? null : $"{detail.GetType().Name}: {detail.Message}");

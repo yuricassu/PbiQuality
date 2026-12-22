@@ -13,6 +13,13 @@ public interface IUserFiles
     /// <summary>Asks where to save a CSV. Null when cancelled.</summary>
     string? PickCsvDestination(string suggestedName);
 
+    /// <summary>Asks for a spreadsheet saved as CSV. Null when cancelled.</summary>
+    string? PickCsv();
+
+    /// <summary>The whole file, also while Excel has it open.</summary>
+    /// <exception cref="SheetException">It is larger than <paramref name="maxBytes"/>.</exception>
+    Task<byte[]> ReadBytesAsync(string path, int maxBytes);
+
     Task WriteTextAsync(string path, string content);
 }
 
@@ -39,6 +46,26 @@ public sealed class UserFiles : IUserFiles
             AddExtension = true,
         };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public string? PickCsv()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Escolha a planilha de descrições",
+            Filter = "Planilha em CSV (*.csv;*.txt)|*.csv;*.txt",
+            CheckFileExists = true,
+        };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public async Task<byte[]> ReadBytesAsync(string path, int maxBytes)
+    {
+        await using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 81920, useAsync: true);
+        if (file.Length > maxBytes) throw new SheetException($"O arquivo tem mais de {maxBytes / 1024 / 1024} MB.");
+        using var bytes = new MemoryStream((int)file.Length);
+        await file.CopyToAsync(bytes);
+        return bytes.ToArray();
     }
 
     // UTF-8 with BOM so Excel shows accents correctly.

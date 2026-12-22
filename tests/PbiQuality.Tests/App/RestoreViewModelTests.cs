@@ -153,7 +153,7 @@ public class RestoreViewModelTests
         Assert.Equal("-- nota SUM(vendas[valor])", dax.CurrentLine);
 
         var other = vm.Rows.Single(r => r.Reference == "[a]");
-        Assert.Equal((false, true, "2"), (other.CanSelect, other.CanCompare, other.SavedText));
+        Assert.Equal((false, true, "2"), (other.CanSelect, other.CanCompare, other.NewText));
         Assert.Contains("não troca fórmulas", other.StateText);
 
         var text = vm.Rows.Single(r => r is { Reference: "[c]", IsDax: false });

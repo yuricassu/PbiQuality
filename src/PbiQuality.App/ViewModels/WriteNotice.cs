@@ -10,7 +10,7 @@ namespace PbiQuality.App.ViewModels;
 /// </summary>
 public sealed class WriteNotice(WriteBatch batch, ModelProperty property, Func<bool> canUndo, Func<WriteNotice, Task> undo)
 {
-    private readonly bool _isFormat = property == ModelProperty.FormatString;
+    private readonly bool _isFormat = ChangeText.IsFormat(property);
     private readonly (string One, string Many) _noun = ChangeText.Noun(ModelChange.KindOf(property));
     private readonly string _name = ChangeText.NameInside(property);
     private readonly string _o = ChangeText.IsMasculine(property) ? "o" : "a"; // the ending of what agrees with the name
@@ -32,6 +32,8 @@ public sealed class WriteNotice(WriteBatch batch, ModelProperty property, Func<b
         ModelProperty.ColumnSummarizeBy => "Desfazer resumo",
         ModelProperty.ColumnDescription => "Desfazer descrições das colunas",
         ModelProperty.TableDescription => "Desfazer descrições das tabelas",
+        ModelProperty.MeasureDisplayFolder => "Desfazer pastas",
+        ModelProperty.ColumnFormatString => "Desfazer formatos das colunas",
         _ => throw new InvalidOperationException($"{Property} has no notice."),
     };
     public InfoBarSeverity Severity => Batch is { Changes.Count: > 0, Skipped.Count: 0 } ? InfoBarSeverity.Success : InfoBarSeverity.Warning;
@@ -51,11 +53,12 @@ public sealed class WriteNotice(WriteBatch batch, ModelProperty property, Func<b
                 (0, WriteKind.Write, ModelProperty.ColumnIsHidden) => "Nenhuma coluna foi ocultada",
                 (0, WriteKind.Write, _) => $"{none} {_name} foi gravad{_o}",
                 (0, _, _) => $"{none} {_name} foi restaurad{_o}",
-                (_, WriteKind.Undo, ModelProperty.FormatString) when RemovedAll => $"Formato removido de {n}",
+                (_, WriteKind.Undo, _) when _isFormat && RemovedAll => $"Formato removido de {n}",
                 (_, WriteKind.Undo, _) => $"{name} desfeit{_o} em {n}",
                 (_, WriteKind.Restore, _) => $"{name} restaurad{_o} do backup em {n}",
                 (var count, _, ModelProperty.ColumnIsHidden) => count == 1 ? "1 coluna ocultada" : $"{count} colunas ocultadas",
                 (_, _, ModelProperty.ColumnSummarizeBy) => $"Não resumir gravado em {n}",
+                (_, _, ModelProperty.MeasureDisplayFolder) when RemovedAll => $"{n} fora de pasta",
                 _ => Batch.Changes.All(c => c.Before.Length > 0) ? $"{name} trocad{_o} em {n}" : $"{name} gravad{_o} em {n}",
             };
         }

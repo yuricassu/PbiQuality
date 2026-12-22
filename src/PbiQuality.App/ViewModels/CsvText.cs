@@ -1,4 +1,5 @@
 using System.Text;
+using PbiQuality.App.Services;
 
 namespace PbiQuality.App.ViewModels;
 
@@ -9,8 +10,7 @@ internal static class CsvText
 
     private static string Cell(string value)
     {
-        // A cell starting with = + - @ (or tab/CR) is a formula for Excel: prefix it so it stays text.
-        if (value.Length > 0 && value[0] is '=' or '+' or '-' or '@' or '\t' or '\r') value = "'" + value;
+        value = CsvCell.Escape(value);
         return value.IndexOfAny([';', '"', '\n', '\r']) >= 0 ? $"\"{value.Replace("\"", "\"\"")}\"" : value;
     }
 }

@@ -60,6 +60,8 @@ public class ModelSizesTests
             Task.FromResult(new ReportUsage(path, ReportFormat.PbixLegacy, DateTime.Now, []) { VisualCount = 1 });
         public string? PickReport() => null;
         public string? PickCsvDestination(string suggestedName) => null;
+        public string? PickCsv() => null;
+        public Task<byte[]> ReadBytesAsync(string path, int maxBytes) => throw new NotSupportedException();
         public Task WriteTextAsync(string path, string content) => Task.CompletedTask;
     }
 

@@ -37,7 +37,7 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         Relationships = new RelationshipsViewModel(snapshot);
         Security = new SecurityViewModel(snapshot);
         Usage = new UsageViewModel(snapshot, reports, files, copyToClipboard, reportList);
-        Rules = new RulesViewModel(snapshot, copyToClipboard, ignores: Ignores, files: files);
+        Rules = new RulesViewModel(snapshot, copyToClipboard, ignores: Ignores, files: files, fileName: instance.FileName);
         Report = new QualityReportViewModel(snapshot, instance.DisplayName, readAt, Rules, Usage, format, reportStore);
 
         Usage.AnalysisChanged += Measures.ApplyUsage;
@@ -180,6 +180,9 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
 
     /// <summary>The page that restores a backup; null as above.</summary>
     public RestoreViewModel? Restore { get; init; }
+
+    /// <summary>"Descrever por planilha", or null when nothing can be written.</summary>
+    public SheetViewModel? Sheet { get; set; }
 
     public string FileName => Instance.DisplayName;
     public string Server => Instance.Server;

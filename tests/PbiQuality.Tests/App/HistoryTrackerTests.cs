@@ -81,6 +81,8 @@ public sealed class HistoryTrackerTests : IDisposable
         public string? PickReport() => Pick;
         public Task<ReportTarget> ResolveAsync(string path, string? own) => Task.FromResult(new ReportTarget(path));
         public string? PickCsvDestination(string suggestedName) => null;
+        public string? PickCsv() => null;
+        public Task<byte[]> ReadBytesAsync(string path, int maxBytes) => throw new NotSupportedException();
         public Task WriteTextAsync(string path, string content) => Task.CompletedTask;
     }
 

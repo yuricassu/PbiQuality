@@ -257,6 +257,31 @@ public class StructureViewModelTests
     }
 
     [Fact]
+    public void With_several_writes_only_the_most_recent_stays_open()
+    {
+        var model = Sample();
+        ModelChange Of(ModelProperty p, string before, string after) => new("vendas", p == ModelProperty.TableDescription ? "" : "ano", before, after, p);
+        var (hide, stop, text, table) = (Of(ModelProperty.ColumnIsHidden, "false", "true"), Of(ModelProperty.ColumnSummarizeBy, "Sum", "None"),
+            Of(ModelProperty.ColumnDescription, "", "x"), Of(ModelProperty.TableDescription, "", "y"));
+        var edits = new EditSession();
+        WriteBatch Batch(string path, ModelChange[] changes, params SkippedChange[] skipped) => new(model.DatabaseId, changes, skipped, path, WriteKind.Write);
+
+        edits.AddWrite(Batch("1", [text, hide]));
+        var two = Open(model, edits);
+        Assert.Equal(two.LastWrites, two.FirstWrites); // two fit
+        Assert.False(two.HasMoreWrites);
+
+        edits.AddWrite(Batch("2", [], new SkippedChange(stop, SkipReason.ChangedSinceRead)));
+        edits.AddWrite(Batch("3", [table]));
+        var vm = Open(model, edits);
+        Assert.Equal(4, vm.LastWrites.Count);
+        Assert.Equal(ModelProperty.TableDescription, Assert.Single(vm.FirstWrites).Property);
+        Assert.Equal([ModelProperty.ColumnSummarizeBy, ModelProperty.ColumnIsHidden, ModelProperty.ColumnDescription], vm.MoreWrites.Select(w => w.Property));
+        Assert.Equal("Mais 3 gravações nesta sessão, 1 com aviso", vm.MoreWritesText);
+        Assert.All(vm.MoreWrites.Where(w => w.Batch.Changes.Count > 0), w => Assert.True(w.CanUndo));
+    }
+
+    [Fact]
     public void Each_table_without_measures_keeps_one_column()
     {
         ColumnSnapshot[] Two(string t) => [M.Col(t, "x", "String"), M.Col(t, "y", "String")];

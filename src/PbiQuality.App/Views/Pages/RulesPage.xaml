@@ -409,8 +409,12 @@
                             <ui:Button Appearance="Transparent" Margin="0,0,8,0" Content="Copiar referências" Icon="{ui:SymbolIcon Copy24}"
                                        Command="{Binding DataContext.CopyReferencesCommand, ElementName=Root}" />
                             <ui:Button Appearance="Transparent" Content="Exportar CSV…" Icon="{ui:SymbolIcon ArrowDownload24}"
-                                       ToolTip="Salva esta lista com a descrição atual, para completar numa planilha"
+                                       ToolTip="Salva esta lista numa planilha, com a coluna Nova descrição para preencher"
                                        Command="{Binding DataContext.ExportDescriptionsCommand, ElementName=Root}"
+                                       Visibility="{Binding IsAboutDescriptions, Converter={StaticResource BoolToVisibility}}" />
+                            <ui:Button Appearance="Transparent" Content="Descrever por planilha…" Icon="{ui:SymbolIcon DocumentTable24}"
+                                       ToolTip="Exporta tudo o que falta descrever e grava o que você preencher"
+                                       Command="{Binding DataContext.OpenSheetFromRulesCommand, RelativeSource={RelativeSource AncestorType=Page}}"
                                        Visibility="{Binding IsAboutDescriptions, Converter={StaticResource BoolToVisibility}}" />
                         </WrapPanel>
                     </StackPanel>

@@ -177,9 +177,10 @@ public sealed partial class RulesViewModel : ObservableObject
 
     /// <param name="rules">Rules to run; null for the whole catalog (tests pass their own).</param>
     /// <param name="ignores">The findings the user accepted; null keeps them only in memory.</param>
-    public RulesViewModel(ModelSnapshot snapshot, Action<string> copyToClipboard, IReadOnlyList<IRule>? rules = null, IgnoreList? ignores = null, IUserFiles? files = null)
+    public RulesViewModel(ModelSnapshot snapshot, Action<string> copyToClipboard, IReadOnlyList<IRule>? rules = null, IgnoreList? ignores = null, IUserFiles? files = null, string? fileName = null)
     {
         _files = files;
+        _fileName = fileName;
         _ignores = ignores ?? new IgnoreList();
         _baseContext = new RuleContext(snapshot);
         _copy = copyToClipboard;

@@ -70,6 +70,13 @@ public class ModelWriteFlowTests
     [InlineData(ModelProperty.ColumnIsHidden, "true", "false", false)]
     [InlineData(ModelProperty.ColumnSummarizeBy, "Sum", "None", true)]
     [InlineData(ModelProperty.ColumnSummarizeBy, "None", "Sum", false)]
+    [InlineData(ModelProperty.MeasureDisplayFolder, "", "Vendas", true)]
+    [InlineData(ModelProperty.MeasureDisplayFolder, "Vendas", "", true)]
+    [InlineData(ModelProperty.MeasureDisplayFolder, "Vendas", "Vendas;Margem", false)]
+    [InlineData(ModelProperty.ColumnFormatString, "", "#,0", true)]
+    [InlineData(ModelProperty.ColumnFormatString, "#,0", "", false)]
+    [InlineData(ModelProperty.ColumnFormatString, "#,0", "0;0;0;0;0", false)]
+    [InlineData(ModelProperty.FormatString, "#,0", "\"aspas", false)]
     public async Task Pages_only_hide_and_stop_summarizing_but_undo_and_restore_bring_back(ModelProperty property, string before, string after, bool offered)
     {
         foreach (var kind in Enum.GetValues<WriteKind>())
@@ -80,6 +87,19 @@ public class ModelWriteFlowTests
             Assert.Equal(offered || kind != WriteKind.Write, failure is null);
             Assert.Equal(failure is null ? ["confirm", "backup", "write"] : [], s.Log);
         }
+    }
+
+    [Fact]
+    public void Undo_takes_folders_and_column_formats_back_to_empty()
+    {
+        var model = M.Model([M.Measure("Total", "1") with { DisplayFolder = @"Vendas\YTD" }, M.Measure("Meta", "2") with { DisplayFolder = "vendas" }],
+            extraVendas: [M.Col("vendas", "ano") with { FormatString = "0" }]);
+        ModelChange Total(string before, string after) => new("medidas", "Total", before, after, ModelProperty.MeasureDisplayFolder);
+        ModelChange Year(string before, string after) => new("vendas", "ano", before, after, ModelProperty.ColumnFormatString);
+        var batch = new WriteBatch("id", [Total("", @"Vendas\YTD"), new("medidas", "Meta", "", "Vendas", ModelProperty.MeasureDisplayFolder), Year("", "0")], [], "b.json", WriteKind.Write);
+
+        var s = new Steps();
+        Assert.Equal([Total(@"Vendas\YTD", ""), Year("0", "")], new ModelWriteFlow(model, new PowerBiInstance(1, "p", null), s, s, s).UndoChanges(batch)); // Meta changed since, even if only the case
     }
 
     [Fact]

@@ -6,12 +6,18 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:vm="clr-namespace:PbiQuality.App.ViewModels"
+    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+    xmlns:controls="clr-namespace:PbiQuality.App.Views.Controls"
     mc:Ignorable="d"
     d:DataContext="{d:DesignInstance vm:MainViewModel}"
     Title="Colunas e tabelas">
     <!-- Viewport height, as in FormatPage: the action bar and the panel stay on screen while the list scrolls. -->
     <Page.Height>
         <MultiBinding Converter="{StaticResource PageHeight}">
+            <!-- Four rows of the list, also with the notices of several writes above it -->
+            <MultiBinding.ConverterParameter>
+                <sys:Double>500</sys:Double>
+            </MultiBinding.ConverterParameter>
             <Binding Path="ViewportHeight" RelativeSource="{RelativeSource AncestorType=ScrollViewer}" />
             <Binding Path="ActualHeight" ElementName="Header" />
         </MultiBinding>
@@ -35,23 +41,7 @@
             <ui:TextBlock Style="{StaticResource PageSubtitle}" Margin="0,0,0,12" Text="{Binding Subtitle}" Typography.NumeralAlignment="Tabular"
                           Visibility="{Binding Subtitle, Converter={StaticResource EmptyToCollapsed}}" />
 
-            <!-- One short line per write, with its own Desfazer. Not an InfoBar, which does not show buttons in this WPF-UI version. -->
-            <ItemsControl ItemsSource="{Binding LastWrites}" ItemTemplate="{StaticResource WriteNoticeTemplate}" Focusable="False" Margin="0,0,0,8" Visibility="{Binding HasLastWrite, Converter={StaticResource BoolToVisibility}}" />
-            <ui:TextBlock Style="{StaticResource Caption}" Margin="0,0,0,12" Text="{Binding AlsoText}" Visibility="{Binding AlsoText, Converter={StaticResource EmptyToCollapsed}}" />
-
-            <StackPanel Margin="0,0,0,12" Visibility="{Binding HasLost, Converter={StaticResource BoolToVisibility}}">
-                <ui:InfoBar Severity="Warning" IsOpen="True" IsClosable="False" Title="{Binding LostTitle}" Message="Copie o que quiser aproveitar antes de dispensar o aviso." />
-                <TextBox IsReadOnly="True" TextWrapping="Wrap" MaxHeight="120" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0"
-                         Text="{Binding LostMessage, Mode=OneWay}" AutomationProperties.Name="Rascunhos sem coluna ou tabela" />
-                <ui:Button Content="Dispensar aviso" Margin="0,8,0,0" Command="{Binding DismissLostCommand}" />
-            </StackPanel>
-
-            <StackPanel Margin="0,0,0,12" Visibility="{Binding ErrorTitle, Converter={StaticResource EmptyToCollapsed}}">
-                <ui:InfoBar Severity="Error" IsOpen="True" IsClosable="False" Title="{Binding ErrorTitle}" Message="{Binding ErrorMessage}" />
-                <Expander Header="Detalhe técnico" Margin="0,4,0,0" Visibility="{Binding ErrorDetail, Converter={StaticResource EmptyToCollapsed}}">
-                    <TextBox Style="{StaticResource DaxBox}" TextWrapping="Wrap" Text="{Binding ErrorDetail, Mode=OneWay}" MaxHeight="160" />
-                </Expander>
-            </StackPanel>
+            <controls:WriteStatus />
 
             <StackPanel Orientation="Horizontal" Margin="0,0,0,12" Visibility="{Binding NothingPending, Converter={StaticResource BoolToVisibility}}">
                 <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="20" Margin="0,0,8,0" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
@@ -106,37 +96,29 @@
                             Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" AutomationProperties.Name="Buscar colunas e tabelas" />
 
                 <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
-                    <WrapPanel.Resources>
-                        <Style TargetType="RadioButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
-                            <Setter Property="Margin" Value="0,0,4,4" />
-                            <Setter Property="Padding" Value="10,3" />
-                            <Setter Property="GroupName" Value="StructureFilter" />
-                        </Style>
-                    </WrapPanel.Resources>
-                    <RadioButton IsChecked="{Binding IsHideFilter}" IsEnabled="{Binding HasHide}" AutomationProperties.Name="{Binding HideChip, StringFormat=Filtrar: {0}}">
+                    <RadioButton Style="{StaticResource FilterChip}" IsChecked="{Binding IsHideFilter}" IsEnabled="{Binding HasHide}" AutomationProperties.Name="{Binding HideChip, StringFormat=Filtrar: {0}}">
                         <TextBlock Style="{StaticResource ChipText}" Text="{Binding HideChip}" />
                     </RadioButton>
-                    <RadioButton IsChecked="{Binding IsNoSummaryFilter}" IsEnabled="{Binding HasNoSummary}" AutomationProperties.Name="{Binding NoSummaryChip, StringFormat=Filtrar: {0}}">
+                    <RadioButton Style="{StaticResource FilterChip}" IsChecked="{Binding IsNoSummaryFilter}" IsEnabled="{Binding HasNoSummary}" AutomationProperties.Name="{Binding NoSummaryChip, StringFormat=Filtrar: {0}}">
                         <TextBlock Style="{StaticResource ChipText}" Text="{Binding NoSummaryChip}" />
                     </RadioButton>
-                    <RadioButton IsChecked="{Binding IsWithoutDescriptionFilter}" IsEnabled="{Binding HasWithoutDescription}" AutomationProperties.Name="{Binding WithoutDescriptionChip, StringFormat=Filtrar: {0}}">
+                    <RadioButton Style="{StaticResource FilterChip}" IsChecked="{Binding IsWithoutDescriptionFilter}" IsEnabled="{Binding HasWithoutDescription}" AutomationProperties.Name="{Binding WithoutDescriptionChip, StringFormat=Filtrar: {0}}">
                         <TextBlock Style="{StaticResource ChipText}" Text="{Binding WithoutDescriptionChip}" />
                     </RadioButton>
-                    <RadioButton IsChecked="{Binding IsToWriteFilter}" IsEnabled="{Binding HasDrafts}" AutomationProperties.Name="{Binding ToWriteChip, StringFormat=Filtrar: {0}}">
+                    <RadioButton Style="{StaticResource FilterChip}" IsChecked="{Binding IsToWriteFilter}" IsEnabled="{Binding HasDrafts}" AutomationProperties.Name="{Binding ToWriteChip, StringFormat=Filtrar: {0}}">
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Style="{StaticResource ChipIcon}" Symbol="Edit16" Margin="0,0,6,0" />
                             <TextBlock Style="{StaticResource ChipText}" Text="{Binding ToWriteChip}" />
                         </StackPanel>
                     </RadioButton>
-                    <RadioButton IsChecked="{Binding IsAllFilter}" AutomationProperties.Name="{Binding AllChip, StringFormat=Filtrar: {0}}">
+                    <RadioButton Style="{StaticResource FilterChip}" IsChecked="{Binding IsAllFilter}" AutomationProperties.Name="{Binding AllChip, StringFormat=Filtrar: {0}}">
                         <TextBlock Style="{StaticResource ChipText}" Text="{Binding AllChip}" />
                     </RadioButton>
                 </WrapPanel>
 
                 <ui:TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" Margin="0,0,0,4" Text="{Binding ShortcutNote}" Visibility="{Binding ShowsShortcut, Converter={StaticResource BoolToVisibility}}" />
                 <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
-                    <CheckBox x:Name="SelectAll" Margin="5,0,12,0" VerticalAlignment="Center" Content="Selecionar todas" AutomationProperties.Name="Selecionar todas as linhas da lista"
-                              Checked="OnSelectAllToggled" Unchecked="OnSelectAllToggled" IsEnabled="{Binding CanEdit}"
+                    <CheckBox x:Name="SelectAll" Margin="5,0,12,0" VerticalAlignment="Center" Content="Selecionar todas" AutomationProperties.Name="Selecionar todas as linhas da lista" IsEnabled="{Binding CanEdit}"
                               Visibility="{Binding NoResults, Converter={StaticResource InverseBoolToVisibility}}" />
                     <!-- Marks what the rule asks for. It writes nothing. -->
                     <ui:Button Content="{Binding MarkHideText}" Icon="{ui:SymbolIcon EyeOff24}" Command="{Binding MarkHideCommand}"
@@ -150,7 +132,7 @@
                     <ui:HyperlinkButton Content="Limpar busca e filtros" Command="{Binding ClearFiltersCommand}" Padding="0,4" />
                 </StackPanel>
 
-                <ui:ListView x:Name="ObjectList" ItemsSource="{Binding Visible}" SelectionMode="Extended" SelectionChanged="OnSelectionChanged"
+                <ui:ListView x:Name="ObjectList" ItemsSource="{Binding Visible}" SelectionMode="Extended"
                              PreviewKeyDown="OnListKeyDown" IsEnabled="{Binding CanEdit}"
                              AutomationProperties.Name="Colunas e tabelas. Selecione uma para descrever, uma ou mais colunas para ocultar ou não resumir."
                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"

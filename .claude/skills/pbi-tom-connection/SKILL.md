@@ -126,7 +126,7 @@ Como está implementado (`ModelWriter.Apply` em `PbiQuality.Tom`, chamado por `M
   pacote e o Explorer não acha a pasta de backup. Aberto pelo botão do Power BI, isso não acontece.
 
 Operações que o Desktop suporta de ferramentas externas incluem editar medidas, formatos, descrições, pastas de exibição,
-grupos de cálculo, perspectivas, traduções e RLS. **Só gravamos `Measure.Expression`, `Measure.FormatString`, `Measure.Description`, `Column.IsHidden`, `Column.SummarizeBy`, `Column.Description` e `Table.Description`**
+grupos de cálculo, perspectivas, traduções e RLS. **Só gravamos `Measure.Expression`, `Measure.FormatString`, `Measure.Description`, `Measure.DisplayFolder`, `Column.IsHidden`, `Column.SummarizeBy`, `Column.FormatString`, `Column.Description` e `Table.Description`**
 (regra 2 do CLAUDE.md), e nenhuma anotação.
 Nunca crie/remova tabelas ou colunas, nem altere partições ou consultas Power Query.
 

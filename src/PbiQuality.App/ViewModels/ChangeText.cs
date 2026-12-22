@@ -27,7 +27,13 @@ internal static class ChangeText
     /// <summary>The name of the property in the middle of a sentence.</summary>
     public static string NameInside(ModelProperty property) => property == ModelProperty.Expression ? "DAX" : Property(property).ToLowerInvariant();
 
-    public static bool IsMasculine(ModelProperty property) => property is ModelProperty.Expression or ModelProperty.FormatString or ModelProperty.ColumnSummarizeBy;
+    public static bool IsMasculine(ModelProperty property) =>
+        property is ModelProperty.Expression or ModelProperty.ColumnSummarizeBy || IsFormat(property);
+
+    public static bool IsFormat(ModelProperty property) => property is ModelProperty.FormatString or ModelProperty.ColumnFormatString;
+
+    public static bool IsDescription(ModelProperty property) =>
+        property is ModelProperty.Description or ModelProperty.ColumnDescription or ModelProperty.TableDescription;
 
     /// <summary>A description as it is written: no blank ends, the line endings the model uses and no control characters.</summary>
     /// <remarks>Word pastes a line break as \v; a control character could make the Desktop refuse the whole batch.</remarks>
@@ -35,7 +41,7 @@ internal static class ChangeText
         text.Replace("\r\n", "\n").Replace('\r', '\n').Replace('\v', '\n').Where(c => c is '\n' or '\t' || !char.IsControl(c))).Trim();
 
     /// <summary>One line of a text, for a confirmation; the whole of it is on the page.</summary>
-    public static string Short(string text) => RestoreRow.OneLine(text, 100);
+    public static string Short(string text) => ValueRow.OneLine(text, 100);
 
     /// <summary>The first lines and "e mais N".</summary>
     public static IEnumerable<string> Lines(IReadOnlyList<string> all, string hint = "") =>
@@ -44,19 +50,22 @@ internal static class ChangeText
     public static string Property(ModelProperty property) => property switch
     {
         ModelProperty.Expression => "DAX",
-        ModelProperty.FormatString => "Formato",
+        ModelProperty.FormatString or ModelProperty.ColumnFormatString => "Formato",
         ModelProperty.ColumnIsHidden => "Visibilidade",
         ModelProperty.ColumnSummarizeBy => "Resumo",
-        _ => "Descrição",
+        ModelProperty.MeasureDisplayFolder => "Pasta",
+        _ when IsDescription(property) => "Descrição",
+        _ => throw new ArgumentOutOfRangeException(nameof(property), property, "This property has no name yet."),
     };
 
     /// <summary>A value as the page shows it; "(sem descrição)" and the like when there is none.</summary>
     public static string Value(ModelProperty property, string value) => property switch
     {
-        ModelProperty.FormatString => value.Length == 0 ? "(sem formato)" : DetailsConfirmation.FormatName(value),
+        ModelProperty.FormatString or ModelProperty.ColumnFormatString => value.Length == 0 ? "(sem formato)" : DetailsConfirmation.FormatName(value),
         ModelProperty.Expression => Display.Dax(value),
         ModelProperty.ColumnIsHidden => value == ModelChange.True ? "Oculta" : "Visível",
         ModelProperty.ColumnSummarizeBy => Summary(value),
+        ModelProperty.MeasureDisplayFolder => value.Length == 0 ? "(sem pasta)" : value,
         _ => value.Length == 0 ? "(sem descrição)" : value,
     };
 
@@ -97,9 +106,14 @@ internal static class ChangeText
             var parts = kind.GroupBy(c => c.Property).OrderBy(g => g.Key).Select(g => (Name: NameInside(g.Key), Count: g.Count())).ToList();
             var (one, many) = Noun(kind.Key);
             var texts = parts.Select((p, i) => $"{p.Name} de {(i == parts.Count - 1 ? TableItem.Plural(p.Count, one, many) : p.Count)}").ToList();
-            return texts is [var single] ? single : $"{string.Join(", ", texts[..^1])} e {texts[^1]}";
+            return Join(texts);
         })));
     }
+
+    /// <summary>"a, b e c".</summary>
+    public static string Join(IReadOnlyList<string> texts) => texts.Count < 2 ? string.Concat(texts) : $"{string.Join(", ", texts.SkipLast(1))} e {texts[^1]}";
+
+    public static string Sentences(params string?[] texts) => string.Join(" ", texts.Where(t => !string.IsNullOrEmpty(t)));
 
     private static string Upper(string text) => char.ToUpperInvariant(text[0]) + text[1..];
 }

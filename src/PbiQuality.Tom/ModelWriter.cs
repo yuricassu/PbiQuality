@@ -102,9 +102,11 @@ internal static class ModelChangeApplier
         (ModelProperty.Expression, Measure m) => m.Expression ?? "",
         (ModelProperty.FormatString, Measure m) => m.FormatString ?? "",
         (ModelProperty.Description, Measure m) => m.Description ?? "",
+        (ModelProperty.MeasureDisplayFolder, Measure m) => m.DisplayFolder ?? "",
         (ModelProperty.ColumnIsHidden, Column c) => c.IsHidden ? ModelChange.True : ModelChange.False,
         (ModelProperty.ColumnSummarizeBy, Column c) => c.SummarizeBy.ToString(),
         (ModelProperty.ColumnDescription, Column c) => c.Description ?? "",
+        (ModelProperty.ColumnFormatString, Column c) => c.FormatString ?? "",
         (ModelProperty.TableDescription, Table t) => t.Description ?? "",
         _ => throw new ArgumentOutOfRangeException(nameof(property), property, "This property is never written."),
     };
@@ -116,15 +118,17 @@ internal static class ModelChangeApplier
             case (ModelProperty.Expression, Measure m): m.Expression = change.After; break;
             case (ModelProperty.FormatString, Measure m): m.FormatString = change.After; break;
             case (ModelProperty.Description, Measure m): m.Description = change.After; break;
+            case (ModelProperty.MeasureDisplayFolder, Measure m): m.DisplayFolder = change.After; break;
             case (ModelProperty.ColumnIsHidden, Column c): c.IsHidden = change.After == ModelChange.True; break;
             case (ModelProperty.ColumnSummarizeBy, Column c): c.SummarizeBy = Enum.Parse<AggregateFunction>(change.After); break;
             case (ModelProperty.ColumnDescription, Column c): c.Description = change.After; break;
+            case (ModelProperty.ColumnFormatString, Column c): c.FormatString = change.After; break;
             case (ModelProperty.TableDescription, Table t): t.Description = change.After; break;
             default: throw new ArgumentOutOfRangeException(nameof(change), change.Property, "This property is never written.");
         }
     }
 
-    /// <summary>The snapshot reads a blank format or description as "no value", so any blank matches any blank there.</summary>
+    /// <summary>The snapshot reads a blank format, folder or description as "no value", so any blank matches any blank there.</summary>
     private static bool IsAsRead(string current, ModelChange change) =>
         string.Equals(current, change.Before, StringComparison.Ordinal)
         || (change.Property != ModelProperty.Expression

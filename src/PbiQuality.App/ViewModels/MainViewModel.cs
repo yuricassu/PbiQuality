@@ -95,6 +95,9 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>The window should open "Restaurar de um backup".</summary>
     public event Action? RestorePageRequested;
 
+    /// <summary>The window should open "Descrever por planilha".</summary>
+    public event Action? SheetPageRequested;
+
     /// <summary>The window should open "Formato e descrição" (from a rule it can fix).</summary>
     public event Action? DetailsPageRequested;
 
@@ -224,7 +227,7 @@ public sealed partial class MainViewModel : ObservableObject
     private async void OnWritten(WriteBatch batch)
     {
         Edits.AddWrite(batch);
-        if (batch.Kind == WriteKind.Restore) // its result and Desfazer are on the page of what was restored
+        if (batch.Kind == WriteKind.Restore || Model?.Sheet?.IsImporting == true) // its result and Desfazer are on the page of what was restored
             ShowWritePage(PageOf(batch));
         if (batch.Changes.Count > 0)
         {
@@ -270,6 +273,38 @@ public sealed partial class MainViewModel : ObservableObject
 
     [RelayCommand]
     private void CloseRestore() => ShowWritePage(RestoreFrom);
+
+    // ---- Descriptions from a spreadsheet ----
+
+    /// <summary>The page the user came from; null is the rules page.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CloseSheetText))]
+    private WritePage? _sheetFrom;
+
+    public string CloseSheetText => $"Voltar para {(SheetFrom is { } page ? WritePages.NameOf(page) : "Regras")}";
+
+    [RelayCommand]
+    private void OpenSheetFromRules() => OpenSheet(null);
+
+    [RelayCommand]
+    private void OpenSheetFromDetails() => OpenSheet(WritePage.Measures);
+
+    [RelayCommand]
+    private void OpenSheetFromStructure() => OpenSheet(WritePage.Structure);
+
+    private void OpenSheet(WritePage? from)
+    {
+        if (Model?.Sheet is null) return;
+        SheetFrom = from;
+        SheetPageRequested?.Invoke();
+    }
+
+    [RelayCommand]
+    private void CloseSheet()
+    {
+        if (SheetFrom is { } page) ShowWritePage(page);
+        else NavigateRequested?.Invoke(Analysis.Overview.ObservationArea.Rules);
+    }
 
     private void ShowWritePage(WritePage page) => (page switch
     {
@@ -397,10 +432,11 @@ public sealed partial class MainViewModel : ObservableObject
             MeasureDetailsViewModel? details = null;
             StructureViewModel? structure = null;
             RestoreViewModel? restore = null;
+            ModelWriteFlow? writes = null;
             if (_backups is not null && _confirm is not null)
             {
                 // One per loaded model: every page that writes shares it.
-                var writes = new ModelWriteFlow(snapshot, instance, _models, _backups, _confirm);
+                writes = new ModelWriteFlow(snapshot, instance, _models, _backups, _confirm);
                 writes.Written += OnWritten;
                 writes.WritingChanged += writing => IsWriting = writing;
                 format = new FormatViewModel(snapshot, writes, Edits.LastWrite(ModelProperty.Expression));
@@ -421,6 +457,12 @@ public sealed partial class MainViewModel : ObservableObject
             var readAt = DateTime.Now;
             var history = new HistoryTracker(_historyStore, path, Edits.History, readAt);
             model = new ModelViewModel(snapshot, instance, readAt, _copy, _reports, _files, format, _reportStore, details, ignores, history, reportList, structure) { Restore = restore };
+            if (writes is not null)
+            {
+                var sheet = new SheetViewModel(snapshot, instance, writes, _files, model.Rules.DescriptionTargets);
+                model.Sheet = sheet;
+                model.Rules.Completed += _ => sheet.UpdateMissing();
+            }
             Model?.Usage.Reports.Cancel(); // its page is gone: the disk is for the new one
             Model = model;
             State = ShellState.Ready;

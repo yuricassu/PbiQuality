@@ -87,6 +87,8 @@ public class MissingDescriptionsTests
         public Exception? Error { get; init; }
         public string? PickReport() => null;
         public string? PickCsvDestination(string suggestedName) => Name = suggestedName;
+        public string? PickCsv() => null;
+        public Task<byte[]> ReadBytesAsync(string path, int maxBytes) => throw new NotSupportedException();
         public Task WriteTextAsync(string path, string content)
         {
             if (Error is not null) throw Error;
@@ -121,9 +123,9 @@ public class MissingDescriptionsTests
         Assert.Equal("sem-descricao-colunas.csv", files.Name);
         Assert.Equal(
         [
-            "Tabela;Nome;Tipo;O que falta;Descrição atual;Usado nos relatórios lidos",
-            "clientes;uf;Coluna;Sem descrição.;;Sim",
-            "clientes;cidade;Coluna;A descrição só repete o nome da coluna.;Cidade;Não",
+            "Tabela;Nome;Tipo;O que falta;Descrição atual;Nova descrição;Usado nos relatórios lidos;Arquivo;Id",
+            "clientes;uf;Coluna;Sem descrição.;;;Sim;;",
+            "clientes;cidade;Coluna;A descrição só repete o nome da coluna.;Cidade;;Não;;",
         ], files.Written!.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
 
         vm.ObjectSearch = "cid";
@@ -133,7 +135,7 @@ public class MissingDescriptionsTests
         vm.Select("DOC005");
         Assert.Equal("Usada no relatório", Assert.Single(vm.SelectedObjects).InReportText); // one of its columns is
         await vm.ExportDescriptionsCommand.ExecuteAsync(null);
-        Assert.Contains("clientes;clientes;Tabela;Sem descrição.;;Sim", files.Written);
+        Assert.Contains("clientes;clientes;Tabela;Sem descrição.;;;Sim", files.Written);
     }
 
     [Fact]
@@ -146,7 +148,7 @@ public class MissingDescriptionsTests
 
         Assert.Equal([true, null], vm.SelectedObjects.Select(o => o.IsInReport));
         await vm.ExportDescriptionsCommand.ExecuteAsync(null);
-        Assert.Contains(";Cidade;" + Environment.NewLine, files.Written);
+        Assert.Contains(";Cidade;;;;" + Environment.NewLine, files.Written);
     }
 
     [Theory]

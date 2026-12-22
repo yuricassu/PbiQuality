@@ -1,0 +1,35 @@
+<UserControl
+    x:Class="PbiQuality.App.Views.Controls.WriteStatus"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:PbiQuality.App.ViewModels"
+    mc:Ignorable="d" Focusable="False" IsTabStop="False"
+    d:DataContext="{d:DesignInstance vm:WritePageViewModel}">
+    <StackPanel>
+        <!-- One short line per write, with its own Desfazer. Not an InfoBar, which does not show buttons in this WPF-UI version. -->
+        <ItemsControl ItemsSource="{Binding FirstWrites}" ItemTemplate="{StaticResource WriteNoticeTemplate}" Focusable="False" Margin="0,0,0,8" Visibility="{Binding HasLastWrite, Converter={StaticResource BoolToVisibility}}" />
+        <!-- With several, only the last one stays open: the list below needs the height -->
+        <Expander Header="{Binding MoreWritesText}" Margin="0,0,0,8" Visibility="{Binding HasMoreWrites, Converter={StaticResource BoolToVisibility}}"
+                  AutomationProperties.Name="{Binding MoreWritesText}">
+            <ItemsControl ItemsSource="{Binding MoreWrites}" ItemTemplate="{StaticResource WriteNoticeTemplate}" Focusable="False" />
+        </Expander>
+        <ui:TextBlock Style="{StaticResource Caption}" Margin="0,0,0,12" Text="{Binding AlsoText}" Visibility="{Binding AlsoText, Converter={StaticResource EmptyToCollapsed}}" />
+
+        <StackPanel Margin="0,0,0,12" Visibility="{Binding HasLost, Converter={StaticResource BoolToVisibility}}">
+            <ui:InfoBar Severity="Warning" IsOpen="True" IsClosable="False" Title="{Binding LostTitle}" Message="Copie o que quiser aproveitar antes de dispensar o aviso." />
+            <TextBox IsReadOnly="True" TextWrapping="Wrap" MaxHeight="120" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0"
+                     Text="{Binding LostMessage, Mode=OneWay}" AutomationProperties.Name="{Binding LostTitle}" />
+            <ui:Button Content="Dispensar aviso" Margin="0,8,0,0" Command="{Binding DismissLostCommand}" />
+        </StackPanel>
+
+        <StackPanel Margin="0,0,0,12" Visibility="{Binding ErrorTitle, Converter={StaticResource EmptyToCollapsed}}">
+            <ui:InfoBar Severity="Error" IsOpen="True" IsClosable="False" Title="{Binding ErrorTitle}" Message="{Binding ErrorMessage}" />
+            <Expander Header="Detalhe técnico" Margin="0,4,0,0" Visibility="{Binding ErrorDetail, Converter={StaticResource EmptyToCollapsed}}">
+                <TextBox Style="{StaticResource DaxBox}" TextWrapping="Wrap" Text="{Binding ErrorDetail, Mode=OneWay}" MaxHeight="160" />
+            </Expander>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

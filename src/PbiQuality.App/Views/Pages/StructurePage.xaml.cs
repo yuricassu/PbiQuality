@@ -1,50 +1,27 @@
-using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Threading;
 using PbiQuality.App.ViewModels;
+using PbiQuality.App.Views.Controls;
 
 namespace PbiQuality.App.Views.Pages;
 
 /// <summary>View-only concerns: the list selection (virtualized, so it cannot be bound), the keyboard focus and screen reader notices.</summary>
 public partial class StructurePage : Page
 {
-    private bool _updatingSelectAll;
-
     public StructurePage()
     {
         InitializeComponent();
-        ((INotifyCollectionChanged)ObjectList.Items).CollectionChanged += (_, _) => UpdateSelectAll();
+        _ = new SelectAllBox(SelectAll, ObjectList, OnSelected);
     }
 
-    private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void OnSelected()
     {
-        if (Root.DataContext is StructureViewModel vm)
-        {
-            vm.SetSelection(ObjectList.SelectedItems.OfType<StructureItem>().ToList());
-            Dispatcher.BeginInvoke(vm.DropStaleRows, DispatcherPriority.Input); // the list cannot lose rows while it reports the selection
-        }
-        UpdateSelectAll();
-    }
-
-    /// <summary>Checked and Unchecked rather than Click: a screen reader toggles the box without clicking it.</summary>
-    private void OnSelectAllToggled(object sender, RoutedEventArgs e)
-    {
-        if (_updatingSelectAll) return;
-        if (ObjectList.SelectedItems.Count == ObjectList.Items.Count) ObjectList.UnselectAll();
-        else ObjectList.SelectAll();
-        UpdateSelectAll();
-    }
-
-    private void UpdateSelectAll()
-    {
-        _updatingSelectAll = true;
-        SelectAll.IsChecked = ObjectList.SelectedItems.Count == 0 ? false
-            : ObjectList.SelectedItems.Count == ObjectList.Items.Count ? true
-            : null;
-        _updatingSelectAll = false;
+        if (Root.DataContext is not StructureViewModel vm) return;
+        vm.SetSelection(ObjectList.SelectedItems.OfType<StructureItem>().ToList());
+        Dispatcher.BeginInvoke(vm.DropStaleRows, DispatcherPriority.Input); // the list cannot lose rows while it reports the selection
     }
 
     private void OnListKeyDown(object sender, KeyEventArgs e)

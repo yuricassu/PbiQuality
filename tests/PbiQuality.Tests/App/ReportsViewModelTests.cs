@@ -56,6 +56,8 @@ public sealed class ReportsViewModelTests : IDisposable
 
         public string? PickReport() => Pick;
         public string? PickCsvDestination(string suggestedName) => null;
+        public string? PickCsv() => null;
+        public Task<byte[]> ReadBytesAsync(string path, int maxBytes) => throw new NotSupportedException();
         public Task WriteTextAsync(string path, string content) => Task.CompletedTask;
     }
 

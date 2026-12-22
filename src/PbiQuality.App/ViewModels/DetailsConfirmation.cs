@@ -54,11 +54,31 @@ internal static class DetailsConfirmation
         return new(title, string.Join("\n\n", parts), primary);
     }
 
+    /// <param name="marked">The rows of the spreadsheet to write.</param>
+    /// <param name="otherFile">The file the spreadsheet says it is of, when the user had to confirm it.</param>
+    public static WriteConfirmation ForSheet(IReadOnlyList<SheetRow> marked, string sheetName, string? otherFile)
+    {
+        var first = marked.OrderByDescending(r => r.Item.State == SheetState.Changed).ThenByDescending(r => r.Replaces).ToList(); // what can be regretted
+        var kinds = marked.GroupBy(r => ModelChange.KindOf(r.Item.Property!.Value)).OrderBy(g => g.Key)
+            .Select(g => TableItem.Plural(g.Count(), Noun(g.Key).One, Noun(g.Key).Many)).ToList();
+        var parts = new List<string> { $"De {sheetName}, para {Join(kinds)}." };
+        if (marked.Count(r => r.Replaces) is > 0 and var replaced)
+            parts.Add(TableItem.Plural(replaced, "descrição já existe e será substituída.", "descrições já existem e serão substituídas.")
+                + (marked.Count(r => r.Item.State == SheetState.Changed) is > 0 and var changed
+                    ? $" Atenção: {TableItem.Plural(changed, "mudou", "mudaram")} no modelo depois da exportação." : ""));
+        parts.Add(string.Join("\n", Lines(first.Select(r =>
+            $"{r.Reference}{Where(r.Item.Table, r.Item.Property!.Value)}: {(r.HasCurrent ? $"\"{Short(r.CurrentText)}\"" : "sem descrição")} → \"{Short(r.NewText)}\"").ToList(), " (veja todas na lista)")));
+        if (otherFile is not null) parts.Add($"A planilha foi exportada de {otherFile}. Você confirmou que é deste modelo.");
+        parts.Add("Antes de gravar, os valores originais vão para um backup. O Ctrl+Z do Power BI não desfaz esta gravação: use Desfazer aqui. Depois, salve o arquivo no Power BI Desktop.");
+        var n = TableItem.Plural(marked.Count, "descrição", "descrições");
+        return new($"Gravar {n}?", string.Join("\n\n", parts), $"Gravar {n}");
+    }
+
     /// <param name="changes">What can still be undone, from <see cref="ModelWriteFlow.UndoChanges"/>.</param>
     /// <param name="kept">Objects left alone because they changed after the write.</param>
     public static WriteConfirmation ForUndo(IReadOnlyList<ModelChange> changes, ModelProperty property, int kept, string backupFolder)
     {
-        var (isFormat, isDescription) = (property == ModelProperty.FormatString, property is ModelProperty.Description or ModelProperty.ColumnDescription or ModelProperty.TableDescription);
+        var (isFormat, isDescription) = (IsFormat(property), IsDescription(property));
         var (noun, nouns) = Noun(ModelChange.KindOf(property));
         var one = changes.Count == 1;
         var removes = isFormat && changes.All(c => c.After.Length == 0);
@@ -69,6 +89,7 @@ internal static class DetailsConfirmation
             string.Join("\n", Lines(changes.Select(c => Reference(c.Table, c.Name, property) + Where(c.Table, property) + (removes ? "" : c.After.Length == 0 ? $": volta a ficar sem {name}"
                 : property == ModelProperty.ColumnIsHidden ? $": volta a ficar {Value(property, c.After).ToLowerInvariant()}"
                 : property == ModelProperty.ColumnSummarizeBy ? $": volta para {Value(property, c.After)}"
+                : property == ModelProperty.MeasureDisplayFolder ? $": volta para a pasta {c.After}"
                 : $": volta a {(isDescription ? $"\"{Short(c.After)}\"" : Value(property, c.After))}")).ToList())),
             isFormat && !removes ? "Os visuais voltam a mostrar os valores como antes. O DAX e as descrições não mudam."
                 : isFormat ? (one ? "Ela volta" : "Elas voltam") + " a ficar sem formato, e os visuais voltam a mostrar os valores como antes. O DAX e as descrições não mudam."
