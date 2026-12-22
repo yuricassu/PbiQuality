@@ -4,9 +4,9 @@ A segunda metade (pastas das medidas, formato de coluna e descrições por plani
 
 ## Status
 
-- **Etapa da fase:** Tarefas em andamento (regra 2 nova e quadro aprovados pelo usuário em 22/12/2026)
-- **Em andamento agora:** fechamento; a gravação de teste passou
-- **Próximo passo:** instalação ⛳, botão no Power BI e tag ⛳
+- **Etapa da fase:** Concluída em 22/12/2026 (regra 2 nova e quadro aprovados pelo usuário no mesmo dia)
+- **Em andamento agora:** nada; a 1.6.0 está instalada e foi vista pelo botão do Power BI
+- **Próximo passo:** tag `v1.6.0` ⛳; depois, planejar a 1.6.1
 
 ## Objetivo
 
@@ -169,6 +169,7 @@ A V0 corre junto com a T0. T1, T2 e T3 não tocam os mesmos arquivos: uma é tes
 | D13 | T5 | dev-senior | Menor | XAML e seleção repetidos entre as duas páginas de ajuste | Fica para depois da 1.6.0 |
 | D14 | T5 | qa-tester | Menor | Se a janela já abrisse estreita, o menu ficava aberto | Corrigido; não visto numa tela pequena |
 | D15 | T4 | sessão principal | Menor | A tela de restaurar dizia que só voltavam formato, descrição e DAX, e o resumo do backup repetia o "e" | Corrigido, com teste do resumo |
+| D16 | T4 | sessão principal | Menor | Sem nenhum backup, a tela de restaurar diz que eles são criados ao gravar "formato, descrição ou DAX formatado": falta citar ocultar e não resumir | Fica para a 1.6.1; achado depois da instalação |
 
 ## Validação na cópia de teste (22/12/2026): aprovada
 
@@ -182,5 +183,8 @@ Projeto `artifacts/v12`, com o OK do usuário ("Pode gravar"), pela versão de d
 | Fechar, reabrir e atualizar os dados | nada voltou; visuais iguais |
 | Restaurar os 5 valores do backup | idêntico ao original; abriu "Colunas e tabelas", com os avisos |
 | Desfazer, um botão por vez | cada um mudou só o seu tipo; no fim, idêntico ao gravado |
+
+Depois da instalação, pelo botão do Power BI (só leitura): abriu a 1.6.0 no modelo certo; vistas as páginas Regras, "Colunas e tabelas"
+(também em 960x640) e "Restaurar de um backup".
 
 O projeto voltou ao original no fim. Não testado: arquivo .pbix, DirectQuery e o Narrador ao vivo.
