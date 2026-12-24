@@ -72,7 +72,7 @@ public class HistoryLineTests
         Says(Line(80, 90, resolved: 3, @new: 1, gap: ScoreGap.CalculationChanged), "Cálculo da nota mudou nesta versão.",
             "Não compare com a nota de 12/12/2026. Achados: 3 resolvidos · 1 novo.", canShow: true);
         Says(Line(80, 90, gap: ScoreGap.CalculationChanged), "Cálculo da nota mudou nesta versão.",
-            "Não compare com a nota de 12/12/2026. Os achados são os mesmos.");
+            "Não compare com a nota de 12/12/2026. Nas outras regras, nada mudou.");
 
         // Coming from 1.4.0 or earlier, the score drops for one reason: say it.
         var line = HistoryLine.From(new(HistoryState.Compared, new ReadingComparison(Reading(97) with { ScoreVersion = 2 }, Reading(94))

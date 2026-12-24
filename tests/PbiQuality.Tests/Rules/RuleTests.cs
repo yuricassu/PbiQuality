@@ -260,6 +260,22 @@ public class ModelRuleTests
         Assert.Equal("preço", f.Target!.Name);
         Assert.Equal("Usada em [soma].", f.Detail);
     }
+
+    [Fact]
+    public void MOD004_and_MOD007_do_not_apply_when_implicit_measures_are_discouraged()
+    {
+        var model = M.Model([M.Measure("soma", "SUM ( vendas[preço] )")], extraVendas: [M.Col("vendas", "Ano", "Int64"), M.Col("vendas", "preço")]);
+        static (int, int, int, int) Of(ModelSnapshot m)
+        {
+            var run = RuleEngine.Run(new RuleContext(m));
+            return (run.Findings.Count(f => f.RuleId == "MOD004"), run.Findings.Count(f => f.RuleId == "MOD007"),
+                run.Populations!["MOD004"], run.Populations["MOD007"]);
+        }
+
+        var before = Of(model);
+        Assert.Equal((1, 1), (before.Item1, before.Item2));
+        Assert.Equal((0, 0, 0, 0), Of(model with { DiscourageImplicitMeasures = true }));
+    }
 }
 
 public class DocAndUsageRuleTests

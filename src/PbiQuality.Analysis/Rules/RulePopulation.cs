@@ -119,6 +119,8 @@ public static class PopulationCounter
         RulePopulation.MeasureLikeWithTimeIntelligence => TimeIntelligenceWithoutDateTable.CoveredByAutoDate(ctx) ? 0
             : Objects(DaxSources.MeasureLike(ctx), ctx, d => d.CallsTo(TimeIntelligenceWithoutDateTable.Functions).Any()),
         // A visible column left unsummarized is neither a problem nor "hidden": it does not count.
+        // Power BI sums no column by itself with implicit measures discouraged: MOD004 and MOD007 have nothing to look at.
+        RulePopulation.AggregatedColumns or RulePopulation.KeyOrDatePartNumericColumns when ctx.Model.DiscourageImplicitMeasures => 0,
         RulePopulation.AggregatedColumns => ColumnWithMeasureVisible.AggregatedColumns(ctx)
             .Where(x => ColumnWithMeasureVisible.IsCandidate(ctx, x.Column) && (x.Column.IsHidden || Columns.SumsByItself(x.Column)))
             .Select(x => x.Column).Distinct().Count(),

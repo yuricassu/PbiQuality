@@ -197,6 +197,15 @@ public class TomSnapshotMapperTests
     }
 
     [Fact]
+    public void Maps_discourage_implicit_measures()
+    {
+        var model = BuildModel();
+        Assert.False(TomSnapshotMapper.Map(model).DiscourageImplicitMeasures);
+        model.DiscourageImplicitMeasures = true;
+        Assert.True(TomSnapshotMapper.Map(model).DiscourageImplicitMeasures);
+    }
+
+    [Fact]
     public void Maps_calculation_group()
     {
         var model = BuildModel();

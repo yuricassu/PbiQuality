@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0] - em desenvolvimento
+
+### Mudado
+- "Coluna de código somada por padrão" e "coluna numérica visível que já tem medida" não se aplicam mais a modelos com "Desencorajar medidas implícitas"
+  ligado (todo modelo com grupo de cálculo): neles o Power BI não soma colunas sozinho. A nota desses modelos pode subir.
+- O cálculo da nota mudou de versão: a primeira leitura depois de atualizar não é comparada com a nota anterior.
+
 ## [1.6.1] - 2026-12-22
 
 ### Adicionado

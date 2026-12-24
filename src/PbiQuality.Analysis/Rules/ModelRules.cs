@@ -193,7 +193,8 @@ public sealed class KeyColumnSummarized : Rule
         "Nenhuma coluna de código é somada por padrão",
         "Ao arrastar a coluna para um visual o Power BI soma os valores, e somar códigos ou anos não faz sentido.",
         "Em Ferramentas de coluna, mude Resumo para Não resumir.",
-        Population: RulePopulation.KeyOrDatePartNumericColumns);
+        Population: RulePopulation.KeyOrDatePartNumericColumns,
+        Revision: 2); // 1: also in models that discourage implicit measures
 
     internal static bool IsDatePart(ColumnSnapshot c) => DateParts.Contains(c.Name.Trim());
 
@@ -202,7 +203,8 @@ public sealed class KeyColumnSummarized : Rule
         Columns.IsNumeric(c) && !ctx.Index.IsManySideKey(c) && (c.IsKey || ctx.Index.IsRelationshipColumn(c) || IsDatePart(c));
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
-        ctx.Index.Tables.SelectMany(t => t.Columns)
+        ctx.Model.DiscourageImplicitMeasures ? []
+        : ctx.Index.Tables.SelectMany(t => t.Columns)
             .Where(Columns.SumsByItself)
             .Where(c => IsCandidate(ctx, c))
             .Select(c => Hit(Column(c), c.IsKey || ctx.Index.IsRelationshipColumn(c) ? "Chave somada por padrão." : "Parte de data somada por padrão."));
@@ -219,7 +221,8 @@ public sealed class ColumnWithMeasureVisible : Rule
         "Colunas com medida estão ocultas",
         "Com a coluna visível, quem monta o relatório pode arrastá-la e o Power BI soma por conta própria, ignorando a regra de negócio da medida.",
         "Oculte a coluna e use a medida nos visuais.",
-        Population: RulePopulation.AggregatedColumns);
+        Population: RulePopulation.AggregatedColumns,
+        Revision: 2); // 1: also in models that discourage implicit measures
 
     /// <summary>
     /// Each measure with each column of the model it aggregates on its own. Only a column that is the whole argument
@@ -248,6 +251,8 @@ public sealed class ColumnWithMeasureVisible : Rule
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx)
     {
+        if (ctx.Model.DiscourageImplicitMeasures) return [];
+
         var usedBy = new Dictionary<ColumnSnapshot, List<string>>();
         foreach (var (m, c) in AggregatedColumns(ctx))
         {

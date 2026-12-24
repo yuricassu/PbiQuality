@@ -247,6 +247,9 @@ public class RulePopulationTests
         yield return ("MOD007 coluna visível sem resumo", "MOD007",
             M.Model([M.Measure("s", "SUM ( vendas[preço] )")], extraVendas: [M.Col("vendas", "preço", summarize: "None")]), null);
         yield return ("MOD004 só chave estrangeira numérica", "MOD004", M.Model([M.Measure("b", "1")], [M.Rel(toCol: "nome")]), null);
+        yield return ("MOD004 medidas implícitas desencorajadas", "MOD004", WithMeasures() with { DiscourageImplicitMeasures = true }, null);
+        yield return ("MOD007 medidas implícitas desencorajadas", "MOD007",
+            WithMeasures(M.Measure("s", "SUM ( vendas[valor] )")) with { DiscourageImplicitMeasures = true }, null);
         yield return ("MOD008 coberto pela data automática", "MOD008", CoveredByAutoDate(), null);
     }
 

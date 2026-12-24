@@ -21,6 +21,7 @@ public static class TomSnapshotMapper
             Culture = model.Culture,
             AutoDateTimeEnabled = tables.Any(t => t.Kind == TableKind.AutoDate)
                 || model.Annotations.Find("__PBI_TimeIntelligenceEnabled")?.Value == "1",
+            DiscourageImplicitMeasures = model.DiscourageImplicitMeasures,
             Tables = tables,
             Relationships = model.Relationships.OfType<SingleColumnRelationship>().Select(MapRelationship).ToList(),
             Roles = model.Roles.Select(MapRole).ToList(),

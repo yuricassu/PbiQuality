@@ -16,6 +16,12 @@ public sealed record ModelSnapshot
     /// <summary>True when the "Auto date/time" option created hidden LocalDateTable_* tables.</summary>
     public bool AutoDateTimeEnabled { get; init; }
 
+    /// <summary>
+    /// "Discourage implicit measures": dragging a numeric column to a visual does not sum it. Always on in a model with a
+    /// calculation group. False in the snapshots of older versions, which did not read it.
+    /// </summary>
+    public bool DiscourageImplicitMeasures { get; init; }
+
     public IReadOnlyList<TableSnapshot> Tables { get; init; } = [];
     public IReadOnlyList<RelationshipSnapshot> Relationships { get; init; } = [];
     public IReadOnlyList<RoleSnapshot> Roles { get; init; } = [];
