@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 24/12/2026)
-- **Em andamento agora:** integração da fase
-- **Próximo passo:** CA13, revisão dos achados num relatório maior com o usuário
+- **Etapa da fase:** Concluída (quadro aprovado pelo usuário em 24/12/2026)
+- **Em andamento agora:** nada; a 1.7.0 está instalada e foi vista pelo botão do Power BI
+- **Próximo passo:** tag `v1.7.0` ⛳; conferir os limites da USO006 e da MOD011 quando houver um relatório grande; depois, planejar a fase 14
 
 ## Objetivo
 
@@ -60,13 +60,13 @@ e parar de acusar o que não é problema em modelos com medidas implícitas dese
 | CA4 | MOD011 aparece numa tabela de 2 milhões de linhas, some quando a coluna entra num visual, e não aparece antes de os tamanhos chegarem | cópia de teste grande | passou |
 | CA5 | A chegada dos tamanhos não troca a regra selecionada, não pisca a página e não grava uma leitura nova | teste e captura | passou nos testes; "não pisca" não foi visto em tela |
 | CA6 | DAX011 mostra um grupo por linha, o DAX em comum e onde cada medida aparece; ignorado, volta quando entra outra medida | teste e captura | passou |
-| CA7 | USO006 conta igual nos três formatos (.pbix legado, .pbix com PBIR e PBIP) | teste com arquivos dos três | passou nos testes; .pbix legado real não testado |
+| CA7 | USO006 conta igual nos três formatos (.pbix legado, .pbix com PBIR e PBIP) | teste com arquivos dos três | passou; no .pbix legado real, página de dica e visual oculto ficam de fora; página oculta não testada |
 | CA8 | (saiu com a T6) | — | — |
 | CA9 | Nenhuma tela nem o HTML mostra o tipo técnico de um visual do Power BI | teste e captura | passou |
 | CA10 | Cada regra com limite diz que o número é uma referência, uma vez, no app e no HTML | captura | passou |
 | CA11 | Restaurar e planilha abertos por "Colunas e tabelas" mantêm o destaque do menu | captura das duas origens | passou |
 | CA12 | Em 960x640, com 2 gravações, a lista mostra pelo menos 4 linhas | captura | passou no limite: a 4ª linha com o nome inteiro |
-| CA13 | Os achados das três regras num relatório maior são revistos um a um com o usuário ⛳ | validação | pendente |
+| CA13 | Os achados das três regras num relatório maior são revistos um a um com o usuário ⛳ | validação | parcial: relatório pequeno, sem nenhum achado das regras novas; o usuário aceitou instalar com os limites atuais |
 
 ## Riscos
 
@@ -106,15 +106,20 @@ e parar de acusar o que não é problema em modelos com medidas implícitas dese
 | D7 | T5 | qa-tester | MENOR | O texto dizia que toda coluna calculada arredonda; só a de número decimal fixo arredonda cada linha | Corrigido |
 | D9 | T1 | qa-tester | IMPORTANTE | Num modelo sem a opção de medidas implícitas, a primeira leitura da 1.7.0 dizia que o cálculo mudou e não comparava com a da 1.6.1 (CA2) | Corrigido, com teste |
 | D10 | T5 | qa-tester | MENOR | Um teste dos tamanhos falhava às vezes (1 em 12): não esperava a rodada das regras | Corrigido no teste |
-| D8 | T4 | qa-tester | Pendência | Página oculta e de dica num .pbix legado real: não há um arquivo assim para conferir | Fica para quando houver um |
+| D8 | T4 | qa-tester | Pendência | Página oculta num .pbix legado real: não há um arquivo assim para conferir (página de dica e visual oculto: conferidos) | Fica para quando houver um |
 
 ## Validação no modelo real
 
-Pendente. Nenhuma regra desta fase grava no modelo.
+Nenhuma regra desta fase grava no modelo. Em 24/12/2026, só leitura:
+
+- **`projeto.pbix` do usuário (formato legado, 2 páginas, maior tabela com 49 linhas):** nota 91, 30 regras avaliadas, nenhuma falha. Home tem 9 visuais
+  com campos, igual ao arquivo; a página de dica, um gráfico oculto e os botões ficaram de fora. As três regras novas não apontaram nada, e está certo.
+- **Limites (15 visuais, 1 milhão de linhas):** não conferidos num relatório grande. São sugestões e não descontam da nota.
+- **Versão instalada:** aberta pelo botão do Power BI, mesma nota.
 
 ### Provas (V0, 24/12/2026, cópia `artifacts/v16`)
 
 - **Opção de medidas implícitas:** `discourageImplicitMeasures` no TMDL é lida pelo motor (TOM) como `true`.
 - **Coluna decimal sem formato:** a tabela do relatório mostrou `1.234.567,89` (coluna de dados) e `12.407.407,29` (calculada).
 - **Nomes dos visuais:** lidos no painel Visualizações do Power BI Desktop em português. Os avisos do Desktop ("será desativado") não entram no nome.
-- **Não provado:** as chaves de página e visual ocultos no .pbix legado. A pesquisa na internet não confirmou.
+- **Não provado:** a chave de página oculta no .pbix legado. A pesquisa na internet não confirmou. As de página de dica (`type: 1`) e de visual oculto (`display.mode: hidden`) foram vistas num arquivo real.

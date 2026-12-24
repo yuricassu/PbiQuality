@@ -20,6 +20,10 @@
   em todas as telas e no HTML.
 - Nos modelos com essa opção ligada, a primeira leitura depois de atualizar não é comparada com a nota anterior. Nos outros, a comparação continua normal.
 
+### Limitações conhecidas
+- Os limites de 15 visuais e de 1 milhão de linhas ainda não foram conferidos num relatório grande.
+- Num .pbix no formato antigo, a contagem de visuais foi conferida com página de dica e visual oculto, mas não com página oculta.
+
 ## [1.6.1] - 2026-12-22
 
 ### Adicionado
