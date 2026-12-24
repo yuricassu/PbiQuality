@@ -290,7 +290,7 @@
                         <ui:TextBlock FontTypography="BodyStrong" TextWrapping="Wrap" Text="{Binding IgnoredHeader}" />
                     </ui:CardExpander.Header>
                     <StackPanel>
-                        <ui:TextBlock Style="{StaticResource Caption}" Margin="0,0,0,8" Text="{Binding IgnoreScopeText}" />
+                        <ui:TextBlock Style="{StaticResource Caption}" Margin="0,0,0,8" Text="{Binding KeptWhereText}" />
                         <ItemsControl x:Name="IgnoredList" ItemsSource="{Binding IgnoredRows}" Focusable="False" MaxHeight="360" AutomationProperties.Name="Achados ignorados"
                                       VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel" PreviewMouseWheel="OnInnerListWheel">
                             <ItemsControl.Template>
@@ -390,7 +390,7 @@
                                                   Visibility="{Binding DataContext.CanIgnore, ElementName=DetailCard, Converter={StaticResource BoolToVisibility}}" />
                                         <StackPanel VerticalAlignment="Center">
                                             <ui:TextBlock FontTypography="Body" TextTrimming="CharacterEllipsis">
-                                                <Run Text="{Binding Name, Mode=OneWay}" /> <Run Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Type, Mode=OneWay}" />
+                                                <Run Text="{Binding Title, Mode=OneWay}" /> <Run Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding TypeText, Mode=OneWay}" />
                                             </ui:TextBlock>
                                             <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding InReportText}"
                                                           Visibility="{Binding InReportText, Converter={StaticResource EmptyToCollapsed}}" />
@@ -405,6 +405,37 @@
                                 </DataTemplate>
                             </ui:ListView.ItemTemplate>
                         </ui:ListView>
+
+                        <!-- Measures with the same DAX: the formula and where each one is used -->
+                        <ui:TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap" Text="Selecione um grupo para ver o DAX e onde cada medida aparece."
+                                      Visibility="{Binding DataContext.ShowGroupHint, ElementName=Root, Converter={StaticResource BoolToVisibility}}" />
+                        <StackPanel x:Name="GroupPanel" Margin="0,12,0,0" DataContext="{Binding DataContext.OpenGroup, ElementName=Root}"
+                                    Visibility="{Binding Converter={StaticResource EmptyToCollapsed}}">
+                            <ui:TextBlock Style="{StaticResource SectionTitle}" Text="DAX em comum" />
+                            <TextBox Style="{StaticResource DaxBox}" Text="{Binding Finding.Dax, Mode=OneWay}" MaxHeight="160" AutomationProperties.Name="DAX em comum" />
+                            <ui:Button Appearance="Transparent" Margin="0,4,0,0" Content="Copiar DAX" Icon="{ui:SymbolIcon Copy24}"
+                                       Command="{Binding DataContext.CopyGroupDaxCommand, ElementName=Root}" />
+                            <ui:TextBlock Style="{StaticResource SectionTitle}" Margin="0,12,0,4" Text="Medidas do grupo" />
+                            <ItemsControl ItemsSource="{Binding GroupMembers}" Focusable="False" MaxHeight="240" PreviewMouseWheel="OnInnerListWheel">
+                                <ItemsControl.Template>
+                                    <ControlTemplate TargetType="ItemsControl">
+                                        <!-- Reached with Tab, to read and to scroll without the mouse -->
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="True" IsTabStop="True" AutomationProperties.Name="Medidas do grupo"
+                                                      FocusVisualStyle="{DynamicResource DefaultControlFocusVisualStyle}">
+                                            <ItemsPresenter Margin="0,0,12,0" />
+                                        </ScrollViewer>
+                                    </ControlTemplate>
+                                </ItemsControl.Template>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:GroupMember}">
+                                        <StackPanel Margin="0,2">
+                                            <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Text="{Binding Name}" />
+                                            <ui:TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Text="{Binding Caption}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
                         <WrapPanel Margin="0,8,0,0">
                             <ui:Button Appearance="Transparent" Margin="0,0,8,0" Content="Copiar referências" Icon="{ui:SymbolIcon Copy24}"
                                        Command="{Binding DataContext.CopyReferencesCommand, ElementName=Root}" />

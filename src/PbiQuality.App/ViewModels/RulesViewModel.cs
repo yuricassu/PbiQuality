@@ -30,9 +30,10 @@ public sealed partial class FindingRow(Finding finding, IgnoredFinding? reopened
     public string? InReportText => IsInReport == true ? "Usada no relatório" : null;
 
     public Finding Finding => finding;
-    public string Name => Observations.Display(finding.Target);
+    public string Name => Observations.Display(finding.Target, finding.Members);
     public string Type => finding.Target?.ObjectType switch
     {
+        _ when IsGroup => TableItem.Plural(finding.Members!.Count, "medida", "medidas"),
         ObjectTypes.Measure => "Medida",
         ObjectTypes.Column => "Coluna",
         ObjectTypes.Table => "Tabela",
@@ -43,24 +44,50 @@ public sealed partial class FindingRow(Finding finding, IgnoredFinding? reopened
     };
     public string Detail => finding.Detail;
 
+    /// <summary>Measures with the same DAX: one row for all of them.</summary>
+    public bool IsGroup => Observations.IsGroup(finding.Target, finding.Members);
+
+    /// <summary>In the list: "9 medidas: [a], [b], [c] e mais 6". The number comes first because a long line is cut at the end.</summary>
+    public string Title => IsGroup ? $"{Type}: {Name}" : Name;
+    public string TypeText => IsGroup ? "" : Type;
+
+    /// <summary>The measures of the group with where each one is used, to choose the one that stays.</summary>
+    public IReadOnlyList<GroupMember> GroupMembers { get; init; } = [];
+
+    /// <summary>What "Copiar referências" copies: every object the row is about.</summary>
+    public IEnumerable<string> References => IsGroup ? finding.Members! : [Name];
+
     public string AccessibleName => ToString();
 
     public override string ToString() => (Type.Length == 0 ? Name : $"{Name}, {Type}") + (IsInReport == true ? ", usada no relatório" : "") + (IsNew ? ", novo" : "") + (ReopenedText is null ? "" : $". {ReopenedText}");
 
     public bool Matches(string term) =>
-        Name.ContainsText(term) || Detail.ContainsText(term);
+        Name.ContainsText(term) || Detail.ContainsText(term) || (IsGroup && finding.Members!.Any(m => m.ContainsText(term)));
+}
+
+/// <summary>One measure of a group with the same DAX.</summary>
+/// <param name="Use">"aparece em 3 lugares dos relatórios"; null when no report was read.</param>
+/// <param name="Places">How many places of the reports show it.</param>
+/// <param name="Users">How many calculations use it.</param>
+public sealed record GroupMember(string Name, string Table, string? Use, int Places = 0, int Users = 0)
+{
+    /// <summary>"vendas · aparece em 3 lugares dos relatórios".</summary>
+    public string Caption => Use is null ? Table : $"{Table} · {Use}";
+
+    public override string ToString() => $"{Name}, {Caption}";
 }
 
 /// <summary>A rule with findings, as a row of the rules page.</summary>
 public sealed class RuleRow : ObservableObject
 {
-    public RuleRow(RuleSummary summary, IReadOnlyDictionary<Finding, IgnoredFinding>? reopened = null, Func<ObjectRef, bool?>? inReport = null)
+    public RuleRow(RuleSummary summary, IReadOnlyDictionary<Finding, IgnoredFinding>? reopened = null, Func<ObjectRef, bool?>? inReport = null,
+        Func<Finding, IReadOnlyList<GroupMember>>? members = null)
     {
         Summary = summary;
         IsAboutDescriptions = MetadataCoverage.IsCounted(summary.Rule.Id);
         var known = IsAboutDescriptions ? inReport : null;
         Objects = summary.Findings
-            .Select(f => new FindingRow(f, reopened?.GetValueOrDefault(f)) { IsInReport = f.Target is { } target ? known?.Invoke(target) : null })
+            .Select(f => new FindingRow(f, reopened?.GetValueOrDefault(f)) { IsInReport = f.Target is { } target ? known?.Invoke(target) : null, GroupMembers = members?.Invoke(f) ?? [] })
             .OrderBy(o => o.IsInReport != true) // what readers of the report see comes first; the order by table stays inside each part
             .ToList();
         var details = Objects.Select(o => o.Detail).Distinct().ToList();
@@ -70,6 +97,9 @@ public sealed class RuleRow : ObservableObject
     /// <summary>The detail when every object has the same one ("Formato não definido."): shown once, not per row.</summary>
     public string? SharedDetail { get; }
     public bool ShowRowDetail => SharedDetail is null;
+
+    /// <summary>Its findings are groups of measures.</summary>
+    public bool HasGroups => Objects.Any(o => o.IsGroup);
 
     /// <summary>Its findings are missing descriptions: the list can be exported to be written elsewhere.</summary>
     public bool IsAboutDescriptions { get; }
@@ -390,7 +420,7 @@ public sealed partial class RulesViewModel : ObservableObject
         var reopened = run.Reopened.ToDictionary(h => h.Finding, h => h.Entry, (IEqualityComparer<Finding>)ReferenceEqualityComparer.Instance);
         // Same order as the HTML report: most serious group first, then what takes more off the score.
         var inReport = InReport(usage);
-        _all = QualityReportBuilder.InDisplayOrder(summaries).Select(s => new RuleRow(s, reopened, inReport)).ToList();
+        _all = QualityReportBuilder.InDisplayOrder(summaries).Select(s => new RuleRow(s, reopened, inReport, f => MembersOf(f, usage))).ToList();
         // Same split as the HTML report: a rule with nothing to examine in this model is not a good point.
         var ok = QualityReportBuilder.SplitOk(run, _baseContext.Model, usage);
         OkRules = ok.Good.Select(r => r.Ok).ToList();
@@ -445,8 +475,11 @@ public sealed partial class RulesViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void CopyReferences() =>
-        Copy(string.Join(Environment.NewLine, SelectedObjects.Select(o => o.Name)), $"{TableItem.Plural(SelectedObjects.Count, "referência copiada", "referências copiadas")}.");
+    private void CopyReferences()
+    {
+        var names = SelectedObjects.SelectMany(o => o.References).ToList();
+        Copy(string.Join(Environment.NewLine, names), $"{TableItem.Plural(names.Count, "referência copiada", "referências copiadas")}.");
+    }
 
     [RelayCommand]
     private void CopyExample()

@@ -40,7 +40,7 @@ public static class IgnoreFilter
     public static IReadOnlyList<IgnoredFinding> Without(IReadOnlyList<IgnoredFinding> existing, IReadOnlyList<IgnoredFinding> removed)
     {
         var gone = new Index(removed);
-        return existing.Where(e => gone.Find(e.RuleId, e.Target, e.ObjectId).Count == 0).ToList();
+        return existing.Where(e => gone.Find(e.RuleId, e.Target, e.ObjectId, e.Members, e.DaxSignature).Count == 0).ToList();
     }
 
     /// <param name="run">The run as the engine returned it (never one already filtered).</param>
@@ -59,7 +59,7 @@ public static class IgnoreFilter
 
         foreach (var finding in run.Findings)
         {
-            var found = CanIgnore(finding) ? index.Find(finding.RuleId, finding.Target!, objects.IdOf(finding.Target!)) : [];
+            var found = CanIgnore(finding) ? index.Find(finding.RuleId, finding.Target!, objects.IdOf(finding.Target!), finding.Members, objects.SignatureFor(finding)) : [];
             if (found.Count == 0)
             {
                 active.Add(finding);
@@ -101,17 +101,25 @@ public static class IgnoreFilter
     {
         private readonly ILookup<(string, string, string), IgnoredFinding> _byId;
         private readonly ILookup<(string, string, string, string), IgnoredFinding> _byName;
+        private readonly ILookup<(string, string), IgnoredFinding> _groups;
 
         public Index(IReadOnlyList<IgnoredFinding> entries)
         {
             _byId = entries.Where(e => e.ObjectId is not null).ToLookup(e => IdKey(e.RuleId, e.Target, e.ObjectId!));
             _byName = entries.ToLookup(e => NameKey(e.RuleId, e.Target));
+            _groups = entries.Where(e => e.Members is not null && e.DaxSignature is not null).ToLookup(e => (e.RuleId, e.DaxSignature!));
         }
 
-        public IReadOnlyList<IgnoredFinding> Find(string ruleId, ObjectRef target, string? id)
+        /// <summary>
+        /// A group of measures goes by the name of the first one. When that one is fixed or a new one takes its place, the group is
+        /// still recognized: the same DAX and a measure in common.
+        /// </summary>
+        public IReadOnlyList<IgnoredFinding> Find(string ruleId, ObjectRef target, string? id, IReadOnlyList<string>? members, string? signature)
         {
             var byName = _byName[NameKey(ruleId, target)];
-            return id is null ? byName.ToList() : [.. _byId[IdKey(ruleId, target, id)], .. byName.Where(e => e.ObjectId is null)];
+            var found = id is null ? byName.ToList() : [.. _byId[IdKey(ruleId, target, id)], .. byName.Where(e => e.ObjectId is null)];
+            return members is null || signature is null ? found
+                : [.. found.Union(_groups[(ruleId, signature)].Where(e => e.Members!.Intersect(members, StringComparer.OrdinalIgnoreCase).Any()))];
         }
 
         private static (string, string, string) IdKey(string rule, ObjectRef o, string id) => (rule, o.ObjectType, id.ToUpperInvariant());

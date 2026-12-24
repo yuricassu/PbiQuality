@@ -20,7 +20,7 @@ public sealed class IgnoredRow(IgnoredFinding entry, IgnoredState state)
 {
     public IgnoredFinding Entry => entry;
     public IgnoredState State => state;
-    public string Name => Observations.Display(entry.Target);
+    public string Name => Observations.Display(entry.Target, entry.Members);
     public string RuleTitle { get; } =
         $"{entry.RuleId} · {RuleCatalog.All.FirstOrDefault(r => r.Info.Id == entry.RuleId)?.Info.Singular ?? "regra desconhecida"}";
     public string Reason => entry.Reason;

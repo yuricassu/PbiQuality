@@ -2,9 +2,15 @@
 
 ## [1.7.0] - em desenvolvimento
 
+### Adicionado
+- Regra DAX011, "medidas com o mesmo DAX": junta num grupo as medidas com a fórmula inteira e o formato iguais, mostra o DAX em comum e onde
+  cada uma aparece. É uma melhoria: não desconta da nota.
+
 ### Mudado
 - "Coluna de código somada por padrão" e "coluna numérica visível que já tem medida" não se aplicam mais a modelos com "Desencorajar medidas implícitas"
   ligado (todo modelo com grupo de cálculo): neles o Power BI não soma colunas sozinho. A nota desses modelos pode subir.
+- Os visuais aparecem com o nome que têm no Power BI ("Tabela", "Gráfico de linhas"), e não mais com o tipo técnico ("tableEx", "lineChart"),
+  em todas as telas e no HTML.
 - O cálculo da nota mudou de versão: a primeira leitura depois de atualizar não é comparada com a nota anterior.
 
 ## [1.6.1] - 2026-12-22

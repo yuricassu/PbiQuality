@@ -103,6 +103,7 @@ public class RulePopulationTests
                 M.Measure("calc", "CALCULATE ( [b] )"),                                                                   // DAX009
                 M.Measure("ytd", "TOTALYTD ( [b], vendas[data] )"),                                                       // MOD008
                 M.Measure("soma", "SUM ( vendas[preço] )"),                                                               // MOD007
+                M.Measure("soma de novo", "SUM ( vendas[preço] )"),                                                       // DAX011
                 M.Measure("sem formato", "1", format: null),                                                              // DOC002
                 M.Measure("sem descricao", "1", description: null),                                                       // DOC001
                 M.Measure("espaco ", "1"),                                                                                // DOC004
@@ -283,6 +284,7 @@ public class RulePopulationTests
         yield return ["DAX001", WithMeasures(M.Measure("s", "CALCULATE ( [b] )")), WithMeasures(calc)];
         yield return ["DAX002", WithMeasures(), WithMeasures(M.Measure("d", "DIVIDE ( [b], 2 )"))];
         yield return ["DAX007", WithMeasures(), WithMeasures(M.Measure("s", "SUM ( vendas[valor] )"))];
+        yield return ["DAX011", WithMeasures(M.Measure("s", "[b]")), WithMeasures(M.Measure("s", "SUM ( vendas[valor] )"))];
         yield return ["DAX009", WithMeasures(M.Measure("s", "SUM ( vendas[valor] )")), WithMeasures(calc)];
         yield return ["MOD001", noRelationships, WithMeasures()];
         yield return ["MOD002", noRelationships, WithMeasures()];

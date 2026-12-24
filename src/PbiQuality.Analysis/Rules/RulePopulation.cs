@@ -21,6 +21,9 @@ public enum RulePopulation
     /// <summary>Visible measures.</summary>
     VisibleMeasures,
 
+    /// <summary>Measures whose formula can be compared with the others (<see cref="DuplicateMeasures.Comparable"/>).</summary>
+    ComparableMeasures,
+
     /// <summary>Tables that need a description (<see cref="Describable.Tables"/>).</summary>
     DescribableTables,
 
@@ -101,6 +104,7 @@ public static class PopulationCounter
         RulePopulation.Unspecified => null,
         RulePopulation.Measures => ctx.Measures.Count(),
         RulePopulation.VisibleMeasures => ctx.Measures.Count(m => !m.IsHidden),
+        RulePopulation.ComparableMeasures => DuplicateMeasures.Comparable(ctx).Count(),
         RulePopulation.DescribableTables => Describable.Tables(ctx).Count(),
         RulePopulation.DescribableColumns => Describable.Columns(ctx).Count(),
         RulePopulation.VisibleNumericMeasures => ctx.Measures.Count(m => !m.IsHidden && !MeasureWithoutFormat.IsTextOrBoolean(m)),

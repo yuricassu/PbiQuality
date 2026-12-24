@@ -24,7 +24,7 @@ description: Catálogo das regras de qualidade de DAX e de modelo do PbiQuality 
 ## Criar uma regra (checklist)
 
 1. Escolher id no padrão `CAT###` e adicionar à tabela abaixo (um teste lê esta tabela e falha se faltar).
-2. Implementar no arquivo da categoria: `DaxRules.cs`, `ModelRules.cs`, `DescriptionRules.cs` ou `DocUsageRules.cs` em `src/PbiQuality.Analysis/Rules`.
+2. Implementar no arquivo da categoria: `DaxRules.cs`, `ModelRules.cs`, `DescriptionRules.cs` ou `DocUsageRules.cs` (regra grande: arquivo próprio, como `DuplicateMeasures.cs`), em `src/PbiQuality.Analysis/Rules`.
 3. Registrar em `RuleCatalog.All` (lista escrita à mão, sem reflexão) e declarar a `Population` (nova entrada no enum e no `PopulationCounter` se nenhuma serve; coluna População abaixo).
 4. Testes em `tests/PbiQuality.Tests/Rules/RuleTests.cs`: um caso que dispara, um que não dispara e um que poderia enganar (comentário, string, variável, coluna virtual). Em `tests/PbiQuality.Tests/Analysis/RulePopulationTests.cs`: um caso com população 0 (Ok ausente) e um com população > 0 sem achado (Ok presente), e um modelo em `Models()` onde a regra dispara.
 5. Textos em pt-BR; título sem o número ("medida sem formato"); `Fix` diz o que fazer.
@@ -46,6 +46,7 @@ description: Catálogo das regras de qualidade de DAX e de modelo do PbiQuality 
 | DAX007 | Info | `MeasureLikeWithAggregation`: medidas/itens que chamam `SUM`/`AVERAGE`/`MIN`/`MAX`/`COUNT` ou o iterador X | `SUMX`/`AVERAGEX`/`MINX`/`MAXX`/`COUNTX` com 2 argumentos: tabela do modelo e uma coluna dessa mesma tabela (`SUMX ( T, T[c] )`); equivale a `SUM ( T[c] )`. Só legibilidade (sobre coluna booleana, `COUNTX` sugere `COUNTA`, porque `COUNT` não aceita booleano) |
 | DAX008 | Error | `Measures`: medidas | Medida com erro informado pelo motor |
 | DAX009 | Info | `MeasureLikeWithCalculate`: medidas/itens que chamam `CALCULATE` | `CALCULATE ( [Medida] )` com um único argumento que é uma medida: a referência a medida já tem CALCULATE implícito. `CALCULATE ( SUM ( … ) )` não dispara (faz transição de contexto) |
+| DAX011 | Info (Improvement) | `ComparableMeasures`: medidas que dá para comparar (as que sobram das exceções) | Medidas com a fórmula **inteira** igual, sem contar espaços, comentários, maiúsculas de nomes e aspas na tabela; um achado por grupo, com `Members` e `Dax`. Formato, formato dinâmico, linhas de detalhe e KPI fazem parte da comparação. Não entram: medida que só aponta para outra, constante, `BLANK()`, coluna sem tabela, medida com erro e item de cálculo |
 
 Cortadas: DAX006 (expressão repetida: falso positivo alto), DAX010 (`ALL(Fato)` como modificador equivale a REMOVEFILTERS).
 

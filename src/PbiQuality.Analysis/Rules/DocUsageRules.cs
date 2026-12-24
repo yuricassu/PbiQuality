@@ -182,6 +182,7 @@ public static class RuleCatalog
         new DivisionOperator(),
         new IteratorOverSingleColumn(),
         new CalculateWithoutFilter(),
+        new DuplicateMeasures(),
         new AutoDateTime(),
         new TimeIntelligenceWithoutDateTable(),
         new BidirectionalRelationship(),

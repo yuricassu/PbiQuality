@@ -83,7 +83,7 @@ public class ReportLayoutTests
     {
         var use = LegacyLayoutParser.Parse(LegacyLayout()).Uses.First(u => u.Field.Name == "soma_venda");
 
-        Assert.Equal("Home › Vendas por mês (lineChart)", use.Location.Describe());
+        Assert.Equal("Home › Vendas por mês (Gráfico de linhas)", use.Location.Describe());
     }
 
     [Fact]

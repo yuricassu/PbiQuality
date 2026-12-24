@@ -3,18 +3,18 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 24/12/2026)
-- **Em andamento agora:** V0 (T1 em testes)
-- **Próximo passo:** T2 e T3
+- **Em andamento agora:** T2 (testes) e T3
+- **Próximo passo:** T4 e T5
 
 ## Objetivo
 
-Apontar quatro desperdícios que hoje passam em silêncio (coluna calculada que só é somada, medidas repetidas, página pesada e coluna
-de valor sem formato), sem mexer na nota, e parar de acusar o que não é problema em modelos com medidas implícitas desencorajadas.
+Apontar três desperdícios que hoje passam em silêncio (coluna calculada que só é somada, medidas repetidas e página pesada), sem mexer na nota,
+e parar de acusar o que não é problema em modelos com medidas implícitas desencorajadas.
 
 ## Escopo
 
 **Dentro:**
-- Quatro regras novas, todas como **Melhoria** (não descontam da nota nem entram no histórico).
+- Três regras novas, todas como **Melhoria** (não descontam da nota nem entram no histórico).
 - MOD004 e MOD007 deixam de valer com "Desencorajar medidas implícitas" ligado.
 - Nome do tipo de visual em português em todas as telas e no HTML.
 - Dois consertos de tela: o destaque errado do menu (D21 da 1.6.1) e a lista baixa com dois avisos de gravação.
@@ -24,6 +24,8 @@ de valor sem formato), sem mexer na nota, e parar de acusar o que não é proble
   Também é a única que obriga a formatar todas as medidas em cada leitura. Volta se o usuário quiser, com limite de 80 linhas.
 - **Data com hora e muitos valores distintos** (MOD005): a ferramenta ainda não lê a quantidade de valores distintos. Pede uma consulta
   nova ao motor; fica no roteiro.
+- **Coluna de valor sem formato** (DOC007, estava no quadro): a prova no Power BI mostrou que a coluna decimal sem formato já aparece como
+  `1.234.567,89`, tanto a calculada quanto a de dados. A regra acusaria o que não é problema.
 - Trocar a coluna calculada por medida ou juntar medidas pela ferramenta: a regra 2 não permite, e continua assim.
 
 ## As regras
@@ -33,7 +35,6 @@ de valor sem formato), sem mexer na nota, e parar de acusar o que não é proble
 | MOD011 | Coluna calculada que poderia ser medida | numérica, conta só com colunas da própria linha, usada só como `SUM ( T[c] )` inteiro em medidas, em tabela com **1 milhão de linhas** ou mais | usada em visual, filtro, relacionamento, hierarquia, ordenação, RLS, outra coluna ou outra função; função fora da lista permitida (aritmética, `IF`, `DIVIDE`, `ROUND`, `COALESCE`…); algum relatório não lido; tamanhos desconhecidos |
 | DAX011 | Medidas com o mesmo DAX | a fórmula **inteira** igual, sem contar espaços, comentários e maiúsculas de funções; um achado por grupo | formato, KPI ou linhas de detalhe diferentes; medida que só repete outra; constante e `BLANK()`; coluna sem tabela; medida com erro; item de cálculo |
 | USO006 | Visuais demais na página | mais de **15** visuais com campos | texto, imagem, forma e botão; visual oculto; página oculta ou de dica |
-| DOC007 | Coluna de valor sem formato | coluna decimal visível, sem formato, que um visual mostra | inteiro (ano, código), chave, parte de data, oculta; relatório não lido |
 
 ## Decisões
 
@@ -60,12 +61,12 @@ de valor sem formato), sem mexer na nota, e parar de acusar o que não é proble
 | CA5 | A chegada dos tamanhos não troca a regra selecionada, não pisca a página e não grava uma leitura nova | teste e captura | pendente |
 | CA6 | DAX011 mostra um grupo por linha, o DAX em comum e onde cada medida aparece; ignorado, volta quando entra outra medida | teste e captura | pendente |
 | CA7 | USO006 conta igual nos três formatos (.pbix legado, .pbix com PBIR e PBIP) | teste com arquivos dos três | pendente |
-| CA8 | DOC007 abre "Colunas e tabelas" já filtrada em "Sem formato" | captura | pendente |
+| CA8 | (saiu com a T6) | — | — |
 | CA9 | Nenhuma tela nem o HTML mostra o tipo técnico de um visual do Power BI | teste e captura | pendente |
 | CA10 | Cada regra com limite diz que o número é uma referência, uma vez, no app e no HTML | captura | pendente |
 | CA11 | Restaurar e planilha abertos por "Colunas e tabelas" mantêm o destaque do menu | captura das duas origens | pendente |
 | CA12 | Em 960x640, com 2 gravações, a lista mostra pelo menos 4 linhas | captura | pendente |
-| CA13 | Os achados das quatro regras num relatório maior são revistos um a um com o usuário ⛳ | validação | pendente |
+| CA13 | Os achados das três regras num relatório maior são revistos um a um com o usuário ⛳ | validação | pendente |
 
 ## Riscos
 
@@ -80,13 +81,13 @@ de valor sem formato), sem mexer na nota, e parar de acusar o que não é proble
 
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Etapa | Commit |
 |---|---|---|---|---|---|---|
-| V0 | Provar: chaves de oculto e de dica no .pbix legado; filho de grupo oculto; botão com campo; coluna decimal sem formato no visual; nomes dos visuais na tela do Power BI | nada no produto; skill `pbi-report-layout` | — | esteira | Desenvolvimento | |
-| T1 | Opção "Desencorajar medidas implícitas" no retrato; MOD004 e MOD007 | `ModelSnapshot`, `TomSnapshotMapper`, `ModelRules`, `RulePopulation`, `QualityScore` | — | esteira | Testes | |
-| T2 | Nomes dos visuais em português | `ReportLayout/VisualTypes.cs` (novo), `LayoutParsers` | V0 | esteira | Pendente | |
-| T3 | Medidas com o mesmo DAX, com o painel do grupo e o HTML | `Rules/DuplicateMeasures.cs` (novo), `RulesPage`, `RulesViewModel`, `HtmlReportWriter` | T1 | esteira | Pendente | |
+| V0 | Provar: chaves de oculto e de dica no .pbix legado; filho de grupo oculto; botão com campo; coluna decimal sem formato no visual; nomes dos visuais na tela do Power BI | nada no produto; skill `pbi-report-layout` | — | esteira | Concluída | |
+| T1 | Opção "Desencorajar medidas implícitas" no retrato; MOD004 e MOD007 | `ModelSnapshot`, `TomSnapshotMapper`, `ModelRules`, `RulePopulation`, `QualityScore` | — | esteira | Integrada | 774f40d |
+| T2 | Nomes dos visuais em português | `ReportLayout/VisualTypes.cs` (novo), `LayoutParsers` | V0 | esteira | Testes | |
+| T3 | Medidas com o mesmo DAX, com o painel do grupo e o HTML | `Rules/DuplicateMeasures.cs` (novo), `RulesPage`, `RulesViewModel`, `HtmlReportWriter` | T1 | esteira | Testes | |
 | T4 | Visuais demais na página | `ReportUsage`, `LayoutParsers`, `Rules/CrowdedPage.cs` (novo), `RulesPage`, `HtmlReportWriter` | V0, T2, T3 | esteira | Pendente | |
 | T5 | Coluna calculada que poderia ser medida, com a rodada dos tamanhos | `RuleEngine`, `Rules/CalculatedColumnAsMeasure.cs` (novo), `RulesViewModel`, `ModelViewModel` | T3 | esteira | Pendente | |
-| T6 | Coluna de valor sem formato e o filtro "Sem formato" | `Rules/ColumnWithoutFormat.cs` (novo), `StructureViewModel`, `StructurePage` | V0, T5 | esteira | Pendente | |
+| T6 | Coluna de valor sem formato e o filtro "Sem formato" | `Rules/ColumnWithoutFormat.cs` (novo), `StructureViewModel`, `StructurePage` | V0, T5 | esteira | **Cancelada pelo V0** | |
 | T7 | Destaque do menu e um aviso aberto por vez | `MainWindow.xaml.cs`, `WritePageViewModel`, `App.xaml` | — | esteira | Pendente | |
 | T8 | Versão 1.7.0, `CHANGELOG`, README, skills e roteiro | documentos | todas | esteira | Pendente | |
 
@@ -99,4 +100,11 @@ de valor sem formato), sem mexer na nota, e parar de acusar o que não é proble
 
 ## Validação no modelo real
 
-Pendente. Nenhuma gravação é necessária nas regras; só a DOC007 leva a uma página que grava, já validada na 1.6.1.
+Pendente. Nenhuma regra desta fase grava no modelo.
+
+### Provas (V0, 24/12/2026, cópia `artifacts/v16`)
+
+- **Opção de medidas implícitas:** `discourageImplicitMeasures` no TMDL é lida pelo motor (TOM) como `true`.
+- **Coluna decimal sem formato:** a tabela do relatório mostrou `1.234.567,89` (coluna de dados) e `12.407.407,29` (calculada).
+- **Nomes dos visuais:** lidos no painel Visualizações do Power BI Desktop em português. Os avisos do Desktop ("será desativado") não entram no nome.
+- **Não provado:** as chaves de página e visual ocultos no .pbix legado. A pesquisa na internet não confirmou.

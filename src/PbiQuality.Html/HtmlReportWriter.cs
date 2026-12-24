@@ -419,10 +419,11 @@ public static class HtmlReportWriter
         h.Open("ul", new Attr("class", "objects")).Line();
         foreach (var f in s.Findings)
         {
-            h.Open("li").Element("span", ObjectName(f.Target), new Attr("class", "name"));
-            var where = ObjectWhere(f.Target);
+            h.Open("li").Element("span", ObjectName(f), new Attr("class", "name"));
+            var where = Where(f);
             if (where.Length > 0) h.Text(" ").Element("span", where, new Attr("class", "type"));
             if (!string.IsNullOrWhiteSpace(f.Detail)) h.Text(" ").Element("span", $"— {f.Detail}", new Attr("class", "detail"));
+            if (f.Dax is not null) h.Open("details").Element("summary", "Ver o DAX em comum").Open("pre").Element("code", f.Dax).Close("pre").Close("details");
             h.Close("li").Line();
         }
         h.Close("ul").Line();
@@ -528,7 +529,7 @@ public static class HtmlReportWriter
                 .OrderBy(c => categoryOrder.IndexOf(c) is var i and >= 0 ? i : int.MaxValue).ThenBy(c => c, StringComparer.Ordinal)
                 .Select(c => (c, Labels.Category(c))));
         Select(h, "f-tabela", "Tabela",
-            findings.Select(f => TableOf(f.Target)).Where(t => t.Length > 0).Distinct(StringComparer.Ordinal)
+            findings.Select(TableOf).Where(t => t.Length > 0).Distinct(StringComparer.Ordinal)
                 .OrderBy(t => t, comparer).ThenBy(t => t, StringComparer.Ordinal)
                 .Select(t => (t, t)));
         h.Element("button", "Limpar filtros", new Attr("type", "button"), new Attr("id", "f-limpar")).Line();
@@ -540,13 +541,13 @@ public static class HtmlReportWriter
         h.Open("tr",
             new Attr("data-sev", Labels.GroupRank(rule.Kind, f.Severity).ToString(CultureInfo.InvariantCulture)),
             new Attr("data-cat", f.Category),
-            new Attr("data-table", TableOf(f.Target)));
+            new Attr("data-table", TableOf(f)));
         h.Open("td", new Attr("data-label", "Gravidade"))
             .Element("span", Labels.Group(rule.Kind, f.Severity), new Attr("class", $"sev {GroupClass(rule.Kind, f.Severity)}")).Close("td");
         h.Element("td", Labels.Category(f.Category), new Attr("data-label", "Categoria"));
-        h.Element("td", TableOf(f.Target), new Attr("data-label", "Tabela"));
-        h.Open("td", new Attr("data-label", "Objeto")).Text(f.Target?.Name ?? "(sem objeto)");
-        var type = TypeName(f.Target);
+        h.Element("td", TableOf(f), new Attr("data-label", "Tabela"));
+        h.Open("td", new Attr("data-label", "Objeto")).Text(IsGroup(f) ? ObjectName(f) : f.Target?.Name ?? "(sem objeto)");
+        var type = IsGroup(f) ? "" : TypeName(f.Target);
         if (type.Length > 0) h.Text(" ").Element("span", type, new Attr("class", "kind"));
         h.Close("td");
         h.Open("td", new Attr("data-label", "Achado")).Text(Capitalize(f.Title));
@@ -581,8 +582,8 @@ public static class HtmlReportWriter
         h.Open("ul", new Attr("class", "objects")).Line();
         foreach (var (f, entry) in report.Ignored)
         {
-            h.Open("li").Element("span", ObjectName(f.Target), new Attr("class", "name"));
-            var where = ObjectWhere(f.Target);
+            h.Open("li").Element("span", ObjectName(f), new Attr("class", "name"));
+            var where = Where(f);
             if (where.Length > 0) h.Text(" ").Element("span", where, new Attr("class", "type"));
             h.Text(" ").Element("span", $"— {Capitalize(f.Title)} ({f.RuleId}). Motivo: {entry.Reason} ({entry.IgnoredAt.ToString("dd/MM/yyyy", PtBr)})",
                 new Attr("class", "detail"));
@@ -716,6 +717,16 @@ public static class HtmlReportWriter
         { ObjectType: ObjectTypes.Table } => target.Name,
         _ => target.Table ?? "",
     };
+
+    /// <summary>The measures of a group may be in several tables: none is said.</summary>
+    private static string TableOf(Finding f) => IsGroup(f) ? "" : TableOf(f.Target);
+
+    private static bool IsGroup(Finding f) => Observations.IsGroup(f.Target, f.Members);
+
+    /// <summary>A group has the name of every measure: the file is also read on paper, where nothing can be opened.</summary>
+    private static string ObjectName(Finding f) => IsGroup(f) ? JoinPt(f.Members!) : ObjectName(f.Target);
+
+    private static string Where(Finding f) => IsGroup(f) ? Count(f.Members!.Count, "medida", "medidas") : ObjectWhere(f.Target);
 
     private static string ObjectName(ObjectRef? target) => target is null ? "(sem objeto)" : Observations.Display(target);
 

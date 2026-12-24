@@ -110,6 +110,9 @@ public sealed partial class RulesViewModel
 
     private void NotifySelection()
     {
+        OnPropertyChanged(nameof(IgnoreScopeText));
+        OnPropertyChanged(nameof(OpenGroup));
+        OnPropertyChanged(nameof(ShowGroupHint));
         OnPropertyChanged(nameof(AskText));
         OnPropertyChanged(nameof(IgnoreButtonText));
         OnPropertyChanged(nameof(ShowIgnoreButton));
@@ -140,7 +143,10 @@ public sealed partial class RulesViewModel
 
     public string ReasonHint => string.IsNullOrWhiteSpace(Reason) ? "Escreva o motivo para continuar." : "";
 
-    public string IgnoreScopeText => _ignores.IsKept
+    public string IgnoreScopeText => (SelectedRule?.HasGroups == true ? "Vale para o grupo: se outra medida passar a ter o mesmo DAX, ele volta. " : "") + KeptWhereText;
+
+    /// <summary>Said once for every decision, in the list of ignored findings.</summary>
+    public string KeptWhereText => _ignores.IsKept
         ? "Fica guardado só neste computador. Nada muda no modelo."
         : "O caminho deste arquivo não é conhecido, então vale só até fechar o PbiQuality. Para guardar, abra o arquivo do Power BI com duplo clique. Nada muda no modelo.";
 
@@ -338,7 +344,7 @@ public sealed partial class RulesViewModel
             .. _ignores.Entries.Where(e => !known.Contains(e)).Select(e => new IgnoredRow(e, IgnoredState.NotEvaluated)),
         ];
         foreach (var name in new[] { nameof(IgnoredCount), nameof(HasIgnored), nameof(IgnoredHeader), nameof(IgnoredInRuleText),
-                     nameof(IgnoreWarning), nameof(MovedText), nameof(IgnoreScopeText) })
+                     nameof(IgnoreWarning), nameof(MovedText), nameof(IgnoreScopeText), nameof(KeptWhereText) })
             OnPropertyChanged(name);
     }
 }

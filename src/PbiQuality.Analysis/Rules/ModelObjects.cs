@@ -59,6 +59,8 @@ internal sealed class ModelObjects
     public string? SignatureFor(Finding finding)
     {
         if (finding.Category != Categories.Dax || finding.Target is null) return null;
+        if (finding.Dax is not null) // a group: any of its measures gives the same signature
+            return _context.Index.FindMeasure(finding.Target.Name) is { } measure ? Hash(DuplicateMeasures.KeyOf(_context, measure)) : null;
         var text = new StringBuilder();
         foreach (var dax in _dax.Value[finding.Target])
         {
@@ -69,8 +71,10 @@ internal sealed class ModelObjects
             }
             text.Append('\u0002');
         }
-        return text.Length == 0 ? null : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
+        return text.Length == 0 ? null : Hash(text.ToString());
     }
+
+    private static string Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
     private static (string, string) IdKey(ObjectRef o, string id) => (o.ObjectType, id.ToUpperInvariant());
 

@@ -100,13 +100,12 @@ public static class LegacyLayoutParser
         foreach (var field in FieldWalker.Collect(node)) uses.Add(new FieldUse(field, location));
     }
 
-    /// <summary>Visual title when set, otherwise its type (e.g. "lineChart").</summary>
-    internal static string VisualName(JsonNode? singleVisual)
-    {
-        var type = Text(singleVisual?["visualType"]) ?? "visual";
-        var title = TitleLiteral(singleVisual?["vcObjects"]?["title"]);
-        return title is null ? type : $"{title} ({type})";
-    }
+    private static string VisualName(JsonNode? singleVisual) =>
+        VisualName(Text(singleVisual?["visualType"]), TitleLiteral(singleVisual?["vcObjects"]?["title"]));
+
+    /// <summary>"Vendas por mês (Gráfico de linhas)", or only the type when the visual has no title.</summary>
+    internal static string VisualName(string? type, string? title) =>
+        title is null ? VisualTypes.NameOf(type) : $"{title} ({VisualTypes.NameOf(type)})";
 
     internal static string? TitleLiteral(JsonNode? titleArray)
     {
@@ -156,8 +155,7 @@ public static class PbirParser
             if (type is null && visual["visualGroup"] is not null) continue; // groups carry no fields
             visualCount++;
 
-            var title = LegacyLayoutParser.TitleLiteral(visual["visual"]?["visualContainerObjects"]?["title"]);
-            var name = title is null ? type ?? "visual" : $"{title} ({type})";
+            var name = LegacyLayoutParser.VisualName(type, LegacyLayoutParser.TitleLiteral(visual["visual"]?["visualContainerObjects"]?["title"]));
             var location = new UsageLocation(UsageSource.Visual, page, name);
 
             var filters = visual["filterConfig"];

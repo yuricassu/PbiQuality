@@ -191,6 +191,14 @@ public sealed class AmbiguousReference : Rule
         });
     }
 
+    /// <summary>[x] that is a real column of some table, and neither a measure nor a virtual column.</summary>
+    internal static bool HasColumnWithoutTable(RuleContext ctx, DaxExpression dax)
+    {
+        var created = CreatedNames(dax);
+        return dax.References.Any(r => r.Kind == DaxReferenceKind.Unqualified && ctx.Index.FindMeasure(r.Name) is null && !created.Contains(r.Name!)
+            && ctx.Index.Tables.Any(t => ctx.Index.FindColumn(t.Name, r.Name) is not null));
+    }
+
     /// <summary>Names created as text (ADDCOLUMNS, SELECTCOLUMNS, SUMMARIZE, GROUPBY, ROW): virtual columns,
     /// even when a real column has the same name.</summary>
     private static HashSet<string> CreatedNames(DaxExpression dax) =>

@@ -34,4 +34,7 @@ public sealed record Finding(
 {
     /// <summary>Names of every object behind a finding about several of them at once; null when the target says it all.</summary>
     public IReadOnlyList<string>? Members { get; init; }
+
+    /// <summary>The formula that every measure of <see cref="Members"/> has, for a finding about a group of equal measures.</summary>
+    public string? Dax { get; init; }
 }

@@ -45,8 +45,15 @@ public static class Observations
     public static string Detail(RuleSummary s)
     {
         if (s.Count == 1 && s.Findings[0].Target?.ObjectType == ObjectTypes.Model) return s.Findings[0].Detail;
-        return Names(s.Findings.Select(f => Display(f.Target)));
+        return Names(s.Findings.Select(f => Display(f.Target, f.Members)));
     }
+
+    /// <summary>A finding about a group of measures has the names of all of them: "[a], [b], [c] e mais 2".</summary>
+    public static string Display(ObjectRef? target, IReadOnlyList<string>? members) =>
+        IsGroup(target, members) ? Names(members!) : Display(target);
+
+    /// <summary>Measures with the same DAX. The other findings with members are about a table or the whole model.</summary>
+    public static bool IsGroup(ObjectRef? target, IReadOnlyList<string>? members) => members is not null && target?.ObjectType == ObjectTypes.Measure;
 
     public static string Display(ObjectRef? target) => target switch
     {

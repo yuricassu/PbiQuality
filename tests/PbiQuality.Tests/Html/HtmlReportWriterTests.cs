@@ -752,6 +752,23 @@ public class HtmlReportWriterTests
     }
 
     [Fact]
+    public void A_group_of_measures_has_every_name_and_the_shared_dax()
+    {
+        var rule = RuleCatalog.All.Single(r => r.Info.Id == "DAX011").Info;
+        var finding = new Finding(rule.Id, rule.Category, rule.Kind, rule.Severity, rule.Singular, "SUM ( v[x] )", new ObjectRef("Measure", "v", "a"))
+        {
+            Members = ["[a]", "[b]", "[c]", "[<d>]"], Dax = "SUM ( v[x] ) -- <b>",
+        };
+        var html = HtmlReportWriter.Write(Typical() with { Improvements = [new RuleSummary(rule, [finding])] });
+
+        Assert.Contains("[a], [b], [c] e [&lt;d&gt;]", html);
+        Assert.Contains(">4 medidas<", html);
+        Assert.Contains("<summary>Ver o DAX em comum</summary><pre><code>SUM ( v[x] ) -- &lt;b&gt;</code></pre></details>", html);
+        Assert.Contains("1 grupo de medidas com o mesmo DAX", html);
+        Assert.Contains("[a], [b], [c] e [&lt;d&gt;]", Section(html, "detalhe"));
+    }
+
+    [Fact]
     public void The_lowest_band_is_never_called_critical()
     {
         Assert.Equal("Insuficiente", Labels.Band(ScoreBand.Insufficient));
