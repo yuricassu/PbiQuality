@@ -144,7 +144,9 @@ public sealed partial class HistoryTracker(IHistoryStore? store, string? path, H
         if (session.Earlier is { Count: 0 })
         {
             // What is fixed right after the first reading must show too, now and the next time the file is opened.
-            if (session.First is { } first && await Task.Run(() => ReadingComparer.Compare(first, reading, context)) is { Gap: ScoreGap.None })
+            // The same rules may run again (the sizes arrived): a reading is not compared with itself.
+            var isItself = session.First?.ReadAt == reading.ReadAt && ReadingComparer.SameContent(session.First, reading);
+            if (!isItself && session.First is { } first && await Task.Run(() => ReadingComparer.Compare(first, reading, context)) is { Gap: ScoreGap.None })
             {
                 session.Earlier = [first];
                 session.Id = Guid.NewGuid().ToString("N");

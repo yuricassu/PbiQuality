@@ -80,12 +80,13 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     /// <summary>Runs the model rules; the report rules run again when the report usage arrives.</summary>
     public Task AnalyzeAsync() => Rules.RunAsync(Usage.Analysis);
 
-    /// <summary>How much memory each table and column takes: arrives later, or never. Only shown; nothing is judged by it.</summary>
-    public void ApplySizes(StorageSnapshot storage)
+    /// <summary>How much memory each table and column takes: arrives later, or never. The rules that look at it run then.</summary>
+    public Task ApplySizesAsync(StorageSnapshot storage)
     {
         var sizes = new ModelSizes(Snapshot, storage);
         Tables.ApplySizes(sizes);
         Usage.ApplySizes(sizes);
+        return Rules.ApplyStorageAsync(storage);
     }
 
     private bool _isTracking;

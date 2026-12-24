@@ -60,6 +60,12 @@ public static partial class VisualTypes
         ["bookmarkNavigator"] = "Navegador de indicadores",
     };
 
+    /// <summary>Text, images, shapes, buttons and navigators: they ask for no data, even with a field in their text or color.</summary>
+    public static bool IsDecoration(string? type) => type is not null && Decoration.Contains(type);
+
+    private static readonly HashSet<string> Decoration = new(StringComparer.OrdinalIgnoreCase)
+        { "textbox", "image", "shape", "basicShape", "actionButton", "pageNavigator", "bookmarkNavigator" };
+
     /// <summary>"Gráfico de linhas". A custom visual keeps the name its author gave it; an unknown type is shown as it is, never hidden.</summary>
     public static string NameOf(string? type)
     {

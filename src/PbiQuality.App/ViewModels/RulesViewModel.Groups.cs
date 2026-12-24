@@ -4,15 +4,22 @@ using PbiQuality.Core;
 
 namespace PbiQuality.App.ViewModels;
 
-/// <summary>Findings about a group of measures: the DAX they share and where each one is used.</summary>
+/// <summary>Findings that open: a group of measures (the DAX they share and where each one is used) and a page (its visuals).</summary>
 public sealed partial class RulesViewModel
 {
     /// <summary>The group on display: the one selected, or the only one there is.</summary>
-    public FindingRow? OpenGroup => SelectedRule?.HasGroups != true ? null
-        : _selection.Count == 1 ? _selection[0]
+    public FindingRow? OpenGroup => SelectedRule?.HasGroups == true ? OpenRow : null;
+
+    /// <summary>The page whose visuals are on display.</summary>
+    public FindingRow? OpenPage => SelectedRule?.HasPages == true ? OpenRow : null;
+
+    private FindingRow? OpenRow => _selection.Count == 1 ? _selection[0]
         : _selection.Count == 0 && SelectedObjects.Count == 1 ? SelectedObjects[0] : null;
 
-    public bool ShowGroupHint => SelectedRule?.HasGroups == true && OpenGroup is null && SelectedObjects.Count > 0;
+    /// <summary>What a row of the list opens, while none is on display.</summary>
+    public string? OpenHint => OpenRow is not null || SelectedObjects.Count == 0 ? null
+        : SelectedRule?.HasGroups == true ? "Selecione um grupo para ver o DAX e onde cada medida aparece."
+        : SelectedRule?.HasPages == true ? "Selecione uma página para ver os visuais dela." : null;
 
     [RelayCommand]
     private void CopyGroupDax()

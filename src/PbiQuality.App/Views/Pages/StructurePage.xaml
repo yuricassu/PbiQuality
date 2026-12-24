@@ -75,20 +75,31 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" MinHeight="16" />
-                        </Grid.RowDefinitions>
-                        <ui:TextBlock FontTypography="BodyStrong" VerticalAlignment="Center" Margin="0,0,12,0" Typography.NumeralAlignment="Tabular" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                      Text="{Binding CardTitle}" ToolTip="{Binding CardTitle}" Visibility="{Binding IsWriting, Converter={StaticResource InverseBoolToVisibility}}" />
-                        <ui:TextBlock Grid.Row="1" Style="{StaticResource Caption}" Margin="0,4,12,0" Text="{Binding CardHint, NotifyOnTargetUpdated=True}"
-                                      AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="OnLiveTextUpdated"
-                                      Visibility="{Binding IsWriting, Converter={StaticResource InverseBoolToVisibility}}" />
+                        <StackPanel VerticalAlignment="Center">
+                            <ui:TextBlock FontTypography="BodyStrong" VerticalAlignment="Center" Margin="0,0,12,0" Typography.NumeralAlignment="Tabular" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                          Text="{Binding CardTitle}" ToolTip="{Binding CardTitle}" Visibility="{Binding IsWriting, Converter={StaticResource InverseBoolToVisibility}}" />
+                            <ui:TextBlock Text="{Binding CardHint, NotifyOnTargetUpdated=True}"
+                                          AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="OnLiveTextUpdated"
+                                          Visibility="{Binding IsWriting, Converter={StaticResource InverseBoolToVisibility}}">
+                                <!-- Empty, it takes no height; never collapsed, or a screen reader would miss the next text -->
+                                <ui:TextBlock.Style>
+                                    <Style TargetType="ui:TextBlock" BasedOn="{StaticResource Caption}">
+                                        <Setter Property="Margin" Value="0,4,12,0" />
+                                        <Style.Triggers>
+                                            <Trigger Property="Text" Value="">
+                                                <Setter Property="Margin" Value="0" />
+                                                <Setter Property="Height" Value="0" />
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ui:TextBlock.Style>
+                            </ui:TextBlock>
+                        </StackPanel>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding IsWriting, Converter={StaticResource BoolToVisibility}}">
                             <ui:ProgressRing IsIndeterminate="True" Width="20" Height="20" Margin="0,0,12,0" />
                             <ui:TextBlock FontTypography="Body" VerticalAlignment="Center" Text="{Binding ProgressText}" />
                         </StackPanel>
-                        <ui:Button Grid.Column="1" Grid.RowSpan="2" VerticalAlignment="Center" Appearance="Primary" Icon="{ui:SymbolIcon Save24}" Content="{Binding ApplyText}"
+                        <ui:Button Grid.Column="1" VerticalAlignment="Center" Appearance="Primary" Icon="{ui:SymbolIcon Save24}" Content="{Binding ApplyText}"
                                    Command="{Binding ApplyCommand}" AutomationProperties.Name="{Binding ApplyText}" />
                     </Grid>
                 </ui:Card>
@@ -116,14 +127,14 @@
                     </RadioButton>
                 </WrapPanel>
 
-                <ui:TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" Margin="0,0,0,4" Text="{Binding ShortcutNote}" Visibility="{Binding ShowsShortcut, Converter={StaticResource BoolToVisibility}}" />
+                <ui:TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" Margin="0,0,0,4" Text="{Binding ShortcutNote}" Visibility="{Binding ShowsShortcutNote, Converter={StaticResource BoolToVisibility}}" />
                 <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
                     <CheckBox x:Name="SelectAll" Margin="5,0,12,0" VerticalAlignment="Center" Content="Selecionar todas" AutomationProperties.Name="Selecionar todas as linhas da lista" IsEnabled="{Binding CanEdit}"
                               Visibility="{Binding NoResults, Converter={StaticResource InverseBoolToVisibility}}" />
                     <!-- Marks what the rule asks for. It writes nothing. -->
-                    <ui:Button Content="{Binding MarkHideText}" Icon="{ui:SymbolIcon EyeOff24}" Command="{Binding MarkHideCommand}"
+                    <ui:Button Content="{Binding MarkHideText}" Icon="{ui:SymbolIcon EyeOff24}" Command="{Binding MarkHideCommand}" ToolTip="{Binding ShortcutNote}" AutomationProperties.HelpText="{Binding ShortcutNote}"
                                Visibility="{Binding ShowsMarkHide, Converter={StaticResource BoolToVisibility}}" />
-                    <ui:Button Content="{Binding MarkNoSummaryText}" Icon="{ui:SymbolIcon Checkmark24}" Command="{Binding MarkNoSummaryCommand}"
+                    <ui:Button Content="{Binding MarkNoSummaryText}" Icon="{ui:SymbolIcon Checkmark24}" Command="{Binding MarkNoSummaryCommand}" ToolTip="{Binding ShortcutNote}" AutomationProperties.HelpText="{Binding ShortcutNote}"
                                Visibility="{Binding ShowsMarkNoSummary, Converter={StaticResource BoolToVisibility}}" />
                 </WrapPanel>
 

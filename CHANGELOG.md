@@ -1,12 +1,19 @@
 # Changelog
 
-## [1.7.0] - em desenvolvimento
+## [1.7.0] - 2026-12-24
 
 ### Adicionado
 - Regra DAX011, "medidas com o mesmo DAX": junta num grupo as medidas com a fórmula inteira e o formato iguais, mostra o DAX em comum e onde
   cada uma aparece. É uma melhoria: não desconta da nota.
+- Regra USO006, "páginas com visuais demais": mais de 15 visuais com campos numa página visível, com a contagem por tipo. O limite é uma referência
+  e a regra é uma melhoria: não desconta da nota.
+- Regra MOD011, "colunas calculadas que poderiam ser medidas": coluna de tabela com 1 milhão de linhas ou mais, que só usa a própria linha e só
+  é somada em medidas. Aparece depois que os tamanhos das tabelas chegam e com todos os relatórios lidos. É uma melhoria: não desconta da nota.
 
-### Mudado
+### Alterado
+- Depois de gravar, só o resultado mais recente fica aberto no alto da página; os outros, cada um com o seu Desfazer, abrem por "Mais", na mesma linha.
+- O menu continua mostrando de onde você veio ao abrir "Restaurar backup" ou a planilha de descrições.
+- "Copiar referências", na página Regras, copia só os objetos selecionados; sem nenhum selecionado, copia todos.
 - "Coluna de código somada por padrão" e "coluna numérica visível que já tem medida" não se aplicam mais a modelos com "Desencorajar medidas implícitas"
   ligado (todo modelo com grupo de cálculo): neles o Power BI não soma colunas sozinho. A nota desses modelos pode subir.
 - Os visuais aparecem com o nome que têm no Power BI ("Tabela", "Gráfico de linhas"), e não mais com o tipo técnico ("tableEx", "lineChart"),

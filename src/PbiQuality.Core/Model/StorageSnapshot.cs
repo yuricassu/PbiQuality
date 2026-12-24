@@ -2,7 +2,7 @@ namespace PbiQuality.Core.Model;
 
 /// <summary>
 /// How much memory the model takes in Power BI Desktop, in bytes, as last refreshed there. Kept apart from
-/// <see cref="ModelSnapshot"/>: it changes with the data, says nothing about quality and may not be available.
+/// <see cref="ModelSnapshot"/>: it changes with the data and may not be available.
 /// </summary>
 public sealed class StorageSnapshot(IReadOnlyList<TableSize> tables, IReadOnlyList<ColumnSize> columns)
 {

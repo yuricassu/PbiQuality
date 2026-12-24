@@ -547,7 +547,7 @@ public sealed partial class MainViewModel : ObservableObject
             await previous;
             if (Model != model) return;
             var storage = await _storage.ReadAsync(model.Instance, model.Snapshot.DatabaseId, CancellationToken.None);
-            if (storage is not null && Model == model) model.ApplySizes(storage);
+            if (storage is not null && Model == model) await model.ApplySizesAsync(storage);
         }
         catch (Exception)
         {

@@ -5,8 +5,23 @@ namespace PbiQuality.ReportLayout;
 /// <summary>Result of parsing a report definition, before the file information is added.</summary>
 public sealed record ParsedLayout(IReadOnlyList<FieldUse> Uses, int PageCount, int VisualCount, int UnreadableParts = 0)
 {
+    public IReadOnlyList<PageInfo> Pages { get; init; } = [];
     public IReadOnlyList<ReportMeasure> Measures { get; init; } = [];
     public bool MeasuresUnreadable { get; init; }
+}
+
+/// <summary>One visual or group of a page, to tell which visuals are seen.</summary>
+internal sealed record PageVisual(string? Id, string? ParentGroup, bool IsHidden, string? Type, bool HasFields)
+{
+    /// <summary>pt-BR types of the visuals that are seen and ask for data. A hidden group hides what is inside, at any depth.</summary>
+    public static IReadOnlyList<string> WithData(IReadOnlyList<PageVisual> visuals)
+    {
+        var byId = visuals.Where(v => v.Id is not null).ToLookup(v => v.Id!, StringComparer.Ordinal);
+        return visuals.Where(v => v.HasFields && !VisualTypes.IsDecoration(v.Type) && IsSeen(v, 0)).Select(v => VisualTypes.NameOf(v.Type)).ToList();
+
+        bool IsSeen(PageVisual v, int depth) =>
+            !v.IsHidden && (v.ParentGroup is null || depth > 50 || byId[v.ParentGroup].FirstOrDefault() is not { } group || IsSeen(group, depth + 1));
+    }
 }
 
 /// <summary>
@@ -43,6 +58,7 @@ public static class LegacyLayoutParser
 
         Add(uses, root["filters"], new UsageLocation(UsageSource.ReportFilter, null, null));
 
+        var pages = new List<PageInfo>();
         var sections = root["sections"] as JsonArray ?? [];
         foreach (var section in sections.OfType<JsonObject>())
         {
@@ -50,6 +66,7 @@ public static class LegacyLayoutParser
 
             Add(uses, section["filters"], new UsageLocation(UsageSource.PageFilter, page, null));
 
+            var visuals = new List<PageVisual>();
             foreach (var container in (section["visualContainers"] as JsonArray ?? []).OfType<JsonObject>())
             {
                 var configText = Text(container["config"]);
@@ -57,13 +74,19 @@ public static class LegacyLayoutParser
                 if (configText is not null && config is null) unreadable++;
                 var visual = VisualName(config?["singleVisual"]);
                 if (config?["singleVisual"] is not null) visualCount++;
+                var before = uses.Count;
 
                 var location = new UsageLocation(UsageSource.Visual, page, visual);
                 Add(uses, config, location);
                 Add(uses, container["query"], location);
                 Add(uses, container["dataTransforms"], location);
+                var single = config?["singleVisual"];
+                visuals.Add(new PageVisual(Text(config?["name"]), Text(config?["parentGroupName"]),
+                    IsHiddenLegacy(single) || IsHiddenLegacy(config?["singleVisualGroup"]), Text(single?["visualType"]), single is not null && uses.Count > before));
                 Add(uses, container["filters"], location with { Source = UsageSource.VisualFilter });
             }
+            var pageConfig = FieldWalker.TryParse(Text(section["config"]));
+            pages.Add(new PageInfo(page, Number(pageConfig?["visibility"]) is not (null or 0), Number(pageConfig?["type"]) is not (null or 0), PageVisual.WithData(visuals)));
         }
 
         // Bookmarks live in the report config; their saved state can filter by fields.
@@ -82,7 +105,7 @@ public static class LegacyLayoutParser
             measuresUnreadable = true;
         }
 
-        return new ParsedLayout(uses, sections.Count, visualCount, unreadable) { Measures = measures, MeasuresUnreadable = measuresUnreadable };
+        return new ParsedLayout(uses, sections.Count, visualCount, unreadable) { Pages = pages, Measures = measures, MeasuresUnreadable = measuresUnreadable };
     }
 
     private static void AddBookmarks(List<FieldUse> uses, JsonArray? bookmarks)
@@ -113,6 +136,15 @@ public static class LegacyLayoutParser
         return literal is { Length: >= 2 } && literal[0] == '\'' && literal[^1] == '\'' ? literal[1..^1].Replace("''", "'") : null;
     }
 
+    /// <summary>
+    /// The keys of a hidden visual and of a hidden or tooltip page were not checked against a file of the old format: any of
+    /// the known ones is accepted, and without them the visual or page counts as seen.
+    /// </summary>
+    private static bool IsHiddenLegacy(JsonNode? visual) =>
+        string.Equals(Text(visual?["display"]?["mode"]), "hidden", StringComparison.OrdinalIgnoreCase) || PbirParser.IsTrue(visual?["isHidden"]);
+
+    private static double? Number(JsonNode? node) => node is JsonValue v && v.TryGetValue<double>(out var n) ? n : null;
+
     internal static string? Text(JsonNode? node) =>
         node is JsonValue v && v.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s) ? s : null;
 }
@@ -130,6 +162,8 @@ public static class PbirParser
         var unreadable = 0;
 
         var pageNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var pageFlags = new List<(string Id, bool IsHidden, bool IsTooltip)>();
+        var pageVisuals = new Dictionary<string, List<PageVisual>>(StringComparer.OrdinalIgnoreCase);
         foreach (var (path, json) in all.Where(f => IsPageFile(f.Path)))
         {
             var id = path.Split('/')[1];
@@ -137,6 +171,8 @@ public static class PbirParser
             if (page is null) unreadable++;
             var name = LegacyLayoutParser.Text(page?["displayName"]) ?? id;
             pageNames[id] = name;
+            pageFlags.Add((id, LegacyLayoutParser.Text(page?["visibility"]) == "HiddenInViewMode", LegacyLayoutParser.Text(page?["type"]) == "Tooltip"));
+            pageVisuals[id] = [];
             LegacyLayoutParser.Add(uses, page?["filterConfig"], new UsageLocation(UsageSource.PageFilter, name, null));
         }
 
@@ -152,7 +188,13 @@ public static class PbirParser
             }
 
             var type = LegacyLayoutParser.Text(visual["visual"]?["visualType"]);
-            if (type is null && visual["visualGroup"] is not null) continue; // groups carry no fields
+            var item = new PageVisual(LegacyLayoutParser.Text(visual["name"]), LegacyLayoutParser.Text(visual["parentGroupName"]), IsTrue(visual["isHidden"]), type, false);
+            var siblings = pageVisuals.GetValueOrDefault(parts[1]);
+            if (type is null && visual["visualGroup"] is not null)
+            {
+                siblings?.Add(item);
+                continue; // groups carry no fields
+            }
             visualCount++;
 
             var name = LegacyLayoutParser.VisualName(type, LegacyLayoutParser.TitleLiteral(visual["visual"]?["visualContainerObjects"]?["title"]));
@@ -160,7 +202,9 @@ public static class PbirParser
 
             var filters = visual["filterConfig"];
             visual.Remove("filterConfig");
+            var before = uses.Count;
             LegacyLayoutParser.Add(uses, visual, location);
+            siblings?.Add(item with { HasFields = uses.Count > before });
             LegacyLayoutParser.Add(uses, filters, location with { Source = UsageSource.VisualFilter });
         }
 
@@ -192,8 +236,11 @@ public static class PbirParser
             }
         }
 
-        return new ParsedLayout(uses, pageNames.Count, visualCount, unreadable) { Measures = measures, MeasuresUnreadable = measuresUnreadable };
+        var pages = pageFlags.Select(p => new PageInfo(pageNames[p.Id], p.IsHidden, p.IsTooltip, PageVisual.WithData(pageVisuals[p.Id]))).ToList();
+        return new ParsedLayout(uses, pageNames.Count, visualCount, unreadable) { Pages = pages, Measures = measures, MeasuresUnreadable = measuresUnreadable };
     }
+
+    internal static bool IsTrue(JsonNode? node) => node is JsonValue v && v.TryGetValue<bool>(out var b) && b;
 
     private static bool IsPageFile(string path)
     {

@@ -150,12 +150,12 @@ public class DuplicateMeasuresTests
 
         Assert.Equal("2 grupos de medidas com o mesmo DAX", vm.SelectedRule!.Title);
         Assert.Null(vm.OpenGroup);
-        Assert.True(vm.ShowGroupHint);
+        Assert.StartsWith("Selecione um grupo", vm.OpenHint);
 
         var row = vm.SelectedObjects.Single(o => o.Name == "[a], [b]");
         vm.SetSelection([row]);
         Assert.Same(row, vm.OpenGroup);
-        Assert.False(vm.ShowGroupHint);
+        Assert.Null(vm.OpenHint);
         Assert.Equal(["medidas · aparece em 1 lugar dos relatórios", "medidas · usada por 1 outro cálculo"], row.GroupMembers.Select(m => m.Caption));
         Assert.StartsWith("[a], [b], 2 medidas", row.AccessibleName);
         Assert.Equal(("2 medidas: [a], [b]", ""), (row.Title, row.TypeText));
@@ -164,6 +164,9 @@ public class DuplicateMeasuresTests
 
         vm.CopyGroupDaxCommand.Execute(null);
         Assert.Equal("SUM ( vendas[preço] )", copied);
+        vm.CopyReferencesCommand.Execute(null);
+        Assert.Equal("[a]" + Environment.NewLine + "[b]", copied); // only what is selected
+        vm.SetSelection([]);
         vm.CopyReferencesCommand.Execute(null);
         Assert.Equal(["[a]", "[b]", "[c]", "[d]"], copied!.Split(Environment.NewLine).Order());
         Assert.Equal("4 referências copiadas.", vm.ActionMessage);

@@ -10,12 +10,31 @@
     d:DataContext="{d:DesignInstance vm:WritePageViewModel}">
     <StackPanel>
         <!-- One short line per write, with its own Desfazer. Not an InfoBar, which does not show buttons in this WPF-UI version. -->
-        <ItemsControl ItemsSource="{Binding FirstWrites}" ItemTemplate="{StaticResource WriteNoticeTemplate}" Focusable="False" Margin="0,0,0,8" Visibility="{Binding HasLastWrite, Converter={StaticResource BoolToVisibility}}" />
-        <!-- With several, only the last one stays open: the list below needs the height -->
-        <Expander Header="{Binding MoreWritesText}" Margin="0,0,0,8" Visibility="{Binding HasMoreWrites, Converter={StaticResource BoolToVisibility}}"
-                  AutomationProperties.Name="{Binding MoreWritesText}">
-            <ItemsControl ItemsSource="{Binding MoreWrites}" ItemTemplate="{StaticResource WriteNoticeTemplate}" Focusable="False" />
-        </Expander>
+        <!-- With several, only the last one stays open, and the others open from its line: the list below needs the height -->
+        <StackPanel Margin="0,0,0,8" Visibility="{Binding HasLastWrite, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel>
+                <ToggleButton x:Name="More" DockPanel.Dock="Right" Margin="8,0,0,4" Padding="12,0" VerticalAlignment="Stretch"
+                              ToolTip="{Binding MoreWritesText}" AutomationProperties.Name="{Binding MoreWritesText}"
+                              Visibility="{Binding HasMoreWrites, Converter={StaticResource BoolToVisibility}}">
+                    <ToggleButton.Resources>
+                        <!-- It opens a list, it is not a choice: no accent color when open -->
+                        <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="{DynamicResource ControlFillColorSecondary}" />
+                        <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="{DynamicResource ControlFillColorTertiary}" />
+                        <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="{DynamicResource ControlFillColorTertiary}" />
+                        <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="{DynamicResource TextFillColorPrimary}" />
+                        <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="{DynamicResource TextFillColorPrimary}" />
+                        <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="{DynamicResource TextFillColorPrimary}" />
+                    </ToggleButton.Resources>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding MoreWritesShort}" />
+                        <ui:SymbolIcon Symbol="ChevronDown16" Margin="6,0,0,0" />
+                    </StackPanel>
+                </ToggleButton>
+                <ItemsControl ItemsSource="{Binding FirstWrites}" ItemTemplate="{StaticResource WriteNoticeTemplate}" Focusable="False" />
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding MoreWrites}" ItemTemplate="{StaticResource WriteNoticeTemplate}" Focusable="False"
+                          Visibility="{Binding IsChecked, ElementName=More, Converter={StaticResource BoolToVisibility}}" />
+        </StackPanel>
         <ui:TextBlock Style="{StaticResource Caption}" Margin="0,0,0,12" Text="{Binding AlsoText}" Visibility="{Binding AlsoText, Converter={StaticResource EmptyToCollapsed}}" />
 
         <StackPanel Margin="0,0,0,12" Visibility="{Binding HasLost, Converter={StaticResource BoolToVisibility}}">

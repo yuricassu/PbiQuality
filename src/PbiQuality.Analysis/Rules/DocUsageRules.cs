@@ -175,6 +175,8 @@ public static class RuleCatalog
     [
         new MeasureWithError(),
         new MissingReportField(),
+        new CrowdedPage(),
+        new CalculatedColumnAsMeasure(),
         new IfErrorUsed(),
         new AmbiguousReference(),
         new FilterWholeTable(),

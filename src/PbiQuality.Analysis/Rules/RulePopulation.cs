@@ -93,6 +93,12 @@ public enum RulePopulation
 
     /// <summary>Distinct fields the report uses (needs the report).</summary>
     ReportFields,
+
+    /// <summary>Pages of the reports the reader sees, with some visual that asks for data (<see cref="CrowdedPage.Pages"/>).</summary>
+    PagesWithData,
+
+    /// <summary>Numeric calculated columns of tables with many rows (<see cref="CalculatedColumnAsMeasure.Candidates"/>; needs the sizes).</summary>
+    CalculatedColumnsOfBigTables,
 }
 
 /// <summary>Counts the population of a rule over the same context (and DAX cache) the rule reads.</summary>
@@ -138,6 +144,8 @@ public static class PopulationCounter
         RulePopulation.NamedObjects => ctx.Index.Tables.Sum(t => 1 + t.Columns.Count + t.Measures.Count),
         RulePopulation.Columns => ctx.Index.Tables.Sum(t => t.Columns.Count),
         RulePopulation.ReportFields => ctx.Usage is null ? 0 : ctx.Usage.Reports.SelectMany(r => r.Uses).Select(u => u.Field).Distinct().Count(),
+        RulePopulation.CalculatedColumnsOfBigTables => CalculatedColumnAsMeasure.Candidates(ctx).Count(),
+        RulePopulation.PagesWithData => CrowdedPage.Pages(ctx).Count(),
         _ => null,
     };
 

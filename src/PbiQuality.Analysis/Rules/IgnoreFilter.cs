@@ -1,4 +1,5 @@
 using PbiQuality.Analysis.Overview;
+using PbiQuality.Analysis.Usage;
 using PbiQuality.Core;
 
 namespace PbiQuality.Analysis.Rules;
@@ -80,13 +81,16 @@ public static class IgnoreFilter
         }
 
         // Only a rule that ran can say its finding is gone (report rules wait for the report).
+        // and only a report that was read, that its page is.
+        var reports = (context.Usage?.Reports ?? []).Select(r => ReportNames.Of(r.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var ran = run.Evaluated.Where(r => r.Severity != Severity.Error).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
         return run with
         {
             Findings = active,
             Ignored = ignored,
             Reopened = reopened,
-            NoLongerFound = entries.Where(e => ran.Contains(e.RuleId) && !used.Contains(e)).ToList(),
+            NoLongerFound = entries.Where(e => ran.Contains(e.RuleId) && !used.Contains(e)
+                && (e.Target.ObjectType != ObjectTypes.Page || reports.Contains(e.Target.Table ?? ""))).ToList(),
         };
     }
 

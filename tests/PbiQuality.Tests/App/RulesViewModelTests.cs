@@ -161,7 +161,7 @@ public class RulesViewModelTests
         var rules = Take("E", r => r is { Kind: FindingKind.Problem, Severity: Severity.Error })
             .Concat(Take("W", r => r is { Kind: FindingKind.Problem, Severity: Severity.Warning }))
             .Concat(Take("I", r => r is { Kind: FindingKind.Problem, Severity: Severity.Info }))
-            .Concat(Take("M", r => r.Kind == FindingKind.Improvement))
+            .Concat(Take("M", r => r is { Kind: FindingKind.Improvement, NeedsReport: false }))
             .Select(i => (IRule)new AlwaysHits(i)).ToList();
         var vm = new RulesViewModel(Model, _ => { }, rules);
         await vm.RunAsync(null);

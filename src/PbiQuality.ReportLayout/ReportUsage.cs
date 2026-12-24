@@ -68,11 +68,18 @@ public sealed record FieldUse(FieldRef Field, UsageLocation Location);
 /// <param name="Table">Model table it is shown in.</param>
 public sealed record ReportMeasure(string Table, string Name, string Expression);
 
+/// <summary>A page of the report and the visuals in it that ask the model for data.</summary>
+/// <param name="IsHidden">Not in the list of pages when reading.</param>
+/// <param name="IsTooltip">Shown only over a visual.</param>
+/// <param name="DataVisuals">Type, in pt-BR, of each visual that is seen and has a field; its filters do not count.</param>
+public sealed record PageInfo(string Name, bool IsHidden, bool IsTooltip, IReadOnlyList<string> DataVisuals);
+
 /// <summary>Every field the report's visuals, filters and bookmarks refer to.</summary>
 public sealed record ReportUsage(string Path, ReportFormat Format, DateTime SavedAt, IReadOnlyList<FieldUse> Uses)
 {
     public int PageCount { get; init; }
     public int VisualCount { get; init; }
+    public IReadOnlyList<PageInfo> Pages { get; init; } = [];
 
     /// <summary>Measures that exist only in this report.</summary>
     public IReadOnlyList<ReportMeasure> Measures { get; init; } = [];

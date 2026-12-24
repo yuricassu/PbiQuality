@@ -7,6 +7,7 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:vm="clr-namespace:PbiQuality.App.ViewModels"
     xmlns:views="clr-namespace:PbiQuality.App.Views"
+    xmlns:ov="clr-namespace:PbiQuality.Analysis.Overview;assembly=PbiQuality.Analysis"
     mc:Ignorable="d"
     d:DataContext="{d:DesignInstance vm:MainViewModel}"
     Title="Regras">
@@ -339,6 +340,11 @@
 
                     <ui:TextBlock Style="{StaticResource SectionTitle}" Margin="0,16,0,4" Text="Como corrigir" />
                     <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Text="{Binding Fix}" />
+                    <ui:TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding Reference}"
+                                  Visibility="{Binding Reference, Converter={StaticResource EmptyToCollapsed}}" />
+                    <ui:HyperlinkButton Padding="0,4" Content="Ver o tamanho em Tabelas" CommandParameter="{x:Static ov:ObservationArea.Tables}"
+                                        Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                        Visibility="{Binding ShowSizesLink, Converter={StaticResource BoolToVisibility}}" />
                     <StackPanel Visibility="{Binding HasExample, Converter={StaticResource BoolToVisibility}}" Margin="0,8,0,0">
                         <TextBox Style="{StaticResource DaxBox}" Text="{Binding Example, Mode=OneWay}" MaxHeight="160" />
                         <ui:Button Appearance="Transparent" Margin="0,4,0,0" Content="Copiar exemplo" Icon="{ui:SymbolIcon Copy24}"
@@ -407,8 +413,20 @@
                         </ui:ListView>
 
                         <!-- Measures with the same DAX: the formula and where each one is used -->
-                        <ui:TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap" Text="Selecione um grupo para ver o DAX e onde cada medida aparece."
-                                      Visibility="{Binding DataContext.ShowGroupHint, ElementName=Root, Converter={StaticResource BoolToVisibility}}" />
+                        <ui:TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding DataContext.OpenHint, ElementName=Root}"
+                                      Visibility="{Binding DataContext.OpenHint, ElementName=Root, Converter={StaticResource EmptyToCollapsed}}" />
+                        <StackPanel x:Name="PagePanel" Margin="0,12,0,0" DataContext="{Binding DataContext.OpenPage, ElementName=Root}"
+                                    Visibility="{Binding Converter={StaticResource EmptyToCollapsed}}">
+                            <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Visuais da página" />
+                            <ui:TextBlock Style="{StaticResource Caption}" Margin="0,0,0,4" TextWrapping="Wrap" Text="Só visuais com campos. Não contam texto, imagem, forma, botão e visual oculto." />
+                            <ItemsControl ItemsSource="{Binding Finding.Breakdown}" Focusable="False" AutomationProperties.Name="Visuais da página">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <ui:TextBlock FontTypography="Body" Margin="0,2" TextWrapping="Wrap" Text="{Binding}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
                         <StackPanel x:Name="GroupPanel" Margin="0,12,0,0" DataContext="{Binding DataContext.OpenGroup, ElementName=Root}"
                                     Visibility="{Binding Converter={StaticResource EmptyToCollapsed}}">
                             <ui:TextBlock Style="{StaticResource SectionTitle}" Text="DAX em comum" />

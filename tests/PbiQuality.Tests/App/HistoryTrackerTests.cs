@@ -111,6 +111,19 @@ public sealed class HistoryTrackerTests : IDisposable
     });
 
     [Fact]
+    public Task Rules_that_run_again_with_the_sizes_do_not_compare_a_reading_with_itself() => UiThread.Run(async () =>
+    {
+        var window = await Opened(Model("a", "b"));
+        var completed = false;
+        window.Vm.Model!.Rules.Completed += _ => completed = true;
+        await window.Vm.Model.ApplySizesAsync(new StorageSnapshot([new TableSize("vendas", 2_000_000, 1)], []));
+        Assert.True(completed);
+        await window.Vm.Model.StartTrackingAsync(); // waits for the one in progress
+        Assert.Equal(HistoryState.First, window.Status.State);
+        Assert.Single(await window.Kept());
+    });
+
+    [Fact]
     public Task What_is_fixed_right_after_the_first_reading_shows_then_and_the_next_time() => UiThread.Run(async () =>
     {
         var window = await Opened(Model("a", "b", "c"));

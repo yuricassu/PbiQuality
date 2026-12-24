@@ -112,7 +112,8 @@ public sealed partial class RulesViewModel
     {
         OnPropertyChanged(nameof(IgnoreScopeText));
         OnPropertyChanged(nameof(OpenGroup));
-        OnPropertyChanged(nameof(ShowGroupHint));
+        OnPropertyChanged(nameof(OpenPage));
+        OnPropertyChanged(nameof(OpenHint));
         OnPropertyChanged(nameof(AskText));
         OnPropertyChanged(nameof(IgnoreButtonText));
         OnPropertyChanged(nameof(ShowIgnoreButton));
@@ -143,7 +144,12 @@ public sealed partial class RulesViewModel
 
     public string ReasonHint => string.IsNullOrWhiteSpace(Reason) ? "Escreva o motivo para continuar." : "";
 
-    public string IgnoreScopeText => (SelectedRule?.HasGroups == true ? "Vale para o grupo: se outra medida passar a ter o mesmo DAX, ele volta. " : "") + KeptWhereText;
+    public string IgnoreScopeText => (SelectedRule switch
+    {
+        { HasGroups: true } => "Vale para o grupo: se outra medida passar a ter o mesmo DAX, ele volta. ",
+        { HasPages: true } => "Vale para esta página deste relatório, mesmo que ela ganhe visuais. ",
+        _ => "",
+    }) + KeptWhereText;
 
     /// <summary>Said once for every decision, in the list of ignored findings.</summary>
     public string KeptWhereText => _ignores.IsKept
@@ -317,19 +323,20 @@ public sealed partial class RulesViewModel
         if (_raw is not { } raw || IsRefreshing) return; // a run in progress picks the newest decisions by itself
         var version = _version;
         var usage = LastRunUsage;
-        var run = await FilterAsync(raw);
-        if (version != _version) return;
+        var run = await FilterAsync(raw, _baseContext.WithUsage(usage));
+        // A run without a sign on screen (the sizes arrived) may have ended meanwhile: it already has the newest decisions.
+        if (version != _version || !ReferenceEquals(raw, _raw)) return;
         _filterError = null;
         Show(run, usage);
     }
 
     /// <summary>Until the decisions are the ones in force: they may change while the filter runs.</summary>
-    private async Task<RuleRun> FilterAsync(RuleRun raw)
+    private async Task<RuleRun> FilterAsync(RuleRun raw, RuleContext context)
     {
         while (true)
         {
             var entries = _ignores.Entries;
-            var run = await Task.Run(() => IgnoreFilter.Apply(raw, _baseContext, entries));
+            var run = await Task.Run(() => IgnoreFilter.Apply(raw, context, entries));
             if (ReferenceEquals(entries, _ignores.Entries)) return run;
         }
     }

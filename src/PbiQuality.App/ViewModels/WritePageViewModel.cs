@@ -22,9 +22,9 @@ public abstract partial class WritePageViewModel : ObservableObject
         _kinds = properties.Select(ModelChange.KindOf).Distinct().ToArray();
         LastWrites = properties.Where(p => edits.LastWrite(p) is not null)
             .Select(p => new WriteNotice(edits.LastWrite(p)!, p, () => !IsWriting, UndoAsync)).ToList();
-        // Two fit; from three on, the list would lose its height to them.
+        // Only the most recent stays open: the list would lose its height to the others.
         var recent = LastWrites.OrderByDescending(w => edits.OrderOf(w.Property)).ThenByDescending(w => w.Severity == InfoBarSeverity.Warning).ToList();
-        FirstWrites = recent.Take(recent.Count <= 2 ? 2 : 1).ToList();
+        FirstWrites = recent.Take(1).ToList();
         MoreWrites = recent.Skip(FirstWrites.Count).ToList();
         var others = Enum.GetValues<ModelProperty>().Except(properties)
             .Where(p => recent.Count > 0 && edits.LastWrite(p)?.BackupPath == recent[0].Batch.BackupPath) // of the write on screen, not of an older one
@@ -68,22 +68,26 @@ public abstract partial class WritePageViewModel : ObservableObject
     public IReadOnlyList<WriteNotice> LastWrites { get; }
     public bool HasLastWrite => LastWrites.Count > 0;
 
-    /// <summary>Always on screen: all of them, or only the most recent when there are several.</summary>
+    /// <summary>Always on screen: the most recent.</summary>
     public IReadOnlyList<WriteNotice> FirstWrites { get; }
 
     /// <summary>One click away, each with its own Desfazer.</summary>
     public IReadOnlyList<WriteNotice> MoreWrites { get; }
     public bool HasMoreWrites => MoreWrites.Count > 0;
 
+    /// <summary>"Mais 3, 1 com aviso": on the line of the most recent.</summary>
+    public string MoreWritesShort => $"Mais {MoreWrites.Count}{MoreWarnings}";
+
+    private string MoreWarnings => MoreWrites.Count(w => w.Severity == InfoBarSeverity.Warning) is > 0 and var n ? $", {n} com aviso" : "";
+
     public string MoreWritesText
     {
         get
         {
-            var warnings = MoreWrites.Count(w => w.Severity == InfoBarSeverity.Warning);
             // One write may give several results: a format, a folder and a description.
             var what = LastWrites.Select(w => w.Batch.BackupPath).Distinct().Count() == 1 ? $"{TableItem.Plural(MoreWrites.Count, "resultado", "resultados")} desta gravação"
                 : $"{TableItem.Plural(MoreWrites.Count, "gravação", "gravações")} nesta sessão";
-            return $"Mais {what}{(warnings == 0 ? "" : $", {warnings} com aviso")}";
+            return $"Mais {what}{MoreWarnings}";
         }
     }
 

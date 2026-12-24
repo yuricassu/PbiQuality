@@ -769,6 +769,22 @@ public class HtmlReportWriterTests
     }
 
     [Fact]
+    public void A_crowded_page_says_its_report_its_visuals_and_that_the_limit_is_a_reference()
+    {
+        var rule = RuleCatalog.All.Single(r => r.Info.Id == "USO006").Info;
+        var finding = new Finding(rule.Id, rule.Category, rule.Kind, rule.Severity, rule.Singular, "16 visuais", new ObjectRef("Page", "Vendas.pbix", "Home"))
+        {
+            Breakdown = ["Cartão: 13", "Matriz: 3"],
+        };
+        var html = HtmlReportWriter.Write(Typical() with { Improvements = [new RuleSummary(rule, [finding, finding])] });
+
+        Assert.Contains(" (Vendas.pbix)<", html);
+        Assert.Contains("<summary>Ver os visuais da página</summary><p>Cartão: 13 · Matriz: 3</p>", html);
+        Assert.Equal(2, html.Split("é uma referência, não uma regra").Length);
+        Assert.DoesNotContain("<option value=\"Vendas.pbix\">", html); // a report is not a table
+    }
+
+    [Fact]
     public void The_lowest_band_is_never_called_critical()
     {
         Assert.Equal("Insuficiente", Labels.Band(ScoreBand.Insufficient));

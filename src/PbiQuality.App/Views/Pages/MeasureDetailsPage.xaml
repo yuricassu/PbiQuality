@@ -86,13 +86,26 @@
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" MinHeight="16" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <ui:TextBlock FontTypography="BodyStrong" VerticalAlignment="Center" Margin="0,0,12,0" Typography.NumeralAlignment="Tabular" TextWrapping="Wrap"
                                       Text="{Binding CardTitle}" Visibility="{Binding IsWriting, Converter={StaticResource InverseBoolToVisibility}}" />
-                        <ui:TextBlock Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource Caption}" Margin="0,4,0,0" Text="{Binding CardHint, NotifyOnTargetUpdated=True}"
+                        <ui:TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding CardHint, NotifyOnTargetUpdated=True}"
                                       AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="OnLiveTextUpdated"
-                                      Visibility="{Binding IsWriting, Converter={StaticResource InverseBoolToVisibility}}" />
+                                      Visibility="{Binding IsWriting, Converter={StaticResource InverseBoolToVisibility}}">
+                            <!-- Empty, it takes no height; never collapsed, or a screen reader would miss the next text -->
+                            <ui:TextBlock.Style>
+                                <Style TargetType="ui:TextBlock" BasedOn="{StaticResource Caption}">
+                                    <Setter Property="Margin" Value="0,4,0,0" />
+                                    <Style.Triggers>
+                                        <Trigger Property="Text" Value="">
+                                            <Setter Property="Margin" Value="0" />
+                                            <Setter Property="Height" Value="0" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ui:TextBlock.Style>
+                        </ui:TextBlock>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding IsWriting, Converter={StaticResource BoolToVisibility}}">
                             <ui:ProgressRing IsIndeterminate="True" Width="20" Height="20" Margin="0,0,12,0" />
                             <ui:TextBlock FontTypography="Body" VerticalAlignment="Center" Text="{Binding ProgressText}" />

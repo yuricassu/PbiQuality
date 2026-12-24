@@ -29,6 +29,8 @@ public static class Categories
 /// the score weighs the findings against it.</param>
 /// <param name="Revision">Raised when the rule starts to find something else or changes severity or kind: findings of two
 /// revisions are not compared.</param>
+/// <param name="Reference">For a rule with a limit: says that the number is a reference and what to do when it does not fit (pt-BR).</param>
+/// <param name="NeedsStorage">Evaluated only when the sizes of the tables are known: they arrive after the first results, or never.</param>
 public sealed record RuleInfo(
     string Id,
     string Category,
@@ -43,7 +45,9 @@ public sealed record RuleInfo(
     bool NeedsReport = false,
     RulePopulation Population = RulePopulation.Unspecified,
     int Revision = 1,
-    bool NeedsAllReports = false);
+    bool NeedsAllReports = false,
+    string? Reference = null,
+    bool NeedsStorage = false);
 
 public interface IRule
 {
@@ -88,12 +92,13 @@ public sealed class RuleContext
     private readonly DaxCache _dax;
 
     public RuleContext(ModelSnapshot model, UsageAnalysis? usage = null)
-        : this(model, usage, new ModelIndex(model), new DaxCache())
+        : this(model, usage, null, new ModelIndex(model), new DaxCache())
     {
     }
 
-    private RuleContext(ModelSnapshot model, UsageAnalysis? usage, ModelIndex index, DaxCache dax)
+    private RuleContext(ModelSnapshot model, UsageAnalysis? usage, StorageSnapshot? storage, ModelIndex index, DaxCache dax)
     {
+        Storage = storage;
         Model = model;
         Usage = usage;
         Index = index;
@@ -105,13 +110,19 @@ public sealed class RuleContext
     /// <summary>Report usage; null when the report was not read (yet) or not found.</summary>
     public UsageAnalysis? Usage { get; }
 
+    /// <summary>Rows and memory of each table; null when not known (yet).</summary>
+    public StorageSnapshot? Storage { get; }
+
     public ModelIndex Index { get; }
 
     /// <summary>How many times an expression was tokenized (for tests of the cache).</summary>
     internal int ParseCount => Volatile.Read(ref _dax.Parses);
 
     /// <summary>Same model, index and DAX cache, with the report usage.</summary>
-    public RuleContext WithUsage(UsageAnalysis? usage) => new(Model, usage, Index, _dax);
+    public RuleContext WithUsage(UsageAnalysis? usage) => new(Model, usage, Storage, Index, _dax);
+
+    /// <summary>Same model, usage, index and DAX cache, with the sizes.</summary>
+    public RuleContext WithStorage(StorageSnapshot? storage) => new(Model, Usage, storage, Index, _dax);
 
     /// <summary>
     /// Tokens and calls of an expression. Cached by text only: resolving names depends on where the
@@ -218,6 +229,7 @@ public static class RuleEngine
         {
             if (rule.Info.NeedsReport && context.Usage is null) continue;
             if (rule.Info.NeedsAllReports && context.Usage is not { IsComplete: true }) continue;
+            if (rule.Info.NeedsStorage && context.Storage is null) continue;
             List<Finding> hits;
             try
             {

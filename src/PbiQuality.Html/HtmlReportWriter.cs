@@ -412,6 +412,7 @@ public static class HtmlReportWriter
         h.Open("dl", new Attr("class", "facts")).Line();
         h.Element("dt", "Por que importa").Element("dd", info.Why).Line();
         h.Element("dt", "O que fazer").Element("dd", info.Fix).Line();
+        if (info.Reference is not null) h.Element("dt", "Referência").Element("dd", info.Reference).Line();
         if (!string.IsNullOrWhiteSpace(info.Example))
             h.Element("dt", "Exemplo").Open("dd").Open("pre").Element("code", info.Example).Close("pre").Close("dd").Line();
         h.Element("dt", $"Objetos afetados ({N(s.Count)})").Line();
@@ -423,6 +424,7 @@ public static class HtmlReportWriter
             var where = Where(f);
             if (where.Length > 0) h.Text(" ").Element("span", where, new Attr("class", "type"));
             if (!string.IsNullOrWhiteSpace(f.Detail)) h.Text(" ").Element("span", $"— {f.Detail}", new Attr("class", "detail"));
+            if (f.Breakdown is not null) h.Open("details").Element("summary", "Ver os visuais da página").Element("p", string.Join(" · ", f.Breakdown)).Close("details");
             if (f.Dax is not null) h.Open("details").Element("summary", "Ver o DAX em comum").Open("pre").Element("code", f.Dax).Close("pre").Close("details");
             h.Close("li").Line();
         }
@@ -715,6 +717,7 @@ public static class HtmlReportWriter
     {
         null => "",
         { ObjectType: ObjectTypes.Table } => target.Name,
+        { ObjectType: ObjectTypes.Page } => "", // its Table is the report
         _ => target.Table ?? "",
     };
 
@@ -733,7 +736,7 @@ public static class HtmlReportWriter
     private static string ObjectWhere(ObjectRef? target)
     {
         var type = TypeName(target);
-        if (target?.Table is { Length: > 0 } table && target.ObjectType != ObjectTypes.Table)
+        if (target?.Table is { Length: > 0 } table && target.ObjectType is not (ObjectTypes.Table or ObjectTypes.Page))
             return type.Length > 0 ? $"{type} · {table}" : table;
         return type;
     }
@@ -746,6 +749,7 @@ public static class HtmlReportWriter
         ObjectTypes.Table => "Tabela",
         ObjectTypes.Relationship => "Relacionamento",
         ObjectTypes.CalculationItem => "Item de cálculo",
+        ObjectTypes.Page => "Página",
         _ => "",
     };
 

@@ -40,6 +40,7 @@ public sealed partial class FindingRow(Finding finding, IgnoredFinding? reopened
         ObjectTypes.Relationship => "Relacionamento",
         ObjectTypes.Model => "Modelo",
         ObjectTypes.CalculationItem => "Item de cálculo",
+        ObjectTypes.Page => "Página",
         _ => "",
     };
     public string Detail => finding.Detail;
@@ -100,6 +101,15 @@ public sealed class RuleRow : ObservableObject
 
     /// <summary>Its findings are groups of measures.</summary>
     public bool HasGroups => Objects.Any(o => o.IsGroup);
+
+    /// <summary>Its findings are pages of the reports.</summary>
+    public bool HasPages => Objects.Any(o => o.Finding.Target?.ObjectType == ObjectTypes.Page);
+
+    /// <summary>It judges by the size of the tables: a link shows them.</summary>
+    public bool ShowSizesLink => Rule.NeedsStorage;
+
+    /// <summary>For a rule with a limit: the number is a reference.</summary>
+    public string? Reference => Rule.Reference;
 
     /// <summary>Its findings are missing descriptions: the list can be exported to be written elsewhere.</summary>
     public bool IsAboutDescriptions { get; }
@@ -200,7 +210,7 @@ public enum RuleGroup
 /// <summary>Runs the rules (off the UI thread) and shows them grouped by severity.</summary>
 public sealed partial class RulesViewModel : ObservableObject
 {
-    private readonly RuleContext _baseContext;
+    private RuleContext _baseContext; // gets the sizes when they arrive
     private readonly Action<string> _copy;
     private readonly IReadOnlyList<IRule>? _rules;
     private readonly IUserFiles? _files;
@@ -349,16 +359,24 @@ public sealed partial class RulesViewModel : ObservableObject
         return _current = RunCoreAsync(usage);
     }
 
+    /// <summary>The sizes arrived: the rules run again with them, without a sign of it on screen but what they find.</summary>
+    public Task ApplyStorageAsync(StorageSnapshot storage)
+    {
+        _baseContext = _baseContext.WithStorage(storage);
+        // Nothing ran yet: the first run already has the sizes.
+        return _current is null ? Task.CompletedTask : _current = RunCoreAsync(_lastUsage, isQuiet: true);
+    }
+
     /// <summary>Rule id of the single failure recorded when the whole rule engine threw.</summary>
     internal const string EngineFailure = "*";
 
     private Task? _current;
     private UsageAnalysis? _lastUsage;
 
-    private async Task RunCoreAsync(UsageAnalysis? usage)
+    private async Task RunCoreAsync(UsageAnalysis? usage, bool isQuiet = false)
     {
         var version = ++_version;
-        if (!IsLoading) IsRefreshing = true;
+        if (!IsLoading && !isQuiet) IsRefreshing = true;
         var context = _baseContext.WithUsage(usage);
         RuleRun raw, run;
         string? filterError = null;
@@ -373,7 +391,7 @@ public sealed partial class RulesViewModel : ObservableObject
         }
         try
         {
-            run = await FilterAsync(raw);
+            run = await FilterAsync(raw, context);
         }
         catch (Exception ex) // better everything with a warning than nothing
         {
@@ -477,7 +495,7 @@ public sealed partial class RulesViewModel : ObservableObject
     [RelayCommand]
     private void CopyReferences()
     {
-        var names = SelectedObjects.SelectMany(o => o.References).ToList();
+        var names = (_selection.Count > 0 ? _selection : SelectedObjects).SelectMany(o => o.References).ToList();
         Copy(string.Join(Environment.NewLine, names), $"{TableItem.Plural(names.Count, "referência copiada", "referências copiadas")}.");
     }
 

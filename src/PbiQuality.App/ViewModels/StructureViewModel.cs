@@ -232,7 +232,7 @@ public sealed partial class StructureViewModel : WritePageViewModel
     {
         get
         {
-            if (!HasToWrite) return Announcement ?? "Selecione colunas para ocultar, não resumir ou formatar, ou um item só para descrever.";
+            if (!HasToWrite) return Announcement ?? ""; // the empty panel beside it says what to do
             var outside = ToWriteCount - Visible.Count(i => i.WillWrite);
             return string.Join(" ", new[] { Announcement, outside > 0 ? $"Inclui {outside} fora da lista atual." : null }.Where(t => t is not null));
         }
@@ -310,13 +310,18 @@ public sealed partial class StructureViewModel : WritePageViewModel
     public string MarkHideText => $"Marcar {MarkHideCount} para ocultar";
     public string MarkNoSummaryText => $"Marcar {Unmarked(hide: false).Count} para não resumir";
 
-    public string ShortcutNote => ShowsMarkNoSummary ? "Só marca. Nada é gravado até você confirmar."
+    private const string OnlyMarks = "Só marca. Nada é gravado até você confirmar.";
+
+    /// <summary>What only repeats the button goes in its tooltip: in a low window the list needs the line.</summary>
+    public bool ShowsShortcutNote => ShowsShortcut && ShortcutNote != OnlyMarks;
+
+    public string ShortcutNote => ShowsMarkNoSummary ? OnlyMarks
         : Reports == ReportsKnown.None ? "Para marcar várias de uma vez, é preciso ler o relatório na página Não usados. Uma a uma, você pode marcar agora."
         : Reports == ReportsKnown.Some ? "Para marcar várias de uma vez, todos os relatórios da lista precisam ser lidos. Veja a página Não usados."
         : Unmarked(hide: true).Count(i => i.IsInReports) is > 0 and var used
             ? MarkHideCount == 0 ? used == 1 ? "1 aparece em relatório: veja onde antes de decidir." : $"As {used} aparecem em relatório: decida uma a uma."
             : $"Só marca. {TableItem.Plural(used, "aparece em relatório e fica de fora", "aparecem em relatório e ficam de fora")}: decida uma a uma."
-        : "Só marca. Nada é gravado até você confirmar.";
+        : OnlyMarks;
 
     private bool CanMarkHide() => CanEdit && Reports == ReportsKnown.All && MarkHideCount > 0;
 

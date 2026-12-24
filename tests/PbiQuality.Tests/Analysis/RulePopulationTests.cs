@@ -15,7 +15,7 @@ public class RulePopulationTests
 
     private static UsageAnalysis Usage(ModelSnapshot model, params FieldRef[] fields) =>
         UsageAnalyzer.Analyze(model, new ReportUsage("x.pbix", ReportFormat.PbixLegacy, DateTime.Now,
-            fields.Select(f => new FieldUse(f, new UsageLocation(UsageSource.Visual, "Home", "card"))).ToList()) { PageCount = 1, VisualCount = 3 });
+            fields.Select(f => new FieldUse(f, new UsageLocation(UsageSource.Visual, "Home", "card"))).ToList()) { PageCount = 1, VisualCount = 3, Pages = fields.Length == 0 ? [] : [Page(model.Relationships.Count > 2 ? CrowdedPage.Limit + 1 : 1)] });
 
     /// <summary>Every field of the model, so nothing is unused.</summary>
     private static UsageAnalysis FullUsage(ModelSnapshot model) => Usage(model,
@@ -136,6 +136,18 @@ public class RulePopulationTests
         return (model, usage);
     }
 
+    private static readonly ModelSnapshot SummedColumn = M.Model([M.Measure("t", "SUM ( vendas[total] )")],
+        extraVendas: [M.Col("vendas", "total", hidden: true) with { Kind = ColumnKind.Calculated, Expression = "vendas[valor] * vendas[qtd]" }]);
+
+    private static UsageAnalysis FullUsageOfMeasures(ModelSnapshot model) =>
+        Usage(model, [.. model.Tables.SelectMany(t => t.Measures).Select(m => new FieldRef(m.Table, m.Name, FieldKind.Measure))]);
+
+    /// <summary>Every table with rows enough for the rules that look at the size.</summary>
+    private static RuleContext Context(ModelSnapshot model, UsageAnalysis? usage) => new RuleContext(model, usage)
+        .WithStorage(new StorageSnapshot(model.Tables.Select(t => new TableSize(t.Name, 2_000_000, 1)).ToList(), []));
+
+    private static PageInfo Page(int visuals) => new("Home", false, false, Enumerable.Repeat("Cartão", visuals).ToList());
+
     private static readonly CalculationItemSnapshot YtdItem =
         new() { Table = "Tempo", Name = "YTD", Expression = "CALCULATE ( SELECTEDMEASURE (), DATESYTD ( vendas[data] ) ) / [b]" };
 
@@ -150,6 +162,7 @@ public class RulePopulationTests
             ["padrão com relatório"] = (M.Model(), FullUsage(M.Model())),
             ["sujo"] = (dirty, null),
             ["sujo com relatório"] = (dirty, dirtyUsage),
+            ["coluna calculada grande"] = (SummedColumn, FullUsageOfMeasures(SummedColumn)),                          // MOD011
             ["só coluna calculada"] = (OnlyCalculatedColumn, null),
             ["uma tabela só com SUM"] = (OneTableSumOnly, null),
             ["grupo de cálculo"] = (M.Model([M.Measure("b", "1")],
@@ -207,7 +220,7 @@ public class RulePopulationTests
     public void Every_rule_of_the_catalog_fires_in_some_model_of_the_invariant()
     {
         // Otherwise the invariant below would say nothing about that rule.
-        var fired = InvariantModels.Value.Values.SelectMany(m => RuleEngine.Run(new RuleContext(m.Model, m.Usage)).Findings)
+        var fired = InvariantModels.Value.Values.SelectMany(m => RuleEngine.Run(Context(m.Model, m.Usage)).Findings)
             .Select(f => f.RuleId).ToHashSet();
 
         Assert.Empty(RuleCatalog.All.Select(r => r.Info.Id).Where(id => !fired.Contains(id)));
@@ -218,7 +231,7 @@ public class RulePopulationTests
     public void A_finding_implies_a_population_above_zero(string name)
     {
         var (model, usage) = InvariantModels.Value[name];
-        var run = RuleEngine.Run(new RuleContext(model, usage));
+        var run = RuleEngine.Run(Context(model, usage));
 
         Assert.NotNull(run.Populations);
         var wrong = run.Findings.Select(f => f.RuleId).Distinct()
@@ -327,6 +340,7 @@ public class RulePopulationTests
     [InlineData("USO002")]
     [InlineData("USO003")]
     [InlineData("USO005")]
+    [InlineData("USO006")]
     public void Report_rules_count_their_population_too(string id)
     {
         var nothing = new ModelSnapshot { DatabaseName = "db", DatabaseId = "id" };

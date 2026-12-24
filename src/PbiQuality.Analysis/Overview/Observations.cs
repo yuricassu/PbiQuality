@@ -60,12 +60,14 @@ public static class Observations
         null => "",
         { ObjectType: ObjectTypes.Measure } => $"[{target.Name}]",
         { ObjectType: ObjectTypes.Table or ObjectTypes.Relationship or ObjectTypes.Model } => target.Name,
+        { ObjectType: ObjectTypes.Page, Table: not null } => $"{target.Name} ({target.Table})", // two reports may have a page with this name
         { Table: null } => target.Name,
         _ => $"{target.Table}[{target.Name}]",
     };
 
     private static ObservationArea AreaOf(RuleSummary s)
     {
+        if (s.Findings[0].Target?.ObjectType == ObjectTypes.Page) return ObservationArea.Rules;
         if (s.Rule.Category == Categories.Usage) return ObservationArea.Usage;
         return s.Findings[0].Target?.ObjectType switch
         {

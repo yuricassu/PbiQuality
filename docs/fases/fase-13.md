@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 24/12/2026)
-- **Em andamento agora:** T2 (testes) e T3
-- **Próximo passo:** T4 e T5
+- **Em andamento agora:** testes da T4, T5, T7 e T8
+- **Próximo passo:** integração da fase
 
 ## Objetivo
 
@@ -83,13 +83,13 @@ e parar de acusar o que não é problema em modelos com medidas implícitas dese
 |---|---|---|---|---|---|---|
 | V0 | Provar: chaves de oculto e de dica no .pbix legado; filho de grupo oculto; botão com campo; coluna decimal sem formato no visual; nomes dos visuais na tela do Power BI | nada no produto; skill `pbi-report-layout` | — | esteira | Concluída | |
 | T1 | Opção "Desencorajar medidas implícitas" no retrato; MOD004 e MOD007 | `ModelSnapshot`, `TomSnapshotMapper`, `ModelRules`, `RulePopulation`, `QualityScore` | — | esteira | Integrada | 774f40d |
-| T2 | Nomes dos visuais em português | `ReportLayout/VisualTypes.cs` (novo), `LayoutParsers` | V0 | esteira | Testes | |
-| T3 | Medidas com o mesmo DAX, com o painel do grupo e o HTML | `Rules/DuplicateMeasures.cs` (novo), `RulesPage`, `RulesViewModel`, `HtmlReportWriter` | T1 | esteira | Testes | |
-| T4 | Visuais demais na página | `ReportUsage`, `LayoutParsers`, `Rules/CrowdedPage.cs` (novo), `RulesPage`, `HtmlReportWriter` | V0, T2, T3 | esteira | Pendente | |
-| T5 | Coluna calculada que poderia ser medida, com a rodada dos tamanhos | `RuleEngine`, `Rules/CalculatedColumnAsMeasure.cs` (novo), `RulesViewModel`, `ModelViewModel` | T3 | esteira | Pendente | |
+| T2 | Nomes dos visuais em português | `ReportLayout/VisualTypes.cs` (novo), `LayoutParsers` | V0 | esteira | Integrada | c0b545b |
+| T3 | Medidas com o mesmo DAX, com o painel do grupo e o HTML | `Rules/DuplicateMeasures.cs` (novo), `RulesPage`, `RulesViewModel`, `HtmlReportWriter` | T1 | esteira | Integrada | c0b545b |
+| T4 | Visuais demais na página | `ReportUsage`, `LayoutParsers`, `Rules/CrowdedPage.cs` (novo), `RulesPage`, `HtmlReportWriter` | V0, T2, T3 | esteira | Testes | |
+| T5 | Coluna calculada que poderia ser medida, com a rodada dos tamanhos | `RuleEngine`, `Rules/CalculatedColumnAsMeasure.cs` (novo), `RulesViewModel`, `ModelViewModel` | T3 | esteira | Testes | |
 | T6 | Coluna de valor sem formato e o filtro "Sem formato" | `Rules/ColumnWithoutFormat.cs` (novo), `StructureViewModel`, `StructurePage` | V0, T5 | esteira | **Cancelada pelo V0** | |
-| T7 | Destaque do menu e um aviso aberto por vez | `MainWindow.xaml.cs`, `WritePageViewModel`, `App.xaml` | — | esteira | Pendente | |
-| T8 | Versão 1.7.0, `CHANGELOG`, README, skills e roteiro | documentos | todas | esteira | Pendente | |
+| T7 | Destaque do menu e um aviso aberto por vez | `MainWindow.xaml.cs`, `WritePageViewModel`, `WriteStatus.xaml` | — | esteira | Testes | |
+| T8 | Versão 1.7.0, `CHANGELOG`, README, skills e roteiro | documentos | todas | esteira | Testes | |
 
 `RuleCatalog`, `RulePopulation`, `RuleTests` e a skill `dax-quality-rules` recebem linhas de quase todas as tarefas: entram uma por vez.
 
@@ -97,6 +97,14 @@ e parar de acusar o que não é problema em modelos com medidas implícitas dese
 
 | Id | Tarefa | Origem | Gravidade | Descrição | Situação |
 |---|---|---|---|---|---|
+| D1 | T5 | dev-senior | IMPORTANTE | Ignorar um achado enquanto as regras rodavam com os tamanhos trazia de volta o resultado antigo, sem a MOD011 | Corrigido, com teste |
+| D2 | T5 | dev-senior | IMPORTANTE | MOD011 aparecia mesmo com coluna escondida de um papel (OLS): a medida daria erro ou mostraria o total a quem não vê | Corrigido, com teste |
+| D3 | T5 | dev-senior | MENOR | MOD011 com coluna de número inteiro que arredonda cada linha, e com `EXCEPT` e parentes sobre a tabela inteira | Corrigido, com teste |
+| D4 | T7 | captura | IMPORTANTE | O segundo aviso, recolhido, ocupava a altura de um aviso: a lista não ganhava nada em 960x640 | Corrigido: "Mais 1" fica na linha do aviso; a dica do cartão, que repetia o painel ao lado, saiu; 4 linhas à vista, a quarta com o nome inteiro |
+| D5 | T5 | qa-tester | MENOR | Na primeira leitura de um arquivo, a chegada tardia dos tamanhos comparava a leitura com ela mesma | Corrigido, com teste |
+| D6 | T4 | qa-tester | MENOR | Página ignorada aparecia sem o relatório, e era dada como resolvida quando o relatório dela saía da lista | Corrigido, com teste |
+| D7 | T5 | qa-tester | MENOR | O texto dizia que toda coluna calculada arredonda; só a de número decimal fixo arredonda cada linha | Corrigido |
+| D8 | T4 | qa-tester | Pendência | Página oculta e de dica num .pbix legado real: não há um arquivo assim para conferir | Fica para quando houver um |
 
 ## Validação no modelo real
 

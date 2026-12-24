@@ -143,7 +143,7 @@ public sealed partial class MeasureDetailsViewModel : WritePageViewModel
     {
         get
         {
-            if (!HasToWrite) return Announcement ?? (IsAllFilter ? "Selecione medidas para trocar o formato ou a pasta, ou uma só para mudar a descrição." : "Selecione medidas e escolha o formato ou a pasta, ou escreva a descrição.");
+            if (!HasToWrite) return Announcement ?? ""; // the empty panel beside it says what to do
             var outside = ToWriteCount - Visible.Count(i => i.WillWrite);
             return string.Join(" ", new[] { Announcement, outside > 0 ? $"Inclui {outside} fora da lista atual." : null }.Where(s => s is not null));
         }

@@ -103,7 +103,7 @@ public class QualityReportBuilderTests
         Assert.Equal(new LayoutSummary("x.pbix", "PbixLegacy", new DateTime(2026, 12, 1), 2, 12, 1, 0, 0), report.Layout! with { Reports = [], NotRead = [] });
         Assert.Empty(report.Layout!.Reports); // one report: said as before
         Assert.Empty(report.Layout.NotRead);
-        Assert.Equal(RuleCatalog.All.Count, report.RulesEvaluated);
+        Assert.Equal(RuleCatalog.All.Count(r => !r.Info.NeedsStorage), report.RulesEvaluated); // no sizes here
         Assert.Equal(CategoryStatus.Evaluated, report.Score.Cat(Categories.Usage).Status);
     }
 

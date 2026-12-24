@@ -140,6 +140,7 @@ public class StructureViewModelTests
 
         var all = Open(model, usage: Usage(model, ["k1"]));
         Assert.Contains("1 aparece em relatório e fica de fora", all.ShortcutNote);
+        Assert.True(all.ShowsShortcutNote);
         Assert.Equal("Marcar 1 para ocultar", all.MarkHideText);
         all.MarkHideCommand.Execute(null);
         Assert.Equal((false, true), (Item(all, "vendas[k1]").WillHide, Item(all, "vendas[k2]").WillHide));
@@ -268,8 +269,8 @@ public class StructureViewModelTests
 
         edits.AddWrite(Batch("1", [text, hide]));
         var two = Open(model, edits);
-        Assert.Equal(two.LastWrites, two.FirstWrites); // two fit
-        Assert.False(two.HasMoreWrites);
+        Assert.Equal((2, 1, 1), (two.LastWrites.Count, two.FirstWrites.Count, two.MoreWrites.Count));
+        Assert.Equal("Mais 1 resultado desta gravação", two.MoreWritesText);
 
         edits.AddWrite(Batch("2", [], new SkippedChange(stop, SkipReason.ChangedSinceRead)));
         edits.AddWrite(Batch("3", [table]));
@@ -277,7 +278,7 @@ public class StructureViewModelTests
         Assert.Equal(4, vm.LastWrites.Count);
         Assert.Equal(ModelProperty.TableDescription, Assert.Single(vm.FirstWrites).Property);
         Assert.Equal([ModelProperty.ColumnSummarizeBy, ModelProperty.ColumnIsHidden, ModelProperty.ColumnDescription], vm.MoreWrites.Select(w => w.Property));
-        Assert.Equal("Mais 3 gravações nesta sessão, 1 com aviso", vm.MoreWritesText);
+        Assert.Equal(("Mais 3 gravações nesta sessão, 1 com aviso", "Mais 3, 1 com aviso"), (vm.MoreWritesText, vm.MoreWritesShort));
         Assert.All(vm.MoreWrites.Where(w => w.Batch.Changes.Count > 0), w => Assert.True(w.CanUndo));
     }
 
