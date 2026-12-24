@@ -1,5 +1,6 @@
 using PbiQuality.Analysis.Rules;
 using PbiQuality.Core;
+using PbiQuality.Core.Model;
 
 namespace PbiQuality.Analysis.Scoring;
 
@@ -76,6 +77,18 @@ public static class ScoreRules
     /// 4: MOD004 and MOD007 do not apply when implicit measures are discouraged (1.7.0).
     /// </summary>
     public const int Version = 4;
+
+    /// <summary>
+    /// A reading kept by 1.6.1 or before had the same calculation, for this model: version 4 changed only what models that
+    /// discourage implicit measures are asked. Says nothing about the other versions.
+    /// </summary>
+    internal static bool IsSameCalculation(int then, int now, ModelSnapshot model) =>
+        then == now || (then, now) == (3, 4) && !model.DiscourageImplicitMeasures;
+
+    /// <inheritdoc cref="IsSameCalculation"/>
+    internal static bool IsSameRule(RuleReading then, RuleReading now, ModelSnapshot model) =>
+        then.Revision == now.Revision
+        || now.Id is "MOD004" or "MOD007" && (then.Revision, now.Revision) == (1, 2) && !model.DiscourageImplicitMeasures;
 
     /// <summary>Category weights; the weights of categories not evaluated are spread over the others.</summary>
     public static readonly IReadOnlyList<(string Category, double Weight)> Weights =

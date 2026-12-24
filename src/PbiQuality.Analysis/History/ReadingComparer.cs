@@ -1,5 +1,7 @@
 using PbiQuality.Analysis.Rules;
+using PbiQuality.Analysis.Scoring;
 using PbiQuality.Core;
+using PbiQuality.Core.Model;
 
 namespace PbiQuality.Analysis.History;
 
@@ -98,7 +100,7 @@ public static class ReadingComparer
         var sameReport = SamePath(previous.ReportPath, current.ReportPath) && previous.ReportUnreadableParts == current.ReportUnreadableParts;
 
         bool IsCompared(string rule) =>
-            then.TryGetValue(rule, out var a) && now.TryGetValue(rule, out var b) && a.Revision == b.Revision
+            then.TryGetValue(rule, out var a) && now.TryGetValue(rule, out var b) && ScoreRules.IsSameRule(a, b, context.Model)
             && a.Population is null == b.Population is null // counted in only one of them: the points are not on the same terms
             && catalog.TryGetValue(rule, out var info) && (!info.NeedsReport || sameReport);
 
@@ -139,7 +141,7 @@ public static class ReadingComparer
             Ignored = ignored,
             Restored = restored,
             NotCompared = notCompared,
-            Gap = GapOf(previous, current, notCompared.Count > 0),
+            Gap = GapOf(previous, current, notCompared.Count > 0, context.Model),
         };
     }
 
@@ -156,8 +158,8 @@ public static class ReadingComparer
         && a.Findings.ToHashSet().SetEquals(b.Findings)
         && a.Ignored.ToHashSet().SetEquals(b.Ignored);
 
-    private static ScoreGap GapOf(Reading previous, Reading current, bool otherRules) =>
-        previous.ScoreVersion != current.ScoreVersion ? ScoreGap.CalculationChanged
+    private static ScoreGap GapOf(Reading previous, Reading current, bool otherRules, ModelSnapshot model) =>
+        !ScoreRules.IsSameCalculation(previous.ScoreVersion, current.ScoreVersion, model) ? ScoreGap.CalculationChanged
         : previous.Score is null || current.Score is null ? ScoreGap.NoScore
         : (previous.ReportPath, current.ReportPath) switch
         {

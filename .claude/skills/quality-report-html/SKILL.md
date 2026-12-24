@@ -101,5 +101,5 @@ Por categoria: começa em 100 e cada regra com achados `Problem` desconta `min(v
   são enormes), sem DAX, sem motivos dos ignorados e sem melhorias. Leitura igual à anterior não é guardada.
 - Ordem da classificação: não comparado → ignorado → removido com o objeto → resolvido. **Só é "resolvido" o que foi procurado
   de novo e não foi achado**: regra ausente, com outra `Revision`, sem população ou de uso com outro relatório não é comparada.
-- A nota só é comparada com as mesmas regras, o mesmo relatório e a mesma `ScoreRules.Version` (`ScoreGap` diz o motivo).
+- A nota só é comparada com as mesmas regras, o mesmo relatório e a mesma `ScoreRules.Version` (`ScoreGap` diz o motivo). Exceção: as versões 3 e 4 são o mesmo cálculo num modelo que não desencoraja medidas implícitas (`ScoreRules.IsSameCalculation` e `IsSameRule`).
 - A base é escolhida uma vez por janela (`HistorySession`), para várias correções somarem. Textos em `HistoryLine`.

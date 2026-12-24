@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 24/12/2026)
-- **Em andamento agora:** testes da T4, T5, T7 e T8
-- **Próximo passo:** integração da fase
+- **Em andamento agora:** integração da fase
+- **Próximo passo:** CA13, revisão dos achados num relatório maior com o usuário
 
 ## Objetivo
 
@@ -54,18 +54,18 @@ e parar de acusar o que não é problema em modelos com medidas implícitas dese
 
 | Id | Critério | Como verificar | Resultado |
 |---|---|---|---|
-| CA1 | Cada regra tem caso que dispara, que não dispara e que poderia enganar, um para cada item de "não dispara" | testes | pendente |
-| CA2 | A nota e o histórico de um modelo sem a opção de medidas implícitas são iguais aos da 1.6.1 | teste | pendente |
-| CA3 | Com a opção ligada, MOD004 e MOD007 não se aplicam, e a leitura anterior não vira "resolvido" | teste e cópia com a opção ligada | pendente |
-| CA4 | MOD011 aparece numa tabela de 2 milhões de linhas, some quando a coluna entra num visual, e não aparece antes de os tamanhos chegarem | cópia de teste grande | pendente |
-| CA5 | A chegada dos tamanhos não troca a regra selecionada, não pisca a página e não grava uma leitura nova | teste e captura | pendente |
-| CA6 | DAX011 mostra um grupo por linha, o DAX em comum e onde cada medida aparece; ignorado, volta quando entra outra medida | teste e captura | pendente |
-| CA7 | USO006 conta igual nos três formatos (.pbix legado, .pbix com PBIR e PBIP) | teste com arquivos dos três | pendente |
+| CA1 | Cada regra tem caso que dispara, que não dispara e que poderia enganar, um para cada item de "não dispara" | testes | passou |
+| CA2 | A nota e o histórico de um modelo sem a opção de medidas implícitas são iguais aos da 1.6.1 | teste | passou, depois do D9 |
+| CA3 | Com a opção ligada, MOD004 e MOD007 não se aplicam, e a leitura anterior não vira "resolvido" | teste e cópia com a opção ligada | passou |
+| CA4 | MOD011 aparece numa tabela de 2 milhões de linhas, some quando a coluna entra num visual, e não aparece antes de os tamanhos chegarem | cópia de teste grande | passou |
+| CA5 | A chegada dos tamanhos não troca a regra selecionada, não pisca a página e não grava uma leitura nova | teste e captura | passou nos testes; "não pisca" não foi visto em tela |
+| CA6 | DAX011 mostra um grupo por linha, o DAX em comum e onde cada medida aparece; ignorado, volta quando entra outra medida | teste e captura | passou |
+| CA7 | USO006 conta igual nos três formatos (.pbix legado, .pbix com PBIR e PBIP) | teste com arquivos dos três | passou nos testes; .pbix legado real não testado |
 | CA8 | (saiu com a T6) | — | — |
-| CA9 | Nenhuma tela nem o HTML mostra o tipo técnico de um visual do Power BI | teste e captura | pendente |
-| CA10 | Cada regra com limite diz que o número é uma referência, uma vez, no app e no HTML | captura | pendente |
-| CA11 | Restaurar e planilha abertos por "Colunas e tabelas" mantêm o destaque do menu | captura das duas origens | pendente |
-| CA12 | Em 960x640, com 2 gravações, a lista mostra pelo menos 4 linhas | captura | pendente |
+| CA9 | Nenhuma tela nem o HTML mostra o tipo técnico de um visual do Power BI | teste e captura | passou |
+| CA10 | Cada regra com limite diz que o número é uma referência, uma vez, no app e no HTML | captura | passou |
+| CA11 | Restaurar e planilha abertos por "Colunas e tabelas" mantêm o destaque do menu | captura das duas origens | passou |
+| CA12 | Em 960x640, com 2 gravações, a lista mostra pelo menos 4 linhas | captura | passou no limite: a 4ª linha com o nome inteiro |
 | CA13 | Os achados das três regras num relatório maior são revistos um a um com o usuário ⛳ | validação | pendente |
 
 ## Riscos
@@ -85,11 +85,11 @@ e parar de acusar o que não é problema em modelos com medidas implícitas dese
 | T1 | Opção "Desencorajar medidas implícitas" no retrato; MOD004 e MOD007 | `ModelSnapshot`, `TomSnapshotMapper`, `ModelRules`, `RulePopulation`, `QualityScore` | — | esteira | Integrada | 774f40d |
 | T2 | Nomes dos visuais em português | `ReportLayout/VisualTypes.cs` (novo), `LayoutParsers` | V0 | esteira | Integrada | c0b545b |
 | T3 | Medidas com o mesmo DAX, com o painel do grupo e o HTML | `Rules/DuplicateMeasures.cs` (novo), `RulesPage`, `RulesViewModel`, `HtmlReportWriter` | T1 | esteira | Integrada | c0b545b |
-| T4 | Visuais demais na página | `ReportUsage`, `LayoutParsers`, `Rules/CrowdedPage.cs` (novo), `RulesPage`, `HtmlReportWriter` | V0, T2, T3 | esteira | Testes | |
-| T5 | Coluna calculada que poderia ser medida, com a rodada dos tamanhos | `RuleEngine`, `Rules/CalculatedColumnAsMeasure.cs` (novo), `RulesViewModel`, `ModelViewModel` | T3 | esteira | Testes | |
+| T4 | Visuais demais na página | `ReportUsage`, `LayoutParsers`, `Rules/CrowdedPage.cs` (novo), `RulesPage`, `HtmlReportWriter` | V0, T2, T3 | esteira | Integrada | 957bd38 |
+| T5 | Coluna calculada que poderia ser medida, com a rodada dos tamanhos | `RuleEngine`, `Rules/CalculatedColumnAsMeasure.cs` (novo), `RulesViewModel`, `ModelViewModel` | T3 | esteira | Integrada | 957bd38 |
 | T6 | Coluna de valor sem formato e o filtro "Sem formato" | `Rules/ColumnWithoutFormat.cs` (novo), `StructureViewModel`, `StructurePage` | V0, T5 | esteira | **Cancelada pelo V0** | |
-| T7 | Destaque do menu e um aviso aberto por vez | `MainWindow.xaml.cs`, `WritePageViewModel`, `WriteStatus.xaml` | — | esteira | Testes | |
-| T8 | Versão 1.7.0, `CHANGELOG`, README, skills e roteiro | documentos | todas | esteira | Testes | |
+| T7 | Destaque do menu e um aviso aberto por vez | `MainWindow.xaml.cs`, `WritePageViewModel`, `WriteStatus.xaml` | — | esteira | Integrada | 957bd38 |
+| T8 | Versão 1.7.0, `CHANGELOG`, README, skills e roteiro | documentos | todas | esteira | Integrada | 957bd38 |
 
 `RuleCatalog`, `RulePopulation`, `RuleTests` e a skill `dax-quality-rules` recebem linhas de quase todas as tarefas: entram uma por vez.
 
@@ -104,6 +104,8 @@ e parar de acusar o que não é problema em modelos com medidas implícitas dese
 | D5 | T5 | qa-tester | MENOR | Na primeira leitura de um arquivo, a chegada tardia dos tamanhos comparava a leitura com ela mesma | Corrigido, com teste |
 | D6 | T4 | qa-tester | MENOR | Página ignorada aparecia sem o relatório, e era dada como resolvida quando o relatório dela saía da lista | Corrigido, com teste |
 | D7 | T5 | qa-tester | MENOR | O texto dizia que toda coluna calculada arredonda; só a de número decimal fixo arredonda cada linha | Corrigido |
+| D9 | T1 | qa-tester | IMPORTANTE | Num modelo sem a opção de medidas implícitas, a primeira leitura da 1.7.0 dizia que o cálculo mudou e não comparava com a da 1.6.1 (CA2) | Corrigido, com teste |
+| D10 | T5 | qa-tester | MENOR | Um teste dos tamanhos falhava às vezes (1 em 12): não esperava a rodada das regras | Corrigido no teste |
 | D8 | T4 | qa-tester | Pendência | Página oculta e de dica num .pbix legado real: não há um arquivo assim para conferir | Fica para quando houver um |
 
 ## Validação no modelo real

@@ -508,6 +508,7 @@ public class MainViewModelTests
         Assert.Equal((2, "1 coluna · 5,0 MB"), (sizes.Reads.Count, vm.Model.Tables.Tables[0].Summary));
 
         await vm.ReloadCommand.ExecuteAsync(null);
+        while (sizes.Reads.Count < 3) await Task.Delay(1); // it waits for the rules that ran with the sizes before
         sizes.Reads[2].SetException(new InvalidOperationException("caiu"));
         await Task.Yield();
         Assert.Equal((ShellState.Ready, false), (vm.State, vm.Model.Tables.HasSizes));

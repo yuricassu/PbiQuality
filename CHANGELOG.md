@@ -18,7 +18,7 @@
   ligado (todo modelo com grupo de cálculo): neles o Power BI não soma colunas sozinho. A nota desses modelos pode subir.
 - Os visuais aparecem com o nome que têm no Power BI ("Tabela", "Gráfico de linhas"), e não mais com o tipo técnico ("tableEx", "lineChart"),
   em todas as telas e no HTML.
-- O cálculo da nota mudou de versão: a primeira leitura depois de atualizar não é comparada com a nota anterior.
+- Nos modelos com essa opção ligada, a primeira leitura depois de atualizar não é comparada com a nota anterior. Nos outros, a comparação continua normal.
 
 ## [1.6.1] - 2026-12-22
 
