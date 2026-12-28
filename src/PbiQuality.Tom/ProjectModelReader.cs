@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.RegularExpressions;
 using Microsoft.AnalysisServices.Tabular;
 using Microsoft.AnalysisServices.Tabular.Serialization;
 using Microsoft.AnalysisServices.Tabular.Tmdl;
@@ -10,9 +9,12 @@ namespace PbiQuality.Tom;
 /// <param name="Path">Relative to the "definition" folder: "tables\Vendas.tmdl".</param>
 public sealed record ProjectDocument(string Path, string Text);
 
-/// <summary>The files of a project could not be understood; Message is user-facing (pt-BR), without the full path.</summary>
+/// <summary>
+/// The files of a project could not be understood; Message is user-facing (pt-BR), without the full path and without any
+/// text of the files: the queries in them may have passwords.
+/// </summary>
 /// <param name="document">Relative to the "definition" folder, when known.</param>
-public sealed class ProjectModelException(string message, string? document = null, int? line = null, Exception? inner = null) : Exception(message, inner)
+public sealed class ProjectModelException(string message, string? document = null, int? line = null) : Exception(message)
 {
     public string? Document { get; } = document;
     public int? Line { get; } = line;
@@ -44,7 +46,7 @@ public static class ProjectModelReader
     {
         ArgumentNullException.ThrowIfNull(json);
         if (string.IsNullOrWhiteSpace(json)) throw new ProjectModelException("o arquivo model.bim está vazio.", "model.bim");
-        try { return Read(() => JsonSerializer.DeserializeDatabase(json, null, Microsoft.AnalysisServices.CompatibilityMode.PowerBI)); }
+        try { return Read(() => JsonSerializer.DeserializeDatabase(json, null, Microsoft.AnalysisServices.CompatibilityMode.PowerBI), "model.bim: "); }
         catch (ProjectModelException) when (JsonProblem(json) is { } line)
         {
             throw new ProjectModelException($"model.bim, linha {line}: o arquivo não é um JSON válido.", "model.bim", line);
@@ -62,7 +64,8 @@ public static class ProjectModelReader
         catch (System.Text.Json.JsonException ex) { return (int)(ex.LineNumber ?? 0) + 1; }
     }
 
-    private static ModelSnapshot Read(Func<Database> read)
+    /// <param name="file">Starts the message when only one file can be the cause.</param>
+    private static ModelSnapshot Read(Func<Database> read, string file = "")
     {
         Model model;
         try
@@ -72,17 +75,15 @@ public static class ProjectModelReader
         catch (TmdlFormatException ex)
         {
             var document = ex.Document?.Replace("./", "", StringComparison.Ordinal).Replace('/', '\\') + ".tmdl";
-            var text = ex.LineText?.Trim();
-            throw new ProjectModelException($"{document}, linha {ex.Line}: o texto \"{text}\" não pôde ser entendido.", document, ex.Line, ex);
+            // Neither the text of the line nor the exception, which carries it: the line may be of a query with a password.
+            throw new ProjectModelException($"{document}, linha {ex.Line}: esta linha não pôde ser entendida.", document, ex.Line);
         }
         catch (Exception ex) when (ex is not ProjectModelException and not OutOfMemoryException)
         {
-            // The library has several exception types, none documented for a broken project: its message is the only clue there is.
-            throw new ProjectModelException($"o modelo do projeto não pôde ser entendido ({FirstLine(ex.Message)}).", inner: ex);
+            // The library has several exception types, none documented for a broken project, and its messages may quote the files.
+            throw new ProjectModelException($"{file}o modelo do projeto não pôde ser entendido ({ex.GetType().Name}).");
         }
         // Outside: a bug of ours is not a problem in the files of the user.
-        return TomSnapshotMapper.Map(model) with { Source = ModelSource.ProjectFiles };
+        return TomSnapshotMapper.Map(model) with { Source = ModelSource.ProjectFiles, Queries = TomQueryReader.Read(model) };
     }
-
-    private static string FirstLine(string text) => Regex.Split(text.Trim(), @"\r?\n")[0].TrimEnd('.', ':', '!');
 }

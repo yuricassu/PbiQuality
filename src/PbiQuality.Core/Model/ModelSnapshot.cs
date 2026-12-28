@@ -29,6 +29,12 @@ public sealed record ModelSnapshot
     public IReadOnlyList<RelationshipSnapshot> Relationships { get; init; } = [];
     public IReadOnlyList<RoleSnapshot> Roles { get; init; } = [];
 
+    /// <summary>
+    /// What is known about the Power Query queries; null when they were not read. Only in memory: the file of the snapshot says
+    /// nothing about them.
+    /// </summary>
+    [JsonIgnore] public IReadOnlyList<QueryFacts>? Queries { get; init; }
+
     [JsonIgnore] public IEnumerable<MeasureSnapshot> AllMeasures => Tables.SelectMany(t => t.Measures);
     [JsonIgnore] public IEnumerable<ColumnSnapshot> AllColumns => Tables.SelectMany(t => t.Columns);
 

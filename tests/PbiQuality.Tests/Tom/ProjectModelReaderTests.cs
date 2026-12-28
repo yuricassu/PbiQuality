@@ -120,8 +120,29 @@ public class ProjectModelReaderTests
 
         Assert.Equal(@"tables\Vendas.tmdl", ex.Document);
         Assert.Equal(broken.Text.Split('\n').ToList().FindIndex(l => l.Contains("coisaerrada")) + 1, ex.Line);
-        Assert.Equal($"tables\\Vendas.tmdl, linha {ex.Line}: o texto \"coisaerrada xyz\" não pôde ser entendido.", ex.Message);
+        Assert.Equal($"tables\\Vendas.tmdl, linha {ex.Line}: esta linha não pôde ser entendida.", ex.Message);
     }
+
+    [Theory]
+    [InlineData("expression Api = \"S3gredo\"", "expresion Api = \"S3gredo\"")]
+    [InlineData("\t\t\tBanco = \"pwd=S3gredo\"", "Banco = \"pwd=S3gredo\"")]
+    [InlineData("\tlineageTag: 1", "\tlineageTag: 1\n\tkind: S3gredo")]
+    public void The_text_of_a_broken_file_never_reaches_the_error(string right, string wrong)
+    {
+        const string queries = "expression Api = \"S3gredo\"\n\tlineageTag: 1\n\nexpression Base =\n\t\tlet\n\t\t\tBanco = \"pwd=S3gredo\"\n\t\tin\n\t\t\tBanco\n\tlineageTag: 2\n";
+        Assert.NotEmpty(ProjectModelReader.FromTmdl([Database, Model, Sales, new("expressions.tmdl", queries)]).Tables);
+
+        var ex = Assert.Throws<ProjectModelException>(() => ProjectModelReader.FromTmdl([Database, Model, Sales, new("expressions.tmdl", queries.Replace(right, wrong))]));
+        Assert.DoesNotContain("S3gredo", ex.ToString());
+        Assert.StartsWith("expressions.tmdl, linha ", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("{\"model\":{\"expressions\":[{\"name\":\"a\",\"kind\":\"S3gredo\",\"expression\":\"S3gredo\"}]}}")]
+    [InlineData("{\"model\":{\"S3gredo\":1}}")]
+    [InlineData("{\"model\":{\"expressions\":\"S3gredo\n")]
+    public void The_text_of_a_broken_model_bim_never_reaches_the_error(string json) =>
+        Assert.DoesNotContain("S3gredo", Assert.Throws<ProjectModelException>(() => ProjectModelReader.FromBim(json)).ToString());
 
     [Theory]
     [InlineData("")]

@@ -29,6 +29,7 @@
     <ProjectReference Include="..\..\src\PbiQuality.ReportLayout\PbiQuality.ReportLayout.csproj" />
     <ProjectReference Include="..\..\src\PbiQuality.Files\PbiQuality.Files.csproj" />
     <ProjectReference Include="..\..\src\PbiQuality.Dax\PbiQuality.Dax.csproj" />
+    <ProjectReference Include="..\..\src\PbiQuality.PowerQuery\PbiQuality.PowerQuery.csproj" />
     <ProjectReference Include="..\..\src\PbiQuality.Analysis\PbiQuality.Analysis.csproj" />
     <ProjectReference Include="..\..\src\PbiQuality.Html\PbiQuality.Html.csproj" />
     <ProjectReference Include="..\..\src\PbiQuality.Tom\PbiQuality.Tom.csproj" />

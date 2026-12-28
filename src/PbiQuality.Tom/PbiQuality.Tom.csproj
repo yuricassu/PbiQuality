@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PbiQuality.Core\PbiQuality.Core.csproj" />
+    <ProjectReference Include="..\PbiQuality.PowerQuery\PbiQuality.PowerQuery.csproj" />
     <InternalsVisibleTo Include="PbiQuality.Tests" />
   </ItemGroup>
 

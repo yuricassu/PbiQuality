@@ -224,7 +224,7 @@ public sealed class CommandTests : IDisposable
 
         File.AppendAllText(At(ModelFile), "\n\tcoisaerrada x\n");
         Assert.Equal(ExitCodes.NotRead, await Run(At("proj")));
-        Assert.Matches(@"Não foi possível ler o modelo: tables\\Vendas\.tmdl, linha \d+: o texto ""coisaerrada x"" não pôde ser entendido\.", _error.ToString());
+        Assert.Matches(@"Não foi possível ler o modelo: tables\\Vendas\.tmdl, linha \d+: esta linha não pôde ser entendida\.", _error.ToString());
         Assert.Equal("", _out.ToString());
     }
 

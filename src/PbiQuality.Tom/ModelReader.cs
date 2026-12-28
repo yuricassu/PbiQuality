@@ -32,7 +32,7 @@ public static class ModelReader
 
         // Disposing the server (using) also disconnects, without hiding an exception thrown while reading.
         var db = SelectDatabase(server, args.Database);
-        return TomSnapshotMapper.Map(db.Model);
+        return TomSnapshotMapper.Map(db.Model) with { Queries = TomQueryReader.Read(db.Model) };
     }
 
     private static Database SelectDatabase(Server server, string? id)
