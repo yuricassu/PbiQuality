@@ -222,7 +222,7 @@ propriedade por propriedade; falha no meio não deixa exclusão pela metade.
 **Maior risco:** um relatório que a ferramenta não conhece. A tela nunca afirma "seguro": diz o que foi verificado.
 **Decisões do usuário:** a regra 2 nova; se medidas e tabelas não usadas entram junto (as medidas são o caso mais simples).
 
-## Fase 17: versões do relatório e comparação (local na 2.1.0, registro em [fase-17.md](fase-17.md); GitHub na 2.3.0)
+## Fase 17: versões do relatório e comparação (local concluída na 2.1.0, em 28/12/2026, registro em [fase-17.md](fase-17.md); GitHub na 2.3.0)
 
 **O que muda para quem usa:** guardar versões do relatório com um comentário, no computador ou no GitHub, e comparar duas versões vendo o
 que mudou no modelo e nas páginas.

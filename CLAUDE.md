@@ -107,5 +107,5 @@ Fluxo de uma fase (detalhes na skill `fluxo-de-fase`; registro e quadro de taref
 14. Instalador, para a 1.8.0 ← concluída, validada atualizando da 1.7.0 e pelo botão; falta instalar num computador sem o SDK e remover de verdade (registro em `docs/fases/fase-14.md`)
     comando sem janela, para a 1.8.1 ← concluída, comparada com a janela no projeto de teste; falta rodar num computador sem o SDK (registro em `docs/fases/fase-14b.md`)
 15. Power Query, para a 2.0.0 ← concluída, validada num projeto de teste com senhas inventadas e pelo botão; falta ver num relatório real com muitas consultas e ouvir com o Narrador (registro em `docs/fases/fase-15.md`)
-17. Versões do relatório e comparação, parte local, para a 2.1.0 ← código pronto, validado num projeto de teste; falta ver um .pbix pela tela e ouvir com o Narrador (registro em `docs/fases/fase-17.md`)
+17. Versões do relatório e comparação, parte local, para a 2.1.0 ← concluída, validada num projeto de teste e pelo botão; falta ver um .pbix pela tela e ouvir com o Narrador (registro em `docs/fases/fase-17.md`)
 16, 18 e o resto da 17. Melhorias propostas em `docs/fases/roteiro.md` ← roteiro aprovado; não iniciadas (a 16, o GitHub da 17 e a 18 mudam regras invioláveis: só começam com o OK do usuário; `pbiq comparar`, na 2.1.1, não depende disso)

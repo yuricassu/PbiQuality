@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Integração (quadro aprovado pelo usuário em 28/12/2026)
-- **Em andamento agora:** revisão final (revisor-pbi)
-- **Próximo passo:** commits, pacote e ⛳ instalar a 2.1.0
+- **Etapa da fase:** Concluída, parte local (2.1.0, em 28/12/2026)
+- **Em andamento agora:** nada
+- **Próximo passo:** ⛳ tag `v2.1.0`; depois, `pbiq comparar` (2.1.1) ou a fase 16
 
 A fase 17 vem antes da 16: não muda regra inviolável e dá uma versão guardada às fases que mexem no relatório. Por isso ela fica com a 2.1.0
 e a 16 passa para a versão seguinte.
@@ -90,13 +90,13 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Etapa | Commit |
 |---|---|---|---|---|---|---|
-| T0 | V0 no Desktop com cópias de teste (salvar sem mudar, renomear tabela, cópia de um `.pbix` aberto) e os tipos compartilhados | `ReportLayout/ReportSnapshot.cs`, `Analysis/Versions/VersionDiff.cs` | — | esteira | Revisão final | |
-| T1 | Ler páginas e visuais com identificador, título, campos, filtros sem valores | `ReportLayout/` | T0 | esteira | Revisão final | |
-| T2 | Impressão das etapas de consulta, com chave | `PowerQuery/`, `Tom/TomQueryReader.cs` | T0 | esteira | Revisão final | |
-| T3 | Comparar modelo, consultas e páginas, e ordenar por consequência | `Analysis/Versions/` | T1, T2 | esteira | Revisão final | |
-| T4 | Guardar, listar, excluir, copiar os arquivos e salvar uma cópia fora | `Files/Versions/` | T0 | esteira | Revisão final | |
-| T5 | Página "Versões" e comparação | `App/ViewModels/`, `Views/Pages/`, `MainWindow.xaml` | T3, T4 | esteira | Revisão final | |
-| T6 | Documentos, exceção da cópia no `CLAUDE.md`, versão 2.1.0, validação | documentos, `Directory.Build.props` | todas | esteira | Revisão final | |
+| T0 | V0 no Desktop com cópias de teste (salvar sem mudar, renomear tabela, cópia de um `.pbix` aberto) e os tipos compartilhados | `ReportLayout/ReportSnapshot.cs`, `Analysis/Versions/VersionDiff.cs` | — | esteira | Integrada | 8620907 |
+| T1 | Ler páginas e visuais com identificador, título, campos, filtros sem valores | `ReportLayout/` | T0 | esteira | Integrada | 8620907 |
+| T2 | Impressão das etapas de consulta, com chave | `PowerQuery/`, `Tom/TomQueryReader.cs` | T0 | esteira | Integrada | 8620907 |
+| T3 | Comparar modelo, consultas e páginas, e ordenar por consequência | `Analysis/Versions/` | T1, T2 | esteira | Integrada | 2a70abc |
+| T4 | Guardar, listar, excluir, copiar os arquivos e salvar uma cópia fora | `Files/Versions/` | T0 | esteira | Integrada | 3d70c50 |
+| T5 | Página "Versões" e comparação | `App/ViewModels/`, `Views/Pages/`, `MainWindow.xaml` | T3, T4 | esteira | Integrada | 5a9e3df |
+| T6 | Documentos, exceção da cópia no `CLAUDE.md`, versão 2.1.0, validação | documentos, `Directory.Build.props` | todas | esteira | Integrada | 71c27a0 |
 
 ### Critérios de aceite por tarefa
 
@@ -129,5 +129,9 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 
 28/12/2026, na versão de desenvolvimento, com o projeto de teste aberto no Desktop: guardar com e sem cópia, comparar com o relatório atual e entre
 duas versões (4 mudanças, cada uma no grupo certo), aviso do que não foi salvo, salvar uma cópia e abri-la no Desktop, excluir. O projeto não mudou.
+
+Instalada em 28/12/2026, com o OK do usuário: atualização da 2.0.0 para a 2.1.0 pela tela, sem pedido de administrador. O SHA-256 do programa
+instalado é o do pacote (`72c511af…216c6bfd`) e o Windows mostra a 2.1.0. Pelo botão, no projeto de teste: nota 88, guardar, comparar ("Nada mudou") e
+excluir funcionaram, e o projeto não mudou.
 
 **Falta ver:** um `.pbix` de verdade pela tela (só há testes automáticos), um relatório real grande, o tema claro e a página com o Narrador.
