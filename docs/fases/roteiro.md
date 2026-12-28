@@ -183,7 +183,7 @@ Plano em `fase-14.md`.
 **Maior risco:** o Windows bloquear o executável sem assinatura digital.
 **Decisões do usuário:** comprar ou não um certificado; instalar para uma pessoa ou para a máquina.
 
-## Fase 15: Power Query (2.0.0)
+## Fase 15: Power Query (2.0.0) (concluída em 28/12/2026)
 
 1. **V0:** extrair e separar em tokens as consultas de modelos reais. Exige um leitor próprio da linguagem M, num projeto novo.
 2. Regras iniciais: caminho local fixo e senha escrita no texto. Página "Power Query" no grupo Modelo.

@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Desenvolvimento (quadro aprovado pelo usuário em 28/12/2026, com a recomendação)
-- **Em andamento agora:** T0 a T6 prontas e testadas (qa-tester PASSOU em CA1 a CA12); commits depois do revisor-pbi
-- **Próximo passo:** pacote 2.0.0, ⛳ instalar com o OK do usuário, validar pelo botão, ⛳ tag
+- **Etapa da fase:** Concluída em 28/12/2026 (quadro aprovado pelo usuário em 28/12/2026, com a recomendação)
+- **Em andamento agora:** nada
+- **Próximo passo:** ⛳ tag `v2.0.0`
 - **Commits:** T0 a T2 juntas (leitura), T3 e T4 juntas (regras, nota e HTML), T5 (página), T6 (documentos e versão)
 
 ## Objetivo
@@ -98,18 +98,18 @@ A ajuda diz que a ferramenta procura as formas mais comuns, e que não achar nad
 
 | Id | Critério | Como verificar | Resultado |
 |---|---|---|---|
-| CA1 | Nenhum valor de senha, servidor ou caminho sai da leitura: retrato, HTML, histórico, ignorados, planilha, área de transferência, mensagens de erro e saída do `pbiq` | teste com um texto marcado em cada posição, procurado em todas as saídas | |
-| CA2 | Arquivo com defeito numa linha com senha: a mensagem diz arquivo e linha, sem o texto, na tela, no detalhe técnico e no `pbiq` | teste, TMDL e `model.bim` | |
-| CA3 | O texto M volta idêntico depois de separado, nos projetos de teste e nos casos difíceis | teste | |
-| CA4 | Cada regra tem teste que dispara, que não dispara e os que poderiam enganar (tabela das regras) | teste | |
-| CA5 | O Power BI aberto e os arquivos do projeto dão os mesmos achados | projeto de teste, janela e `pbiq` | |
-| CA6 | Consulta vazia ou com texto que não fecha aparece como "não pôde ser lida", nunca como ponto bom | teste e tela | |
-| CA7 | Modelo sem achados de Power Query fica com a mesma nota; o histórico não chama de "resolvido" o que não foi comparado | teste | |
-| CA8 | Achado pode ser ignorado e volta quando muda a etapa ou a origem | teste | |
-| CA9 | A página mostra as consultas, os filtros, "Usa / Usada por" e leva à regra e de volta; todos os estados têm texto | capturas | |
-| CA10 | Tela funciona por teclado, e o Narrador lê nome, tipo, origem e avisos | teste e tela | |
-| CA11 | 200 consultas geradas: leitura em menos de 1 s, e a página abre sem travar | medir | |
-| CA12 | Nenhum texto da ferramenta fala de desempenho das consultas | busca nos textos | |
+| CA1 | Nenhum valor de senha, servidor ou caminho sai da leitura: retrato, HTML, histórico, ignorados, planilha, área de transferência, mensagens de erro e saída do `pbiq` | teste com um texto marcado em cada posição, procurado em todas as saídas | passou |
+| CA2 | Arquivo com defeito numa linha com senha: a mensagem diz arquivo e linha, sem o texto, na tela, no detalhe técnico e no `pbiq` | teste, TMDL e `model.bim` | passou |
+| CA3 | O texto M volta idêntico depois de separado, nos projetos de teste e nos casos difíceis | teste | passou, sobre casos montados e aleatórios |
+| CA4 | Cada regra tem teste que dispara, que não dispara e os que poderiam enganar (tabela das regras) | teste | passou |
+| CA5 | O Power BI aberto e os arquivos do projeto dão os mesmos achados | projeto de teste, janela e `pbiq` | passou |
+| CA6 | Consulta vazia ou com texto que não fecha aparece como "não pôde ser lida", nunca como ponto bom | teste e tela | passou |
+| CA7 | Modelo sem achados de Power Query fica com a mesma nota; o histórico não chama de "resolvido" o que não foi comparado | teste | passou |
+| CA8 | Achado pode ser ignorado e volta quando muda a etapa ou a origem | teste | passou |
+| CA9 | A página mostra as consultas, os filtros, "Usa / Usada por" e leva à regra e de volta; todos os estados têm texto | capturas | passou |
+| CA10 | Tela funciona por teclado, e o Narrador lê nome, tipo, origem e avisos | teste e tela | passou por teclado e na árvore de acessibilidade; Narrador não ouvido |
+| CA11 | 200 consultas geradas: leitura em menos de 1 s, e a página abre sem travar | medir | passou |
+| CA12 | Nenhum texto da ferramenta fala de desempenho das consultas | busca nos textos | passou |
 
 ## Riscos
 
@@ -126,13 +126,13 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Etapa | Commit |
 |---|---|---|---|---|---|---|
 | V0 | Provas da leitura das consultas | fora do repositório | — | esteira | Concluída | — |
-| T0 | Mensagens de arquivo com defeito sem o texto da linha | `Tom/ProjectModelReader.cs`, `Cli` | — | esteira | Pronta | |
-| T1 | Contrato dos fatos e leitor de M | `Core/Model/QueryFacts.cs`, `src/PbiQuality.PowerQuery` | — | esteira, junto com a T0 | Pronta | |
-| T2 | Ler as consultas do modelo aberto e do projeto; teste do texto marcado | `Tom`, `App/Services/ModelService.cs`, `Cli/Command.cs`, `Analysis/Rules/RuleEngine.cs` | T0, T1 | esteira | Pronta | |
-| T3 | Regras PQ001 a PQ005, ignorar e histórico | `Analysis/Rules`, `Analysis/History`, skill `dax-quality-rules` | T2 | esteira | Pronta | |
-| T4 | Nota, HTML e saída do `pbiq` | `Analysis/Scoring`, `Analysis/Report`, `Html`, `Cli` | T3, decisão 1 | esteira | Pronta | |
-| T5 | Página "Power Query" e ligação com Regras | `App/Views`, `App/ViewModels` | T3 | esteira, junto com a T4 | Pronta | |
-| T6 | Documentos, arquitetura no `CLAUDE.md` e versão 2.0.0 | `README.md`, `CHANGELOG.md`, `CLAUDE.md`, skills | T4, T5 | esteira | Pronta | |
+| T0 | Mensagens de arquivo com defeito sem o texto da linha | `Tom/ProjectModelReader.cs`, `Cli` | — | esteira | Integrada | |
+| T1 | Contrato dos fatos e leitor de M | `Core/Model/QueryFacts.cs`, `src/PbiQuality.PowerQuery` | — | esteira, junto com a T0 | Integrada | |
+| T2 | Ler as consultas do modelo aberto e do projeto; teste do texto marcado | `Tom`, `App/Services/ModelService.cs`, `Cli/Command.cs`, `Analysis/Rules/RuleEngine.cs` | T0, T1 | esteira | Integrada | |
+| T3 | Regras PQ001 a PQ005, ignorar e histórico | `Analysis/Rules`, `Analysis/History`, skill `dax-quality-rules` | T2 | esteira | Integrada | |
+| T4 | Nota, HTML e saída do `pbiq` | `Analysis/Scoring`, `Analysis/Report`, `Html`, `Cli` | T3, decisão 1 | esteira | Integrada | |
+| T5 | Página "Power Query" e ligação com Regras | `App/Views`, `App/ViewModels` | T3 | esteira, junto com a T4 | Integrada | |
+| T6 | Documentos, arquitetura no `CLAUDE.md` e versão 2.0.0 | `README.md`, `CHANGELOG.md`, `CLAUDE.md`, skills | T4, T5 | esteira | Integrada | |
 
 ### Critérios de aceite por tarefa
 
@@ -162,4 +162,9 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 
 ## Validação real
 
-(preencher na integração)
+28/12/2026, com o OK do usuário: atualização da 1.8.1 para a 2.0.0 pela tela, sem pedido de administrador. O SHA-256 do programa instalado é o do
+pacote (`528f6586…a4ad77ea`) e a 2.0.0 aparece em "Aplicativos instalados". O botão abriu a 2.0.0 já ligada ao projeto de teste: nota 88, 8 consultas,
+6 com aviso, os mesmos achados do `pbiq.exe`. Nada foi gravado no modelo.
+
+**Falta ver:** um relatório real com muitas consultas, DirectQuery ou atualização incremental; a página com o Narrador; um computador sem o SDK do .NET.
+A regra PQ002 (endereço web montado) só foi vista nos testes automáticos.
