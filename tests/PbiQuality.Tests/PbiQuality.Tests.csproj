@@ -33,6 +33,7 @@
     <ProjectReference Include="..\..\src\PbiQuality.Html\PbiQuality.Html.csproj" />
     <ProjectReference Include="..\..\src\PbiQuality.Tom\PbiQuality.Tom.csproj" />
     <ProjectReference Include="..\..\src\PbiQuality.App\PbiQuality.App.csproj" />
+    <ProjectReference Include="..\..\src\PbiQuality.Cli\PbiQuality.Cli.csproj" />
   </ItemGroup>
 
 </Project>
