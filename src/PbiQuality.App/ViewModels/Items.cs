@@ -45,6 +45,10 @@ public sealed record MeasureRuleItem(string RuleId, string Title, string Detail,
     /// <summary>"Medida sem formato" from the rule's singular title.</summary>
     public string Heading => Title.Length == 0 ? Title : char.ToUpperInvariant(Title[0]) + Title[1..];
 
+    // Each one is itself: WPF keeps what screen readers see by equal item, and an equal one of another object would hide the button of this one.
+    public bool Equals(MeasureRuleItem? other) => ReferenceEquals(this, other);
+    public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
+
     /// <summary>"DOC002 · Atenção".</summary>
     public string Caption => $"{RuleId} · {GroupLabel}";
 

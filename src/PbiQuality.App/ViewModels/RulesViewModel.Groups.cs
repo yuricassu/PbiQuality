@@ -16,6 +16,9 @@ public sealed partial class RulesViewModel
     private FindingRow? OpenRow => _selection.Count == 1 ? _selection[0]
         : _selection.Count == 0 && SelectedObjects.Count == 1 ? SelectedObjects[0] : null;
 
+    /// <summary>The query that "Ver em Power Query" opens.</summary>
+    public string? QueryToShow => SelectedRule?.HasQueries == true ? (_selection.Count > 0 ? _selection[0] : SelectedObjects.FirstOrDefault() ?? SelectedRule.Objects[0]).Finding.Target?.Name : null;
+
     /// <summary>What a row of the list opens, while none is on display.</summary>
     public string? OpenHint => OpenRow is not null || SelectedObjects.Count == 0 ? null
         : SelectedRule?.HasGroups == true ? "Selecione um grupo para ver o DAX e onde cada medida aparece."

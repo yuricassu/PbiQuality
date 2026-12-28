@@ -369,6 +369,24 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>"Ver a regra", on a warning of a query.</summary>
+    [RelayCommand]
+    private void OpenRule(string? ruleId)
+    {
+        if (Model is null || ruleId is null) return;
+        Model.Rules.Select(ruleId, new ObjectRef(Analysis.Usage.ObjectTypes.Query, null, Model.Queries.SelectedQuery?.Name ?? ""));
+        NavigateRequested?.Invoke(Analysis.Overview.ObservationArea.Rules);
+    }
+
+    /// <summary>"Ver em Power Query", on a rule about queries: the page on the query selected there, or on the first one.</summary>
+    [RelayCommand]
+    private void ShowQuery()
+    {
+        if (Model?.Rules.QueryToShow is not { } name) return;
+        Model.Queries.Show(name);
+        NavigateRequested?.Invoke(Analysis.Overview.ObservationArea.Queries);
+    }
+
     /// <summary>"Ver o que mudou": the rules page, on the new findings or on what was resolved.</summary>
     [RelayCommand]
     private void ShowChanges()

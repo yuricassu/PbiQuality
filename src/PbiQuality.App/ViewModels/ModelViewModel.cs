@@ -36,6 +36,7 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         Measures = new MeasuresViewModel(snapshot, copyToClipboard);
         Relationships = new RelationshipsViewModel(snapshot);
         Security = new SecurityViewModel(snapshot);
+        Queries = new QueriesViewModel(snapshot);
         Usage = new UsageViewModel(snapshot, reports, files, copyToClipboard, reportList);
         Rules = new RulesViewModel(snapshot, copyToClipboard, ignores: Ignores, files: files, fileName: instance.FileName);
         Report = new QualityReportViewModel(snapshot, instance.DisplayName, readAt, Rules, Usage, format, reportStore);
@@ -52,6 +53,7 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         {
             _summaries = summaries;
             Measures.ApplyFindings(summaries);
+            Queries.ApplyFindings(summaries);
             var ignored = Rules.LastRun?.Ignored ?? [];
             Usage.ApplyIgnored(ignored);
             Details?.ApplyIgnored(ignored);
@@ -158,6 +160,7 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     public MeasuresViewModel Measures { get; }
     public RelationshipsViewModel Relationships { get; }
     public SecurityViewModel Security { get; }
+    public QueriesViewModel Queries { get; }
     public UsageViewModel Usage { get; }
     public RulesViewModel Rules { get; }
 

@@ -22,7 +22,8 @@ public sealed partial class FindingRow(Finding finding, IgnoredFinding? reopened
 
     /// <summary>"Ignorado antes (É intencional). O DAX mudou desde então."</summary>
     public string? ReopenedText => reopened is null ? null
-        : $"Ignorado antes ({reopened.Reason}). {(reopened.Members is null ? "O DAX mudou desde então." : "Há objetos novos ou renomeados desde então.")}";
+        : $"Ignorado antes ({reopened.Reason}). {(finding.Target?.ObjectType == ObjectTypes.Query ? "A consulta mudou desde então."
+            : reopened.Members is null ? "O DAX mudou desde então." : "Há objetos novos ou renomeados desde então.")}";
 
     /// <summary>A report that was read shows it; null when not known or when it does not matter for the rule.</summary>
     public bool? IsInReport { get; init; }
@@ -41,6 +42,7 @@ public sealed partial class FindingRow(Finding finding, IgnoredFinding? reopened
         ObjectTypes.Model => "Modelo",
         ObjectTypes.CalculationItem => "Item de cálculo",
         ObjectTypes.Page => "Página",
+        ObjectTypes.Query => "Consulta",
         _ => "",
     };
     public string Detail => finding.Detail;
@@ -104,6 +106,9 @@ public sealed class RuleRow : ObservableObject
 
     /// <summary>Its findings are pages of the reports.</summary>
     public bool HasPages => Objects.Any(o => o.Finding.Target?.ObjectType == ObjectTypes.Page);
+
+    /// <summary>Its findings are queries: a link shows them.</summary>
+    public bool HasQueries => Rule.ReadsQueries && Objects.Count > 0;
 
     /// <summary>It judges by the size of the tables: a link shows them.</summary>
     public bool ShowSizesLink => Rule.NeedsStorage;
@@ -482,6 +487,17 @@ public sealed partial class RulesViewModel : ObservableObject
         if (row is null) return;
         if (!Items.Contains(row)) ClearFilters();
         SelectedRule = row;
+    }
+
+    /// <summary>Selects a rule and, among its objects, this one: going back leads to the same place.</summary>
+    public void Select(string ruleId, ObjectRef target)
+    {
+        Select(ruleId);
+        if (SelectedRule?.Id != ruleId) return;
+        ObjectSearch = "";
+        var rows = SelectedObjects.Where(o => o.Finding.Target == target).ToList();
+        SetSelection(rows);
+        SelectionRestored?.Invoke(rows);
     }
 
     [RelayCommand]

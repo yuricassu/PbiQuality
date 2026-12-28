@@ -345,6 +345,8 @@
                     <ui:HyperlinkButton Padding="0,4" Content="Ver o tamanho em Tabelas" CommandParameter="{x:Static ov:ObservationArea.Tables}"
                                         Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Page}}"
                                         Visibility="{Binding ShowSizesLink, Converter={StaticResource BoolToVisibility}}" />
+                    <ui:HyperlinkButton Padding="0,4" Content="Ver em Power Query" Command="{Binding DataContext.ShowQueryCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                        Visibility="{Binding HasQueries, Converter={StaticResource BoolToVisibility}}" />
                     <StackPanel Visibility="{Binding HasExample, Converter={StaticResource BoolToVisibility}}" Margin="0,8,0,0">
                         <TextBox Style="{StaticResource DaxBox}" Text="{Binding Example, Mode=OneWay}" MaxHeight="160" />
                         <ui:Button Appearance="Transparent" Margin="0,4,0,0" Content="Copiar exemplo" Icon="{ui:SymbolIcon Copy24}"

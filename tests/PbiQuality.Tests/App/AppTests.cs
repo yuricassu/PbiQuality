@@ -135,6 +135,30 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public async Task From_a_query_to_its_rule_and_back_is_the_same_query()
+    {
+        const string Secret = "let Fonte = Odbc.DataSource(\"pwd=S3gredo\") in Fonte";
+        var model = Rules.M.Model([Rules.M.Measure("a", "1", format: null)]) with { Queries = global::PbiQuality.PowerQuery.QuerySetReader.Read([new("a", Secret) { IsLoaded = true }, new("b", Secret) { IsLoaded = true }, new("limpa", "1") { IsLoaded = true }]) };
+        var services = new YesAndBackup();
+        var vm = new MainViewModel(new FakeModels(_ => Task.FromResult(model), Desktop), new NoStore(), _ => { }, new NoReport(), new NoFiles(), services, services);
+        var pages = new List<global::PbiQuality.Analysis.Overview.ObservationArea>();
+        vm.NavigateRequested += pages.Add;
+        await vm.StartAsync(null);
+
+        vm.Model!.Queries.Show("b");
+        vm.OpenRuleCommand.Execute("PQ001");
+        Assert.Equal(("PQ001", "b"), (vm.Model.Rules.SelectedRule!.Id, Assert.Single(vm.Model.Rules.Selection).Name));
+        vm.Model.Queries.Show("a");
+        vm.ShowQueryCommand.Execute(null);
+
+        Assert.Equal("b", vm.Model.Queries.SelectedQuery!.Name);
+        Assert.Equal([global::PbiQuality.Analysis.Overview.ObservationArea.Rules, global::PbiQuality.Analysis.Overview.ObservationArea.Queries], pages);
+        vm.Model.Rules.Select(vm.Model.Rules.All.First(r => !r.HasQueries).Id); // not about queries: the button does nothing
+        vm.ShowQueryCommand.Execute(null);
+        Assert.Equal(2, pages.Count);
+    }
+
+    [Fact]
     public async Task A_rule_opens_the_format_and_description_page_on_its_filter()
     {
         var model = Rules.M.Model([Rules.M.Measure("a", "SUM ( vendas[valor] )", format: null, description: null)]);
