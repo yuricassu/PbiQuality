@@ -31,6 +31,8 @@ public static class Categories
 /// revisions are not compared.</param>
 /// <param name="Reference">For a rule with a limit: says that the number is a reference and what to do when it does not fit (pt-BR).</param>
 /// <param name="NeedsStorage">Evaluated only when the sizes of the tables are known: they arrive after the first results, or never.</param>
+/// <param name="NeedsDesktop">Looks at something only the open model has (errors and types of the measures): not evaluated from project files.</param>
+/// <param name="ReadsColumnTypes">Looks at the types of the columns, which project files do not always have: see <see cref="RuleContext.Untyped"/>.</param>
 public sealed record RuleInfo(
     string Id,
     string Category,
@@ -47,7 +49,9 @@ public sealed record RuleInfo(
     int Revision = 1,
     bool NeedsAllReports = false,
     string? Reference = null,
-    bool NeedsStorage = false);
+    bool NeedsStorage = false,
+    bool NeedsDesktop = false,
+    bool ReadsColumnTypes = false);
 
 public interface IRule
 {
@@ -115,6 +119,15 @@ public sealed class RuleContext
 
     public ModelIndex Index { get; }
 
+    /// <summary>
+    /// Columns whose type the project files do not say (calculated ones, usually). They are neither a number nor a date for the
+    /// rules, so the rules that look at types say nothing about them. Always empty for a model open in the Desktop.
+    /// </summary>
+    public IEnumerable<ColumnSnapshot> Untyped => Model.Source != ModelSource.ProjectFiles ? [] : Index.Tables.SelectMany(t => t.Columns).Where(IsUntyped);
+
+    /// <inheritdoc cref="Untyped"/>
+    public bool IsUntyped(ColumnSnapshot? column) => Model.Source == ModelSource.ProjectFiles && column is { DataType: null or "" or "Unknown" };
+
     /// <summary>How many times an expression was tokenized (for tests of the cache).</summary>
     internal int ParseCount => Volatile.Read(ref _dax.Parses);
 
@@ -170,6 +183,22 @@ public sealed class RuleContext
 /// <summary>A rule that threw: the other rules still run and the UI says which one was not evaluated.</summary>
 public sealed record RuleFailure(string RuleId, string Message);
 
+/// <summary>Why a rule of the catalog did not run.</summary>
+public enum NotEvaluatedReason
+{
+    NoReport,
+    /// <summary>A report of the list could not be read.</summary>
+    NotAllReports,
+    /// <summary>The sizes are not known (yet).</summary>
+    NoSizes,
+    /// <summary>The model was read from project files, and the rule looks at something only the Desktop knows.</summary>
+    NeedsDesktop,
+    /// <summary>Same, but this model has nothing the rule would look at: nothing is hidden.</summary>
+    NothingForDesktop,
+}
+
+public sealed record NotEvaluatedRule(RuleInfo Rule, NotEvaluatedReason Reason);
+
 /// <param name="Populations">How many objects each evaluated rule examined (<see cref="RuleInfo.Population"/>). A rule whose
 /// count failed is missing. Null for runs built by hand: every rule then counts as having something to evaluate.</param>
 public sealed record RuleRun(
@@ -183,6 +212,18 @@ public sealed record RuleRun(
     /// A rule with findings is not listed: it would not be praised anyway.
     /// </summary>
     public IReadOnlyList<RuleFailure> Uncounted { get; init; } = [];
+
+    /// <summary>Rules that were skipped, and why. Not the ones that threw (<see cref="Failures"/>).</summary>
+    public IReadOnlyList<NotEvaluatedRule> NotEvaluated { get; init; } = [];
+
+    /// <summary>
+    /// Rules that ran without knowing the type of <see cref="UntypedColumns"/> columns: their findings hold, but finding nothing
+    /// proves nothing, so they are never praised.
+    /// </summary>
+    public IReadOnlyList<RuleInfo> PartlyEvaluated { get; init; } = [];
+
+    /// <inheritdoc cref="RuleContext.Untyped"/>
+    public int UntypedColumns { get; init; }
 
     /// <summary>Findings the user accepted (<see cref="IgnoreFilter"/>): not in <see cref="Findings"/>, not in the score.</summary>
     public IReadOnlyList<IgnoredHit> Ignored { get; init; } = [];
@@ -224,12 +265,16 @@ public static class RuleEngine
         var evaluated = new List<RuleInfo>();
         var populations = new Dictionary<string, int>(StringComparer.Ordinal);
         var uncounted = new List<RuleFailure>();
+        var notEvaluated = new List<NotEvaluatedRule>();
+        var untyped = context.Untyped.Count();
 
         foreach (var rule in rules ?? RuleCatalog.All)
         {
-            if (rule.Info.NeedsReport && context.Usage is null) continue;
-            if (rule.Info.NeedsAllReports && context.Usage is not { IsComplete: true }) continue;
-            if (rule.Info.NeedsStorage && context.Storage is null) continue;
+            if (WhyNot(rule.Info, context) is { } reason)
+            {
+                notEvaluated.Add(new NotEvaluatedRule(rule.Info, reason));
+                continue;
+            }
             List<Finding> hits;
             try
             {
@@ -257,8 +302,35 @@ public static class RuleEngine
         }
 
         findings.Sort(Order);
-        return new RuleRun(findings, failures, evaluated, populations) { Uncounted = uncounted };
+        return new RuleRun(findings, failures, evaluated, populations)
+        {
+            Uncounted = uncounted,
+            NotEvaluated = notEvaluated,
+            UntypedColumns = untyped,
+            PartlyEvaluated = untyped == 0 ? [] : evaluated.Where(r => r.ReadsColumnTypes).ToList(),
+        };
     }
+
+    private static NotEvaluatedReason? WhyNot(RuleInfo rule, RuleContext context)
+    {
+        var fromFiles = context.Model.Source == ModelSource.ProjectFiles;
+        // First: with the report read, these would still not run.
+        if (fromFiles && (rule.NeedsDesktop || (rule.NeedsStorage && context.Storage is null)))
+            return MayHideSomething(rule, context) ? NotEvaluatedReason.NeedsDesktop : NotEvaluatedReason.NothingForDesktop;
+        if (rule.NeedsReport && context.Usage is null) return NotEvaluatedReason.NoReport;
+        if (rule.NeedsAllReports && context.Usage is not { IsComplete: true }) return NotEvaluatedReason.NotAllReports;
+        if (rule.NeedsStorage && context.Storage is null) return NotEvaluatedReason.NoSizes;
+        return null;
+    }
+
+    /// <summary>Whether the Desktop could show a finding of this rule in this model.</summary>
+    private static bool MayHideSomething(RuleInfo rule, RuleContext context) => rule.Id switch
+    {
+        "DAX008" => context.Measures.Any(),
+        "DOC002" => context.Measures.Any(MeasureWithoutFormat.IsPending),
+        "MOD011" => context.Index.Tables.SelectMany(t => t.Columns).Any(c => c.Kind == ColumnKind.Calculated),
+        _ => true,
+    };
 }
 
 /// <summary>Findings of one rule, as shown in the UI ("6 medidas sem formato").</summary>

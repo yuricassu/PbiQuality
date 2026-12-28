@@ -60,6 +60,7 @@ public static class HtmlReportWriter
         WriteRules(h, "melhorias", "Melhorias sugeridas",
             "Não descontam da nota, mas deixam o modelo mais fácil de manter.", report.Improvements, "Nenhuma melhoria sugerida.");
         WriteGoodPoints(h, report);
+        WriteWithoutDesktop(h, report);
         WriteDetail(h, report);
         WriteIgnored(h, report);
         WriteObservations(h, report);
@@ -91,6 +92,12 @@ public static class HtmlReportWriter
         h.Element("h1", title).Line();
         h.Element("p", $"Gerado em {report.Meta.GeneratedAt.ToString("dd/MM/yyyy 'às' HH:mm", PtBr)} · PbiQuality {Version(report.Meta)} · "
             + $"Regras avaliadas: {N(report.RulesEvaluated)} de {N(report.RulesTotal)}", new Attr("class", "meta")).Line();
+        if (report.WithoutDesktop is not null)
+        {
+            h.Open("p", new Attr("class", "meta")).Text(WithoutDesktop.ReadFrom + ".");
+            if (report.WithoutDesktop.Details.Count > 0) h.Text(" ").Element("a", "Veja o que não foi avaliado", new Attr("href", "#sem-desktop")).Text(".");
+            h.Close("p").Line();
+        }
 
         var usage = report.Score.Categories.FirstOrDefault(c => c.Category == Categories.Usage);
         var usageName = Labels.Category(Categories.Usage);
@@ -275,7 +282,9 @@ public static class HtmlReportWriter
             if (c.Status == CategoryStatus.Partial) h.Element("span", "parcial", new Attr("class", "tag"));
             h.Close("span").Line();
             if (c.Status == CategoryStatus.Partial)
-                h.Element("p", "Parcial: uma regra desta categoria não pôde ser avaliada, então a nota pode estar alta demais (veja Observações).",
+                h.Element("p", report.WithoutDesktop is null
+                    ? "Parcial: uma regra desta categoria não pôde ser avaliada, então a nota pode estar alta demais (veja Observações)."
+                    : $"Parcial: nem tudo desta categoria foi avaliado, então a nota pode estar alta demais (veja \"{WithoutDesktop.Heading}\"{(report.Failures.Count > 0 ? " e Observações" : "")}).",
                     new Attr("class", "note")).Line();
         }
         if (c.Category == Categories.Documentation && report.Coverage is { } coverage)
@@ -467,11 +476,30 @@ public static class HtmlReportWriter
             h.Element("p", $"{Labels.NotApplicable(report.RulesNotApplicable)}: não havia o que examinar, então "
                 + (report.RulesNotApplicable == 1 ? "não conta como ponto bom." : "não contam como ponto bom."),
                 new Attr("class", "muted")).Line();
+        if (report.RulesPartlyClean > 0)
+            h.Element("p", report.RulesPartlyClean == 1
+                ? "1 regra não achou nada, mas só olhou parte das colunas: não conta como ponto bom."
+                : $"{N(report.RulesPartlyClean)} regras não acharam nada, mas só olharam parte das colunas: não contam como ponto bom.",
+                new Attr("class", "muted")).Line();
         if (report.RulesOnlyIgnored > 0)
             h.Element("p", report.RulesOnlyIgnored == 1
                 ? "1 regra só tem achados ignorados: não conta como ponto bom."
                 : $"{N(report.RulesOnlyIgnored)} regras só têm achados ignorados: não contam como ponto bom.",
                 new Attr("class", "muted")).Line();
+    }
+
+    /// <summary>What a report read from project files cannot say, so that silence is not taken for a good point.</summary>
+    private static void WriteWithoutDesktop(HtmlBuilder h, QualityReport report)
+    {
+        if (report.WithoutDesktop is not { Details.Count: > 0 } without) return;
+        OpenSection(h, "sem-desktop", WithoutDesktop.Heading);
+        h.Element("p", "O modelo foi lido dos arquivos do projeto, que não têm estas informações. O que está aqui não é problema nem ponto bom.",
+            new Attr("class", "muted")).Line();
+        h.Open("ul").Line();
+        foreach (var line in without.Details) h.Element("li", line).Line();
+        h.Close("ul").Line();
+        h.Element("p", "Para avaliar tudo, abra o projeto no Power BI Desktop e use o botão PbiQuality.").Line();
+        h.Close("section").Line();
     }
 
     // ---- All findings ----

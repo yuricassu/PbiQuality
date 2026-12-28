@@ -63,7 +63,7 @@ public sealed class MeasureWithError : Rule
         "Nenhuma medida com erro",
         "O Power BI não consegue calcular a medida: todo visual que a usa mostra erro.",
         "Abra a medida no Power BI Desktop e corrija o erro indicado.",
-        Population: RulePopulation.Measures);
+        Population: RulePopulation.Measures, NeedsDesktop: true);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx) =>
         ctx.Measures.Where(m => m.ErrorMessage is not null).Select(m => Hit(Measure(m), m.ErrorMessage!));
@@ -387,8 +387,9 @@ public sealed class IteratorOverSingleColumn : Rule
             if (!string.Equals(table[0].Value, column[0].Value, StringComparison.OrdinalIgnoreCase)) continue;
             if (ctx.Index.FindColumn(table[0].Value, column[1].Value) is not { } col) continue;
 
-            // COUNT does not take Boolean columns; COUNTA does.
-            var simple = Simple[call.Name] == "COUNT" && string.Equals(col.DataType, "Boolean", StringComparison.OrdinalIgnoreCase) ? "COUNTA" : Simple[call.Name];
+            // COUNT does not take Boolean columns; COUNTA takes any.
+            var mayBeBoolean = string.Equals(col.DataType, "Boolean", StringComparison.OrdinalIgnoreCase) || ctx.IsUntyped(col);
+            var simple = Simple[call.Name] == "COUNT" && mayBeBoolean ? "COUNTA" : Simple[call.Name];
             var text = $"{call.Name.ToUpperInvariant()} ( {table[0].Text}, … ) pode ser {simple} ( {column[0].Text}{column[1].Text} ).";
             if (!result.Contains(text)) result.Add(text);
         }

@@ -59,14 +59,16 @@ public sealed class AutoDateTime : Rule
         "Data/hora automática desligada",
         "O Power BI cria uma tabela de datas oculta para cada coluna de data, o que aumenta o arquivo e não serve para comparar períodos entre tabelas.",
         "Desligue em Arquivo › Opções › Arquivo atual › Carregamento de dados e use uma tabela de datas própria.",
-        Population: RulePopulation.DateColumns);
+        Population: RulePopulation.DateColumns, ReadsColumnTypes: true);
 
     public override IEnumerable<Finding> Evaluate(RuleContext ctx)
     {
         if (!ctx.Model.AutoDateTimeEnabled) yield break;
         // Without a date column the option creates nothing: no cost to report (and nothing to praise).
-        if (!ctx.Index.Tables.SelectMany(t => t.Columns).Any(Columns.IsDate)) yield break;
         var count = ctx.Model.Tables.Count(t => t.Kind == TableKind.AutoDate);
+        var hasDate = ctx.Index.Tables.SelectMany(t => t.Columns).Any(Columns.IsDate)
+            || (count > 0 && ctx.Untyped.Any()); // a hidden table is proof of a date column, even without its type
+        if (!hasDate) yield break;
         yield return Hit(WholeModel, count > 0
             ? $"{Observations.Plural(count, "tabela de data oculta criada", "tabelas de data ocultas criadas")} pelo Power BI."
             : "A opção está ligada neste arquivo.");
@@ -91,7 +93,7 @@ public sealed class TimeIntelligenceWithoutDateTable : Rule
         "A inteligência de tempo usa uma tabela de datas válida",
         "Funções como TOTALYTD e SAMEPERIODLASTYEAR precisam de uma tabela de datas contínua e marcada; sem isso podem dar resultados errados quando há filtros de mês ou ano.",
         "Crie ou escolha a tabela de datas e use Ferramentas de tabela › Marcar como tabela de datas.",
-        Population: RulePopulation.MeasureLikeWithTimeIntelligence);
+        Population: RulePopulation.MeasureLikeWithTimeIntelligence, ReadsColumnTypes: true);
 
     /// <summary>A table marked as date table, or a relationship on a date/time column, makes time intelligence work.</summary>
     private static bool HasDateTable(RuleContext ctx) =>
@@ -107,9 +109,13 @@ public sealed class TimeIntelligenceWithoutDateTable : Rule
     internal static bool CoveredByAutoDate(RuleContext ctx) =>
         ctx.Model.AutoDateTimeEnabled && ctx.Model.Tables.Any(t => t.Kind == TableKind.AutoDate) && !HasDateTable(ctx);
 
+    /// <summary>A relationship on a column of unknown type may be the one on the date: a calendar made with CALENDAR has no types in the project files.</summary>
+    private static bool MayHaveDateTable(RuleContext ctx) => ctx.Model.UserRelationships().Any(r =>
+        ctx.IsUntyped(ctx.Index.FindColumn(r.ToTable, r.ToColumn)) || ctx.IsUntyped(ctx.Index.FindColumn(r.FromTable, r.FromColumn)));
+
     public override IEnumerable<Finding> Evaluate(RuleContext ctx)
     {
-        if (HasDateTable(ctx) || CoveredByAutoDate(ctx)) yield break;
+        if (HasDateTable(ctx) || CoveredByAutoDate(ctx) || MayHaveDateTable(ctx)) yield break;
 
         // Measures and calculation items (time intelligence calculation groups are the usual case).
         var users = DaxSources.MeasureLike(ctx)
@@ -193,7 +199,7 @@ public sealed class KeyColumnSummarized : Rule
         "Nenhuma coluna de código é somada por padrão",
         "Ao arrastar a coluna para um visual o Power BI soma os valores, e somar códigos ou anos não faz sentido.",
         "Em Ferramentas de coluna, mude Resumo para Não resumir.",
-        Population: RulePopulation.KeyOrDatePartNumericColumns,
+        Population: RulePopulation.KeyOrDatePartNumericColumns, ReadsColumnTypes: true,
         Revision: 2); // 1: also in models that discourage implicit measures
 
     internal static bool IsDatePart(ColumnSnapshot c) => DateParts.Contains(c.Name.Trim());
@@ -221,7 +227,7 @@ public sealed class ColumnWithMeasureVisible : Rule
         "Colunas com medida estão ocultas",
         "Com a coluna visível, quem monta o relatório pode arrastá-la e o Power BI soma por conta própria, ignorando a regra de negócio da medida.",
         "Oculte a coluna e use a medida nos visuais.",
-        Population: RulePopulation.AggregatedColumns,
+        Population: RulePopulation.AggregatedColumns, ReadsColumnTypes: true,
         Revision: 2); // 1: also in models that discourage implicit measures
 
     /// <summary>

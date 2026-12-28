@@ -25,6 +25,9 @@ public static class ScoreCalculator
             .Select(f => catalog.GetValueOrDefault(f.RuleId))
             .OfType<string>()
             .ToHashSet(StringComparer.Ordinal);
+        // Without the Desktop, what was not looked at may hide problems. A report or the sizes missing are said elsewhere.
+        failedCategories.UnionWith(run.NotEvaluated.Where(r => r.Reason == NotEvaluatedReason.NeedsDesktop).Select(r => r.Rule)
+            .Concat(run.PartlyEvaluated).Where(r => r.Kind == FindingKind.Problem).Select(r => r.Category));
         var deductions = Deductions(run);
         // Decided before the 100-point trim: a critical finding holds the score even in a category already at 0.
         var errorCategories = deductions.Where(d => d.Severity == Severity.Error).Select(d => d.Category).ToHashSet(StringComparer.Ordinal);

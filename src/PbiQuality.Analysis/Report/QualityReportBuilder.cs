@@ -52,7 +52,9 @@ public static class QualityReportBuilder
             Ignored = ignored.Hits,
             ScoreWithIgnored = ignored.Score,
             RulesOnlyIgnored = ok.OnlyIgnored.Count,
+            RulesPartlyClean = ok.Partly.Count,
             Coverage = MetadataCoverage.From(run),
+            WithoutDesktop = WithoutDesktop.From(run, model),
         };
     }
 
@@ -97,13 +99,16 @@ public static class QualityReportBuilder
         bool CanEvaluate(string category) =>
             evaluable.TryGetValue(category, out var can) ? can : evaluable[category] = ScoreCalculator.CanEvaluate(category, model, usage);
 
-        var clean = run.Evaluated.Where(r => !withFindings.Contains(r.Id) && !ignored.Contains(r.Id))
+        var partly = run.PartlyEvaluated.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+        var all = run.Evaluated.Where(r => !withFindings.Contains(r.Id) && !ignored.Contains(r.Id)).ToLookup(r => partly.Contains(r.Id));
+        var clean = all[false]
             .OrderBy(r => Rank(r.Category))
             .ThenBy(r => r.Id, StringComparer.Ordinal)
             .ToList();
         var split = clean.ToLookup(r => run.HasSomethingToEvaluate(r.Id) && CanEvaluate(r.Category));
         return new OkRules(split[true].ToList(), split[false].ToList())
         {
+            Partly = all[true].ToList(),
             OnlyIgnored = run.Evaluated.Where(r => ignored.Contains(r.Id) && !withFindings.Contains(r.Id)).ToList(),
         };
     }
@@ -127,6 +132,9 @@ public static class QualityReportBuilder
 /// <summary>Rules with nothing left to show: good points, and rules that had nothing to evaluate in this model.</summary>
 public sealed record OkRules(IReadOnlyList<RuleInfo> Good, IReadOnlyList<RuleInfo> NothingToEvaluate)
 {
+    /// <summary>Rules that found nothing, but did not look at every column: never praised.</summary>
+    public IReadOnlyList<RuleInfo> Partly { get; init; } = [];
+
     /// <summary>Rules whose findings were all accepted by the user: never praised.</summary>
     public IReadOnlyList<RuleInfo> OnlyIgnored { get; init; } = [];
 }

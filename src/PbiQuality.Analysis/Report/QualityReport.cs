@@ -66,6 +66,12 @@ public sealed record QualityReport(
     /// <summary>What has a useful description; null when the model has nothing to describe.</summary>
     public MetadataCoverage? Coverage { get; init; }
 
+    /// <summary>What could not be looked at because the model was read from project files; null for a model open in the Desktop.</summary>
+    public WithoutDesktop? WithoutDesktop { get; init; }
+
+    /// <summary>Rules that found nothing, but could not look at every column (<see cref="RuleRun.PartlyEvaluated"/>).</summary>
+    public int RulesPartlyClean { get; init; }
+
     /// <summary>Rules whose findings were all ignored: neither problems nor good points.</summary>
     public int RulesOnlyIgnored { get; init; }
 }

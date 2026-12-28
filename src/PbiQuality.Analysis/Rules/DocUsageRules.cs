@@ -15,7 +15,7 @@ public sealed class MeasureWithoutFormat : Rule
         "Todas as medidas têm formato",
         "Sem formato, cada visual mostra o número de um jeito (casas decimais, sem separador de milhar ou de moeda).",
         "Selecione a medida e defina o formato em Ferramentas de medida › Formatação (moeda, porcentagem, número inteiro…).",
-        Population: RulePopulation.VisibleNumericMeasures);
+        Population: RulePopulation.VisibleNumericMeasures, NeedsDesktop: true);
 
     /// <summary>Text and true/false measures need no format.</summary>
     internal static bool IsTextOrBoolean(MeasureSnapshot m) => m.DataType is "String" or "Boolean";

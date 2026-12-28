@@ -8,6 +8,9 @@ namespace PbiQuality.Core.Model;
 /// </summary>
 public sealed record ModelSnapshot
 {
+    /// <summary>Snapshots saved before this existed all came from the Desktop: it must stay the default.</summary>
+    public ModelSource Source { get; init; }
+
     public required string DatabaseName { get; init; }
     public required string DatabaseId { get; init; }
     public int CompatibilityLevel { get; init; }
