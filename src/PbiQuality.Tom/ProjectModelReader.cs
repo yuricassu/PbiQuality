@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.AnalysisServices.Tabular;
 using Microsoft.AnalysisServices.Tabular.Serialization;
 using Microsoft.AnalysisServices.Tabular.Tmdl;
+using PbiQuality.Core;
 using PbiQuality.Core.Model;
 
 namespace PbiQuality.Tom;
@@ -25,7 +26,8 @@ public static class ProjectModelReader
 {
     /// <summary>The current format: one .tmdl per table, in the "definition" folder.</summary>
     /// <exception cref="ProjectModelException">A file is not valid TMDL, or together they are not a model.</exception>
-    public static ModelSnapshot FromTmdl(IEnumerable<ProjectDocument> documents)
+    /// <param name="print">To compare the queries with those of another moment.</param>
+    public static ModelSnapshot FromTmdl(IEnumerable<ProjectDocument> documents, Fingerprint? print = null)
     {
         ArgumentNullException.ThrowIfNull(documents);
         return Read(() =>
@@ -37,16 +39,16 @@ public static class ProjectModelReader
                 context.ReadFromDocument("./" + Path.ChangeExtension(d.Path, null).Replace('\\', '/'), stream);
             }
             return context.ToDatabase();
-        });
+        }, print);
     }
 
     /// <summary>The older format: the whole model in "model.bim".</summary>
     /// <inheritdoc cref="FromTmdl" path="/exception"/>
-    public static ModelSnapshot FromBim(string json)
+    public static ModelSnapshot FromBim(string json, Fingerprint? print = null)
     {
         ArgumentNullException.ThrowIfNull(json);
         if (string.IsNullOrWhiteSpace(json)) throw new ProjectModelException("o arquivo model.bim está vazio.", "model.bim");
-        try { return Read(() => JsonSerializer.DeserializeDatabase(json, null, Microsoft.AnalysisServices.CompatibilityMode.PowerBI), "model.bim: "); }
+        try { return Read(() => JsonSerializer.DeserializeDatabase(json, null, Microsoft.AnalysisServices.CompatibilityMode.PowerBI), print, "model.bim: "); }
         catch (ProjectModelException) when (JsonProblem(json) is { } line)
         {
             throw new ProjectModelException($"model.bim, linha {line}: o arquivo não é um JSON válido.", "model.bim", line);
@@ -65,7 +67,7 @@ public static class ProjectModelReader
     }
 
     /// <param name="file">Starts the message when only one file can be the cause.</param>
-    private static ModelSnapshot Read(Func<Database> read, string file = "")
+    private static ModelSnapshot Read(Func<Database> read, Fingerprint? print, string file = "")
     {
         Model model;
         try
@@ -84,6 +86,6 @@ public static class ProjectModelReader
             throw new ProjectModelException($"{file}o modelo do projeto não pôde ser entendido ({ex.GetType().Name}).");
         }
         // Outside: a bug of ours is not a problem in the files of the user.
-        return TomSnapshotMapper.Map(model) with { Source = ModelSource.ProjectFiles, Queries = TomQueryReader.Read(model) };
+        return TomSnapshotMapper.Map(model) with { Source = ModelSource.ProjectFiles, Queries = TomQueryReader.Read(model, print) };
     }
 }

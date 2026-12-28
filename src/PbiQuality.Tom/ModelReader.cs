@@ -10,7 +10,7 @@ public sealed class ModelConnectionException(string message, Exception? inner = 
 /// <summary>Connects to the Analysis Services instance of Power BI Desktop and reads a snapshot. Read-only.</summary>
 public static class ModelReader
 {
-    public static ModelSnapshot ReadSnapshot(ToolArguments args)
+    public static ModelSnapshot ReadSnapshot(ToolArguments args, Fingerprint? print = null)
     {
         ArgumentNullException.ThrowIfNull(args);
 
@@ -32,7 +32,7 @@ public static class ModelReader
 
         // Disposing the server (using) also disconnects, without hiding an exception thrown while reading.
         var db = SelectDatabase(server, args.Database);
-        return TomSnapshotMapper.Map(db.Model) with { Queries = TomQueryReader.Read(db.Model) };
+        return TomSnapshotMapper.Map(db.Model) with { Queries = TomQueryReader.Read(db.Model, print) };
     }
 
     private static Database SelectDatabase(Server server, string? id)

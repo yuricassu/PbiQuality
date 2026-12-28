@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using PbiQuality.Core;
 using PbiQuality.Core.Model;
 
 namespace PbiQuality.PowerQuery;
@@ -44,7 +45,8 @@ public static partial class QuerySetReader
     [GeneratedRegex(@"""+exemplarFormulaName""+\s*:\s*""+(?<name>[^""]+)""", RegexOptions.CultureInvariant)]
     private static partial Regex CombinedFrom();
 
-    public static IReadOnlyList<QueryFacts> Read(IReadOnlyList<QueryText> queries)
+    /// <param name="print">To compare the queries with those of another moment; without it, they get no fingerprint.</param>
+    public static IReadOnlyList<QueryFacts> Read(IReadOnlyList<QueryText> queries, Fingerprint? print = null)
     {
         ArgumentNullException.ThrowIfNull(queries);
         var parsed = queries.Select(q => (Query: q, Parts: q.Texts.Select(MQuery.Parse).ToList())).ToList();
@@ -56,13 +58,13 @@ public static partial class QuerySetReader
         var parameters = parsed.Where(p => p.Parts is [{ IsParameter: true }]).Select(p => p.Query.Name).Concat(literals.Keys).ToHashSet(StringComparer.Ordinal);
 
         var asPaths = new HashSet<string>(StringComparer.Ordinal); // names given to functions that read files
-        var facts = parsed.Select(p => ReadOne(p.Query, p.Parts, names, parameters, asPaths)).ToList();
+        var facts = parsed.Select(p => ReadOne(p.Query, p.Parts, names, parameters, asPaths, print)).ToList();
 
         return facts.Select(f => literals.TryGetValue(f.Name, out var value) && LocalPath().IsMatch(value) && asPaths.Contains(f.Name) && f.Kind != QueryKind.Table
             ? f with { Hits = [.. f.Hits, new QueryHit(QueryHitKind.LocalPathParameter)] } : f).ToList();
     }
 
-    private static QueryFacts ReadOne(QueryText query, List<MQuery?> parts, HashSet<string> names, HashSet<string> parameters, HashSet<string> asPaths)
+    private static QueryFacts ReadOne(QueryText query, List<MQuery?> parts, HashSet<string> names, HashSet<string> parameters, HashSet<string> asPaths, Fingerprint? print)
     {
         var first = parts[0];
         var kind = query.IsLoaded ? QueryKind.Table
@@ -88,15 +90,26 @@ public static partial class QuerySetReader
             Group = query.Group,
             Mode = query.Mode,
             IsReadable = parts.All(p => p is not null),
-            Steps = first is null ? [] : first.Steps.Select((_, i) => StepOf(first, i)).ToList(),
+            Steps = first is null ? [] : first.Steps.Select((s, i) => StepOf(first, i) with { Print = print?.Of(Code(first, s.Start, s.End)) }).ToList(),
             Sources = parts.OfType<MQuery>().SelectMany(SourceFunctions.In).Distinct().ToList(),
             ReadsFiles = parts.OfType<MQuery>().Any(p => p.Items.Any(i => i.IsReference && SourceFunctions.ReadsPath(i.Value))),
             Uses = uses.Where(u => u != query.Name).Distinct(StringComparer.Ordinal).ToList(),
             MayUseAny = parts.OfType<MQuery>().Any(p => p.Items.Any(i => i.IsReference && i.Value is "#shared" or "#sections" or "Expression.Evaluate")),
             IsUsedByTables = query.IsUsedByTables,
             Hits = hits.Distinct().ToList(),
+            // What cannot be understood is compared as it is, except for the spaces: the files of a project indent the text.
+            Print = print?.Of(string.Join('\n', parts.Select((p, i) => p is null ? Spaces().Replace(query.Texts[i] ?? "", " ").Trim() : Code(p, 0, p.Items.Count)))),
         };
     }
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Spaces();
+
+    /// <summary>
+    /// The length tells where each piece ends: two different queries never give the same text. #"Fonte" and Fonte are the same name.
+    /// </summary>
+    private static string Code(MQuery query, int start, int end) =>
+        string.Concat(query.Items.Skip(start).Take(end - start).Select(i => $"{(int)(i.Kind == MTokenKind.QuotedName ? MTokenKind.Name : i.Kind)},{(int)i.Role},{i.Value.Length}:{i.Value};"));
 
     private static QueryStep StepOf(MQuery query, int index)
     {

@@ -33,10 +33,13 @@ public sealed class ReportService : IReportService
     public string? Locate(PowerBiInstance instance) =>
         instance.FilePath is { } path && (File.Exists(path) || Directory.Exists(path)) ? path : null;
 
-    public Task<ReportUsage> ReadAsync(string path, CancellationToken cancellationToken = default) =>
+    public Task<ReportUsage> ReadAsync(string path, CancellationToken cancellationToken = default) => ReadAsync(path, null, cancellationToken);
+
+    /// <param name="print">Asks for <see cref="ReportUsage.Snapshot"/> too.</param>
+    public Task<ReportUsage> ReadAsync(string path, Fingerprint? print, CancellationToken cancellationToken) =>
         Task.Run(() =>
         {
-            try { return Read(path, cancellationToken); }
+            try { return Read(path, print, cancellationToken); }
             catch (Exception ex) when (ex is not ReportFileException && Explain(ex) is { } message)
             {
                 throw new ReportFileException(message, ex is FileNotFoundException or DirectoryNotFoundException, ex);
@@ -89,7 +92,7 @@ public sealed class ReportService : IReportService
         }
     }
 
-    private static ReportUsage Read(string path, CancellationToken cancellationToken)
+    private static ReportUsage Read(string path, Fingerprint? print, CancellationToken cancellationToken)
     {
         if (!File.Exists(path) && !Directory.Exists(path))
             throw new ReportFileException($"o arquivo {Path.GetFileName(path)} não está mais neste lugar.", isMissing: true);
@@ -99,7 +102,7 @@ public sealed class ReportService : IReportService
         {
             // Power BI Desktop keeps the file open: share read and write.
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            return ReportReader.ReadPbix(stream, path, File.GetLastWriteTime(path), cancellationToken);
+            return ReportReader.ReadPbix(stream, path, File.GetLastWriteTime(path), cancellationToken, print);
         }
 
         if (File.Exists(path) && !path.EndsWith(".pbip", StringComparison.OrdinalIgnoreCase) && !path.EndsWith(".pbir", StringComparison.OrdinalIgnoreCase))
@@ -118,7 +121,7 @@ public sealed class ReportService : IReportService
             cancellationToken.ThrowIfCancellationRequested();
             return (f.Relative, File.ReadAllText(f.Info.FullName));
         });
-        return ReportReader.ReadPbipFolder(contents, folder, savedAt);
+        return ReportReader.ReadPbipFolder(contents, folder, savedAt, print);
     }
 
     /// <summary>

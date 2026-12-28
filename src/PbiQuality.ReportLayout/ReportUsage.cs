@@ -81,6 +81,9 @@ public sealed record ReportUsage(string Path, ReportFormat Format, DateTime Save
     public int VisualCount { get; init; }
     public IReadOnlyList<PageInfo> Pages { get; init; } = [];
 
+    /// <summary>To compare this report with itself at another moment; null when it was not asked for.</summary>
+    public ReportSnapshot? Snapshot { get; init; }
+
     /// <summary>Measures that exist only in this report.</summary>
     public IReadOnlyList<ReportMeasure> Measures { get; init; } = [];
 

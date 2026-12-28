@@ -140,10 +140,10 @@ public static class LegacyLayoutParser
     /// The keys of a hidden visual and of a hidden or tooltip page were not checked against a file of the old format: any of
     /// the known ones is accepted, and without them the visual or page counts as seen.
     /// </summary>
-    private static bool IsHiddenLegacy(JsonNode? visual) =>
+    internal static bool IsHiddenLegacy(JsonNode? visual) =>
         string.Equals(Text(visual?["display"]?["mode"]), "hidden", StringComparison.OrdinalIgnoreCase) || PbirParser.IsTrue(visual?["isHidden"]);
 
-    private static double? Number(JsonNode? node) => node is JsonValue v && v.TryGetValue<double>(out var n) ? n : null;
+    internal static double? Number(JsonNode? node) => node is JsonValue v && v.TryGetValue<double>(out var n) ? n : null;
 
     internal static string? Text(JsonNode? node) =>
         node is JsonValue v && v.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s) ? s : null;

@@ -1,4 +1,5 @@
 using Microsoft.AnalysisServices.Tabular;
+using PbiQuality.Core;
 using PbiQuality.Core.Model;
 using PbiQuality.PowerQuery;
 
@@ -11,10 +12,10 @@ namespace PbiQuality.Tom;
 public static class TomQueryReader
 {
     /// <returns>Null when the queries could not be read: the rest of the model is still worth showing.</returns>
-    public static IReadOnlyList<QueryFacts>? Read(Microsoft.AnalysisServices.Tabular.Model model)
+    public static IReadOnlyList<QueryFacts>? Read(Microsoft.AnalysisServices.Tabular.Model model, Fingerprint? print = null)
     {
         ArgumentNullException.ThrowIfNull(model);
-        try { return QuerySetReader.Read(Queries(model)); }
+        try { return QuerySetReader.Read(Queries(model), print); }
         catch (Exception ex) when (ex is not OutOfMemoryException) { return null; } // the message could quote a query: it is not kept
     }
 

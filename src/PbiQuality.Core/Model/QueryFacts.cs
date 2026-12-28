@@ -40,7 +40,11 @@ public enum SecretPlace
 
 /// <param name="Name">Null when the name itself could tell a path or an address: Power BI names steps after the folder they open.</param>
 /// <param name="Number">1 for the first step.</param>
-public sealed record QueryStep(int Number, string? Name);
+public sealed record QueryStep(int Number, string? Name)
+{
+    /// <summary>Of what the step does, without spaces and comments (see <see cref="Fingerprint"/>); null when it was not asked for.</summary>
+    public string? Print { get; init; }
+}
 
 /// <param name="Step">Null when it is not inside a step.</param>
 /// <param name="Place">Only for <see cref="QueryHitKind.Secret"/>.</param>
@@ -80,4 +84,7 @@ public sealed record QueryFacts(QueryKind Kind, string Name)
     public bool IsUsedByTables { get; init; }
 
     public IReadOnlyList<QueryHit> Hits { get; init; } = [];
+
+    /// <summary>Of the whole query, without spaces and comments (see <see cref="Fingerprint"/>); null when it was not asked for.</summary>
+    public string? Print { get; init; }
 }
