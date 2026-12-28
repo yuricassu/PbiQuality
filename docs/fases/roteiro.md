@@ -236,6 +236,7 @@ que mudou no modelo e nas páginas.
 5. **GitHub depois**, com repositório privado sugerido e o nome da conta e do repositório à vista antes de enviar.
 6. **O que não vai:** dados do modelo (`cache.abf`) e configurações locais. Um `.pbix` contém os dados: enviá-lo exige aviso próprio.
    Senhas e caminhos achados nas consultas (fase 15) são avisados antes do envio.
+7. **Achados ignorados para a equipe:** um arquivo no projeto, que o `pbiq.exe` também lê (decidido na 1.8.1: por ora, só os deste computador).
 
 **Critérios principais:** nada sai do computador sem clique e confirmação; duas versões iguais dão "nenhuma diferença"; renomear aparece
 como renomeado, não como removido e novo, quando há identificador.

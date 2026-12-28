@@ -37,7 +37,7 @@ Depois de instalar, **reinicie o Power BI Desktop**: a aba Ferramentas Externas 
 ## Publicar
 
 `tools/package.ps1` gera `artifacts/pacote/PbiQuality-X.Y.Z`: `PbiQuality.exe` (um arquivo, self-contained, compactado, ~79 MB),
-`PbiQuality.exe.sha256` e `LEIA-ME.txt`. `IncludeNativeLibrariesForSelfExtract` é necessário por causa das bibliotecas nativas do TOM.
+`pbiq.exe` (o comando sem janela, ~40 MB), o `.sha256` de cada um e `LEIA-ME.txt`. `IncludeNativeLibrariesForSelfExtract` é necessário por causa das bibliotecas nativas do TOM.
 Não há assinatura digital: o LEIA-ME e o README explicam o aviso do Windows e como conferir o SHA-256. Nunca ensine a contornar bloqueio.
 
 ## Instalar, atualizar e remover
@@ -65,6 +65,14 @@ Regras que não podem se perder:
 
 Rode o instalador pelo terminal do usuário ou pelo Explorador, não num processo isolado: pastas criadas em `%LOCALAPPDATA%` e registros
 gravados em HKCU por um app empacotado podem ficar visíveis só para ele.
+
+## O comando `pbiq.exe`
+
+- Fica em `src/PbiQuality.Cli`. É um programa de console separado porque um programa de janela chamado por um `.cmd` perde o texto quando a
+  saída é guardada, e um `&` no caminho quebra a chamada (provado em 28/12/2026).
+- Não se instala nem entra no PATH, e não depende do `PbiQuality.App`.
+- Os códigos de saída (`ExitCodes`) e os nomes das opções são um contrato com os scripts dos usuários: não mude os que existem.
+- Não troque a codificação do console: o PowerShell lê a saída guardada com a que já está lá, e os acentos quebrariam.
 
 ## Versões
 

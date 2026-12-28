@@ -46,6 +46,12 @@ description: Estrutura, texto e cálculo da nota do relatório HTML de qualidade
    números vêm de `QualityReportBuilder.IgnoredPart`. Regra só com ignorados não é ponto bom (`OkRules.OnlyIgnored`).
    Sem ignorados, o HTML é igual ao de antes.
 
+10. `sem-desktop` (só para um projeto lido dos arquivos): o que não foi avaliado sem o Power BI Desktop e por quê (`WithoutDesktop`, o mesmo texto do
+   comando). O cabeçalho diz "Lido dos arquivos do projeto" com link para a seção.
+
+O HTML da janela é guardado byte a byte em `Fixtures/html/window-*.golden.html` (`WindowReportGoldenTests`), que também prova que a janela e o comando geram
+o mesmo HTML para o mesmo retrato. Só atualize com `PBIQ_UPDATE_GOLDEN=1` quando a mudança for intencional, e confira o diff.
+
 ## Na App
 
 - A Visão geral mostra a mesma nota no cartão "Qualidade" (`QualityReportViewModel`, mesmo `RuleRun` das regras) e o
@@ -71,7 +77,8 @@ Por categoria: começa em 100 e cada regra com achados `Problem` desconta `min(v
 - **Não avaliada** (sem nota, fora da média, pesos redistribuídos): Uso sem layout lido ou sem visuais com campos (só caixas
   de texto e imagens marcariam tudo como não usado), ou com um relatório da lista que não pôde ser lido; DAX sem medidas
   nem objetos calculados; Modelo e Documentação sem tabelas. Nunca mostrar 100 onde nada foi avaliado.
-- **Parcial**: alguma regra da categoria falhou (a nota pode estar alta demais); mostrar o aviso.
+- **Parcial**: alguma regra da categoria falhou, ou uma regra `Problem` dela não pôde rodar inteira sem o Power BI Desktop (a nota pode estar alta
+  demais); mostrar o aviso. A falta do relatório ou dos tamanhos não deixa parcial.
 - Qualquer achado Error numa categoria avaliada limita a nota geral a **74**. A USO005 limita também quando Uso ficou sem nota
   por causa de outro relatório que não pôde ser lido (`CriticalWithoutScore`), e continua em "Corrigir primeiro".
 - Vários relatórios: o cabeçalho lista cada um só pelo nome (`ReportNames`) e diz quais não puderam ser lidos.

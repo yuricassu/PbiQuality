@@ -3,7 +3,7 @@
 Ferramenta externa do Power BI Desktop que avalia a qualidade do modelo e do relatório aberto. Tudo roda na sua
 máquina: nada é enviado para a internet.
 
-Versão atual: **1.8.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
+Versão atual: **1.8.1** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
 
 ## O que faz
 
@@ -68,6 +68,43 @@ A ferramenta só lê o modelo, exceto nas páginas Formatar DAX, Ajustar medidas
 planilha e Restaurar de um backup, e só depois da sua confirmação. Ela grava apenas a expressão, o formato, a descrição e a
 pasta de medidas; se a coluna fica oculta, o "Não resumir" e o formato dela; e a descrição de colunas e tabelas.
 
+## Usar sem abrir o Power BI (pbiq.exe)
+
+Para projetos do Power BI (.pbip), o `pbiq.exe`, que vem no mesmo pacote, mostra a nota e gera o relatório com o Power BI Desktop fechado.
+Serve para conferir antes de publicar ou num script. Só lê: nada muda no projeto nem nos dados guardados da ferramenta.
+
+```powershell
+.\pbiq.exe C:\projetos\Vendas
+.\pbiq.exe C:\projetos\Vendas\Vendas.pbip --html C:\saida\vendas.html --falhar-abaixo-de 70
+```
+
+| Opção | O que faz |
+|---|---|
+| `--html <arquivo>` | Grava o relatório HTML. Só substitui um arquivo que já seja um relatório do PbiQuality |
+| `--relatorio <caminho>` | Lê também outro relatório (.pbix ou projeto) do mesmo modelo. Pode repetir |
+| `--falhar-abaixo-de <0 a 100>` | Reprova se a nota ficar abaixo do número |
+| `--falhar-com-critico` | Reprova se houver problema crítico. Erros nas medidas não são vistos sem o Power BI Desktop |
+| `--sem-ignorados` | Conta também os achados ignorados neste computador |
+| `--ajuda`, `--versao` | Também `--help` e `--version` |
+
+| Código de saída | Significado |
+|---|---|
+| 0 | Leu o projeto e passou no que foi pedido (pode haver avisos na tela) |
+| 1 | Reprovou num limite pedido |
+| 2 | Não leu o projeto ou um relatório, ou uma regra falhou: nunca conta como aprovado |
+| 3 | Avaliou, mas não conseguiu gravar o HTML |
+| 64 | Opção errada |
+| 70 | Erro inesperado |
+
+No PowerShell, o código fica em `$LASTEXITCODE`. O HTML tem nomes e DAX do modelo: se ele ficar na pasta do projeto, pode ir junto para o Git.
+
+**Escolha o limite pela nota do próprio comando, não pela da janela.** Sem o Power BI Desktop, os arquivos não dizem se uma medida tem erro, o
+tipo das medidas e de algumas colunas calculadas, nem o tamanho das tabelas. O comando não adivinha: mostra o que ficou "não avaliado", e a
+nota pode sair mais alta que a da janela. Os achados ignorados e a lista de relatórios da janela são de cada computador: num servidor, eles
+não existem, e a nota pode ser outra.
+
+Um `.pbix` não serve como projeto, porque só o Power BI Desktop abre o modelo de dentro dele. Salve como projeto (.pbip) ou use a janela.
+
 ## Desenvolver
 
 ```powershell
@@ -75,6 +112,7 @@ dotnet build
 dotnet test
 dotnet run --project src/PbiQuality.App                    # procura o Power BI Desktop aberto
 dotnet run --project src/PbiQuality.App -- localhost:PORTA   # como o Power BI chama
+dotnet run --project src/PbiQuality.Cli -- PASTA_DO_PROJETO  # o comando sem janela
 .\tools\package.ps1                                        # gera o pacote em artifacts\pacote (precisa do .NET 8 SDK)
 .\tools\install.ps1                                        # gera o pacote e abre o instalador
 ```

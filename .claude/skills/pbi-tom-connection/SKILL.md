@@ -64,6 +64,13 @@ var model = db.Model;
   Na tela, `ModelSizes` (App) traduz: DirectQuery "não se aplica", tabela sem linhas "sem dados carregados", medida "—". O
   tamanho nunca entra na nota, no histórico nem no HTML, e o texto nunca promete quanto vai ser economizado.
 
+## Ler um projeto PBIP sem o Desktop
+
+- `PbiQuality.Files.ProjectFiles` acha o modelo e o relatório e lê os textos; `PbiQuality.Tom.ProjectModelReader` (`FromTmdl`, `FromBim`) monta o
+  retrato a partir dos textos e não abre arquivos. O retrato sai com `Source = ModelSource.ProjectFiles`.
+- `FromTmdl` usa `MetadataSerializationContext` e `ToDatabase()`, que aceita o `database.tmdl`. O `model.bim` exige `CompatibilityMode.PowerBI`.
+- Os arquivos não têm `Measure.ErrorMessage`, o tipo da medida, o tipo de algumas colunas calculadas (`Unknown`) nem os tamanhos.
+
 ## Testar sem Power BI
 
 Monte o modelo TOM em memória. O TOM valida compatibilidade ao adicionar objetos, então declare o banco como Power BI:

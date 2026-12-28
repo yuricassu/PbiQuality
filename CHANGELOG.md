@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.8.1] - 2026-12-28
+
+### Adicionado
+- Comando `pbiq.exe`: mostra a nota e gera o relatório HTML de um projeto do Power BI (.pbip) com o Power BI Desktop fechado. Lê o formato atual
+  (TMDL) e o antigo (`model.bim`), e só lê: nada muda no projeto.
+- O comando pode reprovar quando a nota fica abaixo de um número ou quando há problema crítico, com um código de saída para usar em scripts.
+- O relatório de um projeto lido assim diz o que não foi avaliado sem o Power BI Desktop, e por quê.
+- O pacote traz o `pbiq.exe` e o SHA-256 dele.
+
+### Limitações conhecidas
+- Sem o Power BI Desktop, não são avaliados: erros nas medidas, medidas sem formato, tamanho das tabelas e as colunas calculadas cujo tipo não está
+  nos arquivos. A nota do comando pode ser mais alta que a da janela.
+- Os achados ignorados valem só no computador em que foram ignorados.
+- O comando não abre `.pbix` como projeto e ainda não foi testado num computador sem o SDK do .NET.
+
 ## [1.8.0] - 2026-12-28
 
 ### Adicionado

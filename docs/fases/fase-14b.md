@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 28/12/2026, com as duas recomendações)
-- **Em andamento agora:** T1
-- **Próximo passo:** T2 e T3
+- **Em andamento agora:** integração da fase
+- **Próximo passo:** comparar com a janela e atualizar o PbiQuality instalado (com o usuário)
 
 ## Objetivo
 
@@ -36,7 +36,7 @@ antes de publicar, num script ou numa verificação automática que falha quando
 |---|---|
 | Programa de console próprio | Funciona no PowerShell: espera, mostra o texto, devolve o código e deixa guardar a saída numa variável. 42 MB, num arquivo só |
 | Um programa só, chamado por um `.cmd` | Descartado: devolve o código, mas perde o texto quando a saída é guardada, e um `&` no caminho quebra o comando |
-| Ler o TMDL dos textos, sem o Tom abrir arquivos | Funciona e dá a mesma nota e os mesmos achados. O `database.tmdl` não é aceito nesse caminho: só se perde o nível de compatibilidade |
+| Ler o TMDL dos textos, sem o Tom abrir arquivos | Funciona e dá a mesma nota e os mesmos achados. O `database.tmdl` é aceito com `MetadataSerializationContext` (visto na T2) |
 | Projeto antigo com `model.bim` | Funciona, também sem o campo `name`, desde que a leitura use o modo Power BI |
 | Arquivo TMDL com erro | A biblioteca diz o documento, a linha e o texto errado |
 | Tempo | 0,4 a 0,6 s de análise no projeto de teste (1.524 colunas), 0,8 s no total depois da primeira vez |
@@ -75,9 +75,9 @@ A sugestão de um modo só leitura para os dados guardados não entrou: ler já 
 
 | Código | Significado |
 |---|---|
-| 0 | Leu tudo e passou no que foi pedido |
+| 0 | Leu o projeto e passou no que foi pedido (pode haver avisos) |
 | 1 | Reprovou num critério pedido |
-| 2 | Não deu para ler ou avaliar |
+| 2 | Não leu o projeto ou um relatório, ou uma regra falhou |
 | 3 | Avaliou, mas não conseguiu gravar o HTML |
 | 64 | Opção errada |
 | 70 | Erro inesperado |
@@ -101,19 +101,19 @@ Relatório: C:\saida\vendas.html
 
 | Id | Critério | Como verificar | Resultado |
 |---|---|---|---|
-| CA1 | Com o Power BI fechado, o comando mostra a nota de um projeto (TMDL e `model.bim`) e gera o HTML | projetos de teste | pendente |
-| CA2 | Nada muda na pasta do projeto nem nos dados guardados, mesmo com um arquivo de ignorados danificado | comparar os arquivos antes e depois | pendente |
-| CA3 | Com o mesmo retrato, a janela e o comando geram o mesmo HTML, byte a byte, igual ao de antes da mudança | teste automático | pendente |
-| CA4 | O que depende do Desktop aparece como "não avaliado", com o motivo, nunca como ponto bom nem como achado; as colunas sem tipo são contadas | teste, saída e HTML | pendente |
-| CA5 | A nota da janela não muda | testes atuais e leitura do projeto de teste | pendente |
-| CA6 | Cada código de saída tem teste, está no README e a mensagem diz o que fazer | teste e PowerShell | pendente |
-| CA7 | `.pbix`, pasta sem projeto, pasta com dois `.pbip`, relatório que usa modelo publicado e arquivo com erro (com o nome e a linha) têm mensagem própria em português | teste | pendente |
-| CA8 | A pasta e o `.pbip` usam os mesmos ignorados da janela, e a saída diz quantos | teste | pendente |
-| CA9 | As regras de Uso dão o mesmo resultado da janela; `--relatorio` pode repetir | projeto de teste | pendente |
-| CA10 | Acentos certos no PowerShell 5.1, no 7 (se houver no computador) e com a saída guardada em arquivo; caminho com espaço, acento e `&` funciona | PowerShell | pendente |
-| CA11 | O HTML não apaga um arquivo que não seja do PbiQuality nem entra nas pastas do modelo e do relatório | teste | pendente |
-| CA12 | O projeto de teste (1.524 colunas) termina em menos de 5 s | medir | pendente |
-| CA13 | O pacote traz o `pbiq.exe` com o SHA-256; ele não precisa do SDK do .NET | pacote gerado; outro computador ⛳ | pendente |
+| CA1 | Com o Power BI fechado, o comando mostra a nota de um projeto (TMDL e `model.bim`) e gera o HTML | projetos de teste | passou |
+| CA2 | Nada muda na pasta do projeto nem nos dados guardados, mesmo com um arquivo de ignorados danificado | comparar os arquivos antes e depois | passou (89 arquivos do projeto e os dados guardados iguais; a lista danificada, por teste) |
+| CA3 | Com o mesmo retrato, a janela e o comando geram o mesmo HTML, byte a byte, igual ao de antes da mudança | teste automático | passou |
+| CA4 | O que depende do Desktop aparece como "não avaliado", com o motivo, nunca como ponto bom nem como achado; as colunas sem tipo são contadas | teste, saída e HTML | passou |
+| CA5 | A nota da janela não muda | testes atuais e leitura do projeto de teste | passou nos testes; falta ver a nota da janela instalada |
+| CA6 | Cada código de saída tem teste, está no README e a mensagem diz o que fazer | teste e PowerShell | passou |
+| CA7 | `.pbix`, pasta sem projeto, pasta com dois `.pbip`, relatório que usa modelo publicado e arquivo com erro (com o nome e a linha) têm mensagem própria em português | teste | passou |
+| CA8 | A pasta e o `.pbip` usam os mesmos ignorados da janela, e a saída diz quantos | teste | passou por teste |
+| CA9 | As regras de Uso dão o mesmo resultado da janela; `--relatorio` pode repetir | projeto de teste | passou; falta comparar com a janela |
+| CA10 | Acentos certos no PowerShell 5.1, no 7 (se houver no computador) e com a saída guardada em arquivo; caminho com espaço, acento e `&` funciona | PowerShell | passou no PowerShell 5.1; o 7 não está instalado aqui |
+| CA11 | O HTML não apaga um arquivo que não seja do PbiQuality nem entra nas pastas do modelo e do relatório | teste | passou |
+| CA12 | O projeto de teste (1.524 colunas) termina em menos de 5 s | medir | passou (0,7 a 1,4 s) |
+| CA13 | O pacote traz o `pbiq.exe` com o SHA-256; ele não precisa do SDK do .NET | pacote gerado; outro computador ⛳ | pacote gerado; falta outro computador (usuário) |
 
 ## Riscos
 
@@ -131,13 +131,13 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Etapa | Commit |
 |---|---|---|---|---|---|---|
 | V0 | Provas do formato do comando e da leitura do projeto | fora do repositório | — | esteira | Concluída | — |
-| T0 | Teste que guarda o HTML gerado hoje pela janela | `tests` | — | esteira | Testes | |
-| T1 | "Não avaliado sem o Desktop" nas regras, na nota e no HTML | `Core/Model`, `Analysis/Rules`, `Analysis/Scoring`, `Analysis/Report`, `Html` | T0 | esteira | Desenvolvimento | |
-| T2 | Ler o modelo dos textos do projeto | `Tom/ProjectModelReader.cs`, `Tom/TomSnapshotMapper.cs` | T1 | esteira | Pendente | |
-| T3 | Um caminho só para a nota e o HTML | `Analysis/Report`, `RulesViewModel`, `QualityReportViewModel`, `FormatViewModel` | T1 | esteira, junto com a T2 | Pendente | |
-| T4 | Projeto `PbiQuality.Files`, sem mudar comportamento; depois, achar o modelo e o relatório do projeto | `src/PbiQuality.Files`, `App/Services`, `CLAUDE.md` | T3 | esteira | Pendente | |
-| T5 | O comando: opções, mensagens e códigos de saída | `src/PbiQuality.Cli` | T2, T4 | esteira | Pendente | |
-| T6 | Pacote, documentos e versão 1.8.1 | `tools/package.ps1`, `README.md`, `CHANGELOG.md`, skills | T5 | esteira | Pendente | |
+| T0 | Teste que guarda o HTML gerado hoje pela janela | `tests` | — | esteira | Integrada | `f424d3b` |
+| T1 | "Não avaliado sem o Desktop" nas regras, na nota e no HTML | `Core/Model`, `Analysis/Rules`, `Analysis/Scoring`, `Analysis/Report`, `Html` | T0 | esteira | Integrada | `b8e3288` |
+| T2 | Ler o modelo dos textos do projeto | `Tom/ProjectModelReader.cs` | T1 | esteira | Integrada | `b0fd7b8` |
+| T3 | Um caminho só para a nota e o HTML | `Analysis/Report` (as telas não mudaram: o teste prova que o HTML é igual) | T1 | esteira, junto com a T2 | Integrada | `b0fd7b8` |
+| T4 | Projeto `PbiQuality.Files`, sem mudar comportamento; depois, achar o modelo e o relatório do projeto | `src/PbiQuality.Files`, `App/Services`, `CLAUDE.md` | T3 | esteira | Integrada | `a2d08c1`, `00d94dd` |
+| T5 | O comando: opções, mensagens e códigos de saída | `src/PbiQuality.Cli` | T2, T4 | esteira | Integrada | `13da114` |
+| T6 | Pacote, documentos e versão 1.8.1 | `tools/package.ps1`, `README.md`, `CHANGELOG.md`, skills | T5 | esteira | Integrada | commit deste registro |
 
 ### Critérios de aceite por tarefa
 
@@ -154,6 +154,12 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 
 | Id | Tarefa | Origem | Gravidade | Descrição | Situação |
 |---|---|---|---|---|---|
+| D1 | T1 | qa-tester | Menor | Com coluna sem tipo, as contagens de regras do HTML não somavam o total avaliado | Corrigido, com teste |
+| D2 | T1 | qa-tester | Menor | Modelo sem medidas ficava "parcial" sem nada escondido | Corrigido, com teste |
+| D3 | T1 | dev-senior | Menor | Seção vazia possível; data/hora automática sem coluna de data tipada; título sem aspas | Corrigido, com teste |
+| D5 | T2, T5 | dev-senior | Menor | Oito ajustes: conferir o HTML de novo ao gravar, atalhos de pasta para dentro do projeto, texto dos códigos, erro nosso não aparece como erro do arquivo, sinal que o PowerShell não mostra | Corrigido, com testes |
+| D6 | T2, T5 | qa-tester | Menor | Barra e aspas no meio dos argumentos; `model.bim` inválido sem nome e linha; ignorados ao indicar só a pasta do modelo; faltava teste de regra que falha | Corrigido, com testes |
+| D4 | T5 | orquestrador | Menor | Com a lista de ignorados danificada, a saída dizia "Nenhum achado ignorado" | Corrigido, com teste |
 
 ## Validação real
 

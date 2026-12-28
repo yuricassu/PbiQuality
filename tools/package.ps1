@@ -1,8 +1,8 @@
 ﻿<#
 .SYNOPSIS
-  Gera o pacote do PbiQuality para distribuir: um .exe que se instala sozinho, o SHA-256 dele e um LEIA-ME.
+  Gera o pacote do PbiQuality para distribuir: o .exe que se instala sozinho, o comando pbiq.exe, o SHA-256 de cada um e um LEIA-ME.
 .DESCRIPTION
-  Publica o app como um único .exe compactado (self-contained, win-x64) em artifacts\pacote\PbiQuality-X.Y.Z.
+  Publica cada programa como um único .exe compactado (self-contained, win-x64) em artifacts\pacote\PbiQuality-X.Y.Z.
   Não instala nada e não precisa de administrador.
 .EXAMPLE
   .\tools\package.ps1
@@ -17,17 +17,22 @@ if (-not $version) { throw 'Versão não encontrada em Directory.Build.props.' }
 $out = Join-Path $repo "artifacts\pacote\PbiQuality-$version"
 
 if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force }
-dotnet publish (Join-Path $repo 'src\PbiQuality.App') -c Release -r win-x64 --self-contained true `
-    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
-    -p:DebugType=none -o $out | Out-Host
-if ($LASTEXITCODE -ne 0) { throw 'dotnet publish falhou.' }
+foreach ($project in 'PbiQuality.App', 'PbiQuality.Cli') {
+    dotnet publish (Join-Path $repo "src\$project") -c Release -r win-x64 --self-contained true `
+        -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
+        -p:DebugType=none -o $out | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "dotnet publish falhou em $project." }
+}
 
-$exe = Join-Path $out 'PbiQuality.exe'
-$extra = Get-ChildItem -LiteralPath $out | Where-Object Name -ne 'PbiQuality.exe'
-if ($extra) { throw "O pacote deveria ter só o PbiQuality.exe, mas também tem: $($extra.Name -join ', ')" }
-$hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+$programs = 'PbiQuality.exe', 'pbiq.exe'
+$found = @(Get-ChildItem -LiteralPath $out | Select-Object -ExpandProperty Name)
+if (Compare-Object $programs $found) { throw "O pacote deveria ter só $($programs -join ' e '), mas tem: $($found -join ', ')" }
 $utf8 = New-Object Text.UTF8Encoding($false)
-[IO.File]::WriteAllText("$exe.sha256", "$hash *PbiQuality.exe`n", $utf8)
+$hashes = @{}
+foreach ($program in $programs) {
+    $hashes[$program] = (Get-FileHash -LiteralPath (Join-Path $out $program) -Algorithm SHA256).Hash
+    [IO.File]::WriteAllText((Join-Path $out "$program.sha256"), "$($hashes[$program].ToLowerInvariant()) *$program`n", $utf8)
+}
 
 $readme = @"
 PbiQuality $version
@@ -38,21 +43,29 @@ Remover: Configurações do Windows > Aplicativos > Aplicativos instalados > Pbi
 
 Precisa do Power BI Desktop no Windows de 64 bits.
 
+O pbiq.exe é opcional: é um comando, para quem usa projetos do Power BI (.pbip). Com o Power BI Desktop fechado, ele mostra a
+nota e gera o relatório. Só lê o projeto. Não se instala: guarde onde quiser e rode no PowerShell. As opções aparecem com:
+
+      .\pbiq.exe --ajuda
+
 Se o Windows mostrar "O Windows protegeu o computador"
   O programa não tem assinatura digital, e o Windows avisa sobre programas assim. Antes de decidir, confira se o
   arquivo é o original. No PowerShell, na pasta do arquivo:
 
-      Get-FileHash .\PbiQuality.exe
+      Get-FileHash .\PbiQuality.exe, .\pbiq.exe
 
-  O resultado precisa ser igual a este:
+  O resultado de cada um precisa ser igual a este:
 
-      $($hash.ToUpperInvariant())
+      PbiQuality.exe  $($hashes['PbiQuality.exe'])
+      pbiq.exe        $($hashes['pbiq.exe'])
 
-  Compare também com o código que você recebeu de quem enviou o arquivo, por outro caminho. Se for diferente, não abra.
+  Compare também com os códigos que você recebeu de quem enviou o arquivo, por outro caminho. Se for diferente, não abra.
   Se for igual e você confia em quem enviou, o próprio aviso deixa continuar, em "Mais informações".
   Se a sua empresa bloqueia programas sem assinatura, fale com o suporte: não tente contornar o bloqueio.
 "@
 [IO.File]::WriteAllText((Join-Path $out 'LEIA-ME.txt'), $readme.Replace("`r`n", "`n").Replace("`n", "`r`n"), (New-Object Text.UTF8Encoding($true)))
 
-Write-Host ("Pacote em {0} ({1:N0} MB)" -f $out, ((Get-Item -LiteralPath $exe).Length / 1MB))
-Write-Host "SHA-256: $hash"
+Write-Host "Pacote em $out"
+foreach ($program in $programs) {
+    Write-Host ("{0} ({1:N0} MB) SHA-256: {2}" -f $program, ((Get-Item -LiteralPath (Join-Path $out $program)).Length / 1MB), $hashes[$program].ToLowerInvariant())
+}
