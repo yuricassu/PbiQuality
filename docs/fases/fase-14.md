@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Tarefas em andamento (quadro da 1.8.0 e as três decisões ⛳ aprovados pelo usuário em 28/12/2026)
-- **Em andamento agora:** testes de T0 a T4 (num só conjunto: a janela, o instalador e a remoção usam os mesmos arquivos)
-- **Próximo passo:** ajustes, revisor-pbi, instalação real ⛳
+- **Etapa da fase:** 1.8.0 concluída em 28/12/2026; 1.8.1 não iniciada
+- **Em andamento agora:** nada
+- **Próximo passo:** CA1 e a remoção real ⛳ (outro computador); depois, detalhar a 1.8.1 em `fase-14b.md`
 
 ## Objetivo
 
@@ -70,18 +70,18 @@ O botão, a entrada e os arquivos de teste foram retirados.
 
 | Id | Critério | Como verificar | Resultado |
 |---|---|---|---|
-| CA1 | Num computador sem o SDK e sem o repositório, o arquivo instala, o botão aparece depois de reabrir o Power BI e abre já ligado ao modelo | outro computador ou conta ⛳ | pendente |
-| CA2 | Atualizar da 1.7.0 mantém ignorados, histórico, backups, relatórios e listas: os mesmos arquivos antes e depois | teste e instalação real | pendente |
-| CA3 | Atualizar com o botão já registrado não pede administrador | instalação real | pendente |
-| CA4 | Permissão negada: o programa fica instalado, a tela diz que falta o botão e oferece tentar de novo | teste e captura | pendente |
-| CA5 | Falha antes da troca deixa a versão anterior funcionando; repetir termina a instalação | teste com falha em cada passo | pendente |
-| CA6 | Com o PbiQuality instalado aberto, pede para fechar e nunca fecha sozinho | teste e captura | pendente |
-| CA7 | O comando elevado grava só o arquivo do botão e não usa nada de uma pasta temporária | teste do texto do comando | pendente |
-| CA8 | Remover tira o programa, o botão e a entrada do Windows; os dados ficam, a menos que a caixa seja marcada | teste e remoção real ⛳ | pendente |
-| CA9 | Cada estado da tela (primeira vez, atualizar, mesma versão, sem o botão, mais nova instalada, instalando, pronto, negada, aberto, erro) tem título, texto e botões próprios | teste do ViewModel e capturas | pendente |
-| CA10 | A tela cabe em 960x640, funciona só com o teclado e é lida pelo Narrador | captura e teste | pendente |
-| CA11 | O botão do Power BI continua abrindo a janela ligada ao modelo, sem passar pela tela de instalar | botão | pendente |
-| CA12 | O pacote sai com um comando, com até 100 MB e o SHA-256 ao lado; o README ensina a conferir e explica o aviso do Windows | pacote gerado | pendente |
+| CA1 | Num computador sem o SDK e sem o repositório, o arquivo instala, o botão aparece depois de reabrir o Power BI e abre já ligado ao modelo | outro computador ou conta ⛳ | **pendente**: precisa de outro computador ⛳ |
+| CA2 | Atualizar da 1.7.0 mantém ignorados, histórico, backups, relatórios e listas: os mesmos arquivos antes e depois | teste e instalação real | passou: na atualização real nenhum arquivo de dados mudou |
+| CA3 | Atualizar com o botão já registrado não pede administrador | instalação real | passou na atualização real, em 4 segundos |
+| CA4 | Permissão negada: o programa fica instalado, a tela diz que falta o botão e oferece tentar de novo | teste e captura | passou (teste e captura) |
+| CA5 | Falha antes da troca deixa a versão anterior funcionando; repetir termina a instalação | teste com falha em cada passo | passou (testes com falha em cada passo, sobras e somente leitura) |
+| CA6 | Com o PbiQuality instalado aberto, pede para fechar e nunca fecha sozinho | teste e captura | passou (teste e captura) |
+| CA7 | O comando elevado grava só o arquivo do botão e não usa nada de uma pasta temporária | teste do texto do comando | passou |
+| CA8 | Remover tira o programa, o botão e a entrada do Windows; os dados ficam, a menos que a caixa seja marcada | teste e remoção real ⛳ | passou em pastas temporárias; remoção real **pendente** ⛳ |
+| CA9 | Cada estado da tela (primeira vez, atualizar, mesma versão, sem o botão, mais nova instalada, instalando, pronto, negada, aberto, erro) tem título, texto e botões próprios | teste do ViewModel e capturas | passou |
+| CA10 | A tela cabe em 960x640, funciona só com o teclado e é lida pelo Narrador | captura e teste | passou, menos o Narrador, não ouvido nesta tela |
+| CA11 | O botão do Power BI continua abrindo a janela ligada ao modelo, sem passar pela tela de instalar | botão | passou pelo botão |
+| CA12 | O pacote sai com um comando, com até 100 MB e o SHA-256 ao lado; o README ensina a conferir e explica o aviso do Windows | pacote gerado | passou: 79 MB |
 
 ## Riscos
 
@@ -97,12 +97,12 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Etapa | Commit |
 |---|---|---|---|---|---|---|
-| V0 | Provas: `%LOCALAPPDATA%` no registro do botão ⛳, registro dentro do comando elevado, entrada em "Aplicativos instalados", apagar o próprio programa, marca de arquivo baixado | fora do repositório | — | esteira | Concluída | |
-| T0 | Decidir o estado da instalação (versões, botão, programa aberto) e as opções `--instalar` e `--remover`, só lógica | `Core/ToolArguments`, `App/Services/InstallState.cs` | V0 | esteira | Testes | |
-| T1 | Copiar, conferir, trocar, registrar e desfazer; remover | `App/Services/Installer.cs` | T0 | esteira | Testes | |
-| T2 | Tela de instalar e atualizar | `App.xaml.cs`, `ViewModels/InstallViewModel.cs`, `Views/InstallWindow.xaml` | T0 | esteira | Testes | |
-| T3 | Remover, em Configurações e pelo Windows; textos antigos de Configurações | `SettingsPage.xaml`, `Views/RemoveDialog` | T1, T2 | esteira | Testes | |
-| T4 | Pacote com SHA-256, `install.ps1` reaproveitando o instalador, limite de tempo nas esperas dos testes, versão, README, CHANGELOG e skill | `tools/`, `tests/`, documentos | todas | esteira | Testes | |
+| V0 | Provas: `%LOCALAPPDATA%` no registro do botão ⛳, registro dentro do comando elevado, entrada em "Aplicativos instalados", apagar o próprio programa, marca de arquivo baixado | fora do repositório | — | esteira | Concluída | — |
+| T0 | Decidir o estado da instalação (versões, botão, programa aberto) e as opções `--instalar` e `--remover`, só lógica | `Core/ToolArguments`, `App/Services/InstallState.cs` | V0 | esteira | Integrada | `c5dfb71` |
+| T1 | Copiar, conferir, trocar, registrar e desfazer; remover | `App/Services/Installer.cs` | T0 | esteira | Integrada | `c5dfb71` |
+| T2 | Tela de instalar e atualizar | `App.xaml.cs`, `ViewModels/InstallViewModel.cs`, `Views/InstallWindow.xaml` | T0 | esteira | Integrada | `c5dfb71` |
+| T3 | Remover, em Configurações e pelo Windows; textos antigos de Configurações | `SettingsPage.xaml`, `Views/RemoveDialog` | T1, T2 | esteira | Integrada | `c5dfb71` |
+| T4 | Pacote com SHA-256, `install.ps1` reaproveitando o instalador, limite de tempo nas esperas dos testes, versão, README, CHANGELOG e skill | `tools/`, `tests/`, documentos | todas | esteira | Integrada | `c5dfb71` |
 
 ### Critérios de aceite por tarefa
 
@@ -138,7 +138,11 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D8 | T1 | qa-tester | Menor | Pasta de dados apagada em parte aparecia como "não apagada" | Texto corrigido |
 | D9 | T3 | orquestrador | Menor | Abrir a remoção por Configurações trocava o tema escolhido pelo do Windows | Corrigido |
 | D10 | T2 | designer-ui | Menor | Aviso de outra conta abaixo dos passos, título igual durante a instalação, setas em vez de vistos, "Usar sem atualizar" | Corrigido |
+| D11 | T1 | qa-tester | Menor | Pasta do programa somente leitura fica para trás ao remover pelo arquivo baixado (a tela avisa) | Aceito, no CHANGELOG |
+| D12 | T0 | qa-tester | Menor | "1.8.0-beta" conta como igual à 1.8.0 | Aceito: não há versões de teste |
 
-## Validação no modelo real
+## Validação real
 
-Pendente. Nada desta fase grava no modelo.
+28/12/2026, com o OK do usuário: atualização da 1.7.0 para a 1.8.0 pela tela. Sem pedido de administrador; o SHA-256 do programa instalado é o do pacote
+(`207417e0…9883b`); o botão do Power BI não mudou; a 1.8.0 aparece em "Aplicativos instalados". O botão abriu a 1.8.0 já ligada ao projeto de teste.
+A remoção por Configurações abriu com o foco em Cancelar e foi cancelada. Nada foi gravado em modelo.

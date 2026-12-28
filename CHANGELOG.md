@@ -18,6 +18,8 @@
 ### Limitações conhecidas
 - O programa não tem assinatura digital: o Windows pode avisar, e algumas empresas podem bloquear.
 - O botão do Power BI é um só por computador e abre o programa da conta que instalou por último.
+- Instalar pela primeira vez e remover foram testados em pastas temporárias, ainda não num computador sem o SDK do .NET.
+- Se a pasta do programa estiver marcada como somente leitura, remover pelo arquivo baixado pode deixá-la para trás; a tela avisa.
 
 ## [1.7.0] - 2026-12-24
 

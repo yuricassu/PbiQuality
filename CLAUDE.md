@@ -34,7 +34,7 @@ dotnet run --project src/PbiQuality.App -- localhost:PORTA   # como o Power BI c
 | `PbiQuality.App` | Executável aberto pelo Power BI: janela WPF (MVVM; serviços em `Services/`, telas em `Views/`, instalação em `Installing/`) | todos |
 
 - A análise trabalha sobre o **retrato** (`Core`), nunca sobre objetos TOM. Assim tudo é testável sem Power BI aberto.
-- O registro do Windows e o passo de administrador ficam só em `Installing/WindowsSteps.cs`. O `PbiQuality.exe` nunca roda elevado.
+- O registro do Windows e o passo de administrador ficam só em `Installing/WindowsSteps.cs`. O `PbiQuality.exe` nunca pede para rodar como administrador, e a instalação recusa seguir se for aberta assim.
 - Só `PbiQuality.Tom` referencia TOM (e os testes, para montar modelos em memória e testar o mapeamento). Só `PbiQuality.App` faz E/S de console, arquivos, janelas ou abre o navegador, exceto a descoberta local do Desktop no `PbiQuality.Tom` (consulta de processos, leitura de `msmdsrv.port.txt` e do título da janela, sempre somente leitura).
 
 ## Regras invioláveis
@@ -98,5 +98,6 @@ Fluxo de uma fase (detalhes na skill `fluxo-de-fase`; registro e quadro de taref
 12. Colunas e tabelas (ocultar, não resumir, descrever), para a 1.6.0 ← concluída, validada numa cópia de um projeto PBIP de teste (registro em `docs/fases/fase-12.md`);
     planilha de descrições, pastas das medidas e formato de coluna, para a 1.6.1 ← concluída, validada numa cópia de um projeto PBIP de teste e pelo botão; regra 2 nova aprovada pelo usuário em 22/12/2026 (registro em `docs/fases/fase-12b.md`)
 13. Regras novas, para a 1.7.0 (páginas cheias, medidas repetidas, coluna calculada que pode virar medida) ← concluída, vista num .pbix real pequeno e pelo botão; limites ainda não conferidos num relatório grande (registro em `docs/fases/fase-13.md`)
-14. Instalador, para a 1.8.0 ← em andamento (registro em `docs/fases/fase-14.md`); comando sem janela, para a 1.8.1 ← não iniciada
+14. Instalador, para a 1.8.0 ← concluída, validada atualizando da 1.7.0 e pelo botão; falta instalar num computador sem o SDK e remover de verdade (registro em `docs/fases/fase-14.md`)
+    comando sem janela, para a 1.8.1 ← não iniciada
 15 a 18. Melhorias propostas em `docs/fases/roteiro.md` ← roteiro aprovado; não iniciadas (a 16, a 17 e a 18 mudam regras invioláveis: só começam com o OK do usuário; na 17, a parte local não depende disso)
