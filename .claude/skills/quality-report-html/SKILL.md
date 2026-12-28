@@ -30,7 +30,7 @@ description: Estrutura, texto e cálculo da nota do relatório HTML de qualidade
    (`MetadataCoverage`, o mesmo texto do cartão do app). Vem das regras DOC001, DOC005 e DOC006 e das populações delas, então
    os números batem com a página Regras. Ignorado não é descrito: vai à parte. Tipo sem nada a descrever, ou cuja regra
    falhou, não aparece (nunca "0 de 0").
-3. `resumo`: tabelas, colunas, medidas, relacionamentos, páginas e visuais.
+3. `resumo`: tabelas, colunas, medidas, consultas do Power Query e os tipos de origem (`QuerySummary`, nunca servidor nem caminho), relacionamentos, páginas e visuais.
 4. `ruins` "Corrigir primeiro": regras com achados `Problem`, por gravidade, cada uma com objetos, por que importa e
    como corrigir. Ordem única para o app e o HTML (`QualityReportBuilder.InDisplayOrder`): grupo (Crítico,
    Atenção, Leve, Melhoria), depois os pontos que a regra desconta, objetos, categoria e id.
@@ -108,5 +108,5 @@ Por categoria: começa em 100 e cada regra com achados `Problem` desconta `min(v
   são enormes), sem DAX, sem motivos dos ignorados e sem melhorias. Leitura igual à anterior não é guardada.
 - Ordem da classificação: não comparado → ignorado → removido com o objeto → resolvido. **Só é "resolvido" o que foi procurado
   de novo e não foi achado**: regra ausente, com outra `Revision`, sem população ou de uso com outro relatório não é comparada.
-- A nota só é comparada com as mesmas regras, o mesmo relatório e a mesma `ScoreRules.Version` (`ScoreGap` diz o motivo). Exceção: as versões 3 e 4 são o mesmo cálculo num modelo que não desencoraja medidas implícitas (`ScoreRules.IsSameCalculation` e `IsSameRule`).
+- A nota só é comparada com as mesmas regras, o mesmo relatório e a mesma `ScoreRules.Version` (`ScoreGap` diz o motivo). A versão 5 (2.0.0) pôs as regras de Power Query na categoria Modelo.
 - A base é escolhida uma vez por janela (`HistorySession`), para várias correções somarem. Textos em `HistoryLine`.

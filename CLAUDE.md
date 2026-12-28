@@ -27,7 +27,8 @@ dotnet run --project src/PbiQuality.Cli -- PASTA_DO_PROJETO    # o comando sem j
 | Projeto | Responsabilidade | Pode depender de |
 |---|---|---|
 | `PbiQuality.Core` | Tipos de domínio: retrato do modelo, `Finding`, argumentos | nada |
-| `PbiQuality.Tom` | Encontrar o Desktop aberto (processos locais, `msmdsrv.port.txt`), conectar, gerar o retrato, aplicar alterações | Core, TOM, System.Management |
+| `PbiQuality.PowerQuery` | Ler o texto M das consultas e devolver só fatos (`QueryFacts`: tipo, etapas, origem, problemas) | Core |
+| `PbiQuality.Tom` | Encontrar o Desktop aberto (processos locais, `msmdsrv.port.txt`), conectar, gerar o retrato, aplicar alterações | Core, PowerQuery, TOM, System.Management |
 | `PbiQuality.ReportLayout` | Ler visuais de .pbix e PBIP | Core |
 | `PbiQuality.Dax` | Tokenizador, referências e formatador de DAX | Core |
 | `PbiQuality.Analysis` | Detecção de não usados, regras (em `Rules/`), nota | Core, Dax, ReportLayout |
@@ -37,6 +38,7 @@ dotnet run --project src/PbiQuality.Cli -- PASTA_DO_PROJETO    # o comando sem j
 | `PbiQuality.App` | Executável aberto pelo Power BI: janela WPF (MVVM; serviços em `Services/`, telas em `Views/`, instalação em `Installing/`) | todos |
 
 - A análise trabalha sobre o **retrato** (`Core`), nunca sobre objetos TOM. Assim tudo é testável sem Power BI aberto.
+- **O texto das consultas do Power Query não sai da leitura**: só o `Tom` e o `PowerQuery` o veem. O resto recebe `QueryFacts`, sem valor, servidor, caminho nem tamanho da senha, e que não é gravado no retrato salvo.
 - O registro do Windows e o passo de administrador ficam só em `Installing/WindowsSteps.cs`. O `PbiQuality.exe` nunca pede para rodar como administrador, e a instalação recusa seguir se for aberta assim.
 - Só `PbiQuality.Tom` referencia TOM (e os testes, para montar modelos em memória e testar o mapeamento). Só `PbiQuality.App` abre janelas ou o navegador, só ele e o `PbiQuality.Cli` fazem E/S de console, e só esses dois e o `PbiQuality.Files` fazem E/S de arquivos, exceto a descoberta local do Desktop no `PbiQuality.Tom` (consulta de processos, leitura de `msmdsrv.port.txt` e do título da janela, sempre somente leitura).
 
@@ -103,4 +105,5 @@ Fluxo de uma fase (detalhes na skill `fluxo-de-fase`; registro e quadro de taref
 13. Regras novas, para a 1.7.0 (páginas cheias, medidas repetidas, coluna calculada que pode virar medida) ← concluída, vista num .pbix real pequeno e pelo botão; limites ainda não conferidos num relatório grande (registro em `docs/fases/fase-13.md`)
 14. Instalador, para a 1.8.0 ← concluída, validada atualizando da 1.7.0 e pelo botão; falta instalar num computador sem o SDK e remover de verdade (registro em `docs/fases/fase-14.md`)
     comando sem janela, para a 1.8.1 ← concluída, comparada com a janela no projeto de teste; falta rodar num computador sem o SDK (registro em `docs/fases/fase-14b.md`)
-15 a 18. Melhorias propostas em `docs/fases/roteiro.md` ← roteiro aprovado; não iniciadas (a 16, a 17 e a 18 mudam regras invioláveis: só começam com o OK do usuário; na 17, a parte local não depende disso)
+15. Power Query, para a 2.0.0 ← em andamento: código pronto, falta instalar e validar pelo botão (registro em `docs/fases/fase-15.md`)
+16 a 18. Melhorias propostas em `docs/fases/roteiro.md` ← roteiro aprovado; não iniciadas (a 16, a 17 e a 18 mudam regras invioláveis: só começam com o OK do usuário; na 17, a parte local não depende disso)

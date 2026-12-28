@@ -3,7 +3,7 @@
 Ferramenta externa do Power BI Desktop que avalia a qualidade do modelo e do relatório aberto. Tudo roda na sua
 máquina: nada é enviado para a internet.
 
-Versão atual: **1.8.1** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
+Versão atual: **2.0.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
 
 ## O que faz
 
@@ -14,7 +14,10 @@ Versão atual: **1.8.1** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limita�
 - **Não usados**: tabelas, colunas e medidas que nenhum visual, filtro ou indicador usa, no relatório aberto e nos
   outros que você adicionar (.pbix e PBIP), com o motivo, a cadeia "usado só por" e o tamanho na memória do Power BI
   Desktop; copiar a lista ou exportar CSV.
-- **Regras**: 30 regras de DAX, modelo, documentação e uso, agrupadas em Crítico, Atenção, Leve (desconta pouco da
+- **Power Query**: as consultas do modelo, com o tipo da origem, as etapas e o que cada uma usa. Avisa sobre senha ou chave
+  escrita na consulta, arquivo deste computador, endereço web montado e consulta que ninguém usa. Senhas, servidores e
+  caminhos nunca aparecem na tela nem no relatório.
+- **Regras**: 35 regras de DAX, modelo, Power Query, documentação e uso, agrupadas em Crítico, Atenção, Leve (desconta pouco da
   nota) e Melhoria (não desconta), com por que importa, como corrigir e os objetos afetados. O que você decidiu aceitar pode ser ignorado, com o motivo (menos os críticos):
   sai da nota, continua à vista numa lista própria e pode voltar a ser avaliado. Fica guardado só neste computador.
 - **Formatar DAX**: formatação local das medidas (estilo SQLBI), com prévia antes/depois. Só grava as medidas que

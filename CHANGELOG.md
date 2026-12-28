@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.0.0] - 2026-12-28
+
+### Adicionado
+- Página **Power Query**: as consultas do modelo por pasta, com tipo, origem, etapas, o que cada uma usa e quem a usa, busca e filtros.
+- Cinco regras de Power Query: senha ou chave escrita na consulta (PQ001), endereço web montado, que a atualização agendada costuma recusar (PQ002),
+  arquivo deste computador (PQ003), parâmetro com pasta deste computador (PQ004) e consulta sem carga que ninguém usa (PQ005, sem desconto).
+- O relatório HTML mostra quantas consultas há e os tipos de origem. O `pbiq.exe` também avalia as consultas, sem o Power BI Desktop.
+- Senhas, servidores e caminhos não saem da leitura: a tela, o HTML, o histórico e os avisos dizem só o tipo do problema e a etapa.
+
+### Alterado
+- **A nota mudou**: o Power Query agora conta dentro da nota de Modelo. A nota desta versão não é comparada com a das anteriores; a comparação
+  volta a partir da segunda leitura.
+
+### Corrigido
+- O erro de um arquivo de projeto com defeito mostrava a linha inteira, que podia ter uma senha. Agora diz só o arquivo e a linha.
+
+### Limitações conhecidas
+- A busca por senhas reconhece as formas mais comuns: não achar nenhuma não garante que não haja. Um texto de exemplo parecido com senha pode ser acusado.
+- Endereço web recebido como argumento de uma função e endereço montado em `OData.Feed` não são acusados.
+- A ferramenta não avalia o desempenho das consultas nem os dados que elas trazem.
+- Visto num projeto de teste pequeno; ainda não num relatório real com muitas consultas.
+
 ## [1.8.1] - 2026-12-28
 
 ### Adicionado
