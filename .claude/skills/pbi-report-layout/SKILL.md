@@ -86,4 +86,10 @@ Formas a reconhecer (em qualquer profundidade, recursivamente):
 - `LegacyLayoutParser` e `PbirParser` devolvem usos com local; `ReportReader.ReadPbix(stream)` e `ReadPbipFolder(arquivos)` escolhem o formato. A E/S (abrir o .pbix com `FileShare.ReadWrite | Delete`, achar a pasta do relatório pelo `artifacts[].report.path` do .pbip, com a pasta irmã `<Nome>.Report` como alternativa) fica no `ReportService` da App. A pasta `.pbi` (configurações locais e cache, regravadas ao abrir) não entra na leitura nem no "salvo em".
 - Saída: `ReportUsage(Path, Format, SavedAt, Uses)`, cada `FieldUse` com `FieldRef` e `UsageLocation` (visual, filtro do visual/página/relatório, indicador) e `Describe()` em pt-BR.
 - A decisão de "não usado" é do `UsageAnalyzer` (`PbiQuality.Analysis/Usage`), que cruza os usos de todos os relatórios lidos (e os que falharam, `ReportFailure`) com o retrato do modelo.
+- **Retrato para comparar versões** (`ReportUsage.Snapshot`, só quando se passa um `Fingerprint`): `SnapshotParser` lê páginas, visuais, filtros e indicadores
+  dos dois formatos. Valor de filtro, formatação e ordenação viram impressão (HMAC), nunca texto; os campos que elas citam ficam à parte, para o
+  renome não parecer mudança. `CanonicalJson` tira a ordem das chaves e os nomes que o Power BI gera (`queryRef`, apelido de `From[]`).
+- **Campo novo na comparação de versões:** suba `VersionManifest.CurrentFormat` e ponha o campo em `NotCompared` quando um dos lados for de formato menor.
+  Sem isso, tudo o que está numa versão antiga aparece como alterado.
+- Salvar no Desktop sem mudar nada só altera `.pbi/localSettings.json`; trocar de página só altera `activePageName` (testado em 28/12/2026).
 - Testes em `tests/PbiQuality.Tests/ReportLayout` com layouts montados no próprio teste (legado, PBIR, zip UTF-16, PBIP), sem dados reais.

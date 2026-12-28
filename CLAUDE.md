@@ -38,7 +38,8 @@ dotnet run --project src/PbiQuality.Cli -- PASTA_DO_PROJETO    # o comando sem j
 | `PbiQuality.App` | Executável aberto pelo Power BI: janela WPF (MVVM; serviços em `Services/`, telas em `Views/`, instalação em `Installing/`) | todos |
 
 - A análise trabalha sobre o **retrato** (`Core`), nunca sobre objetos TOM. Assim tudo é testável sem Power BI aberto.
-- **O texto das consultas do Power Query não sai da leitura**: só o `Tom` e o `PowerQuery` o veem. O resto recebe `QueryFacts`, sem valor, servidor, caminho nem tamanho da senha, e que não é gravado no retrato salvo.
+- **O texto das consultas do Power Query não sai da leitura**: só o `Tom` e o `PowerQuery` o veem. O resto recebe `QueryFacts`, sem valor, servidor, caminho nem tamanho da senha, e que não é gravado no retrato salvo. Para comparar versões, vai também uma impressão (HMAC, com chave deste computador) de cada etapa.
+  **Única exceção, aprovada pelo usuário em 28/12/2026:** a cópia dos arquivos de uma versão guardada (`Files/Versions/ProjectArchive`), feita só quando o usuário deixa marcada, com aviso quando há senha. É um zip que nenhuma tela, HTML ou comando mostra. A chave das impressões fica em outra pasta (`keys`) e nunca acompanha uma cópia ou exportação.
 - O registro do Windows e o passo de administrador ficam só em `Installing/WindowsSteps.cs`. O `PbiQuality.exe` nunca pede para rodar como administrador, e a instalação recusa seguir se for aberta assim.
 - Só `PbiQuality.Tom` referencia TOM (e os testes, para montar modelos em memória e testar o mapeamento). Só `PbiQuality.App` abre janelas ou o navegador, só ele e o `PbiQuality.Cli` fazem E/S de console, e só esses dois e o `PbiQuality.Files` fazem E/S de arquivos, exceto a descoberta local do Desktop no `PbiQuality.Tom` (consulta de processos, leitura de `msmdsrv.port.txt` e do título da janela, sempre somente leitura).
 
@@ -106,4 +107,5 @@ Fluxo de uma fase (detalhes na skill `fluxo-de-fase`; registro e quadro de taref
 14. Instalador, para a 1.8.0 ← concluída, validada atualizando da 1.7.0 e pelo botão; falta instalar num computador sem o SDK e remover de verdade (registro em `docs/fases/fase-14.md`)
     comando sem janela, para a 1.8.1 ← concluída, comparada com a janela no projeto de teste; falta rodar num computador sem o SDK (registro em `docs/fases/fase-14b.md`)
 15. Power Query, para a 2.0.0 ← concluída, validada num projeto de teste com senhas inventadas e pelo botão; falta ver num relatório real com muitas consultas e ouvir com o Narrador (registro em `docs/fases/fase-15.md`)
-16 a 18. Melhorias propostas em `docs/fases/roteiro.md` ← roteiro aprovado; não iniciadas (a 16, a 17 e a 18 mudam regras invioláveis: só começam com o OK do usuário; na 17, a parte local não depende disso)
+17. Versões do relatório e comparação, parte local, para a 2.1.0 ← código pronto, validado num projeto de teste; falta ver um .pbix pela tela e ouvir com o Narrador (registro em `docs/fases/fase-17.md`)
+16, 18 e o resto da 17. Melhorias propostas em `docs/fases/roteiro.md` ← roteiro aprovado; não iniciadas (a 16, o GitHub da 17 e a 18 mudam regras invioláveis: só começam com o OK do usuário; `pbiq comparar`, na 2.1.1, não depende disso)

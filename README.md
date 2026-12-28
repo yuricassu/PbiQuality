@@ -3,7 +3,7 @@
 Ferramenta externa do Power BI Desktop que avalia a qualidade do modelo e do relatório aberto. Tudo roda na sua
 máquina: nada é enviado para a internet.
 
-Versão atual: **2.0.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
+Versão atual: **2.1.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
 
 ## O que faz
 
@@ -31,6 +31,9 @@ Versão atual: **2.0.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limita�
   de tabelas e colunas, mostrando antes onde cada coluna aparece nos relatórios. Também com prévia, confirmação, backup e Desfazer.
 - **Restaurar de um backup**: volta a valores guardados antes de uma gravação, mesmo depois de fechar a ferramenta. Compara
   cada valor com o atual e só grava o que você marcar e confirmar.
+- **Versões**: guarda como o relatório está, com um comentário, e depois mostra o que mudou no modelo, nas consultas e nas
+  páginas, começando pelo que pode mudar números ou quebrar visuais, com o DAX lado a lado. Se você quiser, guarda também uma
+  cópia dos arquivos, que pode ser salva em outra pasta. Tudo fica neste computador, e a ferramenta não apaga nada sozinha.
 - **Relatório HTML**: um arquivo único, que abre sem internet, com a nota e o porquê, o que corrigir primeiro,
   melhorias, pontos bons e a tabela de todos os achados com busca e filtros. Funciona no tema claro, no escuro e
   impresso.
@@ -70,6 +73,12 @@ Se for diferente, não abra. Se for igual e você confia em quem enviou, o próp
 A ferramenta só lê o modelo, exceto nas páginas Formatar DAX, Ajustar medidas, Colunas e tabelas, Descrever por
 planilha e Restaurar de um backup, e só depois da sua confirmação. Ela grava apenas a expressão, o formato, a descrição e a
 pasta de medidas; se a coluna fica oculta, o "Não resumir" e o formato dela; e a descrição de colunas e tabelas.
+
+### Cuidado com a cópia dos arquivos de uma versão
+
+A cópia leva tudo o que está nos arquivos: num `.pbix`, os dados das tabelas; em qualquer formato, senhas escritas nas consultas. Por isso
+a caixa vem desmarcada nesses casos, com o motivo. As cópias ficam em `%LOCALAPPDATA%\PbiQuality\versions` até você excluir a versão.
+Sem a cópia, a ferramenta guarda só o que precisa para comparar: nomes, DAX e uma marca das consultas, sem o texto delas.
 
 ## Usar sem abrir o Power BI (pbiq.exe)
 

@@ -21,8 +21,10 @@ as anteriores ensinarem.
 | 13 | 1.7.0 | Regras novas | M | não |
 | 14 | 1.8.0 | Instalador pronto e uso sem janela | M | não |
 | 15 | 2.0.0 | Power Query | G | não |
-| 16 | 2.1.0 | Excluir colunas não usadas | G | sim, **muda a regra 2** |
-| 17 | 2.2.0 | Versões do relatório e comparação, local ou no GitHub | G | não; **muda a regra 1** (e a 2, se der para voltar a uma versão) |
+| 17 | 2.1.0 | Versões do relatório e comparação, parte local | G | não |
+| 17 | 2.1.1 | Comparar pelo comando `pbiq` | P | não |
+| 16 | 2.2.0 | Excluir colunas não usadas | G | sim, **muda a regra 2** |
+| 17 | 2.3.0 | Versões no GitHub; voltar a uma versão | G | **muda a regra 1** (e a 2, para voltar a uma versão) |
 | 18 | 3.0.0 | Claude conectado ao relatório (MCP) | G | sim, **muda as regras 1 e 2** |
 
 Tamanho relativo entre as fases: P (pequena), M (média), G (grande).
@@ -37,6 +39,7 @@ Tamanho relativo entre as fases: P (pequena), M (média), G (grande).
 - **Regras novas depois dos tamanhos.** "Coluna calculada que poderia ser medida" só faz sentido em tabela grande.
 - **Power Query por último, entre as que só analisam.** É independente das outras e exige ler uma segunda linguagem.
 - **Excluir só depois de saber o que é usado e de saber restaurar.** A 16 depende da lista da fase 10 e do backup da 11.
+- **Versões locais antes de excluir** (decidido em 28/12/2026). A parte local da 17 não muda regra e dá uma versão guardada a quem vai excluir colunas.
 - **Versões antes do Claude.** Com uma versão guardada, qualquer mudança feita com o Claude pode ser comparada e revertida.
 
 Dependências: 8 → 9 (identidade do arquivo, ignorados) · 8 → 10 e 11 (identidade; caminho no backup) · 9 → 13 (versão da nota) ·
@@ -192,7 +195,7 @@ Plano em `fase-14.md`.
 **Maior risco:** afirmar algo sobre desempenho ("query folding") só pelo texto; a ferramenta não vai afirmar.
 **Decisões do usuário:** se Power Query entra na nota.
 
-## Fase 16: excluir colunas não usadas (2.1.0)
+## Fase 16: excluir colunas não usadas (2.2.0)
 
 **O que muda para quem usa:** em Não usados, escolher colunas e excluí-las pela ferramenta, com verificação antes, aprovação, backup e
 Restaurar.
@@ -219,7 +222,7 @@ propriedade por propriedade; falha no meio não deixa exclusão pela metade.
 **Maior risco:** um relatório que a ferramenta não conhece. A tela nunca afirma "seguro": diz o que foi verificado.
 **Decisões do usuário:** a regra 2 nova; se medidas e tabelas não usadas entram junto (as medidas são o caso mais simples).
 
-## Fase 17: versões do relatório e comparação (2.2.0)
+## Fase 17: versões do relatório e comparação (local na 2.1.0, registro em [fase-17.md](fase-17.md); GitHub na 2.3.0)
 
 **O que muda para quem usa:** guardar versões do relatório com um comentário, no computador ou no GitHub, e comparar duas versões vendo o
 que mudou no modelo e nas páginas.

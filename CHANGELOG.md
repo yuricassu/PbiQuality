@@ -1,5 +1,28 @@
 # Changelog
 
+## [2.1.0] - 2026-12-28
+
+### Adicionado
+- Página **Versões**: guarda como o relatório está, com um comentário, e compara duas versões ou uma delas com o relatório atual.
+- A comparação começa pelo que pode mudar números e pelo que pode quebrar visuais; depois vêm estrutura e nomes, textos e aparência. Mostra o
+  DAX antes e depois, separa o que é só formatação e reconhece medidas, colunas e tabelas renomeadas.
+- Quando algo removido ainda é usado, diz em quais fórmulas e visuais.
+- Cópia dos arquivos junto da versão, quando você quer, e **Salvar uma cópia desta versão**, sempre numa pasta vazia: o relatório aberto
+  nunca é substituído.
+- A caixa da cópia vem desmarcada quando o arquivo é `.pbix` (contém os dados) ou quando há senha escrita numa consulta.
+- Num projeto (.pbip), avisa quantas mudanças do modelo aberto ainda não foram salvas e ficam de fora.
+
+### Limitações conhecidas
+- Do Power Query, a comparação diz qual etapa mudou, sem mostrar o texto. Dos filtros, diz qual mudou, sem mostrar os valores.
+- Hierarquias, itens de cálculo, funções de segurança e medidas do relatório não têm identificador no Power BI: ao mudar de nome, aparecem
+  como removidos e novos.
+- "Pode mudar números" é um aviso, não uma prova: a ferramenta compara as definições, não os resultados.
+- Num `.pbix`, o modelo vem do que está aberto e as páginas, do arquivo salvo.
+- As etapas das consultas, os filtros e a formatação só se comparam entre versões guardadas na mesma conta do Windows.
+- A cópia não leva os dados de um projeto (.pbip) nem o que ainda não foi aplicado no Power Query: ao abrir, é preciso atualizar.
+- Visto num projeto de teste pequeno; a página ainda não foi vista com um `.pbix` real, com um relatório grande nem com o Narrador.
+- Ainda não guarda versões no GitHub nem volta uma versão por cima do projeto aberto.
+
 ## [2.0.0] - 2026-12-28
 
 ### Adicionado
