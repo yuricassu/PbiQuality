@@ -1,6 +1,6 @@
 ---
 name: external-tool-packaging
-description: Como registrar o PbiQuality como ferramenta externa do Power BI Desktop (arquivo .pbitool.json, ícone, pasta de instalação), publicar o executável e versionar releases. Use ao mexer em tools/, no install.ps1, ao gerar uma versão ou quando o botão não aparece no Desktop.
+description: Como registrar o PbiQuality como ferramenta externa do Power BI Desktop (arquivo .pbitool.json, ícone, pasta de instalação), publicar o executável e versionar releases. Use ao mexer em tools/, no instalador (src/PbiQuality.App/Installing), ao gerar uma versão ou quando o botão não aparece no Desktop.
 ---
 
 # Empacotamento como ferramenta externa
@@ -28,35 +28,43 @@ Depois de instalar, **reinicie o Power BI Desktop**: a aba Ferramentas Externas 
 }
 ```
 
-- `path` precisa ser absoluto; o `install.ps1` preenche a partir do modelo `tools/PbiQuality.pbitool.json`.
+- `path` precisa ser absoluto e por extenso: `%LOCALAPPDATA%` não funciona (provado em 28/12/2026: "executável não encontrado"). Quem escreve o
+  arquivo é `Installing/ButtonFile.cs`.
 - `iconData` vazio funciona, mas o botão fica sem ícone. Ícone do botão: `tools/icon.png`.
 - `tools/make-icon.ps1` desenha os dois ícones, o do botão e o do programa (`src/PbiQuality.App/Assets/PbiQuality.ico`, de 16 a
   256 px). Não edite os arquivos à mão: mude o script e rode de novo.
 
 ## Publicar
 
-```powershell
-dotnet publish src/PbiQuality.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o artifacts/app
-```
+`tools/package.ps1` gera `artifacts/pacote/PbiQuality-X.Y.Z`: `PbiQuality.exe` (um arquivo, self-contained, compactado, ~79 MB),
+`PbiQuality.exe.sha256` e `LEIA-ME.txt`. `IncludeNativeLibrariesForSelfExtract` é necessário por causa das bibliotecas nativas do TOM.
+Não há assinatura digital: o LEIA-ME e o README explicam o aviso do Windows e como conferir o SHA-256. Nunca ensine a contornar bloqueio.
 
-- `--self-contained` para não depender do .NET instalado na máquina de quem usa.
-- Um único `PbiQuality.exe` (~184 MB); `IncludeNativeLibrariesForSelfExtract` é necessário por causa das bibliotecas nativas do TOM.
-- O executável instalado fica em `%LOCALAPPDATA%\PbiQuality\app` (não precisa de admin); só o `.pbitool.json` vai para Program Files.
+## Instalar, atualizar e remover
 
-## Instalar / desinstalar
+O próprio `PbiQuality.exe` faz (`src/PbiQuality.App/Installing`); `tools/install.ps1` só gera o pacote e abre a janela.
 
-`tools/install.ps1` (pede elevação só para copiar o `.pbitool.json`):
-1. Publica o .exe único (ou usa `artifacts/app` com `-SkipPublish`) e copia só o `PbiQuality.exe` para `%LOCALAPPDATA%\PbiQuality\app`. Se o PbiQuality instalado estiver aberto, para e pede para fechar (nunca fecha sozinho).
-2. Gera o `.pbitool.json` com o caminho real e o ícone em base64.
-3. Copia para a pasta External Tools (única etapa como administrador) e confere que o arquivo existe.
+| Arquivo | O que tem |
+|---|---|
+| `InstallState.cs` | por que o programa abriu (analisar, instalar, remover) e em que situação está o computador; só lógica |
+| `ButtonFile.cs` | o `.pbitool.json` e os comandos de administrador que gravam e apagam esse arquivo |
+| `Installer.cs` | a ordem dos passos e o que volta se um falhar |
+| `WindowsSteps.cs` | tudo o que mexe no Windows (administrador, registro, processos); os testes usam um falso |
+| `InstallScreens.cs` | os textos e botões de cada situação |
 
-Rode no terminal do usuário, não num processo isolado: pastas criadas em `%LOCALAPPDATA%` por um app empacotado podem ficar visíveis só para ele, e o Power BI não acharia o .exe.
+Regras que não podem se perder:
+- **O `PbiQuality.exe` nunca roda como administrador**: ele extrai bibliotecas numa pasta que qualquer programa do usuário altera. Só o
+  `powershell.exe` do System32 roda elevado, com o conteúdo dentro do comando (sem arquivo temporário) e só chamadas .NET (sem cmdlets).
+- Ordem ao instalar: copiar para `.novo`, conferir o SHA-256, trocar guardando `.anterior`, entrada em "Aplicativos instalados" (HKCU), botão.
+  Com o botão já registrado para este caminho, não pede administrador.
+- Ao remover, o administrador vem primeiro: negado, nada mudou. Os dados só saem se o usuário marcar.
+- Nunca fechar a janela do usuário: pedir.
+- O programa não apaga a si mesmo aberto: um `cmd` do Windows espera ele fechar e apaga a pasta `app`.
+- Um botão que aponta para outra pasta pode ser de outra conta: avisar antes de trocar e nunca apagar ao remover.
+- Compilação do projeto (com a `PbiQuality.dll` ao lado) não oferece instalar.
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\install.ps1
-```
-
-`tools/install.ps1 -Uninstall` remove os dois.
+Rode o instalador pelo terminal do usuário ou pelo Explorador, não num processo isolado: pastas criadas em `%LOCALAPPDATA%` e registros
+gravados em HKCU por um app empacotado podem ficar visíveis só para ele.
 
 ## Versões
 

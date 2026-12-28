@@ -244,7 +244,7 @@ public sealed class ReportsViewModelTests : IDisposable
         var adding = vm.Reports.AddCommand.ExecuteAsync(null);
         files.Pick = "Rapido.pbix";
         var alsoAdding = vm.Reports.AddCommand.ExecuteAsync(null);
-        while (vm.Reports.Items.Count < 3) await Task.Yield();
+        await UiThread.Until(() => vm.Reports.Items.Count >= 3);
         Assert.True(vm.IsReady); // the page keeps what it had while another report is read
         var removing = vm.Reports.RemoveCommand.ExecuteAsync(vm.Reports.Items.Single(i => i.Path == "Lento.pbix"));
         await removing;
@@ -355,7 +355,7 @@ public sealed class ReportsViewModelTests : IDisposable
         files.Reports["Vendas.pbix"] = () => slow.Task;
         var vm = Page(files);
         var load = vm.LoadAsync("Vendas.pbix");
-        while (files.Running == 0) await Task.Delay(1);
+        await UiThread.Until(() => files.Running > 0);
         var token = vm.Reports.Items[0].Cancellation.Token;
 
         vm.Reports.Cancel();

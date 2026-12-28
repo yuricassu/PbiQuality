@@ -18,6 +18,7 @@ dotnet build
 dotnet test
 dotnet run --project src/PbiQuality.App                    # procura o Desktop aberto
 dotnet run --project src/PbiQuality.App -- localhost:PORTA   # como o Power BI chama
+.\tools\package.ps1                                         # pacote para distribuir (exe que se instala, SHA-256, LEIA-ME)
 ```
 
 ## Arquitetura (dependências só para baixo)
@@ -30,9 +31,10 @@ dotnet run --project src/PbiQuality.App -- localhost:PORTA   # como o Power BI c
 | `PbiQuality.Dax` | Tokenizador, referências e formatador de DAX | Core |
 | `PbiQuality.Analysis` | Detecção de não usados, regras (em `Rules/`), nota | Core, Dax, ReportLayout |
 | `PbiQuality.Html` | Relatório HTML | Core, Analysis |
-| `PbiQuality.App` | Executável aberto pelo Power BI: janela WPF (MVVM; serviços em `Services/`, telas em `Views/`) | todos |
+| `PbiQuality.App` | Executável aberto pelo Power BI: janela WPF (MVVM; serviços em `Services/`, telas em `Views/`, instalação em `Installing/`) | todos |
 
 - A análise trabalha sobre o **retrato** (`Core`), nunca sobre objetos TOM. Assim tudo é testável sem Power BI aberto.
+- O registro do Windows e o passo de administrador ficam só em `Installing/WindowsSteps.cs`. O `PbiQuality.exe` nunca roda elevado.
 - Só `PbiQuality.Tom` referencia TOM (e os testes, para montar modelos em memória e testar o mapeamento). Só `PbiQuality.App` faz E/S de console, arquivos, janelas ou abre o navegador, exceto a descoberta local do Desktop no `PbiQuality.Tom` (consulta de processos, leitura de `msmdsrv.port.txt` e do título da janela, sempre somente leitura).
 
 ## Regras invioláveis
@@ -96,4 +98,5 @@ Fluxo de uma fase (detalhes na skill `fluxo-de-fase`; registro e quadro de taref
 12. Colunas e tabelas (ocultar, não resumir, descrever), para a 1.6.0 ← concluída, validada numa cópia de um projeto PBIP de teste (registro em `docs/fases/fase-12.md`);
     planilha de descrições, pastas das medidas e formato de coluna, para a 1.6.1 ← concluída, validada numa cópia de um projeto PBIP de teste e pelo botão; regra 2 nova aprovada pelo usuário em 22/12/2026 (registro em `docs/fases/fase-12b.md`)
 13. Regras novas, para a 1.7.0 (páginas cheias, medidas repetidas, coluna calculada que pode virar medida) ← concluída, vista num .pbix real pequeno e pelo botão; limites ainda não conferidos num relatório grande (registro em `docs/fases/fase-13.md`)
-14 a 18. Melhorias propostas em `docs/fases/roteiro.md` ← roteiro aprovado; não iniciadas (a 16, a 17 e a 18 mudam regras invioláveis: só começam com o OK do usuário; na 17, a parte local não depende disso)
+14. Instalador, para a 1.8.0 ← em andamento (registro em `docs/fases/fase-14.md`); comando sem janela, para a 1.8.1 ← não iniciada
+15 a 18. Melhorias propostas em `docs/fases/roteiro.md` ← roteiro aprovado; não iniciadas (a 16, a 17 e a 18 mudam regras invioláveis: só começam com o OK do usuário; na 17, a parte local não depende disso)

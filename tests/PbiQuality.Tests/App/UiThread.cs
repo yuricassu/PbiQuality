@@ -27,6 +27,13 @@ internal static class UiThread
         return done.Task.WaitAsync(TimeSpan.FromSeconds(60)); // an await that never comes back must fail, not hang
     }
 
+    /// <summary>Waits for something another thread does. A test that waits for ever says nothing; this one fails.</summary>
+    public static async Task Until(Func<bool> happened)
+    {
+        for (var clock = System.Diagnostics.Stopwatch.StartNew(); !happened(); await Task.Delay(1))
+            if (clock.Elapsed > TimeSpan.FromSeconds(30)) throw new TimeoutException("O que o teste esperava não aconteceu em 30 segundos.");
+    }
+
     private sealed class OneThread : SynchronizationContext
     {
         private readonly BlockingCollection<(SendOrPostCallback Call, object? State)> _work = [];

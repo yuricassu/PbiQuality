@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.8.0] - 2026-12-28
+
+### Adicionado
+- O `PbiQuality.exe` se instala sozinho: aberto com dois cliques, oferece instalar, atualizar ou usar sem instalar. Não precisa mais do repositório
+  nem do SDK do .NET.
+- Atualizar não pede administrador e mantém achados ignorados, histórico, backups e relatórios. Se algo falhar no meio, a versão anterior continua.
+- Remover por Configurações ou por "Aplicativos instalados" do Windows. Os dados ficam guardados, a menos que você marque para apagar.
+- Sem a permissão de administrador, o programa fica instalado e a tela copia as instruções para o suporte registrar o botão.
+- Pacote com o SHA-256 do arquivo e um LEIA-ME (`tools/package.ps1`).
+
+### Alterado
+- O arquivo tem 79 MB em vez de 186 MB. Em troca, abre um pouco mais devagar (0,8 s em vez de 0,6 s) e usa mais memória.
+- O registro do botão vai dentro do comando de administrador, sem passar por um arquivo temporário.
+- Configurações diz tudo o que a ferramenta pode gravar no modelo.
+
+### Limitações conhecidas
+- O programa não tem assinatura digital: o Windows pode avisar, e algumas empresas podem bloquear.
+- O botão do Power BI é um só por computador e abre o programa da conta que instalou por último.
+
 ## [1.7.0] - 2026-12-24
 
 ### Adicionado

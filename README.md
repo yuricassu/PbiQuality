@@ -3,7 +3,7 @@
 Ferramenta externa do Power BI Desktop que avalia a qualidade do modelo e do relatório aberto. Tudo roda na sua
 máquina: nada é enviado para a internet.
 
-Versão atual: **1.7.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
+Versão atual: **1.8.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
 
 ## O que faz
 
@@ -34,18 +34,28 @@ Versão atual: **1.7.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limita�
 
 ## Instalar
 
-Precisa do Power BI Desktop no Windows x64 e do .NET 8 SDK para publicar.
+Precisa do Power BI Desktop no Windows de 64 bits. Não precisa do .NET nem deste repositório.
+
+1. Abra o `PbiQuality.exe` com dois cliques e escolha **Instalar** (ou **Usar sem instalar**).
+2. Na primeira vez, o Windows pede a permissão de administrador em nome do **Windows PowerShell**, só para pôr o botão no Power BI.
+3. Feche e abra o Power BI Desktop e use **Ferramentas externas → PbiQuality**.
+
+Para **atualizar**, abra o `PbiQuality.exe` da versão nova: não pede administrador e mantém seus dados. Para **remover**, use
+**Configurações** no PbiQuality ou **Aplicativos instalados** no Windows; você escolhe se os seus dados ficam guardados.
+
+A instalação vale para a sua conta do Windows. O botão do Power BI é um só por computador: num computador compartilhado, ele funciona
+na conta que instalou por último.
+
+### O Windows avisa sobre o arquivo?
+
+O programa não tem assinatura digital, e por isso o Windows pode mostrar "O Windows protegeu o computador". Antes de decidir, confira se
+o arquivo é o original: o código abaixo precisa ser igual ao do `PbiQuality.exe.sha256` e ao que você recebeu de quem enviou o arquivo.
 
 ```powershell
-.\tools\install.ps1
+Get-FileHash .\PbiQuality.exe
 ```
 
-O instalador pede permissão de administrador, publica o executável e registra o botão. Reinicie o Power BI Desktop
-e use **Ferramentas externas → PbiQuality**. Para remover:
-
-```powershell
-.\tools\install.ps1 -Uninstall
-```
+Se for diferente, não abra. Se for igual e você confia em quem enviou, o próprio aviso deixa continuar, em **Mais informações**. Se a sua empresa bloqueia programas sem assinatura, fale com o suporte.
 
 ## Usar
 
@@ -65,6 +75,8 @@ dotnet build
 dotnet test
 dotnet run --project src/PbiQuality.App                    # procura o Power BI Desktop aberto
 dotnet run --project src/PbiQuality.App -- localhost:PORTA   # como o Power BI chama
+.\tools\package.ps1                                        # gera o pacote em artifacts\pacote (precisa do .NET 8 SDK)
+.\tools\install.ps1                                        # gera o pacote e abre o instalador
 ```
 
 Arquitetura, regras do projeto e fases estão no [`CLAUDE.md`](CLAUDE.md).

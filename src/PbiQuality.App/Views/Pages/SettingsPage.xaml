@@ -44,11 +44,21 @@
 
         <ui:Card Padding="{StaticResource CardPadding}" Margin="{StaticResource CardSpacing}">
             <StackPanel>
-                <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Backups das medidas" />
+                <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Backups das gravações" />
                 <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,0,0,12"
                               Text="Antes de cada gravação, os valores originais vão para um arquivo. O PbiQuality nunca apaga backups: cada um tem poucos KB. Para voltar a um deles, use Restaurar de um backup em Formatar DAX, Ajustar medidas ou Colunas e tabelas." />
                 <ui:Button Content="Abrir pasta dos backups" Icon="{ui:SymbolIcon FolderOpen24}" Command="{Binding OpenBackupFolderCommand}" />
                 <ui:TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" Text="{Binding BackupFolderError}" Visibility="{Binding BackupFolderError, Converter={StaticResource EmptyToCollapsed}}" />
+            </StackPanel>
+        </ui:Card>
+
+        <ui:Card Padding="{StaticResource CardPadding}" Margin="{StaticResource CardSpacing}"
+                 Visibility="{Binding IsInstalled, Mode=OneTime, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel>
+                <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Instalação" />
+                <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,0,0,12"
+                              Text="Instalado só para a sua conta do Windows. Para atualizar, abra o arquivo da versão nova. Ao remover, você escolhe se os seus dados ficam guardados." />
+                <ui:Button Content="Remover o PbiQuality…" Icon="{ui:SymbolIcon Delete24}" Command="{Binding RemoveCommand}" />
             </StackPanel>
         </ui:Card>
 
@@ -57,7 +67,7 @@
                 <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Sobre" />
                 <ui:TextBlock FontTypography="Body" x:Name="VersionText" />
                 <ui:TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0"
-                              Text="Funciona sem internet. Só grava no modelo a expressão, o formato e a descrição de medidas, sempre com prévia, confirmação e backup." />
+                              Text="Funciona sem internet. Só grava no modelo o que você confirma, sempre com prévia e backup: DAX formatado, formato, descrição e pasta das medidas; ocultar, não resumir, formato e descrição das colunas; descrição das tabelas." />
             </StackPanel>
         </ui:Card>
     </StackPanel>

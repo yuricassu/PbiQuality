@@ -501,14 +501,14 @@ public class MainViewModelTests
         Assert.Single(sizes.Reads); // the first query is still running
 
         sizes.Reads[0].SetResult(found);
-        while (sizes.Reads.Count < 2) await Task.Delay(1);
+        await UiThread.Until(() => sizes.Reads.Count >= 2);
         Assert.False(first.Tables.HasSizes); // its page is gone
         sizes.Reads[1].SetResult(found);
-        while (!vm.Model!.Tables.HasSizes) await Task.Delay(1);
-        Assert.Equal((2, "1 coluna · 5,0 MB"), (sizes.Reads.Count, vm.Model.Tables.Tables[0].Summary));
+        await UiThread.Until(() => vm.Model is { Tables.HasSizes: true });
+        Assert.Equal((2, "1 coluna · 5,0 MB"), (sizes.Reads.Count, vm.Model!.Tables.Tables[0].Summary));
 
         await vm.ReloadCommand.ExecuteAsync(null);
-        while (sizes.Reads.Count < 3) await Task.Delay(1); // it waits for the rules that ran with the sizes before
+        await UiThread.Until(() => sizes.Reads.Count >= 3); // it waits for the rules that ran with the sizes before
         sizes.Reads[2].SetException(new InvalidOperationException("caiu"));
         await Task.Yield();
         Assert.Equal((ShellState.Ready, false), (vm.State, vm.Model.Tables.HasSizes));

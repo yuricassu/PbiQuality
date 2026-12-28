@@ -86,7 +86,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _errorAfterWrite;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ReloadCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ReloadCommand), nameof(RemoveCommand))]
     private bool _isWriting;
 
     /// <summary>Raised to show the format page (from the Medidas page).</summary>
@@ -209,6 +209,14 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     private bool NotWriting() => !IsWriting;
+
+    /// <summary>Only the installed program can be removed: opened from another folder there is nothing to take out.</summary>
+    public bool IsInstalled { get; init; }
+
+    public event Action? RemoveRequested;
+
+    [RelayCommand(CanExecute = nameof(NotWriting))]
+    private void Remove() => RemoveRequested?.Invoke();
 
     [RelayCommand(CanExecute = nameof(NotWriting))]
     private async Task ReloadAsync()

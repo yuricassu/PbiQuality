@@ -172,12 +172,13 @@ demais" exige que o `ReportReader` guarde a contagem por página.
 **Maior risco:** o limite parecer uma verdade; o texto precisa dizer que é referência.
 **Decisões do usuário:** os limites, depois de revisar os achados no modelo real um a um.
 
-## Fase 14: instalador e uso sem janela (1.8.0)
+## Fase 14: instalador e uso sem janela (1.8.0 e 1.8.1)
 
-1. O executável já roda sem o .NET instalado: empacotar com o `install.ps1` num arquivo que não precise compilar. **V0:**
-   instalar numa máquina sem SDK.
-2. Linha de comando que gera o HTML pelo mesmo serviço da janela (a extrair nesta fase), com código de erro. Nunca grava no
-   modelo. O Power BI Desktop continua precisando estar aberto com o arquivo.
+Plano em `fase-14.md`.
+
+1. **1.8.0:** o próprio executável se instala, atualiza e remove, sem compilar nada.
+2. **1.8.1:** comando que gera o HTML de um projeto PBIP, com código de saída, sem o Power BI Desktop aberto (provado em 24/12/2026). Nunca grava no
+   modelo. Um `.pbix` continua precisando do Desktop.
 
 **Maior risco:** o Windows bloquear o executável sem assinatura digital.
 **Decisões do usuário:** comprar ou não um certificado; instalar para uma pessoa ou para a máquina.
