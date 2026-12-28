@@ -48,6 +48,13 @@ public sealed class UserFiles : IUserFiles
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
 
+    /// <summary>For the copy of a version. Null when cancelled; the store refuses a folder that is not empty.</summary>
+    public static string? PickEmptyFolder()
+    {
+        var dialog = new OpenFolderDialog { Title = "Escolha uma pasta vazia para a cópia" };
+        return dialog.ShowDialog() == true ? dialog.FolderName : null;
+    }
+
     public string? PickCsv()
     {
         var dialog = new OpenFileDialog

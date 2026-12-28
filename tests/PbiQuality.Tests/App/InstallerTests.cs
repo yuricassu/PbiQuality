@@ -250,9 +250,9 @@ public sealed class InstallerTests : IDisposable
     public async Task Removing_with_the_data_only_erases_the_folders_of_the_tool()
     {
         await Install();
-        string[] data = [.. new[] { "backups", "history", "ignored", "report-lists", "reports", "snapshots" }.Select(f => PutData(f, "a.json"))];
+        string[] data = [.. new[] { "backups", "history", "ignored", "report-lists", "reports", "snapshots", "keys", Path.Combine("versions", "vendas_1", "2026-12-28_1") }.Select(f => PutData(f, "a.json"))];
         var other = PutData("minhas notas", "a.txt");
-        Assert.Equal(new StoredData(1, 0, 1, 1, 1), Installer().CountData());
+        Assert.Equal(new StoredData(1, 0, 1, 1, 1, 1), Installer().CountData());
 
         Assert.Empty((await Remove(erase: true)).DataLeft);
         Assert.All(data, d => Assert.False(File.Exists(d)));

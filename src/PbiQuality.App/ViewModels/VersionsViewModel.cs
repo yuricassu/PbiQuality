@@ -1,0 +1,419 @@
+using System.IO;
+using System.Text.Json;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using PbiQuality.Analysis.Scoring;
+using PbiQuality.Analysis.Versions;
+using PbiQuality.App.Services;
+using PbiQuality.Core;
+using PbiQuality.Core.Model;
+using PbiQuality.Files;
+using PbiQuality.Files.Versions;
+using PbiQuality.ReportLayout;
+using PbiQuality.Tom;
+using Wpf.Ui.Controls;
+
+namespace PbiQuality.App.ViewModels;
+
+/// <param name="PickFolder">Asks for a folder; null when cancelled.</param>
+public sealed record VersionServices(IVersionReader Reader, IVersionStore Store, IConfirmationService Confirm, Func<string?> PickFolder)
+{
+    /// <summary>Before reading again what was being saved in Power BI.</summary>
+    public TimeSpan RetryDelay { get; init; } = TimeSpan.FromSeconds(1);
+}
+
+/// <summary>
+/// The page "Versões" of one Power BI file: keep how the report is now, compare, delete, and put the kept files in another folder. It stays while the
+/// model is read again, so that nothing in progress is lost. Never writes to the model nor to the files of the project. Use from the UI thread.
+/// </summary>
+/// <param name="file">Path of the open file; null when it is not known.</param>
+public sealed partial class VersionsViewModel(VersionServices services, string? file) : ObservableObject
+{
+    private const int Attempts = 3;
+    private CancellationTokenSource? _work;
+    private ModelViewModel? _model;
+    private VersionReading? _reading;
+    private int _loads;
+
+    public string? File { get; } = file;
+    public bool HasFile => File is not null;
+
+    /// <summary>What is on screen now: gives the score, when it is of the same content.</summary>
+    public void Attach(ModelViewModel model) => _model = model;
+
+    // ---- List ----
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasVersions), nameof(ShowEmpty), nameof(TotalText))]
+    private IReadOnlyList<VersionRow> _versions = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowDetail), nameof(Others), nameof(HasOthers), nameof(CanCompare))]
+    [NotifyCanExecuteChangedFor(nameof(CompareWithCurrentCommand), nameof(CompareWithOtherCommand), nameof(DeleteCommand), nameof(ExportCommand))]
+    private VersionRow? _selected;
+
+    partial void OnSelectedChanged(VersionRow? value) => Other = Others.FirstOrDefault();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowEmpty))]
+    private bool _isListed;
+
+    public bool HasVersions => Versions.Count > 0;
+    public bool ShowEmpty => HasFile && IsListed && !HasVersions && !IsSaving && Comparison is null;
+    public bool ShowDetail => Selected is not null && !IsSaving;
+    public string TotalText => $"{TableItem.Plural(Versions.Count, "versão", "versões")} · {VersionRow.FileSize(Versions.Sum(v => v.Entry.Size))} neste computador";
+
+    public async Task LoadAsync(string? select = null)
+    {
+        if (File is null) return;
+        var load = ++_loads;
+        try
+        {
+            var keep = select ?? Selected?.Entry.Folder;
+            var rows = (await services.Store.ListAsync(File)).Select(v => new VersionRow(v)).ToList();
+            if (load != _loads) return; // a newer list is on its way
+            Versions = rows;
+            Selected = rows.FirstOrDefault(r => r.Entry.Folder == keep) ?? rows.FirstOrDefault();
+            IsListed = true;
+        }
+        catch (Exception ex) { Fail("Não foi possível abrir as versões guardadas", ex); }
+    }
+
+    // ---- What is going on ----
+
+    /// <summary>Reading, keeping, comparing or copying: one thing at a time.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsWorking), nameof(CanEdit), nameof(CanCompare))]
+    [NotifyCanExecuteChangedFor(nameof(StartSavingCommand), nameof(SaveCommand), nameof(CancelSavingCommand), nameof(CompareWithCurrentCommand), nameof(CompareWithOtherCommand),
+        nameof(DeleteCommand), nameof(ExportCommand))]
+    private string? _workText;
+
+    public bool IsWorking => WorkText is not null;
+    public bool CanEdit => !IsWorking;
+
+    /// <summary>From 0 to 100; null while there is nothing to measure.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasProgress), nameof(ProgressValue))]
+    private double? _progress;
+    public bool HasProgress => Progress is not null;
+    public double ProgressValue => Progress ?? 0;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatus), nameof(StatusName))]
+    private string? _statusTitle;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusName))]
+    private string? _statusMessage;
+    [ObservableProperty] private InfoBarSeverity _statusSeverity;
+    public bool HasStatus => StatusTitle is not null;
+    public string StatusName => StatusTitle is null ? "" : $"{StatusTitle}. {StatusMessage}";
+
+    private void Say(InfoBarSeverity severity, string? title, string? message = null) => (StatusSeverity, StatusMessage, StatusTitle) = (severity, message, title);
+    private void Fail(string title, Exception ex) => Say(InfoBarSeverity.Error, title, Explain(ex));
+
+    [RelayCommand]
+    private void CancelWork() => _work?.Cancel();
+
+    /// <summary>Another file took the place of this one.</summary>
+    public void Stop() => _work?.Cancel();
+
+    /// <returns>False when it failed or was cancelled; the page already says so.</returns>
+    private async Task<bool> WorkAsync(string text, string failure, string cancelled, Func<CancellationToken, Task> work)
+    {
+        if (IsWorking) return false;
+        using var cancel = new CancellationTokenSource();
+        _work = cancel;
+        Say(InfoBarSeverity.Informational, null);
+        (Progress, WorkText) = (null, text);
+        try
+        {
+            await work(cancel.Token);
+            return true;
+        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { Say(InfoBarSeverity.Informational, cancelled); }
+        catch (Exception ex) { Fail(failure, ex); }
+        finally
+        {
+            _work = null;
+            (WorkText, Progress) = (null, null);
+        }
+        return false;
+    }
+
+    private Progress<double> Watch() => new(value => { if (IsWorking) Progress = Math.Round(value * 100); });
+
+    // ---- Keeping ----
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowDetail), nameof(ShowEmpty), nameof(ShowKeep))]
+    [NotifyCanExecuteChangedFor(nameof(StartSavingCommand))]
+    private bool _isSaving;
+
+    /// <summary>The button gives its place to the form it opens.</summary>
+    public bool ShowKeep => HasFile && !IsSaving;
+
+    [ObservableProperty] private string _comment = "";
+    [ObservableProperty] private bool _includesCopy;
+    [ObservableProperty] private bool _canCopy;
+    [ObservableProperty] private string _copyLabel = "";
+    [ObservableProperty] private string _copyNote = "";
+    [ObservableProperty] private string? _copyWarning;
+    [ObservableProperty] private string _sourceNote = "";
+    [ObservableProperty] private string? _sourceWarning;
+
+    public const int MaxComment = 200;
+
+    /// <summary>The form is open and shows what was read.</summary>
+    public event Action? SavingStarted;
+
+    /// <summary>The list or the detail is back.</summary>
+    public event Action? ReturnedToList;
+
+    private bool CanStartSaving() => HasFile && !IsWorking && !IsSaving;
+
+    [RelayCommand(CanExecute = nameof(CanStartSaving))]
+    private async Task StartSavingAsync()
+    {
+        var read = await WorkAsync("Lendo o relatório…", "Não foi possível ler o relatório", "Cancelado. Nada foi guardado.", async token => _reading = await ReadAsync(token));
+        if (!read || _reading is not { } reading) return;
+        Comment = "";
+        Describe(reading);
+        IsSaving = true;
+        SavingStarted?.Invoke();
+    }
+
+    private Task<VersionReading> ReadAsync(CancellationToken token) =>
+        services.Reader.ReadAsync(_model?.Instance ?? throw new InvalidOperationException("no model"), File!, token).WaitAsync(token);
+
+    private void Describe(VersionReading reading)
+    {
+        var saved = reading.SavedAt is { } at ? $" salvo em {VersionRow.Date(at)}" : "";
+        SourceNote = reading.IsProject ? $"Guarda o que está nos arquivos do projeto{saved}: modelo, consultas e páginas."
+            : $"O modelo e as consultas vêm do que está aberto no Power BI, mesmo sem salvar. As páginas vêm do arquivo{saved}.";
+        var warnings = new List<string>();
+        if (reading.UnsavedChanges is > 0 and var unsaved)
+            warnings.Add($"O modelo aberto tem {TableItem.Plural(unsaved, "mudança que ainda não foi salva e não será guardada", "mudanças que ainda não foram salvas e não serão guardadas")}. Para incluir, salve no Power BI (Ctrl+S) e guarde de novo.");
+        else if (reading.IsProject && reading.UnsavedChanges is null) warnings.Add("Não foi possível conferir se o modelo aberto tem mudanças sem salvar.");
+        if (reading.ReportProblem is { } problem) warnings.Add($"As páginas não puderam ser lidas e não serão guardadas: {problem}");
+        SourceWarning = warnings.Count == 0 ? null : string.Join("\n", warnings);
+
+        CanCopy = reading.Copy is not null;
+        var isPbix = reading.Copy?.Kind == CopyKind.Pbix;
+        CopyLabel = reading.Copy is { } copy ? $"Guardar também uma cópia dos arquivos ({VersionRow.FileSize(copy.Size)})" : "Guardar também uma cópia dos arquivos";
+        CopyNote = reading.Copy is null ? $"Não dá para copiar os arquivos. {reading.CopyProblem}"
+            : isPbix ? "É o que permite abrir esta versão no Power BI depois. A cópia é do arquivo salvo, que contém os dados das tabelas. A procura por senhas é no que está aberto: salve antes de guardar."
+            : "É o que permite abrir esta versão no Power BI depois. Os dados das tabelas e o que ainda não foi aplicado no Power Query não vão junto.";
+        var (secrets, unknown) = Secrets(reading.Content.Model);
+        CopyWarning = reading.Copy is null ? null
+            : secrets > 0 ? $"{TableItem.Plural(secrets, "consulta tem", "consultas têm")} senha ou chave escrita. A cópia leva esse texto para uma pasta deste computador; sem a cópia, ele não é guardado."
+            : unknown > 0 ? $"{TableItem.Plural(unknown, "consulta não pôde ser verificada", "consultas não puderam ser verificadas")}: a cópia pode levar uma senha escrita nela{(unknown == 1 ? "" : "s")}."
+            : null;
+        IncludesCopy = reading.Copy is not null && !isPbix && CopyWarning is null;
+    }
+
+    private static (int Secrets, int Unknown) Secrets(ModelSnapshot model) => model.Queries is not { } queries ? (0, 1)
+        : (queries.Count(q => q.Hits.Any(h => h.Kind == QueryHitKind.Secret)), queries.Count(q => !q.IsReadable));
+
+    [RelayCommand(CanExecute = nameof(CanEdit))]
+    private async Task SaveAsync()
+    {
+        if (!IsSaving) return;
+        VersionEntry? saved = null;
+        var done = await WorkAsync("Guardando a versão…", "A versão não foi guardada", "Cancelado. Nada foi guardado.", async token =>
+        {
+            for (var attempt = 1; ; attempt++)
+            {
+                // Read again: it may have been saved in Power BI while the form was open.
+                var reading = await ReadAsync(token);
+                if (NewRisk(reading))
+                {
+                    _reading = reading;
+                    Describe(reading);
+                    throw new VersionException("O relatório mudou desde que esta página foi aberta. Confira os avisos e guarde de novo.");
+                }
+                _reading = reading;
+                try
+                {
+                    var copy = IncludesCopy ? reading.Copy : null;
+                    saved = await services.Store.SaveAsync(await ManifestAsync(reading, copy), reading.Content, copy, Watch(), token);
+                    return;
+                }
+                catch (FilesChangedException) when (attempt < Attempts) 
+                {
+                    Progress = null;
+                    await Task.Delay(services.RetryDelay, token);
+                }
+            }
+        });
+        if (!done) return;
+        IsSaving = false;
+        await LoadAsync(saved!.Folder);
+        Say(InfoBarSeverity.Success, "Versão guardada", Selected?.Name);
+        ReturnedToList?.Invoke();
+    }
+
+    /// <summary>The user said yes without knowing it: something else stays out, there is a password in the copy, or what they asked to copy is not there.</summary>
+    private bool NewRisk(VersionReading now)
+    {
+        if (_reading is not { } then) return false;
+        if (now.ReportProblem is not null && then.ReportProblem is null) return true;
+        if (now.IsProject && (now.UnsavedChanges ?? int.MaxValue) > (then.UnsavedChanges ?? int.MaxValue)) return true;
+        var ((secrets, unknown), (oldSecrets, oldUnknown)) = (Secrets(now.Content.Model), Secrets(then.Content.Model));
+        return IncludesCopy && (now.Copy is null || secrets > oldSecrets || unknown > oldUnknown);
+    }
+
+    private async Task<VersionManifest> ManifestAsync(VersionReading reading, CopySource? copy) => new()
+    {
+        File = File!,
+        CreatedAt = DateTime.Now,
+        SavedAt = reading.SavedAt,
+        Comment = string.IsNullOrWhiteSpace(Comment) ? null : Comment.Trim(),
+        ToolVersion = BackupStore.ToolVersion,
+        KeyId = reading.Content.KeyId,
+        Score = await ScoreOfAsync(reading),
+        ScoreVersion = ScoreRules.Version,
+        Tables = reading.Content.Model.Tables.Count(t => t.Kind != TableKind.AutoDate),
+        Measures = reading.Content.Model.AllMeasures.Count(),
+        Pages = reading.Content.Report?.Pages.Count ?? 0,
+        HasPages = reading.Content.Report is not null,
+        Copy = copy is null ? null : new CopyInfo(copy.Kind, copy.Files.Count, copy.Size, Secrets(reading.Content.Model).Secrets > 0, Secrets(reading.Content.Model).Unknown > 0),
+    };
+
+    /// <summary>The score on screen, when the window read the same content; null otherwise, rather than the score of another moment.</summary>
+    private async Task<int?> ScoreOfAsync(VersionReading reading)
+    {
+        if (_model is not { } model || model.Rules.LastRun is null || model.Rules.IsLoading || model.Rules.IsRefreshing || model.Usage.IsLoading || model.Report.Score?.Overall is not { } score) return null;
+        var (shown, readAt) = (model.Snapshot, model.ReadAt);
+        return await Task.Run(() => IsOfSameContent(shown, readAt, reading)) ? score : null;
+    }
+
+    /// <summary>What the rules see is the same in what the window read and in what is being kept.</summary>
+    internal static bool IsOfSameContent(ModelSnapshot shown, DateTime readAt, VersionReading reading)
+    {
+        if (reading.PagesSavedAt is not { } saved || saved > readAt) return false;
+        // The window reads the queries without their prints: compared by the facts the rules use.
+        static IEnumerable<string> Queries(ModelSnapshot model) => (model.Queries ?? []).Select(q => JsonSerializer.Serialize(new
+        {
+            q.Kind, q.Name, q.IsReadable, q.Sources, q.ReadsFiles, q.Uses, q.MayUseAny, q.IsUsedByTables,
+            Hits = q.Hits.Select(h => new { h.Kind, h.Place, h.Step?.Number, h.Step?.Name }),
+        })).Order(StringComparer.Ordinal);
+        if ((shown.Queries is null) != (reading.Content.Model.Queries is null) || !Queries(shown).SequenceEqual(Queries(reading.Content.Model))) return false;
+        VersionContent Of(ModelSnapshot snapshot) => new(reading.Content.KeyId, snapshot, null, null);
+        return VersionComparer.Compare(Of(shown), Of(reading.Content.Model)).IsSame;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanEdit))]
+    private void CancelSaving()
+    {
+        IsSaving = false;
+        _reading = null;
+        Say(InfoBarSeverity.Informational, null);
+        ReturnedToList?.Invoke();
+    }
+
+    // ---- Comparing ----
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsComparing), nameof(ShowEmpty))]
+    private VersionComparisonViewModel? _comparison;
+    public bool IsComparing => Comparison is not null;
+
+    /// <summary>The other versions that can be read, to compare with the selected one.</summary>
+    public IReadOnlyList<VersionRow> Others => Selected is null ? [] : Versions.Where(v => v != Selected && v.IsReadable).ToList();
+    public bool HasOthers => Others.Count > 0 && Selected?.IsReadable == true;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CompareWithOtherCommand))]
+    private VersionRow? _other;
+
+    public event Action? ComparisonShown;
+
+    public bool CanCompare => CanEdit && Selected?.IsReadable == true;
+    private bool CanCompareWithOther() => CanCompare && Other is not null;
+
+    [RelayCommand(CanExecute = nameof(CanCompare))]
+    private Task CompareWithCurrentAsync() => CompareAsync(Selected!, async token =>
+    {
+        var reading = await ReadAsync(token);
+        var what = reading.IsProject ? "Relatório atual, dos arquivos salvos" : "Relatório atual";
+        return (reading.Content, new ComparedSide(what, DateTime.MaxValue, await ScoreOfAsync(reading), ScoreRules.Version), reading);
+    });
+
+    [RelayCommand(CanExecute = nameof(CanCompareWithOther))]
+    private Task CompareWithOtherAsync()
+    {
+        var other = Other!;
+        return CompareAsync(Selected!, async _ => (await services.Store.LoadAsync(other.Entry), SideOf(other), null));
+    }
+
+    private static ComparedSide SideOf(VersionRow row) => new(row.Name, row.Entry.CreatedAt, row.Entry.Manifest?.Score, row.Entry.Manifest?.ScoreVersion ?? 0);
+
+    private async Task CompareAsync(VersionRow row, Func<CancellationToken, Task<(VersionContent, ComparedSide, VersionReading?)>> readOther)
+    {
+        VersionComparisonViewModel? result = null;
+        var done = await WorkAsync("Comparando…", "Não foi possível comparar", "Comparação cancelada.", async token =>
+        {
+            var (content, side) = (await services.Store.LoadAsync(row.Entry), SideOf(row));
+            var (otherContent, otherSide, reading) = await readOther(token);
+            var isFirst = side.At <= otherSide.At;
+            var ((a, before), (b, after)) = isFirst ? ((content, side), (otherContent, otherSide)) : ((otherContent, otherSide), (content, side));
+            var diff = await Task.Run(() => VersionComparer.Compare(a, b), token);
+            token.ThrowIfCancellationRequested();
+            result = new VersionComparisonViewModel(diff, before, after, reading is { IsProject: true } ? reading.UnsavedChanges : 0);
+        });
+        if (!done) return;
+        Comparison = result;
+        ComparisonShown?.Invoke();
+    }
+
+    [RelayCommand]
+    private void CloseComparison()
+    {
+        Comparison = null;
+        Say(InfoBarSeverity.Informational, null);
+        ReturnedToList?.Invoke();
+    }
+
+    // ---- Deleting and copying out ----
+
+    private bool CanDelete() => CanEdit && Selected?.CanDelete == true;
+
+    [RelayCommand(CanExecute = nameof(CanDelete))]
+    private async Task DeleteAsync()
+    {
+        var row = Selected!;
+        var what = row.HasCopy ? "O retrato e a cópia dos arquivos desta versão serão apagados deste computador." : "O retrato desta versão será apagado deste computador.";
+        if (!await services.Confirm.ConfirmAsync("Excluir esta versão?", $"{row.Name}\n\n{what} O relatório aberto não muda. Não dá para desfazer.", "Excluir versão", "Cancelar") || IsWorking) return;
+        var index = Versions.TakeWhile(v => v != row).Count();
+        if (!await WorkAsync("Excluindo…", "A versão não foi excluída", "Cancelado.", _ => services.Store.DeleteAsync(row.Entry))) return;
+        await LoadAsync();
+        if (HasVersions) Selected = Versions[Math.Min(index, Versions.Count - 1)];
+        Say(InfoBarSeverity.Success, "Versão excluída", row.Name);
+        ReturnedToList?.Invoke();
+    }
+
+    private bool CanExport() => CanEdit && Selected?.HasCopy == true;
+
+    [RelayCommand(CanExecute = nameof(CanExport))]
+    private async Task ExportAsync()
+    {
+        var row = Selected!;
+        if (services.PickFolder() is not { } folder) return;
+        var path = "";
+        if (await WorkAsync("Salvando a cópia…", "A cópia não foi salva", "Cancelado. A pasta ficou como estava.", async token =>
+                path = await services.Store.ExportAsync(row.Entry, folder, File, Watch(), token)))
+            Say(InfoBarSeverity.Success, "Cópia salva", $"Para abrir, use {Path.GetFileName(path)}, em {Path.GetDirectoryName(path)}.{(row.Entry.Manifest?.Copy?.Kind == CopyKind.Project ? " Os dados só aparecem depois de atualizar no Power BI." : "")} O relatório aberto não mudou.");
+    }
+
+    /// <summary>pt-BR, whole sentence, without technical text and without anything of the files.</summary>
+    internal static string Explain(Exception ex) => ex switch
+    {
+        VersionException or ProjectFileException or ModelConnectionException => ex.Message,
+        FilesChangedException or BusyModelFileException => Sentence(ex.Message),
+        ProjectModelException => $"O modelo do projeto não pôde ser lido: {ex.Message}",
+        IOException or UnauthorizedAccessException => "O Windows não deixou usar os arquivos das versões.",
+        _ => $"Ocorreu um erro inesperado ({ex.GetType().Name}).",
+    };
+
+    private static string Sentence(string text) => char.ToUpperInvariant(text[0]) + text[1..].TrimEnd('.') + ".";
+}

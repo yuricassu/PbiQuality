@@ -15,9 +15,9 @@ public enum RemoveOutcome { Removed, AppOpen, Denied, Failed }
 public sealed record RemoveResult(RemoveOutcome Outcome, IReadOnlyList<string> DataLeft, string? Detail = null);
 
 /// <summary>What the user would lose by erasing the data.</summary>
-public sealed record StoredData(int Backups, int Reports, int Histories, int IgnoredLists, int Snapshots)
+public sealed record StoredData(int Backups, int Reports, int Histories, int IgnoredLists, int Snapshots, int Versions = 0)
 {
-    public bool IsEmpty => Backups + Reports + Histories + IgnoredLists + Snapshots == 0;
+    public bool IsEmpty => Backups + Reports + Histories + IgnoredLists + Snapshots + Versions == 0;
 }
 
 public interface IInstaller
@@ -40,7 +40,7 @@ public interface IInstaller
 /// <param name="source">The program that is running: the one to install.</param>
 public sealed class Installer(InstallPaths paths, string source, string version, byte[] icon, IWindowsSteps windows) : IInstaller
 {
-    private static readonly string[] DataFolders = ["backups", "history", "ignored", "report-lists", "reports", "snapshots"];
+    private static readonly string[] DataFolders = ["backups", "history", "ignored", "keys", "report-lists", "reports", "snapshots", "versions"];
 
     private string New => paths.Exe + ".novo";
     private string Old => paths.Exe + ".anterior";
@@ -51,7 +51,14 @@ public sealed class Installer(InstallPaths paths, string source, string version,
     public InstallFacts ReadFacts() => new(version, File.Exists(paths.Exe), windows.VersionOf(paths.Exe),
         ButtonFile.OwnerOf(paths.ButtonFile, paths.Exe), windows.IsElevated);
 
-    public StoredData CountData() => new(Count("backups", "*.json"), Count("reports", "*.html"), Count("history", "*.json"), Count("ignored", "*.json"), Count("snapshots", "*.json"));
+    public StoredData CountData() => new(Count("backups", "*.json"), Count("reports", "*.html"), Count("history", "*.json"), Count("ignored", "*.json"), Count("snapshots", "*.json"), CountVersions());
+
+    /// <summary>A folder per version, inside the one of its file.</summary>
+    private int CountVersions()
+    {
+        try { return new DirectoryInfo(Path.Combine(paths.DataFolder, "versions")).EnumerateDirectories().Sum(f => f.EnumerateDirectories().Count(v => !v.Name.StartsWith('.'))); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return 0; }
+    }
 
     private int Count(string folder, string pattern)
     {

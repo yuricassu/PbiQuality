@@ -54,7 +54,7 @@ public static class InstallScreens
                 { Items = steps, Warning = other, Primary = new(other is null ? "Instalar" : "Instalar mesmo assim", InstallAction.Install), Secondary = JustUse },
             InstallSituation.Update => new(ScreenTone.Neutral,
                 facts.Installed is null ? $"Instalar de novo o PbiQuality {facts.Running}" : $"Atualizar o PbiQuality de {facts.Installed} para {facts.Running}",
-                "Seus achados ignorados, histórico, backups e relatórios continuam guardados.")
+                "Seus achados ignorados, histórico, versões, backups e relatórios continuam guardados.")
                 { Items = steps, Warning = other, Primary = new((facts.Installed is null ? "Instalar" : "Atualizar") + (other is null ? "" : " mesmo assim"), InstallAction.Install),
                     Secondary = facts.Installed is null ? JustUse : new("Usar sem atualizar", InstallAction.UseWithoutInstalling) },
             InstallSituation.SameWithoutButton => new(ScreenTone.Warning, "Falta o botão no Power BI",
@@ -115,9 +115,9 @@ public static class InstallScreens
     };
 
     /// <summary>Shown only while the box is marked.</summary>
-    public static string ErasingWarning(StoredData data) => data.Backups > 0
-        ? "Não dá para desfazer. Sem os backups, você não consegue mais voltar aos valores que o seu modelo tinha antes das gravações."
-        : "Não dá para desfazer.";
+    public static string ErasingWarning(StoredData data) => "Não dá para desfazer."
+        + (data.Backups > 0 ? " Sem os backups, você não consegue mais voltar aos valores que o seu modelo tinha antes das gravações." : "")
+        + (data.Versions > 0 ? " As versões guardadas, com as cópias dos arquivos, também somem." : "");
 
     public static InstallScreen AfterRemoval(RemoveResult result, bool erased, ButtonOwner button) => result.Outcome switch
     {
@@ -154,6 +154,7 @@ public static class InstallScreens
     {
         var parts = new List<string>();
         if (data.Backups > 0) parts.Add(Count(data.Backups, "backup", "backups"));
+        if (data.Versions > 0) parts.Add(Count(data.Versions, "versão guardada", "versões guardadas"));
         if (data.Reports > 0) parts.Add(Count(data.Reports, "relatório HTML", "relatórios HTML"));
         if (data.Histories > 0) parts.Add("histórico de " + Count(data.Histories, "modelo", "modelos"));
         if (data.IgnoredLists > 0) parts.Add("achados ignorados de " + Count(data.IgnoredLists, "modelo", "modelos"));

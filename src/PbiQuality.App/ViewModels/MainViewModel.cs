@@ -32,6 +32,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IHistoryStore? _historyStore;
     private readonly IReportListStore? _reportLists;
     private readonly IStorageService? _storage;
+    private readonly VersionServices? _versionServices;
     private Task _sizes = Task.CompletedTask;
     private CancellationTokenSource? _loadCts;
 
@@ -39,8 +40,9 @@ public sealed partial class MainViewModel : ObservableObject
         IModelService models, ISnapshotStore store, Action<string> copyToClipboard, IReportService reports, IUserFiles files,
         IBackupStore? backups = null, IConfirmationService? confirm = null, IQualityReportStore? reportStore = null,
         IIgnoreStore? ignoreStore = null, INarrator? narrator = null, IHistoryStore? historyStore = null,
-        IReportListStore? reportLists = null, IStorageService? storage = null)
+        IReportListStore? reportLists = null, IStorageService? storage = null, VersionServices? versions = null)
     {
+        _versionServices = versions;
         _storage = storage;
         _reportLists = reportLists;
         _historyStore = historyStore;
@@ -73,6 +75,10 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _errorMessage = "";
     [ObservableProperty] private string? _errorDetail;
     [ObservableProperty] private ModelViewModel? _model;
+
+    /// <summary>The page "Versões": the same one while the file is the same, so that reading the model again loses nothing.</summary>
+    [ObservableProperty] private VersionsViewModel? _versions;
+
     [ObservableProperty] private string? _snapshotWarning;
     [ObservableProperty] private bool _snapshotSaved;
 
@@ -494,6 +500,15 @@ public sealed partial class MainViewModel : ObservableObject
             }
             Model?.Usage.Reports.Cancel(); // its page is gone: the disk is for the new one
             Model = model;
+            if (_versionServices is not null)
+            {
+                if (Versions is null || Versions.File != path)
+                {
+                    Versions?.Stop();
+                    Versions = new VersionsViewModel(_versionServices, path);
+                }
+                Versions.Attach(model);
+            }
             State = ShellState.Ready;
             ErrorAfterWrite = false;
         }

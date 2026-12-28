@@ -184,6 +184,8 @@
                                       AutomationProperties.Name="{Binding Model.Structure.PendingText}" />
                     </ui:NavigationViewItem.InfoBadge>
                 </ui:NavigationViewItem>
+                <ui:NavigationViewItemHeader Text="HISTÓRICO" AutomationProperties.Name="Histórico" Margin="12,2,0,0" />
+                <ui:NavigationViewItem Content="Versões" Icon="{ui:SymbolIcon BranchCompare24}" TargetPageType="{x:Type pages:VersionsPage}" />
             </ui:NavigationView.MenuItems>
             <ui:NavigationView.FooterMenuItems>
                 <ui:NavigationViewItem Content="Configurações" Icon="{ui:SymbolIcon Settings24}" TargetPageType="{x:Type pages:SettingsPage}" />

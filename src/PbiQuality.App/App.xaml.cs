@@ -8,6 +8,7 @@ using PbiQuality.App.Services;
 using PbiQuality.App.ViewModels;
 using PbiQuality.App.Views;
 using PbiQuality.Core;
+using PbiQuality.Files.Versions;
 using Wpf.Ui.Appearance;
 
 namespace PbiQuality.App;
@@ -79,8 +80,10 @@ public partial class App : Application
     private void OpenAnalysis(string[] arguments, bool isInstalled)
     {
         var confirm = new ConfirmationService();
-        var vm = new MainViewModel(new ModelService(), new SnapshotStore(), text => Clipboard.SetText(text), new ReportService(), new UserFiles(),
-            new BackupStore(), confirm, new QualityReportStore(), new IgnoreStore(), new Narrator(), new HistoryStore(), new ReportListStore(), new StorageService()) { IsInstalled = isInstalled };
+        var reports = new ReportService();
+        var versions = new VersionServices(new VersionReader(reports, new VersionKeyStore()), new VersionStore(), confirm, UserFiles.PickEmptyFolder);
+        var vm = new MainViewModel(new ModelService(), new SnapshotStore(), text => Clipboard.SetText(text), reports, new UserFiles(),
+            new BackupStore(), confirm, new QualityReportStore(), new IgnoreStore(), new Narrator(), new HistoryStore(), new ReportListStore(), new StorageService(), versions) { IsInstalled = isInstalled };
         var window = new MainWindow(vm);
         vm.RemoveRequested += () => OpenRemoval(window);
         confirm.SetHost(window.DialogHost);

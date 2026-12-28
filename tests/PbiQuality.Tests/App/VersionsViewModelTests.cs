@@ -1,0 +1,364 @@
+using PbiQuality.Analysis.Versions;
+using PbiQuality.App.Services;
+using PbiQuality.App.ViewModels;
+using PbiQuality.Core;
+using PbiQuality.Core.Model;
+using PbiQuality.Files.Versions;
+using PbiQuality.ReportLayout;
+using Wpf.Ui.Controls;
+
+namespace PbiQuality.Tests.App;
+
+public class VersionsViewModelTests
+{
+    private const string File = @"C:\r\vendas.pbip";
+    private static readonly DateTime Saved = new(2026, 12, 28, 9, 0, 0);
+
+    private static ModelSnapshot Model(string dax = "1", params QueryFacts[] queries) => new()
+    {
+        DatabaseName = "m", DatabaseId = "1", Queries = queries,
+        Tables = [new TableSnapshot { Name = "Vendas", LineageTag = "t", Measures = [new MeasureSnapshot { Table = "Vendas", Name = "Total", Expression = dax, LineageTag = "a" }] }],
+    };
+
+    private static CopySource Copy(CopyKind kind = CopyKind.Project) => new(kind, [new CopyFile(File, "vendas.pbip", 2048, Saved)]);
+
+    private static VersionReading Reading(ModelSnapshot? model = null, CopyKind kind = CopyKind.Project, bool hasCopy = true, int? unsaved = 0) =>
+        new(new VersionContent("k", model ?? Model(), [], new ReportSnapshot { Format = ReportFormat.PbipPbir }), hasCopy ? Copy(kind) : null)
+        {
+            IsProject = kind == CopyKind.Project, SavedAt = Saved, UnsavedChanges = unsaved, CopyProblem = hasCopy ? null : "As pastas estão em discos diferentes.",
+        };
+
+    private sealed class Reader(Func<Task<VersionReading>> read) : IVersionReader
+    {
+        public int Reads { get; private set; }
+        public Task<VersionReading> ReadAsync(PowerBiInstance instance, string file, CancellationToken cancellationToken) { Reads++; return read(); }
+    }
+
+    private sealed class Store : IVersionStore
+    {
+        public Dictionary<VersionEntry, VersionContent> Kept { get; } = [];
+        public CopySource? LastCopy { get; private set; }
+        public Func<CancellationToken, Task>? BeforeSave { get; set; }
+        public string? ExportedTo { get; private set; }
+        public string Folder => "x";
+        public Task<IReadOnlyList<VersionEntry>> ListAsync(string file) => Task.FromResult<IReadOnlyList<VersionEntry>>(Kept.Keys.Reverse().ToList());
+
+        public async Task<VersionEntry> SaveAsync(VersionManifest manifest, VersionContent content, CopySource? copy, IProgress<double>? progress, CancellationToken cancellationToken)
+        {
+            if (BeforeSave is not null) await BeforeSave(cancellationToken);
+            LastCopy = copy;
+            return Add(manifest, content);
+        }
+
+        public VersionEntry Add(VersionManifest manifest, VersionContent content)
+        {
+            var entry = new VersionEntry($"v{Kept.Count}", manifest, null, 1024) { CreatedAt = manifest.CreatedAt };
+            Kept.Add(entry, content);
+            return entry;
+        }
+
+        public Task<VersionContent> LoadAsync(VersionEntry version) => Task.FromResult(Kept[version]);
+        public Task DeleteAsync(VersionEntry version) { Kept.Remove(version); return Task.CompletedTask; }
+        public Task<string> ExportAsync(VersionEntry version, string folder, string? project, IProgress<double>? progress, CancellationToken cancellationToken) =>
+            Task.FromResult(System.IO.Path.Combine(ExportedTo = folder, "vendas.pbip"));
+    }
+
+    private sealed class Confirm(bool answer) : IConfirmationService
+    {
+        public string? Asked { get; private set; }
+        public Task<bool> ConfirmAsync(string title, string message, string primary, string cancel) { Asked = message; return Task.FromResult(answer); }
+    }
+
+    private static VersionManifest Manifest(DateTime at, string? comment = null, int? score = 80, int scoreVersion = 5) => new()
+    {
+        File = File, CreatedAt = at, Comment = comment, ToolVersion = "2.1.0", KeyId = "k", Score = score, ScoreVersion = scoreVersion, Copy = new CopyInfo(CopyKind.Project, 3, 2048, false),
+    };
+
+    private static VersionsViewModel Page(Store store, Func<Task<VersionReading>> read, bool confirm = true, string? folder = @"C:\saida", string? file = File)
+    {
+        var vm = new VersionsViewModel(new VersionServices(new Reader(read), store, new Confirm(confirm), () => folder) { RetryDelay = TimeSpan.Zero }, file);
+        vm.Attach(new ModelViewModel(Model(), new PowerBiInstance(1, "vendas", File), DateTime.Now, _ => { }, new PbiQuality.Files.ReportService(), new UserFiles()));
+        return vm;
+    }
+
+    private static VersionsViewModel Page(Store store, VersionReading reading, bool confirm = true, string? folder = @"C:\saida") => Page(store, () => Task.FromResult(reading), confirm, folder);
+
+    [Fact]
+    public Task Keeps_a_version_and_shows_it() => UiThread.Run(async () =>
+    {
+        var store = new Store();
+        var vm = Page(store, Reading());
+        await vm.LoadAsync();
+        Assert.True(vm.ShowEmpty);
+
+        await vm.StartSavingCommand.ExecuteAsync(null);
+        Assert.True(vm is { IsSaving: true, IncludesCopy: true, CopyWarning: null, SourceWarning: null, ShowEmpty: false });
+        Assert.Contains("2 KB", vm.CopyLabel);
+        vm.Comment = "  antes da limpeza ";
+        await vm.SaveCommand.ExecuteAsync(null);
+
+        Assert.False(vm.IsSaving);
+        Assert.Equal(("antes da limpeza", "Versão guardada"), (vm.Selected!.Comment, vm.StatusTitle));
+        Assert.NotNull(store.LastCopy);
+        Assert.Null(vm.Selected.Entry.Manifest!.Score); // the rules did not run: no score of another moment
+    });
+
+    /// <summary>CA8.</summary>
+    [Fact]
+    public Task The_copy_starts_unmarked_when_it_takes_data_or_a_password() => UiThread.Run(async () =>
+    {
+        var secret = new QueryFacts(QueryKind.Table, "Vendas") { Hits = [new QueryHit(QueryHitKind.Secret)] };
+        var vm = Page(new Store(), Reading(Model("1", secret)));
+        await vm.StartSavingCommand.ExecuteAsync(null);
+        Assert.False(vm.IncludesCopy);
+        Assert.Contains("1 consulta tem senha", vm.CopyWarning);
+
+        vm = Page(new Store(), Reading(kind: CopyKind.Pbix));
+        await vm.StartSavingCommand.ExecuteAsync(null);
+        Assert.True(vm is { IncludesCopy: false, CanCopy: true });
+        Assert.Contains("contém os dados", vm.CopyNote);
+
+        vm = Page(new Store(), Reading(Model("1", secret with { Hits = [], IsReadable = false })));
+        await vm.StartSavingCommand.ExecuteAsync(null);
+        Assert.True(vm is { IncludesCopy: false, CopyWarning: not null });
+
+        vm = Page(new Store(), Reading(hasCopy: false));
+        await vm.StartSavingCommand.ExecuteAsync(null);
+        Assert.True(vm is { IncludesCopy: false, CanCopy: false });
+        Assert.Contains("discos diferentes", vm.CopyNote);
+    });
+
+    /// <summary>CA7.</summary>
+    [Fact]
+    public Task Says_how_many_changes_are_not_saved() => UiThread.Run(async () =>
+    {
+        var vm = Page(new Store(), Reading(unsaved: 2));
+        await vm.StartSavingCommand.ExecuteAsync(null);
+        Assert.Contains("2 mudanças que ainda não foram salvas", vm.SourceWarning);
+        vm = Page(new Store(), Reading(unsaved: null));
+        await vm.StartSavingCommand.ExecuteAsync(null);
+        Assert.Contains("Não foi possível conferir", vm.SourceWarning);
+    });
+
+    [Fact]
+    public Task A_password_that_appears_while_the_form_is_open_is_asked_about_again() => UiThread.Run(async () =>
+    {
+        var store = new Store();
+        var reading = Reading();
+        var vm = Page(store, () => Task.FromResult(reading));
+        await vm.StartSavingCommand.ExecuteAsync(null);
+        reading = Reading(Model("1", new QueryFacts(QueryKind.Table, "Vendas") { Hits = [new QueryHit(QueryHitKind.Secret)] }));
+        await vm.SaveCommand.ExecuteAsync(null);
+        Assert.Empty(store.Kept);
+        Assert.True(vm is { IsSaving: true, IncludesCopy: false, CopyWarning: not null, StatusSeverity: InfoBarSeverity.Error });
+        vm.IncludesCopy = true; // knowing it
+        await vm.SaveCommand.ExecuteAsync(null);
+        Assert.True(Assert.Single(store.Kept).Key.Manifest!.Copy!.HasSecret);
+    });
+
+    [Fact]
+    public Task What_stays_out_after_the_form_opened_is_said_before_keeping() => UiThread.Run(async () =>
+    {
+        foreach (var worse in new[] { Reading() with { ReportProblem = "o arquivo está danificado." }, Reading(unsaved: 2), Reading(unsaved: null) })
+        {
+            var store = new Store();
+            var reading = Reading();
+            var vm = Page(store, () => Task.FromResult(reading));
+            await vm.StartSavingCommand.ExecuteAsync(null);
+            reading = worse;
+            await vm.SaveCommand.ExecuteAsync(null);
+            Assert.Empty(store.Kept);
+            Assert.True(vm is { IsSaving: true, SourceWarning: not null });
+            await vm.SaveCommand.ExecuteAsync(null); // knowing it
+            Assert.Single(store.Kept);
+        }
+    });
+
+    /// <summary>The score of a version is of what was kept, never of another moment.</summary>
+    [Fact]
+    public void The_score_is_only_of_the_same_content()
+    {
+        var query = new QueryFacts(QueryKind.Table, "Vendas") { Steps = [new QueryStep(1, "Fonte")], Sources = [QuerySourceKind.Web] };
+        var other = new QueryFacts(QueryKind.Parameter, "Ano");
+        bool Same(ModelSnapshot shown, ModelSnapshot kept, DateTime? pages) =>
+            VersionsViewModel.IsOfSameContent(shown, Saved, Reading(kept) with { PagesSavedAt = pages });
+
+        var printed = query with { Print = "x", Steps = [new QueryStep(1, "Fonte") { Print = "y" }] };
+        Assert.True(Same(Model("1", query, other), Model("1", other, printed), Saved)); // read without prints, and in another order
+        Assert.False(Same(Model("1", query), Model("1", printed with { Hits = [new QueryHit(QueryHitKind.Secret)] }), Saved));
+        Assert.False(Same(Model("1", query), Model("1"), Saved));
+        Assert.False(Same(Model("1"), Model("2"), Saved));
+        Assert.False(Same(Model("1"), Model("1"), Saved.AddSeconds(1))); // the pages were saved after the window read them
+        Assert.False(Same(Model("1"), Model("1"), null));
+    }
+
+    [Fact]
+    public Task Saved_in_Power_BI_meanwhile_is_read_again_up_to_three_times() => UiThread.Run(async () =>
+    {
+        var (store, times) = (new Store(), 0);
+        store.BeforeSave = _ => ++times < 3 ? Task.FromException(new FilesChangedException()) : Task.CompletedTask;
+        var vm = Page(store, Reading());
+        await vm.StartSavingCommand.ExecuteAsync(null);
+        await vm.SaveCommand.ExecuteAsync(null);
+        Assert.Single(store.Kept);
+
+        store.BeforeSave = _ => Task.FromException(new FilesChangedException());
+        await vm.StartSavingCommand.ExecuteAsync(null);
+        await vm.SaveCommand.ExecuteAsync(null);
+        Assert.Contains("foi salvo no Power BI enquanto era guardado", vm.StatusMessage);
+        Assert.True(vm.IsSaving); // to try again, with the comment still there
+    });
+
+    [Fact]
+    public Task Cancelling_says_that_nothing_was_kept() => UiThread.Run(async () =>
+    {
+        var store = new Store { BeforeSave = token => Task.Delay(Timeout.Infinite, token) };
+        var vm = Page(store, Reading());
+        await vm.StartSavingCommand.ExecuteAsync(null);
+        var saving = vm.SaveCommand.ExecuteAsync(null);
+        await UiThread.Until(() => vm.IsWorking);
+        Assert.False(vm.CancelSavingCommand.CanExecute(null));
+        vm.CancelWorkCommand.Execute(null);
+        await saving;
+        Assert.Equal("Cancelado. Nada foi guardado.", vm.StatusTitle);
+        Assert.Empty(store.Kept);
+        Assert.False(vm.IsWorking);
+    });
+
+    [Fact]
+    public Task The_older_one_is_always_before() => UiThread.Run(async () =>
+    {
+        var store = new Store();
+        store.Add(Manifest(new DateTime(2026, 1, 1), "velha", 70), Reading(Model("1")).Content);
+        store.Add(Manifest(new DateTime(2026, 2, 1), "nova", 90), Reading(Model("2")).Content);
+        var vm = Page(store, Reading(Model("3")));
+        await vm.LoadAsync();
+        foreach (var name in new[] { "velha", "nova" })
+        {
+            vm.Selected = vm.Versions.Single(v => v.Comment == name);
+            await vm.CompareWithOtherCommand.ExecuteAsync(null);
+            Assert.True(vm.IsComparing);
+            Assert.Contains("velha", vm.Comparison!.Before.Name);
+            Assert.Equal("Nota 70 → 90", vm.Comparison.ScoreText);
+            var change = Assert.Single(vm.Comparison.Items);
+            Assert.Equal(("Pode mudar números", "Medida alterada · Vendas"), (change.Group, change.Caption));
+            Assert.Equal(("1", "2"), (change.Properties[0].Before, change.Properties[0].After));
+            vm.CloseComparisonCommand.Execute(null);
+        }
+        await vm.CompareWithCurrentCommand.ExecuteAsync(null);
+        Assert.StartsWith("Relatório atual", vm.Comparison!.After.Name);
+        Assert.Equal("Nota 90 antes; sem nota depois", vm.Comparison.ScoreText);
+    });
+
+    [Fact]
+    public Task Nothing_changed_is_said() => UiThread.Run(async () =>
+    {
+        var store = new Store();
+        store.Add(Manifest(Saved), Reading().Content);
+        var vm = Page(store, Reading());
+        await vm.LoadAsync();
+        Assert.False(vm.CompareWithOtherCommand.CanExecute(null)); // there is no other
+        await vm.CompareWithCurrentCommand.ExecuteAsync(null);
+        Assert.False(vm.Comparison!.HasDifferences);
+    });
+
+    [Theory]
+    [InlineData(0, null)]
+    [InlineData(1, "1 mudança do modelo aberto ainda não foi salva e ficou de fora")]
+    [InlineData(4, "4 mudanças do modelo aberto ainda não foram salvas e ficaram de fora")]
+    [InlineData(null, "Não foi possível conferir se o modelo aberto tem mudanças sem salvar")]
+    public Task A_comparison_says_what_is_not_saved(int? unsaved, string? expected) => UiThread.Run(async () =>
+    {
+        var store = new Store();
+        store.Add(Manifest(Saved), Reading().Content);
+        var vm = Page(store, Reading(unsaved: unsaved));
+        await vm.LoadAsync();
+        await vm.CompareWithCurrentCommand.ExecuteAsync(null);
+        Assert.Equal(expected, vm.Comparison!.UnsavedText);
+    });
+
+    [Fact]
+    public void A_version_without_a_comment_does_not_look_like_it_has_one()
+    {
+        VersionRow Row(string? comment, int? score) => new(new VersionEntry("x", Manifest(new DateTime(2026, 1, 2), comment, score) with { Copy = null }, null, 2048) { CreatedAt = new DateTime(2026, 1, 2) });
+        Assert.Equal(("02/01/2026 00:00", false, "Sem nota · sem cópia"), (Row(null, null).Name, Row(null, null).HasComment, Row(null, null).Summary));
+        Assert.Equal(("02/01/2026 00:00, antes", true, "Nota 88 · sem cópia"), (Row("antes", 88).Name, Row("antes", 88).HasComment, Row("antes", 88).Summary));
+    }
+
+    [Fact]
+    public Task Deletes_only_after_the_yes_and_selects_the_next() => UiThread.Run(async () =>
+    {
+        var store = new Store();
+        for (var month = 1; month <= 3; month++) store.Add(Manifest(new DateTime(2026, month, 1), $"{month}"), Reading().Content);
+        var vm = Page(store, Reading(), confirm: false);
+        await vm.LoadAsync();
+        await vm.DeleteCommand.ExecuteAsync(null);
+        Assert.Equal(3, store.Kept.Count);
+
+        vm = Page(store, Reading());
+        await vm.LoadAsync();
+        vm.Selected = vm.Versions[1];
+        await vm.DeleteCommand.ExecuteAsync(null);
+        Assert.Equal(["3", "1"], vm.Versions.Select(v => v.Comment));
+        Assert.Equal("1", vm.Selected!.Comment);
+    });
+
+    [Fact]
+    public Task Saves_a_copy_only_when_there_is_one() => UiThread.Run(async () =>
+    {
+        var store = new Store();
+        store.Add(Manifest(Saved) with { Copy = null }, Reading().Content);
+        store.Add(Manifest(Saved.AddDays(1)), Reading().Content);
+        var vm = Page(store, Reading());
+        await vm.LoadAsync();
+        await vm.ExportCommand.ExecuteAsync(null);
+        Assert.Equal(@"C:\saida", store.ExportedTo);
+        Assert.Contains("vendas.pbip, em C:\\saida", vm.StatusMessage);
+        vm.Selected = vm.Versions[1];
+        Assert.False(vm.ExportCommand.CanExecute(null));
+        Assert.True(vm.CompareWithCurrentCommand.CanExecute(null));
+    });
+
+    [Fact]
+    public Task Without_the_path_of_the_file_there_is_nothing_to_keep() => UiThread.Run(async () =>
+    {
+        var vm = Page(new Store(), () => Task.FromResult(Reading()), file: null);
+        await vm.LoadAsync();
+        Assert.False(vm.HasFile || vm.StartSavingCommand.CanExecute(null) || vm.ShowEmpty);
+    });
+
+    [Fact]
+    public Task An_unknown_error_shows_no_technical_text() => UiThread.Run(async () =>
+    {
+        var vm = Page(new Store(), () => Task.FromException<VersionReading>(new System.IO.IOException("C:\\segredo senha")));
+        await vm.StartSavingCommand.ExecuteAsync(null);
+        Assert.Equal(InfoBarSeverity.Error, vm.StatusSeverity);
+        Assert.DoesNotContain("segredo", vm.StatusName);
+    });
+
+    [Fact]
+    public void Filters_and_search_of_a_comparison()
+    {
+        Difference D(ChangeImpact impact, ChangeKind kind, string name) => new(impact, kind, ComparedObject.Measure, name, "Vendas");
+        var vm = new VersionComparisonViewModel(new VersionDiff([D(ChangeImpact.Numbers, ChangeKind.Changed, "Média"), D(ChangeImpact.Structure, ChangeKind.New, "Custo"),
+            D(ChangeImpact.Organization, ChangeKind.FormattingOnly, "Meta")]), new("a", default, null, 0), new("b", default, null, 0));
+        Assert.Equal("3 mudanças: 1 pode mudar números", vm.Summary);
+        Assert.Equal(("Alterados 2", "Novos 1", false), (vm.ChangedChip, vm.NewChip, vm.HasRemoved));
+        vm.IsChanged = true;
+        Assert.Equal(["Média", "Meta"], vm.Items.Select(i => i.Name));
+        vm.SearchText = "media";
+        Assert.Equal("Média", Assert.Single(vm.Items).Name);
+        vm.SearchText = "nada";
+        Assert.True(vm.IsEmpty && vm.Selected is null);
+        vm.ClearFiltersCommand.Execute(null);
+        Assert.Equal(3, vm.Items.Count);
+        Assert.Equal("Medida nova", vm.Items[1].KindText);
+    }
+
+    [Fact]
+    public void Scores_of_another_calculation_are_not_compared()
+    {
+        var vm = new VersionComparisonViewModel(new VersionDiff([]), new("a", default, 70, 4), new("b", default, 90, 5));
+        Assert.Contains("não se comparam", vm.ScoreText);
+    }
+}

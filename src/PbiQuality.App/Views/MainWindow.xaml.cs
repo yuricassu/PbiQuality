@@ -60,7 +60,11 @@ public partial class MainWindow : FluentWindow
     }
 
     /// <summary>Lower than this, the titles would push the last item out of the menu.</summary>
-    private const double TallWindow = 700;
+    private const double TallWindow = 776;
+
+    /// <summary>Even without the titles, the items only fit in the lowest window a little closer together.</summary>
+    private const double ClosePacked = 700;
+    private const double PackedItem = 35;
 
     /// <summary>The titles of the groups do not fit beside the icons, and give way to the items in a low window.</summary>
     private void ShowMenuTitles()
@@ -70,7 +74,10 @@ public partial class MainWindow : FluentWindow
             title.Visibility = visible ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
         // With only the icon on screen, the name comes with the mouse.
         foreach (var item in RootNavigation.MenuItems.OfType<NavigationViewItem>().Concat(RootNavigation.FooterMenuItems.OfType<NavigationViewItem>()))
+        {
             item.ToolTip = RootNavigation.IsPaneOpen ? null : item.Content;
+            item.Height = ActualHeight < ClosePacked ? PackedItem : double.NaN;
+        }
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)
@@ -80,6 +87,14 @@ public partial class MainWindow : FluentWindow
             // Closing mid-write would leave the user unsure of what was saved; the write takes seconds.
             e.Cancel = true;
             System.Windows.MessageBox.Show(this, "Espere a gravação no Power BI terminar.", "PbiQuality",
+                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+            return;
+        }
+
+        if (_vm.Versions?.IsWorking == true)
+        {
+            e.Cancel = true;
+            System.Windows.MessageBox.Show(this, "A página Versões ainda está trabalhando. Espere terminar ou use Cancelar.", "PbiQuality",
                 System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
             return;
         }
