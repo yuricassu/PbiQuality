@@ -89,7 +89,7 @@ public static class IgnoreFilter
             Findings = active,
             Ignored = ignored,
             Reopened = reopened,
-            NoLongerFound = entries.Where(e => ran.Contains(e.RuleId) && !used.Contains(e)
+            NoLongerFound = entries.Where(e => ran.Contains(e.RuleId) && !used.Contains(e) && objects.CanTell(e.RuleId, e.Target)
                 && (e.Target.ObjectType != ObjectTypes.Page || reports.Contains(e.Target.Table ?? ""))).ToList(),
         };
     }

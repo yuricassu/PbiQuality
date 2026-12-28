@@ -55,6 +55,7 @@ public static class QualityReportBuilder
             RulesPartlyClean = ok.Partly.Count,
             Coverage = MetadataCoverage.From(run),
             WithoutDesktop = WithoutDesktop.From(run, model),
+            Queries = QuerySummary.From(model),
         };
     }
 

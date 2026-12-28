@@ -62,7 +62,7 @@ public sealed class Command(
 
         var meta = new ReportMetadata(project.Name, clock(), version);
         var (run, report) = (evaluate ?? QualityEvaluation.Of)(new RuleContext(model, usage), accepted ?? [], meta);
-        Summarize(report, usage, saysIgnored: !options.NoIgnored && isWindowProject && accepted is not null);
+        Summarize(run, report, usage, saysIgnored: !options.NoIgnored && isWindowProject && accepted is not null);
         if (!options.NoIgnored && !isWindowProject)
             output.WriteLine("Achados ignorados não usados: a janela os guarda pelo arquivo .pbip. Indique o .pbip para usá-los.");
         await WarnAboutOtherReportsAsync(project, options.Reports);
@@ -127,7 +127,7 @@ public sealed class Command(
             output.WriteLine($"Na janela, este projeto tem mais {Count(others, "relatório", "relatórios")} na lista. O que só {(others == 1 ? "ele usa" : "eles usam")} aparece aqui como não usado: indique com --relatorio.");
     }
 
-    private void Summarize(QualityReport report, UsageAnalysis? usage, bool saysIgnored)
+    private void Summarize(RuleRun run, QualityReport report, UsageAnalysis? usage, bool saysIgnored)
     {
         var score = report.Score;
         var overall = score.Overall is { } value ? $"Nota {value} ({Labels.Band(ScoreRules.BandOf(value))}{(score.Categories.Any(c => c.Status == CategoryStatus.Partial) ? ", parcial" : "")})" : "Sem nota";
@@ -149,6 +149,8 @@ public sealed class Command(
         if (usage is null) output.WriteLine("Nenhum relatório lido: o uso no relatório não foi avaliado.");
         if (usage is { UnreadableParts: > 0 })
             output.WriteLine($"{Count(usage.UnreadableParts, "parte do relatório não pôde ser lida", "partes do relatório não puderam ser lidas")}: campos usados nelas podem aparecer como não usados.");
+        if (report.Queries?.UnreadableText is { } unreadable) output.WriteLine(unreadable);
+        if (run.NotEvaluated.Any(n => n.Reason == NotEvaluatedReason.NoQueries)) output.WriteLine("As consultas do Power Query não puderam ser lidas: nada foi verificado nelas.");
         if (report.WithoutDesktop is { Short.Count: > 0 } without)
             output.WriteLine($"{WithoutDesktop.Heading}: {string.Join(", ", without.Short)}.");
     }

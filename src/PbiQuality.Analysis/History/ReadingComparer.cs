@@ -121,10 +121,12 @@ public static class ReadingComparer
         var known = new HashSet<FindingKey>();
         List<FindingKey> resolved = [], removed = [], ignored = [], restored = [];
 
+        var isUnknown = false; // a query that can no longer be read: its problem is neither here nor gone
         foreach (var key in Of(previous.Findings))
         {
             if (counting.Find(key) is { } same) known.Add(same);
             else if (accepted.Find(key) is { } hit) ignored.Add(hit);
+            else if (!objects.CanTell(key.RuleId, key.Target)) isUnknown = true;
             else if (key.RuleId == MissingFieldRule || StillThere(key)) resolved.Add(key);
             else removed.Add(key);
         }
@@ -141,7 +143,7 @@ public static class ReadingComparer
             Ignored = ignored,
             Restored = restored,
             NotCompared = notCompared,
-            Gap = GapOf(previous, current, notCompared.Count > 0, context.Model),
+            Gap = GapOf(previous, current, notCompared.Count > 0 || isUnknown),
         };
     }
 
@@ -158,8 +160,8 @@ public static class ReadingComparer
         && a.Findings.ToHashSet().SetEquals(b.Findings)
         && a.Ignored.ToHashSet().SetEquals(b.Ignored);
 
-    private static ScoreGap GapOf(Reading previous, Reading current, bool otherRules, ModelSnapshot model) =>
-        !ScoreRules.IsSameCalculation(previous.ScoreVersion, current.ScoreVersion, model) ? ScoreGap.CalculationChanged
+    private static ScoreGap GapOf(Reading previous, Reading current, bool otherRules) =>
+        previous.ScoreVersion != current.ScoreVersion ? ScoreGap.CalculationChanged
         : previous.Score is null || current.Score is null ? ScoreGap.NoScore
         : (previous.ReportPath, current.ReportPath) switch
         {

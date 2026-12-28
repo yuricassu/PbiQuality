@@ -36,7 +36,14 @@ public class WindowReportGoldenTests
         ],
         relationships: [M.Rel(filter: "BothDirections")],
         extraVendas: [M.Col("vendas", "ano", "Int64"), M.Col("vendas", "margem", description: null) with { Kind = ColumnKind.Calculated, Expression = "vendas[valor] * 2" }],
-        extraTables: [new TableSnapshot { Name = "sobra", Columns = [M.Col("sobra", "x", "String")] }]);
+        extraTables: [new TableSnapshot { Name = "sobra", Columns = [M.Col("sobra", "x", "String")] }]) with
+    {
+        Queries =
+        [
+            new(QueryKind.Table, "vendas") { Sources = [QuerySourceKind.Csv], ReadsFiles = true, Hits = [new(QueryHitKind.LocalFile, new(1, "Fonte"))] },
+            new(QueryKind.Table, "sobra") { Sources = [QuerySourceKind.SqlServer] },
+        ],
+    };
 
     internal static readonly IReadOnlyList<IgnoredFinding> Ignores =
     [

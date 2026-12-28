@@ -33,6 +33,7 @@ public static class Categories
 /// <param name="NeedsStorage">Evaluated only when the sizes of the tables are known: they arrive after the first results, or never.</param>
 /// <param name="NeedsDesktop">Looks at something only the open model has (errors and types of the measures): not evaluated from project files.</param>
 /// <param name="ReadsColumnTypes">Looks at the types of the columns, which project files do not always have: see <see cref="RuleContext.Untyped"/>.</param>
+/// <param name="ReadsQueries">Looks at the Power Query queries: not evaluated when they were not read, and in part when one could not be understood.</param>
 public sealed record RuleInfo(
     string Id,
     string Category,
@@ -51,7 +52,8 @@ public sealed record RuleInfo(
     string? Reference = null,
     bool NeedsStorage = false,
     bool NeedsDesktop = false,
-    bool ReadsColumnTypes = false);
+    bool ReadsColumnTypes = false,
+    bool ReadsQueries = false);
 
 public interface IRule
 {
@@ -118,6 +120,9 @@ public sealed class RuleContext
     public StorageSnapshot? Storage { get; }
 
     public ModelIndex Index { get; }
+
+    /// <summary>What is known about the Power Query queries; empty when they were not read.</summary>
+    public IReadOnlyList<QueryFacts> Queries => Model.Queries ?? [];
 
     /// <summary>
     /// Columns whose type the project files do not say (calculated ones, usually). They are neither a number nor a date for the
@@ -195,6 +200,8 @@ public enum NotEvaluatedReason
     NeedsDesktop,
     /// <summary>Same, but this model has nothing the rule would look at: nothing is hidden.</summary>
     NothingForDesktop,
+    /// <summary>The Power Query queries were not read.</summary>
+    NoQueries,
 }
 
 public sealed record NotEvaluatedRule(RuleInfo Rule, NotEvaluatedReason Reason);
@@ -217,13 +224,16 @@ public sealed record RuleRun(
     public IReadOnlyList<NotEvaluatedRule> NotEvaluated { get; init; } = [];
 
     /// <summary>
-    /// Rules that ran without knowing the type of <see cref="UntypedColumns"/> columns: their findings hold, but finding nothing
+    /// Rules that ran without knowing the type of <see cref="UntypedColumns"/> columns, or with <see cref="UnreadableQueries"/>: their findings hold, but finding nothing
     /// proves nothing, so they are never praised.
     /// </summary>
     public IReadOnlyList<RuleInfo> PartlyEvaluated { get; init; } = [];
 
     /// <inheritdoc cref="RuleContext.Untyped"/>
     public int UntypedColumns { get; init; }
+
+    /// <summary>Power Query queries whose text could not be understood.</summary>
+    public int UnreadableQueries { get; init; }
 
     /// <summary>Findings the user accepted (<see cref="IgnoreFilter"/>): not in <see cref="Findings"/>, not in the score.</summary>
     public IReadOnlyList<IgnoredHit> Ignored { get; init; } = [];
@@ -267,6 +277,7 @@ public static class RuleEngine
         var uncounted = new List<RuleFailure>();
         var notEvaluated = new List<NotEvaluatedRule>();
         var untyped = context.Untyped.Count();
+        var unreadable = context.Queries.Count(q => !q.IsReadable);
 
         foreach (var rule in rules ?? RuleCatalog.All)
         {
@@ -307,7 +318,8 @@ public static class RuleEngine
             Uncounted = uncounted,
             NotEvaluated = notEvaluated,
             UntypedColumns = untyped,
-            PartlyEvaluated = untyped == 0 ? [] : evaluated.Where(r => r.ReadsColumnTypes).ToList(),
+            UnreadableQueries = unreadable,
+            PartlyEvaluated = evaluated.Where(r => (untyped > 0 && r.ReadsColumnTypes) || (unreadable > 0 && r.ReadsQueries)).ToList(),
         };
     }
 
@@ -317,6 +329,7 @@ public static class RuleEngine
         // First: with the report read, these would still not run.
         if (fromFiles && (rule.NeedsDesktop || (rule.NeedsStorage && context.Storage is null)))
             return MayHideSomething(rule, context) ? NotEvaluatedReason.NeedsDesktop : NotEvaluatedReason.NothingForDesktop;
+        if (rule.ReadsQueries && context.Model.Queries is null) return NotEvaluatedReason.NoQueries;
         if (rule.NeedsReport && context.Usage is null) return NotEvaluatedReason.NoReport;
         if (rule.NeedsAllReports && context.Usage is not { IsComplete: true }) return NotEvaluatedReason.NotAllReports;
         if (rule.NeedsStorage && context.Storage is null) return NotEvaluatedReason.NoSizes;

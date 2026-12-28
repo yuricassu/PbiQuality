@@ -14,14 +14,14 @@
 <a class="skip" href="#detalhe">Pular para o detalhe</a>
 <header class="page-header">
 <h1>Relatório de qualidade – Vendas</h1>
-<p class="meta">Gerado em 28/12/2026 às 09:30 · PbiQuality 9.9.9 · Regras avaliadas: 26 de 30</p>
+<p class="meta">Gerado em 28/12/2026 às 09:30 · PbiQuality 9.9.9 · Regras avaliadas: 31 de 35</p>
 <p class="meta">1 relatório lido · 2 páginas · 3 visuais:</p>
 <ul class="meta">
 <li>Vendas.pbix · .pbix (layout antigo) · salvo em 20/12/2026 08:00 · 2 páginas · 3 visuais</li>
 </ul>
 <p class="notice warn"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.8L14.6 13.5H1.4Z"/><path d="M8 6v3.6M8 11.6v.1"/></svg><span class="sr">Atenção: </span><span>O relatório Sumiu.pbix não pôde ser lido, e o que só ele usa pareceria sem uso: a categoria Uso no relatório não entra na nota.</span></p>
 <p class="notice crit"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5"/><path d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8"/></svg><span class="sr">Crítico: </span><span>1 campo usado nos visuais não existe mais no modelo: esses visuais aparecem quebrados.</span></p>
-<p class="meta">A nota resume boas práticas; não avalia desempenho com os dados reais, Power Query, segurança (RLS), a aparência das páginas nem se os números estão certos.</p>
+<p class="meta">A nota resume boas práticas; não avalia desempenho com os dados reais, o resultado das consultas do Power Query, segurança (RLS), a aparência das páginas nem se os números estão certos.</p>
 </header>
 <main>
 <section id="nota" aria-labelledby="nota-titulo">
@@ -44,11 +44,12 @@
 <li><span class="pts">−3</span> Documentação · 1 medida sem formato · 16% do que foi avaliado</li>
 <li><span class="pts">−3</span> Documentação · 1 tabela sem descrição útil · 33% do que foi avaliado</li>
 <li><span class="pts">−3</span> Modelo · 1 relacionamento bidirecional · 100% do que foi avaliado</li>
-<li><span class="pts">−1</span> Documentação · 1 coluna sem descrição útil · 25% do que foi avaliado</li>
+<li><span class="pts">−3</span> Modelo · 1 consulta que lê arquivo deste computador · 100% do que foi avaliado</li>
 </ol>
 <details class="more">
-<summary>Mais 2 motivos</summary>
+<summary>Mais 3 motivos</summary>
 <ol class="reasons">
+<li><span class="pts">−1</span> Documentação · 1 coluna sem descrição útil · 25% do que foi avaliado</li>
 <li><span class="pts">−1</span> Modelo · 1 coluna de código somada por padrão · 50% do que foi avaliado</li>
 <li><span class="pts">−1</span> Modelo · 1 tabela sem relacionamento · 33% do que foi avaliado</li>
 </ol>
@@ -68,8 +69,8 @@
 </li>
 <li>
 <span class="name">Modelo <span class="weight">peso 30%</span></span>
-<span class="bar b-good" aria-hidden="true"><span style="width:75%"></span></span>
-<span class="val b-good"><strong>75</strong> · Bom</span>
+<span class="bar b-attention" aria-hidden="true"><span style="width:72%"></span></span>
+<span class="val b-attention"><strong>72</strong> · Precisa de atenção</span>
 </li>
 <li>
 <span class="name">Documentação <span class="weight">peso 15%</span></span>
@@ -78,7 +79,7 @@
 <p class="note">Com descrição: 5 de 7 medidas · 2 de 3 tabelas · 3 de 4 colunas.</p>
 </li>
 </ul>
-<p class="muted">Como a nota é calculada: cada categoria começa em 100 e cada regra desconta por objeto afetado (Crítico 10, Atenção 3, Leve 1) até um teto por regra (40, 20 e 5). Em modelos maiores, conta a parte com o problema: o desconto é no máximo o teto vezes a raiz quadrada dessa parte (e no mínimo 1 ponto), e os críticos sempre contam um a um. Um achado sobre o modelo inteiro desconta o teto de uma vez. A nota geral é a média ponderada das categorias avaliadas (Uso no relatório 25%, DAX 30%, Modelo 30%, Documentação 15%). Qualquer achado crítico limita a nota a 74. Melhorias sugeridas não descontam. Faixas: 90 a 100 Excelente, 75 a 89 Bom, 50 a 74 Precisa de atenção, abaixo de 50 Insuficiente. Versão do cálculo: 4.</p>
+<p class="muted">Como a nota é calculada: cada categoria começa em 100 e cada regra desconta por objeto afetado (Crítico 10, Atenção 3, Leve 1) até um teto por regra (40, 20 e 5). Em modelos maiores, conta a parte com o problema: o desconto é no máximo o teto vezes a raiz quadrada dessa parte (e no mínimo 1 ponto), e os críticos sempre contam um a um. Um achado sobre o modelo inteiro desconta o teto de uma vez. A nota geral é a média ponderada das categorias avaliadas (Uso no relatório 25%, DAX 30%, Modelo 30%, Documentação 15%). Qualquer achado crítico limita a nota a 74. Melhorias sugeridas não descontam. Faixas: 90 a 100 Excelente, 75 a 89 Bom, 50 a 74 Precisa de atenção, abaixo de 50 Insuficiente. Versão do cálculo: 5.</p>
 </section>
 <section id="resumo" aria-labelledby="resumo-titulo">
 <h2 id="resumo-titulo">Resumo do modelo</h2>
@@ -89,7 +90,9 @@
 <li><strong>1</strong> relacionamento</li>
 <li><strong>2</strong> páginas</li>
 <li><strong>3</strong> visuais</li>
+<li><strong>2</strong> consultas do Power Query</li>
 </ul>
+<p class="note">Origem das consultas: CSV ou texto (1), SQL Server (1).</p>
 </section>
 <section id="ruins" aria-labelledby="ruins-titulo">
 <h2 id="ruins-titulo">Corrigir primeiro</h2>
@@ -182,6 +185,21 @@
 <dd>
 <ul class="objects">
 <li><span class="name">vendas[id produto] → produto[id]</span> <span class="type">Relacionamento</span> <span class="detail">— Filtra nos dois sentidos.</span></li>
+</ul>
+</dd>
+</dl>
+</div>
+</details>
+<details class="rule" id="r-PQ003">
+<summary><span class="sev s-warning"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.8L14.6 13.5H1.4Z"/><path d="M8 6v3.6M8 11.6v.1"/></svg>Atenção</span><span class="cat">Modelo</span><span class="title">1 consulta que lê arquivo deste computador</span><span class="id">PQ003</span></summary>
+<div class="body">
+<dl class="facts">
+<dt>Por que importa</dt><dd>Em outro computador o caminho não existe, e a consulta falha. Depois de publicado, o serviço do Power BI só alcança o arquivo por um gateway que veja essa pasta.</dd>
+<dt>O que fazer</dt><dd>Leve o arquivo para o SharePoint ou o OneDrive e use o conector da nuvem, ou para uma pasta de rede que o gateway veja. Unidade mapeada (Z:) não funciona no gateway. Se o relatório só é usado neste computador, ignore com esse motivo.</dd>
+<dt>Objetos afetados (1)</dt>
+<dd>
+<ul class="objects">
+<li><span class="name">vendas</span> <span class="type">Consulta</span> <span class="detail">— caminho escrito na etapa &quot;Fonte&quot;</span></li>
 </ul>
 </dd>
 </dl>
@@ -290,7 +308,7 @@
 <section id="bons" aria-labelledby="bons-titulo">
 <h2 id="bons-titulo">O que já está bom</h2>
 <details class="good">
-<summary>8 regras sem nenhum achado</summary>
+<summary>9 regras sem nenhum achado</summary>
 <ul class="good-list">
 <li><svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5"/><path d="M5 8.2l2 2 4-4.2"/></svg><span>Colunas sempre com tabela e medidas sem tabela</span></li>
 <li><svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5"/><path d="M5 8.2l2 2 4-4.2"/></svg><span>Nenhum iterador que só soma uma coluna</span></li>
@@ -299,10 +317,11 @@
 <li><svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5"/><path d="M5 8.2l2 2 4-4.2"/></svg><span>Data/hora automática desligada</span></li>
 <li><svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5"/><path d="M5 8.2l2 2 4-4.2"/></svg><span>Colunas com medida estão ocultas</span></li>
 <li><svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5"/><path d="M5 8.2l2 2 4-4.2"/></svg><span>Chaves de relacionamento ocultas</span></li>
+<li><svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5"/><path d="M5 8.2l2 2 4-4.2"/></svg><span>Nenhuma senha ou chave encontrada nas consultas</span></li>
 <li><svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5"/><path d="M5 8.2l2 2 4-4.2"/></svg><span>Nenhum nome com espaço no começo ou no fim</span></li>
 </ul>
 </details>
-<p class="muted">6 regras não se aplicam a este modelo: não havia o que examinar, então não contam como ponto bom.</p>
+<p class="muted">9 regras não se aplicam a este modelo: não havia o que examinar, então não contam como ponto bom.</p>
 </section>
 <section id="detalhe" aria-labelledby="detalhe-titulo">
 <h2 id="detalhe-titulo">Todos os achados</h2>
@@ -319,7 +338,7 @@
 </select></label>
 <button type="button" id="f-limpar">Limpar filtros</button>
 </div>
-<p id="f-count" aria-live="polite" class="muted">Mostrando todos os 13 achados</p>
+<p id="f-count" aria-live="polite" class="muted">Mostrando todos os 14 achados</p>
 <table id="achados">
 <caption class="sr">Todos os achados das regras avaliadas</caption>
 <thead><tr>
@@ -337,6 +356,7 @@
 <tr data-sev="2" data-cat="DOC" data-table="medidas"><td data-label="Gravidade"><span class="sev s-warning">Atenção</span></td><td data-label="Categoria">Documentação</td><td data-label="Tabela">medidas</td><td data-label="Objeto">Nome <span class="kind">Medida</span></td><td data-label="Achado">Medida sem descrição útil <span class="detail">— Sem descrição.</span></td></tr>
 <tr data-sev="2" data-cat="DAX" data-table="medidas"><td data-label="Gravidade"><span class="sev s-warning">Atenção</span></td><td data-label="Categoria">DAX</td><td data-label="Tabela">medidas</td><td data-label="Objeto">Protegida <span class="kind">Medida</span></td><td data-label="Achado">Objeto usa IFERROR ou ISERROR <span class="detail">— Usa IFERROR.</span></td></tr>
 <tr data-sev="2" data-cat="MOD" data-table=""><td data-label="Gravidade"><span class="sev s-warning">Atenção</span></td><td data-label="Categoria">Modelo</td><td data-label="Tabela"></td><td data-label="Objeto">vendas[id produto] → produto[id] <span class="kind">Relacionamento</span></td><td data-label="Achado">Relacionamento bidirecional <span class="detail">— Filtra nos dois sentidos.</span></td></tr>
+<tr data-sev="2" data-cat="MOD" data-table=""><td data-label="Gravidade"><span class="sev s-warning">Atenção</span></td><td data-label="Categoria">Modelo</td><td data-label="Tabela"></td><td data-label="Objeto">vendas <span class="kind">Consulta</span></td><td data-label="Achado">Consulta que lê arquivo deste computador <span class="detail">— caminho escrito na etapa &quot;Fonte&quot;</span></td></tr>
 <tr data-sev="2" data-cat="DOC" data-table="medidas"><td data-label="Gravidade"><span class="sev s-warning">Atenção</span></td><td data-label="Categoria">Documentação</td><td data-label="Tabela">medidas</td><td data-label="Objeto">Sem formato <span class="kind">Medida</span></td><td data-label="Achado">Medida sem formato <span class="detail">— Formato não definido.</span></td></tr>
 <tr data-sev="2" data-cat="DOC" data-table="sobra"><td data-label="Gravidade"><span class="sev s-warning">Atenção</span></td><td data-label="Categoria">Documentação</td><td data-label="Tabela">sobra</td><td data-label="Objeto">sobra <span class="kind">Tabela</span></td><td data-label="Achado">Tabela sem descrição útil <span class="detail">— Sem descrição.</span></td></tr>
 <tr data-sev="1" data-cat="MOD" data-table="vendas"><td data-label="Gravidade"><span class="sev s-light">Leve</span></td><td data-label="Categoria">Modelo</td><td data-label="Tabela">vendas</td><td data-label="Objeto">ano <span class="kind">Coluna</span></td><td data-label="Achado">Coluna de código somada por padrão <span class="detail">— Parte de data somada por padrão.</span></td></tr>

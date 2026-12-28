@@ -508,7 +508,7 @@ public class RuleEngineTests
     {
         var ids = RuleCatalog.All.Select(r => r.Info.Id).ToList();
         Assert.Equal(ids.Count, ids.Distinct().Count());
-        Assert.All(ids, id => Assert.Matches("^[A-Z]{3}[0-9]{3}$", id));
+        Assert.All(ids, id => Assert.Matches("^[A-Z]{2,3}[0-9]{3}$", id));
 
         var skill = File.ReadAllText(Path.Combine(RepoRoot(), ".claude", "skills", "dax-quality-rules", "SKILL.md"));
         Assert.All(ids, id => Assert.Contains($"| {id} |", skill));

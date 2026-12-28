@@ -69,7 +69,10 @@ public sealed record QualityReport(
     /// <summary>What could not be looked at because the model was read from project files; null for a model open in the Desktop.</summary>
     public WithoutDesktop? WithoutDesktop { get; init; }
 
-    /// <summary>Rules that found nothing, but could not look at every column (<see cref="RuleRun.PartlyEvaluated"/>).</summary>
+    /// <summary>The Power Query queries; null when they were not read.</summary>
+    public QuerySummary? Queries { get; init; }
+
+    /// <summary>Rules that found nothing, but could not look at every column or query (<see cref="RuleRun.PartlyEvaluated"/>).</summary>
     public int RulesPartlyClean { get; init; }
 
     /// <summary>Rules whose findings were all ignored: neither problems nor good points.</summary>
@@ -87,6 +90,28 @@ public static class Labels
         Categories.Model => "Modelo",
         Categories.Documentation => "Documentação",
         _ => code,
+    };
+
+    /// <summary>Where a query gets its data from.</summary>
+    public static string QuerySource(QuerySourceKind kind) => kind switch
+    {
+        QuerySourceKind.Csv => "CSV ou texto",
+        QuerySourceKind.Json => "JSON",
+        QuerySourceKind.Xml => "XML",
+        QuerySourceKind.Pdf => "PDF",
+        QuerySourceKind.File => "Arquivo",
+        QuerySourceKind.Folder => "Pasta",
+        QuerySourceKind.SqlServer => "SQL Server",
+        QuerySourceKind.MySql => "MySQL",
+        QuerySourceKind.PostgreSql => "PostgreSQL",
+        QuerySourceKind.Odbc => "ODBC",
+        QuerySourceKind.OleDb => "OLE DB",
+        QuerySourceKind.AnalysisServices => "Analysis Services",
+        QuerySourceKind.Dataflow => "Fluxo de dados",
+        QuerySourceKind.BigQuery => "Google BigQuery",
+        QuerySourceKind.AzureStorage => "Armazenamento do Azure",
+        QuerySourceKind.Typed => "Dados digitados",
+        _ => kind.ToString(), // Excel, Web, SharePoint… are the same in pt-BR
     };
 
     public static string Severity(Core.Severity severity) => severity switch

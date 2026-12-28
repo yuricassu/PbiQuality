@@ -148,7 +148,7 @@ public class ProjectFilesTests
         Assert.Equal(3, report.RulesPartlyClean); // MOD004 accuses "ano"
         Assert.Equal(report.RulesEvaluated, report.Problems.Count + report.Improvements.Count + report.GoodPoints.Count
             + report.RulesNotApplicable + report.RulesOnlyIgnored + report.RulesPartlyClean);
-        Assert.Contains("3 regras não acharam nada, mas só olharam parte das colunas: não contam como ponto bom.", HtmlReportWriter.Write(report));
+        Assert.Contains("3 regras não acharam nada, mas só olharam parte do modelo: não contam como ponto bom.", HtmlReportWriter.Write(report));
     }
 
     [Fact]

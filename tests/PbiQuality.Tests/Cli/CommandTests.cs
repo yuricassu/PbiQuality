@@ -216,6 +216,18 @@ public sealed class CommandTests : IDisposable
     }
 
     [Fact]
+    public async Task The_queries_are_judged_without_showing_what_is_written_in_them()
+    {
+        Write(@"proj\Vendas.SemanticModel\definition\expressions.tmdl",
+            "expression SenhaApi = \"S3gredo\" meta [IsParameterQuery=true, Type=\"Text\"]\n\tlineageTag: 1\n\nexpression Quebrada = let a = \"S3gredo\n\tlineageTag: 2\n");
+        Assert.Equal(ExitCodes.Ok, await Run(At("proj"), "--html", At("a.html")));
+        Assert.Contains("1 consulta do Power Query não pôde ser lida: os problemas dela não foram verificados.", _out.ToString());
+        var html = File.ReadAllText(At("a.html"));
+        Assert.Contains("1 consulta com senha ou chave escrita", html);
+        Assert.DoesNotContain("S3gredo", _out.ToString() + _error + html);
+    }
+
+    [Fact]
     public async Task What_cannot_be_read_is_explained()
     {
         Write("a.pbix", "");

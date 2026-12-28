@@ -150,7 +150,7 @@ public static class HtmlReportWriter
                 ? $"A categoria {others[0]} não foi avaliada e não entra na nota."
                 : $"As categorias {JoinPt(others)} não foram avaliadas e não entram na nota.");
 
-        h.Element("p", "A nota resume boas práticas; não avalia desempenho com os dados reais, Power Query, segurança (RLS), "
+        h.Element("p", "A nota resume boas práticas; não avalia desempenho com os dados reais, o resultado das consultas do Power Query, segurança (RLS), "
             + "a aparência das páginas nem se os números estão certos.", new Attr("class", "meta")).Line();
         h.Close("header").Line();
     }
@@ -282,10 +282,14 @@ public static class HtmlReportWriter
             if (c.Status == CategoryStatus.Partial) h.Element("span", "parcial", new Attr("class", "tag"));
             h.Close("span").Line();
             if (c.Status == CategoryStatus.Partial)
-                h.Element("p", report.WithoutDesktop is null
+            {
+                var hasNotes = report.Failures.Count > 0 || report.Queries is { Unreadable: > 0 };
+                h.Element("p", report.WithoutDesktop is null && report.Queries is not { Unreadable: > 0 }
                     ? "Parcial: uma regra desta categoria não pôde ser avaliada, então a nota pode estar alta demais (veja Observações)."
-                    : $"Parcial: nem tudo desta categoria foi avaliado, então a nota pode estar alta demais (veja \"{WithoutDesktop.Heading}\"{(report.Failures.Count > 0 ? " e Observações" : "")}).",
+                    : "Parcial: nem tudo desta categoria foi avaliado, então a nota pode estar alta demais (veja "
+                        + string.Join(" e ", new[] { report.WithoutDesktop is { Details.Count: > 0 } ? $"\"{WithoutDesktop.Heading}\"" : null, hasNotes ? "Observações" : null }.OfType<string>()) + ").",
                     new Attr("class", "note")).Line();
+            }
         }
         if (c.Category == Categories.Documentation && report.Coverage is { } coverage)
             h.Element("p", coverage.Text + ".", new Attr("class", "note")).Line();
@@ -343,7 +347,10 @@ public static class HtmlReportWriter
             Number(h, layout.Pages, "página", "páginas");
             Number(h, layout.Visuals, "visual", "visuais");
         }
+        if (report.Queries is { Count: > 0 } q) Number(h, q.Count, "consulta do Power Query", "consultas do Power Query");
         h.Close("ul").Line();
+        if (report.Queries is { Sources.Count: > 0 } queries)
+            h.Element("p", $"Origem das consultas: {string.Join(", ", queries.Sources.Select(s => $"{s.Source} ({N(s.Count)})"))}.", new Attr("class", "note")).Line();
         h.Close("section").Line();
     }
 
@@ -478,8 +485,8 @@ public static class HtmlReportWriter
                 new Attr("class", "muted")).Line();
         if (report.RulesPartlyClean > 0)
             h.Element("p", report.RulesPartlyClean == 1
-                ? "1 regra não achou nada, mas só olhou parte das colunas: não conta como ponto bom."
-                : $"{N(report.RulesPartlyClean)} regras não acharam nada, mas só olharam parte das colunas: não contam como ponto bom.",
+                ? "1 regra não achou nada, mas só olhou parte do modelo: não conta como ponto bom."
+                : $"{N(report.RulesPartlyClean)} regras não acharam nada, mas só olharam parte do modelo: não contam como ponto bom.",
                 new Attr("class", "muted")).Line();
         if (report.RulesOnlyIgnored > 0)
             h.Element("p", report.RulesOnlyIgnored == 1
@@ -628,10 +635,11 @@ public static class HtmlReportWriter
 
     private static void WriteObservations(HtmlBuilder h, QualityReport report)
     {
-        if (report.MeasuresToFormat <= 0 && report.Failures.Count == 0 && report.Uncounted.Count == 0) return;
+        if (report.MeasuresToFormat <= 0 && report.Failures.Count == 0 && report.Uncounted.Count == 0 && report.Queries is not { Unreadable: > 0 }) return;
         OpenSection(h, "observacoes", "Observações");
         if (report.MeasuresToFormat > 0)
             h.Element("p", $"{Count(report.MeasuresToFormat, "medida mudaria", "medidas mudariam")} com o formatador (Formatar DAX no app).").Line();
+        if (report.Queries?.UnreadableText is { } unreadable) h.Element("p", unreadable).Line();
         if (report.Failures.Count > 0)
         {
             h.Element("p", report.Failures.Count == 1
@@ -778,6 +786,7 @@ public static class HtmlReportWriter
         ObjectTypes.Relationship => "Relacionamento",
         ObjectTypes.CalculationItem => "Item de cálculo",
         ObjectTypes.Page => "Página",
+        ObjectTypes.Query => "Consulta",
         _ => "",
     };
 

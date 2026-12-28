@@ -41,7 +41,7 @@ public sealed record WithoutDesktop(IReadOnlyList<string> Short, IReadOnlyList<s
             var columns = count == 1 ? "1 coluna sem tipo" : $"{count.ToString("N0", PtBr)} colunas sem tipo";
             brief.Add(columns);
             details.Add($"{Capitalize(columns)} nos arquivos, em geral calculada{(count == 1 ? "" : "s")}: as regras que dependem de saber se a coluna é número ou data"
-                + (run.PartlyEvaluated.Count == 0 ? "" : $" ({string.Join(", ", run.PartlyEvaluated.Select(r => r.Id).Order(StringComparer.Ordinal))})")
+                + (run.PartlyEvaluated.Count(r => r.ReadsColumnTypes) == 0 ? "" : $" ({string.Join(", ", run.PartlyEvaluated.Where(r => r.ReadsColumnTypes).Select(r => r.Id).Order(StringComparer.Ordinal))})")
                 + $" não olharam para {(count == 1 ? "ela" : "elas")}.");
         }
         return new WithoutDesktop(brief, details);

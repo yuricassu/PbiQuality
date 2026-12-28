@@ -99,6 +99,21 @@ public enum RulePopulation
 
     /// <summary>Numeric calculated columns of tables with many rows (<see cref="CalculatedColumnAsMeasure.Candidates"/>; needs the sizes).</summary>
     CalculatedColumnsOfBigTables,
+
+    /// <summary>Power Query queries whose text could be read.</summary>
+    Queries,
+
+    /// <summary>Queries that open a web address.</summary>
+    WebQueries,
+
+    /// <summary>Queries that open a file or folder from a path.</summary>
+    FileQueries,
+
+    /// <summary>Parameters of Power Query.</summary>
+    QueryParameters,
+
+    /// <summary>Queries that load no table and are not a parameter or function (<see cref="UnusedQuery.Candidates"/>).</summary>
+    UnloadedQueries,
 }
 
 /// <summary>Counts the population of a rule over the same context (and DAX cache) the rule reads.</summary>
@@ -146,6 +161,11 @@ public static class PopulationCounter
         RulePopulation.ReportFields => ctx.Usage is null ? 0 : ctx.Usage.Reports.SelectMany(r => r.Uses).Select(u => u.Field).Distinct().Count(),
         RulePopulation.CalculatedColumnsOfBigTables => CalculatedColumnAsMeasure.Candidates(ctx).Count(),
         RulePopulation.PagesWithData => CrowdedPage.Pages(ctx).Count(),
+        RulePopulation.Queries => ctx.Queries.Count(q => q.IsReadable),
+        RulePopulation.WebQueries => ctx.Queries.Count(q => q.Sources.Contains(QuerySourceKind.Web)),
+        RulePopulation.FileQueries => ctx.Queries.Count(q => q.ReadsFiles),
+        RulePopulation.QueryParameters => ctx.Queries.Count(q => q.Kind == QueryKind.Parameter || q.Hits.Any(h => h.Kind == QueryHitKind.LocalPathParameter)),
+        RulePopulation.UnloadedQueries => UnusedQuery.Candidates(ctx).Count(),
         _ => null,
     };
 

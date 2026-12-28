@@ -16,6 +16,8 @@ public enum ObservationArea
     Usage,
     /// <summary>The rules page (phase 3).</summary>
     Rules,
+    /// <summary>The Power Query page.</summary>
+    Queries,
 }
 
 /// <summary>One line of the overview: a rule with findings, summarized.</summary>
@@ -74,6 +76,7 @@ public static class Observations
             ObjectTypes.Measure => ObservationArea.Measures,
             ObjectTypes.Column or ObjectTypes.Table => ObservationArea.Tables,
             ObjectTypes.Relationship => ObservationArea.Relationships,
+            ObjectTypes.Query => ObservationArea.Queries,
             _ => ObservationArea.Rules,
         };
     }

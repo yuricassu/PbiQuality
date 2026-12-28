@@ -163,6 +163,7 @@ public class RulePopulationTests
             ["sujo"] = (dirty, null),
             ["sujo com relatório"] = (dirty, dirtyUsage),
             ["coluna calculada grande"] = (SummedColumn, FullUsageOfMeasures(SummedColumn)),                          // MOD011
+            ["consultas"] = (Queried, null), // PQ001 to PQ005
             ["só coluna calculada"] = (OnlyCalculatedColumn, null),
             ["uma tabela só com SUM"] = (OneTableSumOnly, null),
             ["grupo de cálculo"] = (M.Model([M.Measure("b", "1")],
@@ -171,6 +172,16 @@ public class RulePopulationTests
             ["data automática cobre a inteligência de tempo"] = (CoveredByAutoDate(), null),
         };
     });
+
+    private static ModelSnapshot Queried => M.Model() with
+    {
+        Queries = PbiQuality.PowerQuery.QuerySetReader.Read([
+            new("vendas", "let a = Web.Contents(\"https://a/\" & Date.ToText(DateTime.LocalNow()), [Headers=[token=\"S3gredo\"]]) in a") { IsLoaded = true },
+            new("produto", "File.Contents(\"C:\\a.csv\") & File.Contents(Pasta)") { IsLoaded = true },
+            new("Pasta", "\"C:\\a\" meta [IsParameterQuery=true]"),
+            new("sobra", "1"),
+        ]),
+    };
 
     public static TheoryData<string> Models() => Names(InvariantModels.Value.Keys);
 

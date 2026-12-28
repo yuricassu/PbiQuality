@@ -140,7 +140,7 @@ public class ReadingComparerTests
     }
 
     [Fact]
-    public void A_reading_of_1_6_1_is_compared_unless_the_model_discourages_implicit_measures()
+    public void The_findings_of_1_6_1_are_compared_unless_the_model_discourages_implicit_measures()
     {
         // Years summed by default (MOD004) and a visible column that has a measure (MOD007).
         ModelSnapshot Year(bool summed) => M.Model([NoFormat("m"), M.Measure("s", "SUM ( vendas[preço] )")],
@@ -150,13 +150,12 @@ public class ReadingComparerTests
         Assert.Subset(old.Reading.Findings.Select(f => f.RuleId).ToHashSet(), new HashSet<string> { "MOD004", "MOD007" });
 
         var same = ReadingComparer.Compare(Old(old.Reading), old.Reading, old.Context);
-        Assert.Equal((ScoreGap.None, 0, true), (same.Gap, same.ScoreChange, same.SameFindings));
+        Assert.Equal((ScoreGap.CalculationChanged, null, true), (same.Gap, same.ScoreChange, same.SameFindings));
         Assert.Empty(same.NotCompared);
 
         var after = Read(Year(summed: false));
         var fixedYear = ReadingComparer.Compare(Old(old.Reading), after.Reading, after.Context);
         Assert.Equal("MOD004", Assert.Single(fixedYear.Resolved).RuleId);
-        Assert.Equal(ScoreGap.None, fixedYear.Gap);
 
         var discouraged = Read(Year(summed: true) with { DiscourageImplicitMeasures = true });
         var c = ReadingComparer.Compare(Old(old.Reading), discouraged.Reading, discouraged.Context);

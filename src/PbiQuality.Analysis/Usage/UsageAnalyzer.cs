@@ -29,6 +29,8 @@ public static class ObjectTypes
     public const string CalculationItem = "CalculationItem";
     /// <summary>A page of a report: its Table is the name of the report.</summary>
     public const string Page = "Page";
+    /// <summary>A Power Query query; for a loaded one, it has the name of its table.</summary>
+    public const string Query = "Query";
 }
 
 /// <param name="ReferencedBy">Objects whose DAX (or sort by / hierarchy) refers to this one.</param>
