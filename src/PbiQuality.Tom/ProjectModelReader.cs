@@ -1,0 +1,88 @@
+using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.AnalysisServices.Tabular;
+using Microsoft.AnalysisServices.Tabular.Serialization;
+using Microsoft.AnalysisServices.Tabular.Tmdl;
+using PbiQuality.Core.Model;
+
+namespace PbiQuality.Tom;
+
+/// <param name="Path">Relative to the "definition" folder: "tables\Vendas.tmdl".</param>
+public sealed record ProjectDocument(string Path, string Text);
+
+/// <summary>The files of a project could not be understood; Message is user-facing (pt-BR), without the full path.</summary>
+/// <param name="document">Relative to the "definition" folder, when known.</param>
+public sealed class ProjectModelException(string message, string? document = null, int? line = null, Exception? inner = null) : Exception(message, inner)
+{
+    public string? Document { get; } = document;
+    public int? Line { get; } = line;
+}
+
+/// <summary>Reads the model of a PBIP project from the text of its files, without Power BI Desktop. Touches no file: who calls it reads them.</summary>
+public static class ProjectModelReader
+{
+    /// <summary>The current format: one .tmdl per table, in the "definition" folder.</summary>
+    /// <exception cref="ProjectModelException">A file is not valid TMDL, or together they are not a model.</exception>
+    public static ModelSnapshot FromTmdl(IEnumerable<ProjectDocument> documents)
+    {
+        ArgumentNullException.ThrowIfNull(documents);
+        return Read(() =>
+        {
+            var context = MetadataSerializationContext.Create(MetadataSerializationStyle.Tmdl);
+            foreach (var d in documents)
+            {
+                using var stream = new MemoryStream(Encoding.UTF8.GetBytes(d.Text));
+                context.ReadFromDocument("./" + Path.ChangeExtension(d.Path, null).Replace('\\', '/'), stream);
+            }
+            return context.ToDatabase();
+        });
+    }
+
+    /// <summary>The older format: the whole model in "model.bim".</summary>
+    /// <inheritdoc cref="FromTmdl" path="/exception"/>
+    public static ModelSnapshot FromBim(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        if (string.IsNullOrWhiteSpace(json)) throw new ProjectModelException("o arquivo model.bim está vazio.", "model.bim");
+        try { return Read(() => JsonSerializer.DeserializeDatabase(json, null, Microsoft.AnalysisServices.CompatibilityMode.PowerBI)); }
+        catch (ProjectModelException) when (JsonProblem(json) is { } line)
+        {
+            throw new ProjectModelException($"model.bim, linha {line}: o arquivo não é um JSON válido.", "model.bim", line);
+        }
+    }
+
+    /// <summary>The line where the text stops being JSON, which the library gives only inside its message; null when it is JSON.</summary>
+    private static int? JsonProblem(string json)
+    {
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(json);
+            return null;
+        }
+        catch (System.Text.Json.JsonException ex) { return (int)(ex.LineNumber ?? 0) + 1; }
+    }
+
+    private static ModelSnapshot Read(Func<Database> read)
+    {
+        Model model;
+        try
+        {
+            model = read()?.Model ?? throw new ProjectModelException("os arquivos não têm um modelo.");
+        }
+        catch (TmdlFormatException ex)
+        {
+            var document = ex.Document?.Replace("./", "", StringComparison.Ordinal).Replace('/', '\\') + ".tmdl";
+            var text = ex.LineText?.Trim();
+            throw new ProjectModelException($"{document}, linha {ex.Line}: o texto \"{text}\" não pôde ser entendido.", document, ex.Line, ex);
+        }
+        catch (Exception ex) when (ex is not ProjectModelException and not OutOfMemoryException)
+        {
+            // The library has several exception types, none documented for a broken project: its message is the only clue there is.
+            throw new ProjectModelException($"o modelo do projeto não pôde ser entendido ({FirstLine(ex.Message)}).", inner: ex);
+        }
+        // Outside: a bug of ours is not a problem in the files of the user.
+        return TomSnapshotMapper.Map(model) with { Source = ModelSource.ProjectFiles };
+    }
+
+    private static string FirstLine(string text) => Regex.Split(text.Trim(), @"\r?\n")[0].TrimEnd('.', ':', '!');
+}

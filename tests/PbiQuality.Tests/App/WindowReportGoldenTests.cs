@@ -1,5 +1,7 @@
 using System.IO;
 using System.Runtime.CompilerServices;
+using PbiQuality.Analysis.Report;
+using PbiQuality.Analysis.Rules;
 using PbiQuality.Analysis.Usage;
 using PbiQuality.App.Services;
 using PbiQuality.App.ViewModels;
@@ -59,6 +61,7 @@ public class WindowReportGoldenTests
     public async Task The_window_writes_the_same_html_as_before(string name, string[] reports, bool sizes)
     {
         var html = await FromWindow(reports, sizes);
+        Assert.Equal(html, FromCommand(reports, sizes));
 
         var golden = html.Replace(Assets.Css, HtmlReportWriter.CssMarker).Replace(Assets.Js, HtmlReportWriter.JsMarker)
             .Replace(Assets.ScriptHash("\n" + Assets.Js + "\n"), "'sha256-js'");
@@ -87,6 +90,16 @@ public class WindowReportGoldenTests
         await report.GenerateCommand.ExecuteAsync(null);
         Assert.NotNull(store.Html);
         return store.Html;
+    }
+
+    /// <summary>The way of the command, over the same data.</summary>
+    private static string FromCommand(string[] reports, bool sizes)
+    {
+        var read = reports.Where(r => r is Own or Other).Select(Report).ToList();
+        var failed = reports.Except([Own, Other]).Select(r => new ReportFailure(r, "o arquivo não está mais neste lugar.", true)).ToList();
+        var usage = read.Count == 0 ? null : UsageAnalyzer.Analyze(Model, read, failed);
+        var context = new RuleContext(Model, usage).WithStorage(sizes ? Sizes : null);
+        return HtmlReportWriter.Write(QualityEvaluation.Of(context, Ignores, new ReportMetadata("Vendas", Now, "9.9.9")).Report);
     }
 
     internal static readonly StorageSnapshot Sizes = new([new TableSize("vendas", 2_000_000, 0)], []);
