@@ -1,7 +1,7 @@
 using System.IO;
 using PbiQuality.Core;
 
-namespace PbiQuality.App.Services;
+namespace PbiQuality.Files;
 
 /// <summary>What the user accepted in one Power BI file.</summary>
 /// <param name="File">Full path of the Power BI file.</param>

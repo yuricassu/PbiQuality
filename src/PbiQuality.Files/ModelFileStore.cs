@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
-namespace PbiQuality.App.Services;
+namespace PbiQuality.Files;
 
 /// <summary>Something kept on this computer about one Power BI file.</summary>
 public interface IModelFile

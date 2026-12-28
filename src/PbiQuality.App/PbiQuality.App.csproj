@@ -4,9 +4,14 @@
     <ProjectReference Include="..\PbiQuality.Core\PbiQuality.Core.csproj" />
     <ProjectReference Include="..\PbiQuality.Tom\PbiQuality.Tom.csproj" />
     <ProjectReference Include="..\PbiQuality.ReportLayout\PbiQuality.ReportLayout.csproj" />
+    <ProjectReference Include="..\PbiQuality.Files\PbiQuality.Files.csproj" />
     <ProjectReference Include="..\PbiQuality.Dax\PbiQuality.Dax.csproj" />
     <ProjectReference Include="..\PbiQuality.Analysis\PbiQuality.Analysis.csproj" />
     <ProjectReference Include="..\PbiQuality.Html\PbiQuality.Html.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="PbiQuality.Files" />
   </ItemGroup>
 
   <ItemGroup>

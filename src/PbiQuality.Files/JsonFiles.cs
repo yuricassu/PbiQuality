@@ -4,7 +4,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace PbiQuality.App.Services;
+namespace PbiQuality.Files;
 
 /// <summary>JSON settings and file helpers shared by the snapshot and backup stores.</summary>
 public static class JsonFiles

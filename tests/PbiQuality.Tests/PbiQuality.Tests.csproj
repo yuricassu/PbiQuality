@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="PbiQuality.Files" />
   </ItemGroup>
 
   <ItemGroup>
@@ -26,6 +27,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\PbiQuality.Core\PbiQuality.Core.csproj" />
     <ProjectReference Include="..\..\src\PbiQuality.ReportLayout\PbiQuality.ReportLayout.csproj" />
+    <ProjectReference Include="..\..\src\PbiQuality.Files\PbiQuality.Files.csproj" />
     <ProjectReference Include="..\..\src\PbiQuality.Dax\PbiQuality.Dax.csproj" />
     <ProjectReference Include="..\..\src\PbiQuality.Analysis\PbiQuality.Analysis.csproj" />
     <ProjectReference Include="..\..\src\PbiQuality.Html\PbiQuality.Html.csproj" />

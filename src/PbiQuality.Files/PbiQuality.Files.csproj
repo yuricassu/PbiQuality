@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\PbiQuality.Core\PbiQuality.Core.csproj" />
+    <ProjectReference Include="..\PbiQuality.ReportLayout\PbiQuality.ReportLayout.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The assembly of PbiQuality.App: its history and its restore share the file store -->
+    <InternalsVisibleTo Include="PbiQuality" />
+    <InternalsVisibleTo Include="PbiQuality.Tests" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+
+</Project>

@@ -1,7 +1,7 @@
 using System.IO;
 using PbiQuality.Core;
 
-namespace PbiQuality.App.Services;
+namespace PbiQuality.Files;
 
 /// <summary>
 /// Which file a loaded model is, across sessions. The Desktop gives a new DatabaseId each time it opens the same file,

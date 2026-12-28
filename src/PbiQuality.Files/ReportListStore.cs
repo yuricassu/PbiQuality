@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace PbiQuality.App.Services;
+namespace PbiQuality.Files;
 
 /// <summary>What the user changed in the list of reports of one Power BI file. Its own report is in the list by itself.</summary>
 /// <param name="Added">Paths, in the order they were added.</param>

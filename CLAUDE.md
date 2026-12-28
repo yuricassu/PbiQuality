@@ -31,11 +31,12 @@ dotnet run --project src/PbiQuality.App -- localhost:PORTA   # como o Power BI c
 | `PbiQuality.Dax` | Tokenizador, referências e formatador de DAX | Core |
 | `PbiQuality.Analysis` | Detecção de não usados, regras (em `Rules/`), nota | Core, Dax, ReportLayout |
 | `PbiQuality.Html` | Relatório HTML | Core, Analysis |
+| `PbiQuality.Files` | Arquivos sem tela: abrir relatórios, achar e ler um projeto PBIP, dados guardados por modelo (ignorados, lista de relatórios) | Core, ReportLayout |
 | `PbiQuality.App` | Executável aberto pelo Power BI: janela WPF (MVVM; serviços em `Services/`, telas em `Views/`, instalação em `Installing/`) | todos |
 
 - A análise trabalha sobre o **retrato** (`Core`), nunca sobre objetos TOM. Assim tudo é testável sem Power BI aberto.
 - O registro do Windows e o passo de administrador ficam só em `Installing/WindowsSteps.cs`. O `PbiQuality.exe` nunca pede para rodar como administrador, e a instalação recusa seguir se for aberta assim.
-- Só `PbiQuality.Tom` referencia TOM (e os testes, para montar modelos em memória e testar o mapeamento). Só `PbiQuality.App` faz E/S de console, arquivos, janelas ou abre o navegador, exceto a descoberta local do Desktop no `PbiQuality.Tom` (consulta de processos, leitura de `msmdsrv.port.txt` e do título da janela, sempre somente leitura).
+- Só `PbiQuality.Tom` referencia TOM (e os testes, para montar modelos em memória e testar o mapeamento). Só `PbiQuality.App` faz E/S de console, janelas ou abre o navegador; arquivos, só ele e o `PbiQuality.Files`, exceto a descoberta local do Desktop no `PbiQuality.Tom` (consulta de processos, leitura de `msmdsrv.port.txt` e do título da janela, sempre somente leitura).
 
 ## Regras invioláveis
 

@@ -3,7 +3,7 @@ using System.Text.Json;
 using PbiQuality.Core;
 using PbiQuality.ReportLayout;
 
-namespace PbiQuality.App.Services;
+namespace PbiQuality.Files;
 
 /// <param name="Path">What to read: the file, or the ".Report" folder when the path was of a project. The same report always gives the same one.</param>
 /// <param name="Problem">Why this report is not of the open model (pt-BR, lower case), when that is certain; null otherwise.</param>
