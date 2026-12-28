@@ -44,7 +44,7 @@ public sealed class ReportService : IReportService
         }, cancellationToken);
 
     /// <summary>The messages of Windows and .NET are in English and carry the full path; null for what is not a known failure.</summary>
-    private static string? Explain(Exception ex) => ex switch
+    internal static string? Explain(Exception ex) => ex switch
     {
         FileNotFoundException or DirectoryNotFoundException => "o arquivo não está mais neste lugar.",
         InvalidDataException => "o arquivo está danificado ou não é um relatório do Power BI.",
@@ -57,8 +57,8 @@ public sealed class ReportService : IReportService
     public Task<ReportTarget> ResolveAsync(string path, string? own) => Task.Run(() =>
     {
         if (ProjectFolder(path) is not { } folder) return new ReportTarget(path);
-        var model = ModelFolder(folder);
-        var ownModel = own is not null && ProjectFolder(own) is { } ownFolder ? ModelFolder(ownFolder) : null;
+        var model = ModelOf(folder).Folder;
+        var ownModel = own is not null && ProjectFolder(own) is { } ownFolder ? ModelOf(ownFolder).Folder : null;
         return model is null || ownModel is null || model.Equals(ownModel, StringComparison.OrdinalIgnoreCase) ? new ReportTarget(folder)
             : new ReportTarget(folder, $"ele usa outro modelo ({Path.GetFileName(model)}), não o que está aberto.");
     });
@@ -66,25 +66,26 @@ public sealed class ReportService : IReportService
     private static string? ProjectFolder(string path) =>
         ReportFolder(path) is { } folder ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) : null;
 
-    /// <summary>The model folder a project report points to (<c>definition.pbir</c>, <c>datasetReference.byPath.path</c>); null when it
-    /// uses a published model or cannot be read.</summary>
-    private static string? ModelFolder(string reportFolder)
+    /// <summary>The model a project report points to (<c>definition.pbir</c>, <c>datasetReference</c>): the folder of <c>byPath.path</c>, or a
+    /// published one (<c>byConnection</c>). Neither when it cannot be read.</summary>
+    internal static (string? Folder, bool IsPublished) ModelOf(string reportFolder)
     {
         try
         {
             var file = Path.Combine(reportFolder, "definition.pbir");
-            if (!File.Exists(file)) return null;
+            if (!File.Exists(file)) return default;
             using var doc = JsonDocument.Parse(File.ReadAllText(file), new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
-            return doc.RootElement.ValueKind == JsonValueKind.Object
-                && doc.RootElement.TryGetProperty("datasetReference", out var reference) && reference.ValueKind == JsonValueKind.Object
-                && reference.TryGetProperty("byPath", out var byPath) && byPath.ValueKind == JsonValueKind.Object
+            if (doc.RootElement.ValueKind != JsonValueKind.Object
+                || !doc.RootElement.TryGetProperty("datasetReference", out var reference) || reference.ValueKind != JsonValueKind.Object) return default;
+            if (reference.TryGetProperty("byPath", out var byPath) && byPath.ValueKind == JsonValueKind.Object
                 && byPath.TryGetProperty("path", out var p) && p.ValueKind == JsonValueKind.String
-                && !string.IsNullOrWhiteSpace(p.GetString()) && Resolve(p.GetString()!, reportFolder) is { } model
-                ? Path.TrimEndingDirectorySeparator(model) : null;
+                && !string.IsNullOrWhiteSpace(p.GetString()) && Resolve(p.GetString()!, reportFolder) is { } model)
+                return (Path.TrimEndingDirectorySeparator(model), false);
+            return (null, reference.TryGetProperty("byConnection", out var published) && published.ValueKind == JsonValueKind.Object);
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
-            return null;
+            return default;
         }
     }
 
