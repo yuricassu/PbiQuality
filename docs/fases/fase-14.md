@@ -98,10 +98,10 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Etapa | Commit |
 |---|---|---|---|---|---|---|
 | V0 | Provas: `%LOCALAPPDATA%` no registro do botão ⛳, registro dentro do comando elevado, entrada em "Aplicativos instalados", apagar o próprio programa, marca de arquivo baixado | fora do repositório | — | esteira | Concluída | — |
-| T0 | Decidir o estado da instalação (versões, botão, programa aberto) e as opções `--instalar` e `--remover`, só lógica | `Core/ToolArguments`, `App/Services/InstallState.cs` | V0 | esteira | Integrada | `c5dfb71` |
-| T1 | Copiar, conferir, trocar, registrar e desfazer; remover | `App/Services/Installer.cs` | T0 | esteira | Integrada | `c5dfb71` |
+| T0 | Decidir o estado da instalação (versões, botão, programa aberto) e as opções `--instalar` e `--remover`, só lógica | `App/Installing/InstallState.cs` | V0 | esteira | Integrada | `c5dfb71` |
+| T1 | Copiar, conferir, trocar, registrar e desfazer; remover | `App/Installing/Installer.cs`, `ButtonFile.cs`, `WindowsSteps.cs` | T0 | esteira | Integrada | `c5dfb71` |
 | T2 | Tela de instalar e atualizar | `App.xaml.cs`, `ViewModels/InstallViewModel.cs`, `Views/InstallWindow.xaml` | T0 | esteira | Integrada | `c5dfb71` |
-| T3 | Remover, em Configurações e pelo Windows; textos antigos de Configurações | `SettingsPage.xaml`, `Views/RemoveDialog` | T1, T2 | esteira | Integrada | `c5dfb71` |
+| T3 | Remover, em Configurações e pelo Windows; textos antigos de Configurações | `SettingsPage.xaml`, `Views/InstallWindow.xaml` | T1, T2 | esteira | Integrada | `c5dfb71` |
 | T4 | Pacote com SHA-256, `install.ps1` reaproveitando o instalador, limite de tempo nas esperas dos testes, versão, README, CHANGELOG e skill | `tools/`, `tests/`, documentos | todas | esteira | Integrada | `c5dfb71` |
 
 ### Critérios de aceite por tarefa
