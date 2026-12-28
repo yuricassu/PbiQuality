@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Tarefas em andamento (quadro aprovado pelo usuário em 28/12/2026, com as duas recomendações)
-- **Em andamento agora:** integração da fase
-- **Próximo passo:** comparar com a janela e atualizar o PbiQuality instalado (com o usuário)
+- **Etapa da fase:** Concluída em 28/12/2026 (quadro aprovado pelo usuário em 28/12/2026, com as duas recomendações)
+- **Em andamento agora:** nada
+- **Próximo passo:** o usuário testar o `pbiq.exe` num computador sem o SDK do .NET
 
 ## Objetivo
 
@@ -105,11 +105,11 @@ Relatório: C:\saida\vendas.html
 | CA2 | Nada muda na pasta do projeto nem nos dados guardados, mesmo com um arquivo de ignorados danificado | comparar os arquivos antes e depois | passou (89 arquivos do projeto e os dados guardados iguais; a lista danificada, por teste) |
 | CA3 | Com o mesmo retrato, a janela e o comando geram o mesmo HTML, byte a byte, igual ao de antes da mudança | teste automático | passou |
 | CA4 | O que depende do Desktop aparece como "não avaliado", com o motivo, nunca como ponto bom nem como achado; as colunas sem tipo são contadas | teste, saída e HTML | passou |
-| CA5 | A nota da janela não muda | testes atuais e leitura do projeto de teste | passou nos testes; falta ver a nota da janela instalada |
+| CA5 | A nota da janela não muda | testes atuais e leitura do projeto de teste | passou: 85 na janela, "Sem mudança" desde a 1.8.0 |
 | CA6 | Cada código de saída tem teste, está no README e a mensagem diz o que fazer | teste e PowerShell | passou |
 | CA7 | `.pbix`, pasta sem projeto, pasta com dois `.pbip`, relatório que usa modelo publicado e arquivo com erro (com o nome e a linha) têm mensagem própria em português | teste | passou |
 | CA8 | A pasta e o `.pbip` usam os mesmos ignorados da janela, e a saída diz quantos | teste | passou por teste |
-| CA9 | As regras de Uso dão o mesmo resultado da janela; `--relatorio` pode repetir | projeto de teste | passou; falta comparar com a janela |
+| CA9 | As regras de Uso dão o mesmo resultado da janela; `--relatorio` pode repetir | projeto de teste | passou: as três regras de Uso com os mesmos números da janela |
 | CA10 | Acentos certos no PowerShell 5.1, no 7 (se houver no computador) e com a saída guardada em arquivo; caminho com espaço, acento e `&` funciona | PowerShell | passou no PowerShell 5.1; o 7 não está instalado aqui |
 | CA11 | O HTML não apaga um arquivo que não seja do PbiQuality nem entra nas pastas do modelo e do relatório | teste | passou |
 | CA12 | O projeto de teste (1.524 colunas) termina em menos de 5 s | medir | passou (0,7 a 1,4 s) |
@@ -163,4 +163,14 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 
 ## Validação real
 
-Pendente.
+28/12/2026, com o OK do usuário: atualização da 1.8.0 para a 1.8.1 pela tela, sem pedido de administrador. O SHA-256 do programa instalado é o do pacote
+(`6176ac8f…c42fc2c`), os dados guardados continuam lá e a 1.8.1 aparece em "Aplicativos instalados". O botão abriu a 1.8.1 já ligada ao projeto de teste.
+
+| Projeto de teste | Janela | Comando |
+|---|---|---|
+| Nota | 85 | 87 (parcial) |
+| Uso, DAX, Modelo | 72, 100, 96 | 72, 100, 96 |
+| Documentação | 57 | 69 |
+| Regras com achados | 11 | 9, com os mesmos números |
+
+A diferença são as duas regras que dependem do Power BI Desktop: DOC002 (4 medidas sem formato) e MOD011 (1 coluna, melhoria). Nada foi gravado em modelo.
