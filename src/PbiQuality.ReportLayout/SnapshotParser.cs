@@ -51,6 +51,8 @@ internal sealed partial class SnapshotParser(Fingerprint print)
                 Look = Look(page, "name", "displayName", "visibility", "type", "filterConfig"),
             });
         }
+        // The visuals of a page whose own file is gone: a broken project, not a page that was removed.
+        _unreadable += visuals.Keys.Count(folder => !all.Any(f => f.Parts is [var a, var b, var c] && Is(a, "pages") && Is(b, folder) && Is(c, "page.json")));
         var order = (all.FirstOrDefault(f => f.Parts is [var a, var b] && Is(a, "pages") && Is(b, "pages.json")).Json is { } metadata ? Parse(metadata)?["pageOrder"] as JsonArray : null)?
             .Select(Text).ToList() ?? [];
 
@@ -107,8 +109,13 @@ internal sealed partial class SnapshotParser(Fingerprint print)
         var visual = container["visual"] as JsonObject;
         var (look, selection) = WithoutSelection(Without(visual, "visualType", "query"), "objects");
         var fields = new List<VisualField>();
+        var calculations = new List<string>();
         foreach (var (role, state) in visual?["query"]?["queryState"] as JsonObject ?? [])
-            foreach (var projection in Objects(state?["projections"])) AddField(fields, role, projection["field"], Text(projection["displayName"]));
+            foreach (var projection in Objects(state?["projections"]))
+            {
+                AddField(fields, role, projection["field"], Text(projection["displayName"]));
+                AddCalculation(calculations, projection["field"]);
+            }
         var type = Text(visual?["visualType"]);
         return new VisualSnapshot(Text(container["name"]) ?? folder, visual is null ? Group : VisualTypes.NameOf(type),
             visual is null ? Text(container["visualGroup"]?["displayName"]) : LegacyLayoutParser.TitleLiteral(visual["visualContainerObjects"]?["title"]))
@@ -121,6 +128,8 @@ internal sealed partial class SnapshotParser(Fingerprint print)
             Sort = visual?["query"]?["sortDefinition"] is { } sort ? print.Of(CanonicalJson.Of(sort)) : null,
             SortFields = Fields(visual?["query"]?["sortDefinition"]),
             LookFields = LookFields(look),
+            RuleFields = RuleFields(look),
+            Calculations = calculations,
             Look = print.Of(CanonicalJson.Of(new JsonArray(look, Without(container, "$schema", "name", "position", "visual", "parentGroupName", "isHidden", "filterConfig")))),
         };
     }
@@ -135,6 +144,8 @@ internal sealed partial class SnapshotParser(Fingerprint print)
 
         // The projections name items of the query, and the query has the fields.
         var selected = new Dictionary<string, JsonNode>(StringComparer.Ordinal);
+        var calculations = new List<string>();
+        foreach (var item in Objects(query?["Select"])) AddCalculation(calculations, item);
         foreach (var item in Objects(query?["Select"]))
             if (Text(item["Name"]) is { } name) selected.TryAdd(name, new JsonObject { ["From"] = query!["From"]?.DeepClone(), ["Item"] = item.DeepClone() });
         var fields = new List<VisualField>();
@@ -154,6 +165,8 @@ internal sealed partial class SnapshotParser(Fingerprint print)
             Sort = query?["OrderBy"] is { } sort ? print.Of(CanonicalJson.Of(sort)) : null,
             SortFields = query is null ? [] : Fields(new JsonObject { ["From"] = query["From"]?.DeepClone(), ["OrderBy"] = query["OrderBy"]?.DeepClone() }),
             LookFields = LookFields(look),
+            RuleFields = RuleFields(look),
+            Calculations = calculations,
             Look = print.Of(CanonicalJson.Of(new JsonArray(look, Without(group, "display")))),
         };
     }
@@ -193,6 +206,45 @@ internal sealed partial class SnapshotParser(Fingerprint print)
             if (Text(obj["metadata"]) is { } target && Target().Match(target) is { Success: true } match)
                 fields.Add(new FieldRef(match.Groups["table"].Value, match.Groups["name"].Value, FieldKind.Column));
             foreach (var (_, value) in obj) AddTargets(value, depth + 1);
+        }
+    }
+
+    /// <summary>Without what a format is applied to: that may be of a field that left the visual long ago, and nothing breaks.</summary>
+    private static List<FieldRef> RuleFields(JsonObject? look)
+    {
+        // The rest of a visual keeps fields that no format asks for, such as the lines left open in a matrix.
+        var copy = new JsonArray(new[] { "objects", "visualContainerObjects", "vcObjects" }.Select(name => look?[name]?.DeepClone()).ToArray());
+        Remove(copy, 0);
+        return Fields(copy);
+
+        static void Remove(JsonNode? node, int depth)
+        {
+            if (depth > 50) return;
+            if (node is JsonArray array) foreach (var item in array) Remove(item, depth + 1);
+            if (node is not JsonObject obj) return;
+            obj.Remove("selector");
+            foreach (var (_, value) in obj) Remove(value, depth + 1);
+        }
+    }
+
+    /// <summary>A field, or the sum of one, is compared by its name. Anything else is a calculation: its names stay out, for a rename to change nothing.</summary>
+    private void AddCalculation(List<string> calculations, JsonNode? field)
+    {
+        if (field is not JsonObject obj || IsPlain(obj) || obj["Aggregation"]?["Expression"] is JsonObject inner && IsPlain(inner)) return;
+        var copy = obj.DeepClone();
+        Blank(copy, 0);
+        calculations.Add(print.Of(CanonicalJson.Of(copy)));
+
+        static bool IsPlain(JsonObject node) => node.ContainsKey("Column") || node.ContainsKey("Measure") || node.ContainsKey("HierarchyLevel");
+
+        static void Blank(JsonNode? node, int depth)
+        {
+            if (depth > 50) return;
+            if (node is JsonArray array) foreach (var item in array) Blank(item, depth + 1);
+            if (node is not JsonObject copy) return;
+            foreach (var name in new[] { "Name", "NativeReferenceName", "Entity", "Source", "Property", "Hierarchy", "Level" })
+                if (copy[name] is JsonValue) copy.Remove(name);
+            foreach (var (_, value) in copy) Blank(value, depth + 1);
         }
     }
 

@@ -86,6 +86,7 @@ public static partial class QuerySetReader
             hits.AddRange(scan.Hits());
             uses.AddRange(scan.References().Where(names.Contains));
         }
+        var cites = uses.Where(u => u != query.Name).Distinct(StringComparer.Ordinal).ToList();
         if (first?.LiteralValue is { } value && Secrets.IsInParameter(query.Name, value)) hits.Add(new QueryHit(QueryHitKind.Secret, null, SecretPlace.ParameterValue));
         if (query.Attributes is { } attributes)
             uses.AddRange(CombinedFrom().Matches(attributes).Select(m => m.Groups["name"].Value).Where(names.Contains));
@@ -105,6 +106,7 @@ public static partial class QuerySetReader
             Sources = parts.OfType<MQuery>().SelectMany(SourceFunctions.In).Distinct().ToList(),
             ReadsFiles = parts.OfType<MQuery>().Any(p => p.Items.Any(i => i.IsReference && SourceFunctions.ReadsPath(i.Value))),
             Uses = uses.Where(u => u != query.Name).Distinct(StringComparer.Ordinal).ToList(),
+            Cites = cites,
             MayUseAny = parts.OfType<MQuery>().Any(p => p.Items.Any(i => i.IsReference && i.Value is "#shared" or "#sections" or "Expression.Evaluate")),
             IsUsedByTables = query.IsUsedByTables,
             Hits = hits.Distinct().ToList(),

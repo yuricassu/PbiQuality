@@ -100,6 +100,9 @@ public sealed record QueryFacts(QueryKind Kind, string Name)
     /// <summary>Names of the other queries it uses.</summary>
     public IReadOnlyList<string> Uses { get; init; } = [];
 
+    /// <summary>The ones cited in its text, and not only in what Power BI keeps beside it.</summary>
+    public IReadOnlyList<string> Cites { get; init; } = [];
+
     /// <summary>It can reach any query by a name put together when it runs (#shared, Expression.Evaluate).</summary>
     public bool MayUseAny { get; init; }
 

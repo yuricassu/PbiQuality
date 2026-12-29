@@ -1,7 +1,10 @@
 using System.IO;
 using System.Text.Json;
 using Microsoft.AnalysisServices.Tabular;
+using PbiQuality.Analysis.Versions;
+using PbiQuality.Core;
 using PbiQuality.Core.Model;
+using PbiQuality.ReportLayout;
 using PbiQuality.Tom;
 
 namespace PbiQuality.Tests.Tom;
@@ -60,6 +63,87 @@ public class ProjectModelReaderTests
     private static readonly ProjectDocument Role = new(@"roles\Sul.tmdl", "role Sul\n\tmodelPermission: read\n\n\ttablePermission Vendas = Vendas[Valor] > 0\n");
 
     private static readonly ProjectDocument[] All = [Database, Model, Sales, Calendar, Relationships, Role];
+
+    private static Model Rich(Action<Model>? change = null)
+    {
+        var database = new Database("d") { CompatibilityLevel = 1606, CompatibilityMode = Microsoft.AnalysisServices.CompatibilityMode.PowerBI, Model = new Model { Name = "Model", DefaultPowerBIDataSourceVersion = PowerBIDataSourceVersion.PowerBI_V3 } };
+        var model = database.Model;
+        Table Add(string name, PartitionSource source)
+        {
+            var table = new Table { Name = name, LineageTag = name };
+            table.Columns.Add(new DataColumn { Name = "Id", DataType = DataType.Int64, SourceColumn = "Id", LineageTag = name + "1" });
+            table.Partitions.Add(new Partition { Name = name, Mode = ModeType.Import, Source = source });
+            model.Tables.Add(table);
+            return table;
+        }
+        model.DataSources.Add(new ProviderDataSource { Name = "Antiga", ConnectionString = "Data Source=srv1;Initial Catalog=vendas;User ID=ana", Provider = "System.Data.SqlClient" });
+        Add("Sql", new QueryPartitionSource { DataSource = model.DataSources[0], Query = "select 1  \r\nfrom t\r\n" });
+        model.Expressions.Add(new NamedExpression { Name = "Lago", Kind = ExpressionKind.M, Expression = "let a = 1 in a", LineageTag = "e1" });
+        var policy = Add("Parcial", new MPartitionSource { Expression = "let a = 1 in a" });
+        policy.RefreshPolicy = new BasicRefreshPolicy
+        {
+            IncrementalPeriods = 1, IncrementalGranularity = RefreshGranularityType.Day, RollingWindowPeriods = 1, RollingWindowGranularity = RefreshGranularityType.Year,
+            SourceExpression = "let\r\n    a = 1  \r\nin\r\n    a", PollingExpression = "let\r\n    b = 2  \r\nin\r\n    b\r\n",
+        };
+        var group = new Table { Name = "Grupo", LineageTag = "g", CalculationGroup = new CalculationGroup { Precedence = 1 } };
+        group.CalculationGroup.CalculationItems.Add(new CalculationItem { Name = "i", Expression = "SELECTEDMEASURE ( )" });
+        group.Columns.Add(new DataColumn { Name = "Nome", DataType = DataType.String, SourceColumn = "Name", LineageTag = "g1" });
+        group.Partitions.Add(new Partition { Name = "Grupo", Source = new CalculationGroupSource() });
+        model.Tables.Add(group);
+        model.DiscourageImplicitMeasures = true;
+        model.Relationships.Add(new SingleColumnRelationship { Name = "r1", FromColumn = model.Tables["Sql"].Columns["Id"], ToColumn = policy.Columns["Id"] });
+        change?.Invoke(model);
+        return model;
+    }
+
+    private static IReadOnlyList<Difference> Changes(ModelSnapshot before, ModelSnapshot after) =>
+        VersionComparer.Compare(VersionContent.Of(Print, before, null), VersionContent.Of(Print, after, null)).Differences;
+
+    private static readonly Fingerprint Print = Fingerprint.Temporary();
+
+    private static ModelSnapshot Open(Model model) => TomSnapshotMapper.Map(model, Print) with { Queries = TomQueryReader.Read(model, Print) };
+
+    [Fact]
+    public void The_open_model_and_its_own_files_have_no_change_between_them()
+    {
+        var model = Rich();
+        var folder = Directory.CreateTempSubdirectory("pbiq-tmdl-").FullName;
+        try
+        {
+            TmdlSerializer.SerializeDatabaseToFolder((Database)model.Database, folder);
+            var files = Directory.GetFiles(folder, "*.tmdl", SearchOption.AllDirectories).Select(f => new ProjectDocument(Path.GetRelativePath(folder, f), File.ReadAllText(f)));
+            Assert.Empty(Changes(Open(model), ProjectModelReader.FromTmdl(files, Print)));
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Theory]
+    [InlineData("precedence", "Precedência")]
+    [InlineData("sql", "Origem dos dados")]
+    [InlineData("server", "Origem dos dados")]
+    [InlineData("refresh", "Atualização incremental")]
+    [InlineData("relationship", "Integridade referencial, junção por data ou filtro de segurança")]
+    public void What_changes_numbers_beside_the_queries_is_seen(string what, string expected)
+    {
+        var after = Open(Rich(m =>
+        {
+            switch (what)
+            {
+                case "precedence": m.Tables["Grupo"].CalculationGroup.Precedence = 5; break;
+                case "sql": ((QueryPartitionSource)m.Tables["Sql"].Partitions[0].Source).Query = "select 2"; break;
+                case "server": ((ProviderDataSource)m.DataSources[0]).ConnectionString = "Data Source=srv2;Initial Catalog=vendas"; break;
+                case "refresh": ((BasicRefreshPolicy)m.Tables["Parcial"].RefreshPolicy).RollingWindowPeriods = 2; break;
+                default: m.Relationships[0].RelyOnReferentialIntegrity = true; break;
+            }
+        }));
+        var change = Assert.Single(Changes(Open(Rich()), after));
+        Assert.Equal((ChangeImpact.Numbers, expected), (change.Impact, Assert.Single(change.Properties).Name));
+        Assert.DoesNotContain("srv", System.Text.Json.JsonSerializer.Serialize(after));
+        // A fingerprint, of the same size whatever it was made of.
+        var print = after.FindTable("Sql")!.SourcePrint!;
+        Assert.DoesNotContain("srv", print);
+        Assert.Equal(Print.Of("x").Length, print.Length);
+    }
 
     [Fact]
     public void Tmdl_gives_the_snapshot_and_says_it_came_from_files()

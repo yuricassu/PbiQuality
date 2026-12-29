@@ -76,11 +76,10 @@ public sealed class VersionReader(ReportService reports, VersionKeyStore keys) :
         catch (Exception) when (saved is not null) { /* only to tell what is not saved */ }
         cancellationToken.ThrowIfCancellationRequested();
 
-        VersionContent Of(ModelSnapshot model, ReportSnapshot? pages) => new(print.KeyId, model, model.Queries?.Select(QuerySnapshot.Of).ToList(), pages);
-        return new VersionReading(Of(saved ?? open!, report), copy)
+        return new VersionReading(VersionContent.Of(print, saved ?? open!, report), copy)
         {
             IsProject = isProject, CopyProblem = copyProblem, PagesSavedAt = savedAt, SavedAt = isProject && copy is not null ? copy.Files.Max(f => f.SavedAt).ToLocalTime() : savedAt, ReportProblem = problem,
-            UnsavedChanges = saved is not null && open is not null ? VersionComparer.Compare(Of(saved, null), Of(open, null)).Differences.Count : null,
+            UnsavedChanges = saved is not null && open is not null ? VersionComparer.Compare(VersionContent.Of(print, saved, null), VersionContent.Of(print, open, null)).Differences.Count : null,
         };
     }, cancellationToken);
 

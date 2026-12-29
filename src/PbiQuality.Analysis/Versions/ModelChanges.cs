@@ -1,3 +1,4 @@
+using System.Globalization;
 using PbiQuality.Core.Model;
 using PbiQuality.Dax;
 using PbiQuality.ReportLayout;
@@ -30,13 +31,14 @@ internal sealed class ModelChanges
         CompareMeasures();
         CompareRelationships();
         CompareRoles();
+        CheckAutomaticDates();
     }
 
     /// <summary>Fields the later report asks for that were in the earlier model and are not in the later one.</summary>
     private IEnumerable<(FieldRef Field, string Place)> BrokenVisuals()
     {
         if (_all.After.Report is not { } report) return [];
-        var (then, now) = (new Fields(_all.Before.Model), new Fields(_all.After.Model));
+        var (then, now) = (_all.FieldsBefore, _all.FieldsAfter);
         var own = report.Measures.Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return Uses(report).Where(u => !u.Field.IsUnresolved && then.Has(u.Field) && !now.Has(u.Field) && !(u.Field.Kind == FieldKind.Measure && own.Contains(u.Field.Name)));
     }
@@ -44,8 +46,10 @@ internal sealed class ModelChanges
     /// <summary>The same for the formulas of the later model.</summary>
     private IEnumerable<(FieldRef Field, string Place)> BrokenFormulas()
     {
-        var (then, now) = (new Fields(_all.Before.Model), new Fields(_all.After.Model));
-        foreach (var (dax, table, place) in Formulas(_all.After.Model))
+        var (then, now) = (_all.FieldsBefore, _all.FieldsAfter);
+        var own = _all.After.Report?.Measures ?? [];
+        var ownNames = own.Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var (dax, table, place, seesOwn) in Formulas(_all.After.Model).Select(f => (f.Dax, f.Table, f.Place, false)).Concat(own.Select(m => ((string?)m.Expression, m.Table, $"medida {m.Name}, do relatório", true))))
             foreach (var reference in DaxReferences.Extract(dax))
             {
                 var (of, name) = (reference.Table ?? table, reference.Name);
@@ -55,7 +59,7 @@ internal sealed class ModelChanges
                     continue;
                 }
                 var (column, measure) = (new FieldRef(of, name!, FieldKind.Column), new FieldRef(of, name!, FieldKind.Measure));
-                if (now.Has(column) || now.Has(measure)) continue;
+                if (now.Has(column) || now.Has(measure) || seesOwn && ownNames.Contains(name!)) continue;
                 if (then.Has(column)) yield return (column, place);
                 else if (then.Has(measure)) yield return (measure, place);
             }
@@ -83,26 +87,9 @@ internal sealed class ModelChanges
         {
             foreach (var field in page.Filters.SelectMany(f => f.Fields)) yield return (field, $"Filtro da página {page.Name}");
             foreach (var visual in page.Visuals)
-                foreach (var field in visual.Fields.Select(f => f.Field).Concat(visual.Filters.SelectMany(f => f.Fields)).Concat(visual.SortFields))
+                foreach (var field in visual.Fields.Select(f => f.Field).Concat(visual.Filters.SelectMany(f => f.Fields)).Concat(visual.SortFields).Concat(visual.RuleFields ?? []))
                     yield return (field, $"{page.Name} › {ReportChanges.NameOf(visual)}");
         }
-    }
-
-    private sealed class Fields(ModelSnapshot model)
-    {
-        private readonly HashSet<(string, string)> _columns = model.AllColumns.Select(c => (c.Table, c.Name)).ToHashSet(Renames.Names);
-        private readonly HashSet<(string, string)> _hierarchies = model.Tables.SelectMany(t => t.Hierarchies).Select(h => (h.Table, h.Name)).ToHashSet(Renames.Names);
-        private readonly HashSet<string> _tables = model.Tables.Select(t => t.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        private readonly HashSet<string> _measures = model.AllMeasures.Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        public bool HasTable(string name) => _tables.Contains(name);
-
-        public bool Has(FieldRef field) => field.Kind switch
-        {
-            FieldKind.Measure => _measures.Contains(field.Name),
-            FieldKind.HierarchyLevel => _hierarchies.Contains((field.Table, field.Name)),
-            _ => _columns.Contains((field.Table, field.Name)),
-        };
     }
 
     private void CompareModel()
@@ -126,6 +113,9 @@ internal sealed class ModelChanges
             change.AddDax("Expressão sem seleção", b.NoSelectionExpression, a.NoSelectionExpression, a.Name);
             change.AddDax("Expressão com várias seleções", b.MultipleOrEmptySelectionExpression, a.MultipleOrEmptySelectionExpression, a.Name);
             change.Add("Tabela de datas", IsDates(b), IsDates(a), ChangeImpact.Numbers);
+            if (b.Precedence is { } old && a.Precedence is { } now) change.Add("Precedência", old.ToString(CultureInfo.InvariantCulture), now.ToString(CultureInfo.InvariantCulture), ChangeImpact.Numbers);
+            if (HasOther(b.SourcePrint, a.SourcePrint)) change.Note("Origem dos dados", ChangeImpact.Numbers);
+            if (HasOther(b.RefreshPrint, a.RefreshPrint)) change.Note("Atualização incremental", ChangeImpact.Numbers);
             change.Add("Tipo", KindOf(b.Kind), KindOf(a.Kind), ChangeImpact.Structure);
             change.Add("Modo de armazenamento", b.StorageMode, a.StorageMode, ChangeImpact.Structure);
             change.Add("Oculta", b.IsHidden, a.IsHidden);
@@ -136,6 +126,9 @@ internal sealed class ModelChanges
         }
         foreach (var (table, columns) in _all.Columns) CompareColumns(table, columns);
     }
+
+    /// <summary>Only when both sides were read, and with the same key.</summary>
+    private bool HasOther(string? before, string? after) => _all.CanComparePrints && before is not null && after is not null && before != after;
 
     private static bool IsDates(TableSnapshot table) => table.DataCategory == "Time";
 
@@ -156,6 +149,7 @@ internal sealed class ModelChanges
             var change = _all.Open(ComparedObject.Column, a.Name, table.Name, b.Name);
             change.AddDax("Expressão", b.Expression, a.Expression, table.Name);
             if (b.DataType != UnknownType && a.DataType != UnknownType) change.Add("Tipo de dados", b.DataType, a.DataType, ChangeImpact.Numbers);
+            if (b.SourceColumn is not null && a.SourceColumn is not null) change.Add("Coluna de origem", b.SourceColumn, a.SourceColumn, ChangeImpact.Numbers);
             change.Add("Chave", b.IsKey, a.IsKey, ChangeImpact.Structure);
             change.Add("Ordenar por", b.SortByColumn is null ? null : _renames.Column(b.Table, b.SortByColumn), a.SortByColumn);
             change.Add("Resumir por", Summary(b.SummarizeBy), Summary(a.SummarizeBy));
@@ -251,6 +245,7 @@ internal sealed class ModelChanges
             change.Add("Ativo", b.IsActive, a.IsActive, ChangeImpact.Numbers);
             change.Add("Cardinalidade", Cardinality(b), Cardinality(a), ChangeImpact.Numbers);
             change.Add("Direção do filtro", Direction(b), Direction(a), ChangeImpact.Numbers);
+            if (b.Options is not null && a.Options is not null && b.Options != a.Options) change.Note("Integridade referencial, junção por data ou filtro de segurança", ChangeImpact.Numbers);
             change.Close();
         }
 
@@ -291,6 +286,23 @@ internal sealed class ModelChanges
         }
 
         static string? Access(TablePermissionSnapshot? p) => p?.MetadataPermission switch { "None" => "Bloqueada", _ => null };
+    }
+
+    /// <summary>What is read of the report does not tell a visual that shows the date from one that shows its year: when the automatic year is gone, only says so.</summary>
+    private void CheckAutomaticDates()
+    {
+        if (_all.After.Report is not { } report) return;
+        var (then, now) = (WithAutomaticDate(_all.Before.Model), WithAutomaticDate(_all.After.Model));
+        var asked = Uses(report).Select(u => (u.Field.Table, u.Field.Name)).ToHashSet(Renames.Names);
+        var lost = _all.Columns.SelectMany(c => c.Pairs.Both).Where(c => then.Contains((c.Before.Table, c.Before.Name)) && !now.Contains((c.After.Table, c.After.Name)) && asked.Contains((c.After.Table, c.After.Name)))
+            .Select(c => $"{c.After.Table}[{c.After.Name}]").ToList();
+        if (lost.Count > 0) _all.SkipVisuals($"A data automática foi desligada em {string.Join(", ", lost)}: um visual que mostra o ano, o mês ou o dia dela pode ter quebrado, e isso não foi conferido.");
+
+        static HashSet<(string, string)> WithAutomaticDate(ModelSnapshot model)
+        {
+            var automatic = model.Tables.Where(t => t.Kind == TableKind.AutoDate).Select(t => t.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return model.Relationships.Where(r => automatic.Contains(r.ToTable)).Select(r => (r.FromTable, r.FromColumn)).ToHashSet(Renames.Names);
+        }
     }
 
     private void AddOrRemove(ChangeKind kind, ComparedObject type, string name, string? table, Broken? broken = null, string? dax = null) =>

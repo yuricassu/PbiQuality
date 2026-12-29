@@ -11,10 +11,8 @@ public sealed class PropertyLine
         (Name, IsDax) = (change.Name, change.IsDax);
         HasBefore = change.Before is not null;
         HasAfter = change.After is not null;
-        Before = Text(change.Before);
-        After = Text(change.After);
-
-        string Text(string? value) => value is null ? "(vazio)" : change.IsDax ? Display.Dax(value) : change.Name == "Tipo de dados" ? Display.DataType(value) : value;
+        Before = DifferenceTexts.Value(change, change.Before);
+        After = DifferenceTexts.Value(change, change.After);
     }
 
     public string Name { get; }
@@ -40,51 +38,11 @@ public sealed class DifferenceItem(Difference difference)
     public ChangeKind Kind => Difference.Kind;
 
     /// <summary>Title of the group it is in.</summary>
-    public string Group => Impact switch
-    {
-        ChangeImpact.Numbers => "Pode mudar números",
-        ChangeImpact.Visuals => "Pode quebrar visuais",
-        ChangeImpact.Structure => "Estrutura",
-        _ => "Nomes, textos e aparência",
-    };
+    public string Group => DifferenceTexts.Group(Impact);
 
     public string Name => Difference.Name;
 
-    private static (string Name, bool IsFeminine) TypeOf(ComparedObject type) => type switch
-    {
-        ComparedObject.Measure => ("Medida", true),
-        ComparedObject.Column => ("Coluna", true),
-        ComparedObject.Table => ("Tabela", true),
-        ComparedObject.Relationship => ("Relacionamento", false),
-        ComparedObject.Role => ("Função de segurança", true),
-        ComparedObject.CalculationItem => ("Item de cálculo", false),
-        ComparedObject.Hierarchy => ("Hierarquia", true),
-        ComparedObject.Query => ("Consulta", true),
-        ComparedObject.ReportFilter => ("Relatório", false),
-        ComparedObject.Page => ("Página", true),
-        ComparedObject.Visual => ("Visual", false),
-        ComparedObject.ReportMeasure => ("Medida do relatório", true),
-        ComparedObject.Bookmark => ("Indicador", false),
-        ComparedObject.Report => ("Relatório", false),
-        _ => ("Modelo", false),
-    };
-
-    public string KindText
-    {
-        get
-        {
-            var (type, isFeminine) = TypeOf(Difference.Object);
-            var end = isFeminine ? "a" : "o";
-            return Kind switch
-            {
-                ChangeKind.New => $"{type} nov{end}",
-                ChangeKind.Removed => $"{type} removid{end}",
-                ChangeKind.Renamed => $"{type} renomead{end}",
-                ChangeKind.FormattingOnly => $"{type}: só a formatação do DAX",
-                _ => $"{type} alterad{end}",
-            };
-        }
-    }
+    public string KindText => DifferenceTexts.Kind(Difference);
 
     public string Caption => Difference.Where is { } where ? $"{KindText} · {where}" : KindText;
 
@@ -96,29 +54,15 @@ public sealed class DifferenceItem(Difference difference)
         _ => SymbolRegular.Edit16,
     };
 
-    public string? OldNameText => Difference.OldName is { } old ? $"Antes se chamava {old}" : null;
+    public string? OldNameText => DifferenceTexts.OldName(Difference);
     public IReadOnlyList<PropertyLine> Properties { get; } = difference.Properties.Select(p => new PropertyLine(p)).ToList();
     public bool IsRemoved => Kind == ChangeKind.Removed;
 
     /// <summary>What still asks for something that is gone, or that the user must check.</summary>
-    public string? BrokenText
-    {
-        get
-        {
-            var parts = new List<string>();
-            if (Difference.BrokenFormulas.Count > 0) parts.Add($"Ainda usada em: {List(Difference.BrokenFormulas)}.");
-            if (Difference.BrokenVisuals.Count > 0) parts.Add($"Visuais que ainda pedem este campo: {List(Difference.BrokenVisuals)}.");
-            return parts.Count == 0 ? null : string.Join("\n", parts);
-        }
-    }
-
-    private const int MaxPlaces = 10;
-    private static string List(IReadOnlyList<string> places) =>
-        string.Join("; ", places.Take(MaxPlaces)) + (places.Count > MaxPlaces ? $" e mais {places.Count - MaxPlaces}" : "");
+    public string? BrokenText => DifferenceTexts.StillUsed(Difference) is { Count: > 0 } parts ? string.Join("\n", parts) : null;
 
     /// <summary>A rename of what has no id cannot be told.</summary>
-    public string? NoIdText => Difference.HasNoId && Kind is ChangeKind.New or ChangeKind.Removed && Difference.HasNoId
-        ? "O Power BI não dá um identificador a este tipo de objeto: se ele só mudou de nome, aparece como um removido e um novo." : null;
+    public string? NoIdText => DifferenceTexts.MayBeRenamed(Difference) ? DifferenceTexts.NoId : null;
 
     public string? NothingMoreText => Properties.Count == 0 && BrokenText is null && NoIdText is null && OldNameText is null
         ? "Não há outros detalhes para mostrar." : null;

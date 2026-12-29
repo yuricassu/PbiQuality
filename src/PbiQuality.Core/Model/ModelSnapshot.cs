@@ -83,6 +83,16 @@ public sealed record TableSnapshot
     /// <summary>Calculation group: DAX used when several or no items are selected (compatibility 1605+).</summary>
     public string? MultipleOrEmptySelectionExpression { get; init; }
     public string? NoSelectionExpression { get; init; }
+
+    /// <summary>Calculation group: the order in which it is applied with others; null for another table, or when not read. Only in memory.</summary>
+    [JsonIgnore] public int? Precedence { get; init; }
+
+    /// <summary>
+    /// Fingerprint of where the data comes from when it is not a Power Query query (SQL, an entity), and of the incremental refresh. Empty when
+    /// there is none; null when it was not asked for. Only in memory.
+    /// </summary>
+    [JsonIgnore] public string? SourcePrint { get; init; }
+    [JsonIgnore] public string? RefreshPrint { get; init; }
 }
 
 public enum ColumnKind
@@ -156,6 +166,9 @@ public sealed record HierarchySnapshot
     public required string Table { get; init; }
     public required string Name { get; init; }
     public IReadOnlyList<string> LevelColumns { get; init; } = [];
+
+    /// <summary>What a visual asks for: the name of a level may not be the one of its column. Null when not read; only in memory.</summary>
+    [JsonIgnore] public IReadOnlyList<string>? LevelNames { get; init; }
     public bool IsHidden { get; init; }
 }
 
@@ -182,6 +195,9 @@ public sealed record RelationshipSnapshot
     /// <summary>OneDirection, BothDirections or Automatic.</summary>
     public required string CrossFilteringBehavior { get; init; }
     public bool IsActive { get; init; } = true;
+
+    /// <summary>The rarer options that change numbers: referential integrity, how dates join, security. Null when not read; only in memory.</summary>
+    [JsonIgnore] public string? Options { get; init; }
 
     [JsonIgnore] public bool IsBidirectional => CrossFilteringBehavior == "BothDirections";
     [JsonIgnore] public bool IsManyToMany => FromCardinality == "Many" && ToCardinality == "Many";

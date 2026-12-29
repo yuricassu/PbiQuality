@@ -75,6 +75,45 @@ public sealed class VersionStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task What_a_kept_version_does_not_have_is_not_told_as_a_change()
+    {
+        var now = Content() with
+        {
+            Model = new ModelSnapshot
+            {
+                DatabaseName = "m", DatabaseId = "1",
+                Tables = [new TableSnapshot
+                {
+                    Name = "Vendas", LineageTag = "t", Precedence = 3, SourcePrint = "s", RefreshPrint = "r",
+                    Columns = [new ColumnSnapshot { Table = "Vendas", Name = "Ano", DataType = "String", SourceColumn = "Ano" }],
+                    Hierarchies = [new HierarchySnapshot { Table = "Vendas", Name = "H", LevelColumns = ["Ano"], LevelNames = ["Um"] }],
+                }],
+                Relationships = [new RelationshipSnapshot { Name = "r", CrossFilteringBehavior = "OneDirection", FromCardinality = "Many", ToCardinality = "One", FromTable = "Vendas", FromColumn = "Ano", ToTable = "Vendas", ToColumn = "Ano", Options = "x" }],
+            },
+            Report = new ReportSnapshot
+            {
+                Format = ReportFormat.PbipPbir,
+                Pages = [new PageSnapshot("p", "Resumo")
+                {
+                    Visuals = [new VisualSnapshot("v", "Cartão", null)
+                    {
+                        // Already broken when it was kept: the level and the color ask in vain.
+                        Fields = [new VisualField("Values", new FieldRef("Vendas", "H", FieldKind.HierarchyLevel, "Dois"), null, null)],
+                        RuleFields = [new FieldRef("Vendas", "Sumiu", FieldKind.Column)], Calculations = ["c"],
+                    }],
+                }],
+            },
+        };
+        var file = Project();
+        await _store.SaveAsync(Manifest(file), now, null, null, default);
+        var kept = await _store.LoadAsync(Assert.Single(await _store.ListAsync(file)));
+
+        var diff = PbiQuality.Analysis.Versions.VersionComparer.Compare(kept, now);
+        Assert.Empty(diff.Differences);
+        Assert.Empty(PbiQuality.Analysis.Versions.VersionComparer.Compare(now, now).Differences);
+    }
+
+    [Fact]
     public async Task Newest_first_and_only_of_that_file()
     {
         var file = Project();

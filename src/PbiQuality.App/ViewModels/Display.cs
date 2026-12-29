@@ -1,3 +1,4 @@
+using PbiQuality.Analysis.Versions;
 using PbiQuality.Core.Model;
 
 namespace PbiQuality.App.ViewModels;
@@ -25,18 +26,7 @@ public static class Display
         _ => mode,
     };
 
-    public static string DataType(string type) => type switch
-    {
-        "String" => "Texto",
-        "Int64" => "Número inteiro",
-        "Double" => "Número decimal",
-        "Decimal" => "Decimal fixo",
-        "DateTime" => "Data/hora",
-        "Boolean" => "Verdadeiro/falso",
-        "Binary" => "Binário",
-        "Variant" => "Variante",
-        _ => type,
-    };
+    public static string DataType(string type) => DifferenceTexts.DataType(type);
 
     public static string SummarizeBy(string value) => value switch
     {
@@ -70,8 +60,7 @@ public static class Display
     };
 
     /// <summary>DAX as stored often starts with a line break; drop leading/trailing blank lines only.</summary>
-    public static string Dax(string? expression) =>
-        (expression ?? "").Trim('\r', '\n').TrimEnd();
+    public static string Dax(string? expression) => DifferenceTexts.Dax(expression);
 
     private static string End(string cardinality) => cardinality == "Many" ? "*" : "1";
 }

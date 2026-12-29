@@ -1,0 +1,220 @@
+Nome, Medida nova, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Medida alterada · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Medida removida · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Medida renomeada · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Medida: só a formatação do DAX · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Coluna nova, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Coluna alterada · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Coluna removida · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Coluna renomeada · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Coluna: só a formatação do DAX · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Tabela nova, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Tabela alterada · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Tabela removida · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Tabela renomeada · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Tabela: só a formatação do DAX · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Relacionamento novo, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Relacionamento alterado · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Relacionamento removido · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Relacionamento renomeado · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Relacionamento: só a formatação do DAX · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Função de segurança nova, Estrutura
+  O Power BI não dá um identificador a este tipo de objeto: se ele só mudou de nome, aparece como um removido e um novo.
+Nome, Função de segurança alterada · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Função de segurança removida · Lugar, Estrutura
+  O Power BI não dá um identificador a este tipo de objeto: se ele só mudou de nome, aparece como um removido e um novo.
+Nome, Função de segurança renomeada · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Função de segurança: só a formatação do DAX · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Item de cálculo novo, Estrutura
+  O Power BI não dá um identificador a este tipo de objeto: se ele só mudou de nome, aparece como um removido e um novo.
+Nome, Item de cálculo alterado · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Item de cálculo removido · Lugar, Estrutura
+  O Power BI não dá um identificador a este tipo de objeto: se ele só mudou de nome, aparece como um removido e um novo.
+Nome, Item de cálculo renomeado · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Item de cálculo: só a formatação do DAX · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Hierarquia nova, Estrutura
+  O Power BI não dá um identificador a este tipo de objeto: se ele só mudou de nome, aparece como um removido e um novo.
+Nome, Hierarquia alterada · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Hierarquia removida · Lugar, Estrutura
+  O Power BI não dá um identificador a este tipo de objeto: se ele só mudou de nome, aparece como um removido e um novo.
+Nome, Hierarquia renomeada · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Hierarquia: só a formatação do DAX · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Consulta nova, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Consulta alterada · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Consulta removida · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Consulta renomeada · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Consulta: só a formatação do DAX · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Relatório novo, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Relatório alterado · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Relatório removido · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Relatório renomeado · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Relatório: só a formatação do DAX · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Página nova, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Página alterada · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Página removida · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Página renomeada · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Página: só a formatação do DAX · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Visual novo, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Visual alterado · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Visual removido · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Visual renomeado · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Visual: só a formatação do DAX · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Medida do relatório nova, Estrutura
+  O Power BI não dá um identificador a este tipo de objeto: se ele só mudou de nome, aparece como um removido e um novo.
+Nome, Medida do relatório alterada · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Medida do relatório removida · Lugar, Estrutura
+  O Power BI não dá um identificador a este tipo de objeto: se ele só mudou de nome, aparece como um removido e um novo.
+Nome, Medida do relatório renomeada · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Medida do relatório: só a formatação do DAX · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Indicador novo, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Indicador alterado · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Indicador removido · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Indicador renomeado · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Indicador: só a formatação do DAX · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Relatório novo, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Relatório alterado · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Relatório removido · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Relatório renomeado · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Relatório: só a formatação do DAX · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Modelo novo, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Modelo alterado · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Modelo removido · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Modelo renomeado · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Modelo: só a formatação do DAX · Lugar, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Medida alterada, Pode mudar números
+  Não há outros detalhes para mostrar.
+Nome, Medida alterada, Pode quebrar visuais
+  Não há outros detalhes para mostrar.
+Nome, Medida alterada, Estrutura
+  Não há outros detalhes para mostrar.
+Nome, Medida alterada, Nomes, textos e aparência
+  Não há outros detalhes para mostrar.
+Nome, Coluna renomeada · Vendas, Pode mudar números
+  Antes se chamava Antigo
+Nome, Medida removida, Pode mudar números
+  Ainda usada em: medida Total.
+Visuais que ainda pedem este campo: Página › Visual 1; Página › Visual 2; Página › Visual 3; Página › Visual 4; Página › Visual 5; Página › Visual 6; Página › Visual 7; Página › Visual 8; Página › Visual 9; Página › Visual 10 e mais 2.
+Nome, Hierarquia removida, Pode quebrar visuais
+  Visuais que ainda pedem este campo: Página › Visual 1; Página › Visual 2; Página › Visual 3; Página › Visual 4; Página › Visual 5; Página › Visual 6; Página › Visual 7; Página › Visual 8; Página › Visual 9; Página › Visual 10.
+  O Power BI não dá um identificador a este tipo de objeto: se ele só mudou de nome, aparece como um removido e um novo.
+Nome, Medida alterada, Pode mudar números
+  Expressão: antes,   SUM ( v[x] ); depois, CALCULATE (
+    1
+) | Expressão, antes | Expressão, depois | True True True False True
+  Expressão: antes, (vazio); depois, 1 | Expressão, antes | Expressão, depois | False True True False True
+  Formato: antes, 0; depois, (vazio) | Formato, antes | Formato, depois | True False True True False
+  Pasta: antes, (vazio); depois, a
+ b  | Pasta, antes | Pasta, depois | False True True True False
+  Tipo de dados: antes, Texto; depois, (vazio) | Tipo de dados, antes | Tipo de dados, depois | True False True True False
+  Tipo de dados: antes, Número inteiro; depois, (vazio) | Tipo de dados, antes | Tipo de dados, depois | True False True True False
+  Tipo de dados: antes, Número decimal; depois, (vazio) | Tipo de dados, antes | Tipo de dados, depois | True False True True False
+  Tipo de dados: antes, Decimal fixo; depois, (vazio) | Tipo de dados, antes | Tipo de dados, depois | True False True True False
+  Tipo de dados: antes, Data/hora; depois, (vazio) | Tipo de dados, antes | Tipo de dados, depois | True False True True False
+  Tipo de dados: antes, Verdadeiro/falso; depois, (vazio) | Tipo de dados, antes | Tipo de dados, depois | True False True True False
+  Tipo de dados: antes, Binário; depois, (vazio) | Tipo de dados, antes | Tipo de dados, depois | True False True True False
+  Tipo de dados: antes, Variante; depois, (vazio) | Tipo de dados, antes | Tipo de dados, depois | True False True True False
+  Tipo de dados: antes, Outro; depois, (vazio) | Tipo de dados, antes | Tipo de dados, depois | True False True True False
+  Filtro alterado: Vendas[Ano] | Filtro alterado: Vendas[Ano], antes | Filtro alterado: Vendas[Ano], depois | False False False False False
+0 mudanças
+  Nada mudou entre as duas versões
+  O modelo, as consultas e as páginas estão iguais no que a ferramenta lê.
+  
+  
+0 mudanças
+  Nada mudou entre as duas versões
+  No que pôde ser comparado, está tudo igual. Veja acima o que ficou de fora.
+  1 fórmula só trocou o nome de um objeto renomeado. O resultado é o mesmo, e por isso não aparece na lista.
+  Uma coisa.
+Outra.
+1 mudança: 1 pode mudar números
+  Nada mudou entre as duas versões
+  O modelo, as consultas e as páginas estão iguais no que a ferramenta lê.
+  1 fórmula só trocou o nome de um objeto renomeado. O resultado é o mesmo, e por isso não aparece na lista.
+  
+4 mudanças: 2 podem mudar números, 2 podem quebrar visuais
+  Nada mudou entre as duas versões
+  O modelo, as consultas e as páginas estão iguais no que a ferramenta lê.
+  2 fórmulas só trocaram o nome de um objeto renomeado. O resultado é o mesmo, e por isso não aparecem na lista.
+  
+2 mudanças: 1 pode quebrar visuais
+  Nada mudou entre as duas versões
+  O modelo, as consultas e as páginas estão iguais no que a ferramenta lê.
+  
+  
+1 mudança
+  Nada mudou entre as duas versões
+  O modelo, as consultas e as páginas estão iguais no que a ferramenta lê.
+  
+  
+1001 mudanças: 1000 podem mudar números
+  Nada mudou entre as duas versões
+  O modelo, as consultas e as páginas estão iguais no que a ferramenta lê.
+  1000 fórmulas só trocaram o nome de um objeto renomeado. O resultado é o mesmo, e por isso não aparecem na lista.
+  

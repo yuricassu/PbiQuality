@@ -1,3 +1,4 @@
+using System.Globalization;
 using PbiQuality.Core.Model;
 using PbiQuality.ReportLayout;
 
@@ -9,6 +10,9 @@ namespace PbiQuality.Analysis.Versions;
 /// </summary>
 public static class VersionComparer
 {
+    /// <summary>The same order on every computer, whatever its language.</summary>
+    private static readonly StringComparer Names = StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), ignoreCase: true);
+
     public static VersionDiff Compare(VersionContent before, VersionContent after)
     {
         ArgumentNullException.ThrowIfNull(before);
@@ -17,10 +21,13 @@ public static class VersionComparer
         new ModelChanges(changes).Compare();
         new QueryChanges(changes).Compare();
         new ReportChanges(changes).Compare();
-        return new VersionDiff(changes.Found.OrderBy(d => d.Impact).ThenBy(d => d.Object).ThenBy(d => d.Where, StringComparer.CurrentCultureIgnoreCase)
-            .ThenBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase).ToList())
+        return new VersionDiff(changes.Found.OrderBy(d => d.Impact).ThenBy(d => d.Object).ThenBy(d => d.Where, Names)
+            .ThenBy(d => d.Name, Names).ToList())
         {
             NotCompared = changes.NotCompared,
+            MayMissNumbers = changes.MayMissNumbers,
+            MayMissBrokenVisuals = changes.MayMissVisuals || before.Report is null || after.Report is not { UnreadableParts: 0 },
+            SharesNoTable = changes.Tables is { Both.Count: 0, Removed.Count: > 0, New.Count: > 0 },
             UpdatedByRename = changes.UpdatedByRename,
         };
     }
@@ -39,6 +46,7 @@ internal sealed class Changes
     public Changes(VersionContent before, VersionContent after)
     {
         (Before, After) = (before, after);
+        (FieldsBefore, FieldsAfter) = (new ModelFields(before.Model), new ModelFields(after.Model));
         Tables = Pairing<TableSnapshot>.Of(Visible(before.Model), Visible(after.Model), t => t.LineageTag, t => t.Name);
         Columns = Tables.Both.Select(t => (t.After, Pairing<ColumnSnapshot>.Of(t.Before.Columns, t.After.Columns, c => c.LineageTag, c => c.Name))).ToList();
         Measures = Pairing<MeasureSnapshot>.Of(before.Model.AllMeasures.ToList(), after.Model.AllMeasures.ToList(), m => m.LineageTag, m => m.Name);
@@ -57,6 +65,25 @@ internal sealed class Changes
     public List<Difference> Found { get; } = [];
     public List<string> NotCompared { get; } = [];
     public int UpdatedByRename { get; private set; }
+    public bool MayMissNumbers { get; private set; }
+    public bool MayMissVisuals { get; private set; }
+
+    /// <summary>Says that something was left out, and that numbers may change because of it.</summary>
+    public void SkipNumbers(string text)
+    {
+        NotCompared.Add(text);
+        MayMissNumbers = true;
+    }
+
+    /// <summary>The same for a visual that may have broken.</summary>
+    public void SkipVisuals(string text)
+    {
+        NotCompared.Add(text);
+        MayMissVisuals = true;
+    }
+
+    public ModelFields FieldsBefore { get; }
+    public ModelFields FieldsAfter { get; }
 
     /// <summary>The fingerprints of the two sides were made with the same key.</summary>
     public bool CanComparePrints => Before.KeyId == After.KeyId;
@@ -71,6 +98,7 @@ internal sealed class Changes
     {
         private readonly List<(ChangeImpact Impact, PropertyChange Change)> _properties = [];
         private bool _onlyLooks = true;
+        private bool _asksForMissing;
 
         public void Add(string property, string? before, string? after, ChangeImpact impact = ChangeImpact.Organization)
         {
@@ -105,6 +133,13 @@ internal sealed class Changes
             _onlyLooks = false;
         }
 
+        /// <summary>A field that the later model does not have, and that this did not already ask for in vain.</summary>
+        public void Missing(string text)
+        {
+            Note(text, ChangeImpact.Visuals);
+            _asksForMissing = true;
+        }
+
         public void Close(Broken? broken = null)
         {
             var isRenamed = oldName is not null && !oldName.Equals(name, StringComparison.Ordinal);
@@ -117,6 +152,7 @@ internal sealed class Changes
                 Properties = _properties.OrderBy(p => p.Impact).Select(p => p.Change).ToList(),
                 BrokenVisuals = broken?.Visuals ?? [],
                 BrokenFormulas = broken?.Formulas ?? [],
+                AsksForMissing = _asksForMissing,
             });
         }
 

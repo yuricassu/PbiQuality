@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace PbiQuality.ReportLayout;
 
 /// <summary>
@@ -55,6 +57,12 @@ public sealed record VisualSnapshot(string Id, string Type, string? Title)
     /// <summary>Everything else: colors, texts, labels, actions; the fields it uses, as in a color by rule, are apart.</summary>
     public string? Look { get; init; }
     public IReadOnlyList<FieldRef> LookFields { get; init; } = [];
+
+    /// <summary>Of those, the ones that give a value, as in a color by rule: without the field, the visual breaks. Null when not read; only in memory.</summary>
+    [JsonIgnore] public IReadOnlyList<FieldRef>? RuleFields { get; init; }
+
+    /// <summary>Fingerprints of the values calculated in the visual itself, as a percentage of the total. Null when not read; only in memory.</summary>
+    [JsonIgnore] public IReadOnlyList<string>? Calculations { get; init; }
 }
 
 /// <param name="Role">Where the field is in the visual, in pt-BR when known: "Valores", "Legenda".</param>

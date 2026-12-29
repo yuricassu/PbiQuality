@@ -1,4 +1,5 @@
 using Microsoft.AnalysisServices.Tabular;
+using PbiQuality.Core;
 using PbiQuality.Core.Model;
 
 namespace PbiQuality.Tom;
@@ -6,12 +7,13 @@ namespace PbiQuality.Tom;
 /// <summary>Converts a TOM <see cref="Model"/> into a <see cref="ModelSnapshot"/>. Pure: no connection needed.</summary>
 public static class TomSnapshotMapper
 {
-    public static ModelSnapshot Map(Model model)
+    /// <param name="print">To compare what is not text to be shown, such as the source of the data.</param>
+    public static ModelSnapshot Map(Model model, Fingerprint? print = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         var db = model.Database;
 
-        var tables = model.Tables.Select(t => MapTable(t, model.DefaultMode)).ToList();
+        var tables = model.Tables.Select(t => MapTable(t, model.DefaultMode, print)).ToList();
 
         return new ModelSnapshot
         {
@@ -43,7 +45,7 @@ public static class TomSnapshotMapper
     /// <summary>The same tables as <see cref="Core.ModelValues.IsProtected"/>, on the live model.</summary>
     internal static bool IsKeptByPowerBi(Table table) => table.CalculationGroup is not null || IsAutoDateTable(table) || IsFieldParameter(table);
 
-    private static TableSnapshot MapTable(Table table, ModeType defaultMode)
+    private static TableSnapshot MapTable(Table table, ModeType defaultMode, Fingerprint? print)
     {
         var partition = table.Partitions.FirstOrDefault();
         var calculatedSource = partition?.Source as CalculatedPartitionSource;
@@ -80,6 +82,7 @@ public static class TomSnapshotMapper
                 Name = h.Name,
                 IsHidden = h.IsHidden,
                 LevelColumns = h.Levels.OrderBy(l => l.Ordinal).Select(l => l.Column.Name).ToList(),
+                LevelNames = h.Levels.OrderBy(l => l.Ordinal).Select(l => l.Name).ToList(),
             }).ToList(),
             CalculationItems = calcGroup?.CalculationItems.Select(i => new CalculationItemSnapshot
             {
@@ -90,7 +93,36 @@ public static class TomSnapshotMapper
             }).ToList() ?? [],
             MultipleOrEmptySelectionExpression = Blank(calcGroup?.MultipleOrEmptySelectionExpression?.Expression),
             NoSelectionExpression = Blank(calcGroup?.NoSelectionExpression?.Expression),
+            Precedence = calcGroup?.Precedence,
+            SourcePrint = PrintOf(print, table.Partitions.OrderBy(p => p.Name, StringComparer.Ordinal).Select(p => SourceOf(p.Source)).OfType<string>()),
+            RefreshPrint = PrintOf(print, table.RefreshPolicy is BasicRefreshPolicy r
+                ? [string.Join('|', r.IncrementalGranularity, r.IncrementalPeriods, r.IncrementalPeriodsOffset, r.RollingWindowGranularity, r.RollingWindowPeriods, r.Mode, Trimmed(r.PollingExpression))] : []),
         };
+    }
+
+    private static string? PrintOf(Fingerprint? print, IEnumerable<string> parts) =>
+        print is null ? null : parts.ToList() is { Count: > 0 } all ? print.Of(string.Join('\n', all)) : "";
+
+    /// <summary>The files of a project do not keep the spaces at the end of a line.</summary>
+    private static string Trimmed(string? text) => string.Join('\n', (text ?? "").ReplaceLineEndings("\n").Split('\n').Select(l => l.TrimEnd())).Trim();
+
+    /// <summary>Power Query and DAX are compared as such, and the ranges of an incremental refresh are data.</summary>
+    private static string? SourceOf(PartitionSource? source) => source switch
+    {
+        QueryPartitionSource q => string.Join('|', "sql", PlaceOf(q.DataSource), Trimmed(q.Query)),
+        EntityPartitionSource e => string.Join('|', "entity", PlaceOf(e.DataSource), e.ExpressionSource?.Name, e.SchemaName, e.EntityName),
+        _ => null,
+    };
+
+    /// <summary>The name of the source and where it is, only for the fingerprint: never the user nor the password.</summary>
+    private static string PlaceOf(DataSource? source)
+    {
+        var place = new List<string?> { source?.Name };
+        if (source is StructuredDataSource { ConnectionDetails: { } details })
+            place.AddRange([details.Protocol, details.Address?.Server, details.Address?.Database, details.Address?.Url, details.Address?.Path]);
+        if (source is ProviderDataSource { ConnectionString: { } text })
+            place.AddRange(text.Split(';').Select(p => p.Split('=', 2)).Where(p => p.Length == 2 && p[0].Trim().ToUpperInvariant() is "DATA SOURCE" or "SERVER" or "INITIAL CATALOG" or "DATABASE" or "LOCATION").Select(p => p[1].Trim()));
+        return string.Join('|', place);
     }
 
     private static ColumnSnapshot MapColumn(string table, Column column) => new()
@@ -146,6 +178,7 @@ public static class TomSnapshotMapper
         ToCardinality = r.ToCardinality.ToString(),
         CrossFilteringBehavior = r.CrossFilteringBehavior.ToString(),
         IsActive = r.IsActive,
+        Options = string.Join('|', r.RelyOnReferentialIntegrity, r.JoinOnDateBehavior, r.SecurityFilteringBehavior),
     };
 
     private static RoleSnapshot MapRole(ModelRole role) => new()

@@ -17,6 +17,9 @@ public sealed record ProjectDocument(string Path, string Text);
 /// <param name="document">Relative to the "definition" folder, when known.</param>
 public sealed class ProjectModelException(string message, string? document = null, int? line = null) : Exception(message)
 {
+    /// <summary>The files are right, and it is this tool that does not know what is in them.</summary>
+    public bool IsNotSupported { get; init; }
+
     public string? Document { get; } = document;
     public int? Line { get; } = line;
 }
@@ -77,6 +80,8 @@ public static class ProjectModelReader
         catch (TmdlFormatException ex)
         {
             var document = ex.Document?.Replace("./", "", StringComparison.Ordinal).Replace('/', '\\') + ".tmdl";
+            if (ex.Document == "./functions")
+                throw new ProjectModelException("o modelo tem funções DAX criadas pelo usuário (functions.tmdl), que o PbiQuality ainda não lê.", document, ex.Line) { IsNotSupported = true };
             // Neither the text of the line nor the exception, which carries it: the line may be of a query with a password.
             throw new ProjectModelException($"{document}, linha {ex.Line}: esta linha não pôde ser entendida.", document, ex.Line);
         }
@@ -86,6 +91,6 @@ public static class ProjectModelReader
             throw new ProjectModelException($"{file}o modelo do projeto não pôde ser entendido ({ex.GetType().Name}).");
         }
         // Outside: a bug of ours is not a problem in the files of the user.
-        return TomSnapshotMapper.Map(model) with { Source = ModelSource.ProjectFiles, Queries = TomQueryReader.Read(model, print) };
+        return TomSnapshotMapper.Map(model, print) with { Source = ModelSource.ProjectFiles, Queries = TomQueryReader.Read(model, print) };
     }
 }

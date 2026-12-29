@@ -25,8 +25,9 @@ public sealed partial class VersionComparisonViewModel : ObservableObject
         UnsavedText = unsaved == 0 ? null
             : unsaved is not { } count ? "Não foi possível conferir se o modelo aberto tem mudanças sem salvar"
             : TableItem.Plural(count, "mudança do modelo aberto ainda não foi salva e ficou de fora", "mudanças do modelo aberto ainda não foram salvas e ficaram de fora");
-        UpdatedText = diff.UpdatedByRename == 0 ? null
-            : $"{TableItem.Plural(diff.UpdatedByRename, "fórmula só trocou", "fórmulas só trocaram")} o nome de um objeto renomeado. O resultado é o mesmo, e por isso não {(diff.UpdatedByRename == 1 ? "aparece" : "aparecem")} na lista.";
+        UpdatedText = DifferenceTexts.UpdatedByRename(diff);
+        SameText = DifferenceTexts.Same(diff);
+        Summary = DifferenceTexts.Summary(diff);
     }
 
     public ComparedSide Before { get; }
@@ -47,21 +48,10 @@ public sealed partial class VersionComparisonViewModel : ObservableObject
 
     public bool HasDifferences => _all.Count > 0;
     public string SameTitle => "Nada mudou entre as duas versões";
-    public string SameText => NotComparedText is null ? "O modelo, as consultas e as páginas estão iguais no que a ferramenta lê."
-        : "No que pôde ser comparado, está tudo igual. Veja acima o que ficou de fora.";
+    public string SameText { get; }
 
     /// <summary>"12 mudanças: 3 podem mudar números, 1 pode quebrar visuais".</summary>
-    public string Summary
-    {
-        get
-        {
-            var (numbers, visuals) = (_all.Count(i => i.Impact == ChangeImpact.Numbers), _all.Count(i => i.Impact == ChangeImpact.Visuals));
-            var parts = new List<string>();
-            if (numbers > 0) parts.Add(TableItem.Plural(numbers, "pode mudar números", "podem mudar números"));
-            if (visuals > 0) parts.Add(TableItem.Plural(visuals, "pode quebrar visuais", "podem quebrar visuais"));
-            return TableItem.Plural(_all.Count, "mudança", "mudanças") + (parts.Count == 0 ? "" : ": " + string.Join(", ", parts));
-        }
-    }
+    public string Summary { get; }
 
     // ---- Filters ----
 
