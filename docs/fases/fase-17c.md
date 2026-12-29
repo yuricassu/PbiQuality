@@ -3,10 +3,10 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento. Quadro aprovado pelo usuário em 29/12/2026
-- **Em andamento agora:** T0
-- **Próximo passo:** ⛳ usuário aprova os dois textos de "Regras a aprovar"; depois, T1. A T0 provou que dá para seguir
+- **Em andamento agora:** T0 (pull request) e T1
+- **Próximo passo:** ⛳ usuário vê o diff da T0, que muda regras, e o pull request é juntado; enquanto isso, T1
 
-Nenhuma regra inviolável mudou ainda. Os textos novos estão em "Regras a aprovar" e só entram no `CLAUDE.md` com o OK do usuário, no fim da T0.
+Os dois textos de "Regras aprovadas" foram aprovados pelo usuário em 29/12/2026 e estão no `CLAUDE.md`.
 
 ## Objetivo
 
@@ -143,7 +143,7 @@ Confirmação do envio:
 Textos que hoje prometem que nada sai do computador e precisam mudar: `README.md`, `SettingsPage.xaml`, `InstallScreens.cs`, `VersionsPage.xaml` e
 `HtmlReportWriter.cs` (muda também os HTML de referência dos testes).
 
-## Regras a aprovar ⛳
+## Regras aprovadas (29/12/2026)
 
 **Regra 1, texto novo** (ajustado com a T0: quem fala com o GitHub é o git e o gerenciador de credenciais dele, e a entrada é pelo navegador):
 
@@ -216,11 +216,11 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 - **T5**: CA2 a CA7.
 - **T6**: CA1, CA13 e todos os critérios no conjunto.
 
-## Decisões que são do usuário ⛳
+## Decisões do usuário
 
-1. Seguir com esta fase, ou fazer antes os achados ignorados para a equipe.
-2. Os dois textos de "Regras a aprovar", no fim da T0.
-3. Para a T0: criar um repositório privado de teste, com dados inventados, e entrar na própria conta na janela do git.
+1. Seguir com esta fase, ou fazer antes os achados ignorados para a equipe: seguir, em 29/12/2026.
+2. Os dois textos de regra: aprovados em 29/12/2026.
+3. Para a T0: um repositório privado de teste, criado em 29/12/2026 a pedido do usuário. Fica até a validação da fase.
 
 ## Defeitos e ajustes
 
