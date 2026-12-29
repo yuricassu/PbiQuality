@@ -1,6 +1,6 @@
 ---
 name: fluxo-de-fase
-description: Roteiro do orquestrador do PbiQuality. Conduz uma fase do começo ao fim dividida em tarefas que andam em paralelo (esteira nesta sessão e, quando vale, sessões paralelas em worktrees), passando por planejamento, desenvolvimento, testes, ajustes, validação e implementação, acionando os agentes do projeto e parando nos portões do usuário. Use ao começar uma fase ou funcionalidade nova, ao retomar uma em andamento (o estado está em docs/fases/) e quando o usuário chamar /fluxo-de-fase.
+description: Roteiro do orquestrador do PbiQuality. Conduz uma fase do começo ao fim dividida em tarefas que andam em paralelo (sessões paralelas em worktrees para as grandes e independentes, esteira nesta sessão para as outras), passando por planejamento, desenvolvimento, testes, ajustes, validação e implementação, acionando os agentes do projeto e parando nos portões do usuário. Use ao começar uma fase ou funcionalidade nova, ao retomar uma em andamento (o estado está em docs/fases/) e quando o usuário chamar /fluxo-de-fase.
 ---
 
 # Fluxo de fase (orquestrador)
@@ -18,8 +18,19 @@ integra e mantém o registro da fase.
 - **Portões são do usuário** (⛳): o orquestrador para e espera. Fora deles, segue sem pedir licença.
 - **Registro vivo**: `docs/fases/fase-N.md` (modelo em `docs/fases/_modelo.md`), com o quadro de tarefas sempre atualizado.
   Quem retomar o trabalho lê esse arquivo primeiro.
+- **Uma sessão por fase**: cada fase começa numa sessão nova, que lê o registro da fase em vez de herdar a conversa anterior (seção "Contexto leve").
 - **No máximo 3 tarefas em andamento** (entre Desenvolvimento e Implementação) ao mesmo tempo.
 - **Main sempre verde**: cada tarefa entra na main só por pull request, com **Build and test** e **Claude review** verdes (seção "GitHub" do `CLAUDE.md`).
+
+## Contexto leve
+
+Uma conversa longa é resumida várias vezes: perde detalhes e gasta mais da assinatura.
+
+- **Fase nova = sessão nova.** Ao concluir uma fase, deixe tudo o que a próxima precisa em `docs/fases/` (status, decisões, pendências) e na `main`, e
+  proponha ao usuário abrir a próxima numa sessão nova. A mensagem inicial só diz a fase e o arquivo a ler. Não planeje a fase seguinte na sessão da anterior.
+- **Agentes novos a cada fase.** Dentro da fase, continue o mesmo agente para retestar o que ele apontou. Na fase seguinte, inicie outros.
+- **O que não está escrito se perde.** Antes de encerrar, passe para o registro qualquer decisão ou limite que só esteja na conversa.
+- Leitura larga do código e saída longa de comandos: peça a um agente ou filtre a saída; traga para a sessão só a conclusão.
 
 ## Visão geral
 
@@ -47,11 +58,12 @@ Fase:   Integração da fase: QA do conjunto → Validação no modelo real ⛳ 
      Arquivos de uso comum (`CHANGELOG.md`, `CLAUDE.md`, skills, `MainViewModel`, `MainWindow.xaml`) ficam com
      esta sessão e são atualizados na integração.
    - Tarefa boa: de meia hora a algumas horas de trabalho, com começo, fim e teste próprios.
-5. Escolha o modo de cada tarefa:
-   - **Esteira** (padrão): esta sessão implementa; enquanto os agentes testam uma tarefa em segundo plano, ela já
-     desenvolve a próxima.
-   - **Sessão paralela**: quando a tarefa é grande, independente e com arquivos só dela. Vai para uma sessão nova
+5. Escolha o modo de cada tarefa, começando pela pergunta "pode ir para uma sessão paralela?":
+   - **Sessão paralela**: toda tarefa grande (mais ou menos uma hora ou mais de trabalho), independente e com arquivos só dela. Vai para uma sessão nova
      do Claude Code com worktree e branch próprios.
+   - **Esteira**: as outras, isto é, as pequenas, as que mexem em arquivos de uso comum e as que dependem de outra em andamento. Esta sessão implementa;
+     enquanto os agentes testam uma tarefa em segundo plano, ela já desenvolve a próxima.
+   - Tarefa grande que ficar na esteira leva o motivo no quadro. Não divida nem force uma tarefa só para ter paralelismo: conflito custa mais que espera.
 6. ⛳ **Portão do quadro**: mostre ao usuário as tarefas, dependências, modo de cada uma e o que ficou fora; espere a aprovação.
 
 ## 2. Ciclo de cada tarefa
@@ -88,7 +100,8 @@ se houver tela, `designer-ui`. Enquanto isso, a esteira segue com a próxima tar
 6. A revisão terminou sem veredito (limite da assinatura, GitHub fora do ar): rode de novo. Se ainda falhar, rode o `revisor-pbi` aqui e copie o
    veredito no pull request; a `main` é protegida, então ⛳ o usuário é quem libera esse merge. Sem veredito, não junte; e um BLOQUEADO só sai com a correção, ou respondendo no pull request
    e rodando de novo a verificação **Claude review**, que lê a resposta.
-- Marque a tarefa como integrada no quadro e libere as que dependiam dela.
+- Marque a tarefa como integrada no quadro, com o pull request, e libere as que dependiam dela.
+- Sessão paralela integrada: confira se não sobrou nada no worktree dela (arquivo sem commit, commit fora da `main`) e proponha a remoção; ⛳ o usuário confirma.
 
 ## 3. Integração da fase
 
@@ -102,6 +115,7 @@ Quando todas as tarefas estiverem integradas:
    Se o PbiQuality instalado estiver aberto, peça para ele fechar; nunca feche por ele.
 6. Valide pelo botão do Power BI e marque a fase como concluída.
 7. ⛳ Tag com o OK do usuário, no commit da `main` depois do merge, e envio dela.
+8. Proponha a próxima fase numa sessão nova (seção "Contexto leve").
 
 Defeito achado na integração da fase vira uma tarefa nova no quadro (T-fix) e passa pelo ciclo.
 

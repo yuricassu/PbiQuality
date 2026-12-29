@@ -38,9 +38,9 @@ Cada critério diz o que o usuário vê ou o que um teste prova. Verificados no 
 
 ## Quadro de tarefas
 
-Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Integrada. Modo: esteira (nesta sessão) ou sessão (worktree próprio).
+Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Integrada. Modo: sessão (worktree próprio) para toda tarefa grande, independente e com arquivos só dela; esteira (nesta sessão) para as outras. Tarefa grande na esteira leva o motivo.
 
-| Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Commit |
+| Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Pull request |
 |---|---|---|---|---|---|---|---|
 | T0 | Contratos compartilhados | `src/PbiQuality.Core/…` | — | esteira | — | Pendente | |
 | T1 | … | … | T0 | sessão | <nome> / `<branch>` | Pendente | |

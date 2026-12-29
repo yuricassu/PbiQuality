@@ -89,14 +89,16 @@ paralela, só nos arquivos da sua tarefa e no seu worktree; agentes não consegu
 | `qa-tester` | Na etapa de testes e nos retestes: comportamento contra os critérios de aceite, casos de borda, capturas (`tools\capture.ps1`); nunca grava no modelo |
 | `revisor-pbi` | A lista dele é a da revisão no GitHub (regra 6). Rodar aqui quando ela não puder rodar, ou antes de gravar num modelo real |
 
+Cada fase começa numa **sessão nova**, com agentes novos: o que ela precisa está no registro da fase, não na conversa anterior.
+
 Fluxo de uma fase (detalhes na skill `fluxo-de-fase`; registro e quadro de tarefas em `docs/fases/fase-N.md`):
 
 1. **Planejamento da fase**: analytics-engineer + designer-ui + dev-senior → critérios de aceite e **quadro de tarefas**
    (arquivos de cada uma, dependências, modo). ⛳ usuário aprova o quadro.
 2. **Ciclo de cada tarefa**, até 3 em andamento ao mesmo tempo: desenvolvimento → testes (qa-tester + dev-senior +
    designer-ui) → ajustes (no máximo 3 rodadas; depois, ⛳ perguntar ao usuário) → pull request com tudo verde → merge.
-   - **Esteira** (padrão): esta sessão desenvolve a próxima tarefa enquanto os agentes testam a anterior.
-   - **Sessão paralela**: tarefa grande e independente, em worktree e branch próprios; o pull request dela segue as mesmas verificações.
+   - **Sessão paralela**: toda tarefa grande, independente e com arquivos só dela, em worktree e branch próprios; o pull request dela segue as mesmas verificações.
+   - **Esteira**: as outras; esta sessão desenvolve a próxima tarefa enquanto os agentes testam a anterior.
    - Duas tarefas só correm juntas se não tocam os mesmos arquivos e uma não depende da outra.
 3. **Integração da fase**: qa-tester com todos os critérios → validação no modelo real (⛳ gravações confirmadas pelo
    usuário) → pull request → merge → reinstalar (⛳ permissão de administrador é do usuário).
