@@ -24,7 +24,7 @@ as anteriores ensinarem.
 | 17 | 2.1.0 | Versões do relatório e comparação, parte local | G | não |
 | 17 | 2.2.2 | Comparar pelo comando `pbiq` (era a 2.1.1; plano em [fase-17b.md](fase-17b.md)) | P | não |
 | 16 | 2.2.0 | Excluir colunas não usadas | G | sim, **muda a regra 2** |
-| 17 | 2.3.0 | Versões no GitHub; voltar a uma versão | G | **muda a regra 1** (e a 2, para voltar a uma versão) |
+| 17 | 2.3.0 | Versões no GitHub (plano em [fase-17c.md](fase-17c.md), à espera do OK; voltar a uma versão ficou fora) | G | não; **muda a regra 1** |
 | 18 | 3.0.0 | Claude conectado ao relatório (MCP) | G | sim, **muda as regras 1 e 2** |
 
 Tamanho relativo entre as fases: P (pequena), M (média), G (grande).
