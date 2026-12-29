@@ -4,8 +4,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <Version>2.1.0</Version>
-    <!-- Exe properties, Configurações and the HTML show "2.1.0", never "2.1.0+<commit>" -->
+    <Version>2.2.0</Version>
+    <!-- Exe properties, Configurações and the HTML show "2.2.0", never "2.2.0+<commit>" -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Company>PbiQuality</Company>
     <Product>PbiQuality</Product>

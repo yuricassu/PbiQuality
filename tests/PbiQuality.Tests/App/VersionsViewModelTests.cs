@@ -103,6 +103,19 @@ public class VersionsViewModelTests
         Assert.Null(vm.Selected.Entry.Manifest!.Score); // the rules did not run: no score of another moment
     });
 
+    [Fact]
+    public Task Another_page_can_keep_one_before_it_changes_the_model() => UiThread.Run(async () =>
+    {
+        var store = new Store();
+        var vm = Page(store, Reading());
+        Assert.Null(await vm.KeepAsync("Antes de excluir 1 coluna"));
+        Assert.StartsWith("Antes de excluir 1 coluna", vm.Versions.Single().Comment);
+        Assert.Null(store.LastCopy);
+
+        Assert.NotNull(await Page(store, () => throw new System.IO.IOException("x")).KeepAsync("y"));
+        Assert.Single(store.Kept);
+    });
+
     /// <summary>CA8.</summary>
     [Fact]
     public Task The_copy_starts_unmarked_when_it_takes_data_or_a_password() => UiThread.Run(async () =>

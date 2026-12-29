@@ -3,7 +3,7 @@
 Ferramenta externa do Power BI Desktop que avalia a qualidade do modelo e do relatório aberto. Tudo roda na sua
 máquina: nada é enviado para a internet.
 
-Versão atual: **2.1.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
+Versão atual: **2.2.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
 
 ## O que faz
 
@@ -14,6 +14,9 @@ Versão atual: **2.1.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limita�
 - **Não usados**: tabelas, colunas e medidas que nenhum visual, filtro ou indicador usa, no relatório aberto e nos
   outros que você adicionar (.pbix e PBIP), com o motivo, a cadeia "usado só por" e o tamanho na memória do Power BI
   Desktop; copiar a lista ou exportar CSV.
+- **Excluir colunas** (em Não usados): exclui colunas calculadas sem uso. Antes, confere o modelo aberto e todos os relatórios da lista, diz o que
+  não dá para ver, pede sua confirmação e guarda um backup; Desfazer e Restaurar trazem a coluna de volta. Para as que vêm do Power Query, mostra
+  a etapa pronta para você colar na consulta.
 - **Power Query**: as consultas do modelo, com o tipo da origem, as etapas e o que cada uma usa. Avisa sobre senha ou chave
   escrita na consulta, arquivo deste computador, endereço web montado e consulta que ninguém usa. Senhas, servidores e
   caminhos nunca aparecem na tela nem no relatório.
@@ -70,9 +73,10 @@ Se for diferente, não abra. Se for igual e você confia em quem enviou, o próp
 3. Navegue pelas páginas; em **Visão geral**, use **Gerar relatório** para criar o HTML.
 4. Se gravar alguma alteração, salve o arquivo no Power BI Desktop depois.
 
-A ferramenta só lê o modelo, exceto nas páginas Formatar DAX, Ajustar medidas, Colunas e tabelas, Descrever por
+A ferramenta só lê o modelo, exceto nas páginas Formatar DAX, Ajustar medidas, Colunas e tabelas, Excluir colunas, Descrever por
 planilha e Restaurar de um backup, e só depois da sua confirmação. Ela grava apenas a expressão, o formato, a descrição e a
-pasta de medidas; se a coluna fica oculta, o "Não resumir" e o formato dela; e a descrição de colunas e tabelas.
+pasta de medidas; se a coluna fica oculta, o "Não resumir" e o formato dela; e a descrição de colunas e tabelas. A única coisa que ela
+exclui é uma coluna calculada sem uso, e só recria a que ela mesma excluiu.
 
 ### Cuidado com a cópia dos arquivos de uma versão
 

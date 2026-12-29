@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.2.0] - 2026-12-28
+
+### Adicionado
+- **Excluir colunas**, em Não usados: exclui do modelo colunas calculadas sem uso. Nada vem marcado.
+- Antes de excluir, a ferramenta procura usos no modelo aberto (DAX, segurança, relacionamentos, hierarquias, ordenação, perspectivas, traduções,
+  agregações) e lê de novo todos os relatórios da lista. O que tem uso, ou uma referência que ela não reconhece, fica bloqueado, com o motivo.
+- Confirmação que lista as colunas e o que não foi conferido, backup da definição completa e, se você quiser, uma versão guardada antes.
+- **Desfazer** e **Restaurar de um backup** recriam a coluna igual, com a mesma identidade.
+- Depois de excluir, mostra na hora se algo passou a ter erro no modelo.
+- Para colunas que vêm do Power Query, a etapa pronta para copiar e colar na consulta.
+
+### Limitações conhecidas
+- Colunas que vêm do Power Query não são excluídas pela ferramenta: elas voltariam na próxima atualização.
+- Uma coluna recriada fica sem valores até você usar Atualizar no Power BI Desktop.
+- O backup de uma exclusão só recria colunas na mesma conta do Windows e se o arquivo não foi alterado. A fórmula continua legível nele.
+- Relatórios publicados, relatórios fora da lista, Analisar no Excel e outros modelos não são conferidos.
+- Os relatórios são lidos do arquivo salvo: salve antes de conferir.
+- Modelos com nível de compatibilidade 1702 ou maior (funções DAX próprias) não podem ter colunas excluídas por aqui.
+- Visto num projeto de teste (.pbip); ainda não com um `.pbix`, com atualização incremental nem com DirectQuery.
+
 ## [2.1.0] - 2026-12-28
 
 ### Adicionado

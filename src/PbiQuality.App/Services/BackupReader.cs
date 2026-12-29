@@ -64,6 +64,10 @@ public static class BackupReader
             || backup.Kind is { } kind && !Enum.IsDefined(kind)
             // What a page wrote; only the backup of an undo or a restore may hold the way back.
             || backup.Kind is null or WriteKind.Write && backup.Changes.Any(c => !c.IsOffered)
+            // Either columns or values, never both.
+            || backup.IsRemoval != backup.Removals is { Count: > 0 } || backup.IsRemoval && backup.Changes.Count > 0
+            || backup.Removals is { } removals && (removals.Any(c => c is not { IsValid: true })
+                || removals.DistinctBy(c => (c.Table.ToUpperInvariant(), c.Name.ToUpperInvariant())).Count() != removals.Count)
             || backup.CreatedAt == default)
             throw new BackupFileException(Damaged);
 

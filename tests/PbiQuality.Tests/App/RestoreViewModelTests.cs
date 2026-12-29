@@ -147,7 +147,7 @@ public class RestoreViewModelTests
         var vm = await Load(s, Entry(20, BackupOrigin.ThisFile,
             new("medidas", "c", "sum ( vendas[valor] )", "SUM ( vendas[valor] )"), new("medidas", "a", "2", "2"), new("medidas", "c", "Antiga", "Nova", ModelProperty.Description)));
 
-        var dax = vm.Rows.Single(r => r is { Reference: "[c]", IsDax: true });
+        var dax = vm.Rows.Cast<RestoreRow>().Single(r => r is { Reference: "[c]", IsDax: true });
         Assert.Contains("apaga comentários", dax.StateText);
         Assert.True(dax.CanCompare);
         Assert.Equal("-- nota SUM(vendas[valor])", dax.CurrentLine);
@@ -156,7 +156,7 @@ public class RestoreViewModelTests
         Assert.Equal((false, true, "2"), (other.CanSelect, other.CanCompare, other.NewText));
         Assert.Contains("não troca fórmulas", other.StateText);
 
-        var text = vm.Rows.Single(r => r is { Reference: "[c]", IsDax: false });
+        var text = vm.Rows.Cast<RestoreRow>().Single(r => r is { Reference: "[c]", IsDax: false });
         Assert.Equal("[c], medidas, Descrição, atual Nova, no backup Antiga. Ainda está como a ferramenta gravou. Marcada.", text.AccessibleName);
         Assert.Equal("DAX de 2 e descrição de 1 medida", vm.Items[0].What);
 

@@ -3,18 +3,18 @@ using PbiQuality.Core;
 namespace PbiQuality.Files.Versions;
 
 /// <summary>
-/// The key of the fingerprints of this Windows account. It is not in the folder of the versions: a copy of that folder does
+/// A key of this Windows account: of the fingerprints of the versions or, with another file, of the seals of the backups. It is not in the folder of the versions: a copy of that folder does
 /// not take along what is needed to guess a password.
 /// </summary>
-public sealed class VersionKeyStore(string? folder = null)
+public sealed class VersionKeyStore(string? folder = null, string file = "versions.key")
 {
     private readonly string _path = Path.Combine(
-        folder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PbiQuality", "keys"), "versions.key");
+        folder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PbiQuality", "keys"), file);
 
     /// <summary>The key, made the first time. A damaged one gives place to another: what it made is no longer compared, and the tool says so.</summary>
     public Fingerprint Get()
     {
-        using var mutex = new Mutex(false, "PbiQuality.versions.key");
+        using var mutex = new Mutex(false, "PbiQuality." + file);
         var owned = false;
         try
         {

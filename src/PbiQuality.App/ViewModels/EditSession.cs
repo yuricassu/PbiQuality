@@ -38,6 +38,9 @@ public sealed class EditSession
     /// <summary>The higher, the more recent the last write of this property; the same for what was written together.</summary>
     public int OrderOf(ModelProperty property) => _writeOrder.GetValueOrDefault(property);
 
+    /// <summary>The last time columns were deleted or brought back in the open model, or null.</summary>
+    public ColumnBatch? LastColumns { get; set; }
+
     /// <summary>The backup of the most recent write, whatever it wrote.</summary>
     public string? LastBackupPath { get; private set; }
 
@@ -70,6 +73,7 @@ public sealed class EditSession
     {
         _writes.Clear();
         LastBackupPath = null;
+        LastColumns = null;
     }
 
     /// <summary>
@@ -83,6 +87,7 @@ public sealed class EditSession
         (_model, _databaseId) = (opened, snapshot.DatabaseId);
         foreach (var (property, _) in _writes.Where(w => w.Value.DatabaseId != snapshot.DatabaseId).ToList()) _writes.Remove(property);
         if (_writes.Count == 0) LastBackupPath = null;
+        if (LastColumns?.DatabaseId != snapshot.DatabaseId) LastColumns = null;
 
         var drafts = _drafts.Where(d => d.Key.Model == _model).ToList();
         if (drafts.Count == 0) return;

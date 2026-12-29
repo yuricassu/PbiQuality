@@ -25,7 +25,10 @@ public sealed class BackupRow(BackupEntry entry, int matches, int objects)
     public string When { get; } = entry.Backup.CreatedAt.ToString("dd/MM/yyyy 'às' HH:mm", CultureInfo.InvariantCulture);
 
     /// <summary>"Formato de 3 medidas", "Formato de 3 e descrição de 2 medidas" or, for one value, "Formato de [Total]".</summary>
-    public string What { get; } = ChangeText.Summarize(entry.Backup.Changes);
+    public string What { get; } = entry.Backup.Removals is { } removals
+        ? removals is [var only] ? $"Coluna excluída: {only.Reference}"
+            : $"{removals.Count} colunas excluídas{(removals.Select(c => c.Table).Distinct().ToList() is [var table] ? $" de {table}" : "")}"
+        : ChangeText.Summarize(entry.Backup.Changes);
 
     /// <summary>These hold the values the other way around: what an undo or a restore replaced.</summary>
     public string? KindText => Entry.Backup.Kind switch
@@ -47,6 +50,8 @@ public sealed class BackupRow(BackupEntry entry, int matches, int objects)
     {
         get
         {
+            if (Entry.Backup.IsRemoval)
+                return Objects == 1 ? $"a tabela dela {(Matches == 1 ? "existe" : "não existe")} neste modelo" : $"{Matches} de {Objects} estão em tabelas que existem neste modelo";
             var kinds = Entry.Backup.Changes.Select(c => ModelChange.KindOf(c.Property)).Distinct().ToList();
             var (all, one, many) = kinds is [var kind] ? ("as", $"a {ChangeText.Noun(kind).One}", ChangeText.Noun(kind).Many) : ("os", "o item", "itens");
             return Matches != Objects ? $"{Matches} de {Objects} {many} {(Matches == 1 ? "existe" : "existem")} neste modelo"
@@ -145,8 +150,9 @@ public sealed partial class RestoreViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasList), nameof(IsEmpty))]
     private IReadOnlyList<BackupRow> _items = [];
     [ObservableProperty] private BackupRow? _selected;
-    [ObservableProperty] private IReadOnlyList<RestoreRow> _rows = [];
-    [ObservableProperty] private RestoreRow? _selectedRow;
+    /// <summary><see cref="RestoreRow"/>, or <see cref="RemovedColumnRow"/> when the backup is of deleted columns.</summary>
+    [ObservableProperty] private IReadOnlyList<ValueRow> _rows = [];
+    [ObservableProperty] private ValueRow? _selectedRow;
     [ObservableProperty] private string? _errorTitle;
     [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private string? _errorDetail;
@@ -203,6 +209,7 @@ public sealed partial class RestoreViewModel : ObservableObject
         var values = new ModelValues(_snapshot);
         var rows = list.Backups.Select(b =>
         {
+            if (b.Backup.Removals is { } columns) return new BackupRow(b, columns.Count(c => _snapshot.FindTable(c.Table) is not null), columns.Count);
             var objects = b.Backup.Changes.DistinctBy(c => (ModelChange.KindOf(c.Property), c.Table.ToUpperInvariant(), c.Name.ToUpperInvariant())).ToList();
             return new BackupRow(b, objects.Count(c => values.Find(c.Table, c.Name, c.Property) is not null), objects.Count);
         }).ToList();
@@ -230,12 +237,21 @@ public sealed partial class RestoreViewModel : ObservableObject
     partial void OnSelectedChanged(BackupRow? value)
     {
         IsOriginConfirmed = false;
-        var plan = value is null ? [] : RestorePlanner.Plan(value.Entry.Backup, _snapshot);
-        AlreadyThere = plan.Count(i => i.State == RestoreState.AlreadyThere);
         // What can be restored first; the order of the backup inside each part.
-        Rows = plan.Where(i => i.State != RestoreState.AlreadyThere)
-            .OrderBy(i => !i.CanRestore)
-            .Select(i => new RestoreRow(i, OnMarked)).ToList();
+        if (value?.Entry.Backup.Removals is { } removals)
+        {
+            var columns = removals.Select(c => new RemovedColumnRow(c, _snapshot, OnMarked, value.Entry.IsTrusted)).ToList();
+            AlreadyThere = columns.Count(c => c.IsThere);
+            Rows = columns.Where(c => !c.IsThere).OrderBy(c => !c.CanSelect).ToList();
+        }
+        else
+        {
+            var plan = value is null ? [] : RestorePlanner.Plan(value.Entry.Backup, _snapshot);
+            AlreadyThere = plan.Count(i => i.State == RestoreState.AlreadyThere);
+            Rows = plan.Where(i => i.State != RestoreState.AlreadyThere)
+                .OrderBy(i => !i.CanRestore)
+                .Select(i => new RestoreRow(i, OnMarked)).ToList();
+        }
         SelectedRow = Rows.FirstOrDefault();
         OnMarked();
         foreach (var name in new[] { nameof(AlreadyThere), nameof(AlreadyThereText), nameof(NeedsConfirmation), nameof(ConfirmText), nameof(HasRows), nameof(NothingText), nameof(CanMark), nameof(HasChanged) })
@@ -243,11 +259,14 @@ public sealed partial class RestoreViewModel : ObservableObject
     }
 
     public int AlreadyThere { get; private set; }
-    public string? AlreadyThereText => AlreadyThere == 0 || Rows.Count == 0 ? null : AlreadyThere == 1 ? "1 valor já é igual ao do backup." : $"{AlreadyThere} valores já são iguais aos do backup.";
+    private bool IsRemoval => Selected?.Entry.Backup.IsRemoval == true;
+    public string? AlreadyThereText => AlreadyThere == 0 || Rows.Count == 0 ? null
+        : IsRemoval ? TableItem.Plural(AlreadyThere, "coluna já está no modelo.", "colunas já estão no modelo.") : AlreadyThere == 1 ? "1 valor já é igual ao do backup." : $"{AlreadyThere} valores já são iguais aos do backup.";
     public bool HasRows => Rows.Count > 0;
 
     /// <summary>Why nothing of this backup can be restored, or null.</summary>
     public string? NothingText => Selected is null || CanMark ? null
+        : IsRemoval ? Rows.Count == 0 ? "As colunas deste backup já estão no modelo." : "Nenhuma coluna deste backup pode voltar. O motivo está em cada uma."
         : Rows.Count == 0 ? "O modelo já está igual a este backup." : "Nenhum valor deste backup pode ser restaurado. O motivo está em cada um.";
 
     public bool HasChanged => Rows.Any(r => r.IsWarning);
@@ -256,10 +275,10 @@ public sealed partial class RestoreViewModel : ObservableObject
     public bool NeedsConfirmation => Selected?.IsUnknown == true && CanMark;
     public string ConfirmText => Selected is { } b ? "Confirmo que este backup é deste modelo" : "";
 
-    private List<RestoreRow> Marked => Rows.Where(r => r is { IsSelected: true, CanSelect: true }).ToList();
+    private List<ValueRow> Marked => Rows.Where(r => r is { IsSelected: true, CanSelect: true }).ToList();
     public int MarkedCount => Marked.Count;
-    public string RestoreText => MarkedCount == 0 ? "Restaurar…" : $"Restaurar {TableItem.Plural(MarkedCount, "valor", "valores")}…";
-    public string MarkedText => $"{MarkedCount} de {TableItem.Plural(Rows.Count(r => r.CanSelect), "valor marcado", "valores marcados")}";
+    public string RestoreText => MarkedCount == 0 ? "Restaurar…" : IsRemoval ? $"Recriar {TableItem.Plural(MarkedCount, "coluna", "colunas")}…" : $"Restaurar {TableItem.Plural(MarkedCount, "valor", "valores")}…";
+    public string MarkedText => IsRemoval ? $"{MarkedCount} de {TableItem.Plural(Rows.Count(r => r.CanSelect), "coluna marcada", "colunas marcadas")}" : $"{MarkedCount} de {TableItem.Plural(Rows.Count(r => r.CanSelect), "valor marcado", "valores marcados")}";
 
     /// <summary>Why the button is off, or null.</summary>
     public string? Hint => !CanMark ? NothingText
@@ -287,8 +306,17 @@ public sealed partial class RestoreViewModel : ObservableObject
     private async Task RestoreAsync()
     {
         if (Selected is not { } backup) return;
-        var marked = Marked;
         ErrorTitle = ErrorMessage = ErrorDetail = null;
+        if (backup.Entry.Backup.IsRemoval)
+        {
+            var columns = Marked.OfType<RemovedColumnRow>().Select(r => r.Column).ToList();
+            var from = $"Backup de {backup.When}." + (backup.IsUnknown ? $" Ele não diz de que arquivo é. Você confirmou que é deste modelo: {backup.MatchText}." : "");
+            var problem = await _writes.RestoreColumnsAsync(backup.Entry, columns,
+                DeleteColumnsViewModel.RecreationQuestion(columns, $"Recriar {TableItem.Plural(columns.Count, "coluna", "colunas")}?", from));
+            if (problem is not null) ShowError(problem.Title, problem.Message, problem.Detail);
+            return;
+        }
+        var marked = Marked.OfType<RestoreRow>().ToList();
 
         var lines = marked.Take(5).Select(r => $"{r.Reference}{ChangeText.Where(r.Table, r.Item.Property)}: " + (r.IsDax ? "a organização do DAX de antes" : $"{Short(r.CurrentText)} → {Short(r.NewText)}")).ToList();
         if (marked.Count > 5) lines.Add($"e mais {marked.Count - 5} (veja todos na lista)");

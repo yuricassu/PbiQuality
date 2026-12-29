@@ -185,6 +185,9 @@ public sealed class ModelViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     /// <summary>The page that restores a backup; null as above.</summary>
     public RestoreViewModel? Restore { get; init; }
 
+    /// <summary>"Excluir colunas", or null when nothing can be written.</summary>
+    public DeleteColumnsViewModel? Deletion { get; set; }
+
     /// <summary>"Descrever por planilha", or null when nothing can be written.</summary>
     public SheetViewModel? Sheet { get; set; }
 

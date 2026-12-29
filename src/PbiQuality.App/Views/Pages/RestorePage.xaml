@@ -39,7 +39,7 @@
             <DockPanel Margin="0,0,0,12">
                 <ui:Button DockPanel.Dock="Right" Content="Abrir pasta dos backups" Icon="{ui:SymbolIcon FolderOpen24}" Margin="12,0,0,0" Command="{Binding OpenFolderCommand}" />
                 <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center"
-                              Text="Só volta o que a ferramenta gravou em medidas, colunas e tabelas. Antes de gravar, os valores atuais vão para um backup novo." />
+                              Text="Só volta o que a ferramenta gravou ou excluiu. Antes de trocar um valor, o atual vai para um backup novo." />
             </DockPanel>
             <StackPanel Margin="0,0,0,12" Visibility="{Binding ErrorTitle, Converter={StaticResource EmptyToCollapsed}}">
                 <ui:InfoBar Severity="Error" IsOpen="True" IsClosable="False" Title="{Binding ErrorTitle}" Message="{Binding ErrorMessage}" />
@@ -158,7 +158,7 @@
                         </Style>
                     </ui:ListView.ItemContainerStyle>
                     <ui:ListView.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:RestoreRow}">
+                        <DataTemplate DataType="{x:Type vm:ValueRow}">
                             <controls:ValueComparison />
                         </DataTemplate>
                     </ui:ListView.ItemTemplate>

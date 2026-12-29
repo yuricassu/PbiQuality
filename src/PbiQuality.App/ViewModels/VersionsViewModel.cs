@@ -252,6 +252,25 @@ public sealed partial class VersionsViewModel(VersionServices services, string? 
         ReturnedToList?.Invoke();
     }
 
+    /// <summary>Asked by another page, right before it changes the model: keeps a version without the copy of the files.</summary>
+    /// <returns>Why it was not kept, or null.</returns>
+    public async Task<string?> KeepAsync(string comment)
+    {
+        if (File is null) return "o arquivo do relatório não é conhecido.";
+        if (IsWorking) return "a página Versões está fazendo outra coisa.";
+        try
+        {
+            var reading = await ReadAsync(CancellationToken.None);
+            if (_model is null) return "o modelo ainda não foi lido.";
+            var unsaved = reading.IsProject && reading.UnsavedChanges is not 0; // only what is saved is kept, and the version says so
+            var manifest = await ManifestAsync(reading, null) with { Comment = comment + (unsaved ? " (sem o que ainda não estava salvo)" : "") };
+            await services.Store.SaveAsync(manifest, reading.Content, null, null, CancellationToken.None);
+            await LoadAsync();
+            return null;
+        }
+        catch (Exception ex) { return Explain(ex); }
+    }
+
     /// <summary>The user said yes without knowing it: something else stays out, there is a password in the copy, or what they asked to copy is not there.</summary>
     private bool NewRisk(VersionReading now)
     {

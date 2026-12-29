@@ -1,8 +1,11 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using PbiQuality.Core;
+using PbiQuality.Files.Versions;
 
 namespace PbiQuality.App.Services;
 
@@ -15,6 +18,25 @@ public sealed record ModelBackup(
 
     /// <summary>What the write was. The backup of an undo or of a restore has the values the other way around. Missing before 1.5.0.</summary>
     public WriteKind? Kind { get; init; }
+
+    /// <summary>
+    /// The deleted columns, only with <see cref="WriteKind.Remove"/>, and then there are no changes. Versions before 2.2.0 do not know
+    /// that kind and refuse the file whole.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<RemovedColumn>? Removals { get; init; }
+
+    /// <summary>
+    /// Proof that this tool wrote the removals, on this Windows account: bringing a column back creates it, and only what the tool deleted may be
+    /// created (CLAUDE.md rule 2). A file edited by hand does not have it, and neither does one from another computer.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Seal { get; init; }
+
+    internal string SealWith(Fingerprint key) =>
+        key.Of(JsonSerializer.Serialize(new { Use = "backup-removals", FilePath, DatabaseId, CreatedAt = CreatedAt.ToString("s", CultureInfo.InvariantCulture), Removals }, JsonFiles.Compact));
+
+    [JsonIgnore] public bool IsRemoval => Kind == WriteKind.Remove;
 }
 
 /// <param name="Backups">Newest first, without the ones of another file.</param>
@@ -25,7 +47,11 @@ public sealed record BackupList(IReadOnlyList<BackupEntry> Backups, int Unreadab
     public int OfOtherFiles { get; init; }
 }
 
-public sealed record BackupEntry(string Path, ModelBackup Backup, BackupOrigin Origin);
+public sealed record BackupEntry(string Path, ModelBackup Backup, BackupOrigin Origin)
+{
+    /// <summary>False for removals without the seal of this tool: they are shown, and cannot be brought back.</summary>
+    public bool IsTrusted { get; init; } = true;
+}
 
 /// <summary>Saves the original values before anything is written to the model. Old backups are never deleted.</summary>
 public interface IBackupStore
@@ -42,8 +68,18 @@ public interface IBackupStore
     void OpenFolder(string? selectFile = null);
 }
 
-public sealed class BackupStore(string? folder = null) : IBackupStore
+/// <param name="keys">Where the key of the seals is, away from the backups.</param>
+public sealed class BackupStore(string? folder = null, VersionKeyStore? keys = null) : IBackupStore
 {
+    private readonly VersionKeyStore _keys = keys ?? new VersionKeyStore(folder is null ? null : Path.Combine(folder, "keys"), "backups.key");
+
+    private bool IsTrusted(ModelBackup backup)
+    {
+        if (!backup.IsRemoval) return true;
+        try { return backup.Seal is { } seal && seal == backup.SealWith(_keys.Get()); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     public string Folder { get; } = folder ?? Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PbiQuality", "backups");
 
@@ -52,6 +88,7 @@ public sealed class BackupStore(string? folder = null) : IBackupStore
 
     public Task<string> SaveAsync(ModelBackup backup) => Task.Run(() =>
     {
+        if (backup.IsRemoval) backup = backup with { Seal = backup.SealWith(_keys.Get()) };
         Directory.CreateDirectory(Folder);
         var baseName = $"{JsonFiles.SafeFileName(backup.File)}_{backup.CreatedAt:yyyy-MM-dd_HHmmss}";
         var path = Path.Combine(Folder, baseName + ".json");
@@ -73,7 +110,7 @@ public sealed class BackupStore(string? folder = null) : IBackupStore
                 var backup = BackupReader.Read(path);
                 var origin = BackupReader.OriginOf(backup, modelPath, databaseId);
                 if (origin == BackupOrigin.OtherFile) others++;
-                else if (backup.Changes.Count > 0) entries.Add(new(path, backup, origin));
+                else if (backup.Changes.Count > 0 || backup.IsRemoval) entries.Add(new(path, backup, origin) { IsTrusted = IsTrusted(backup) });
             }
             catch (BackupFileException)
             {

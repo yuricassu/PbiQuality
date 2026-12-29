@@ -18,6 +18,9 @@ public enum WriteKind
 
     /// <summary>The values of a backup. Can be undone.</summary>
     Restore,
+
+    /// <summary>Calculated columns deleted: the backup has their definition, and no values.</summary>
+    Remove,
 }
 
 /// <summary>
@@ -41,8 +44,8 @@ public sealed record WriteFailure(string Title, string Message, Exception? Detai
 /// The only way a page writes to the model: confirmation, then backup, then the write (CLAUDE.md rule 2).
 /// One per loaded model, shared by its pages, so two of them never write at the same time.
 /// </summary>
-public sealed class ModelWriteFlow(
-    ModelSnapshot snapshot, PowerBiInstance instance, IModelService models, IBackupStore backups, IConfirmationService confirm)
+public sealed partial class ModelWriteFlow(
+    ModelSnapshot snapshot, PowerBiInstance instance, IModelService models, IBackupStore backups, IConfirmationService confirm, IColumnService? columns = null)
 {
     private bool _busy; // from the confirmation on; used on the UI thread only
 
@@ -112,9 +115,7 @@ public sealed class ModelWriteFlow(
             string backupPath;
             try
             {
-                backupPath = await backups.SaveAsync(new ModelBackup(
-                    instance.FileName ?? snapshot.DatabaseName, instance.Server, snapshot.DatabaseId, DateTime.Now,
-                    BackupStore.ToolVersion, changes) { FilePath = ModelIdentity.PathOf(instance), Kind = kind });
+                backupPath = await backups.SaveAsync(NewBackup(changes, kind));
             }
             catch (Exception ex)
             {
@@ -145,6 +146,10 @@ public sealed class ModelWriteFlow(
             WritingChanged?.Invoke(false);
         }
     }
+
+    private ModelBackup NewBackup(IReadOnlyList<ModelChange> changes, WriteKind kind) => new(
+        instance.FileName ?? snapshot.DatabaseName, instance.Server, snapshot.DatabaseId, DateTime.Now, BackupStore.ToolVersion, changes)
+        { FilePath = ModelIdentity.PathOf(instance), Kind = kind };
 
     /// <summary>
     /// Restores what was written, starting from the values as read again after the write (the Desktop may store text

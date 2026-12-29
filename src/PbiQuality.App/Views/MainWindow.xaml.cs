@@ -29,6 +29,7 @@ public partial class MainWindow : FluentWindow
         vm.StructurePageRequested += () => RootNavigation.Navigate(typeof(StructurePage));
         // Not in the menu: the item of the page the user came from stays marked.
         vm.RestorePageRequested += () => RootNavigation.NavigateWithHierarchy(typeof(RestorePage));
+        vm.DeletionPageRequested += () => RootNavigation.NavigateWithHierarchy(typeof(DeleteColumnsPage));
         vm.SheetPageRequested += () => RootNavigation.NavigateWithHierarchy(typeof(SheetPage));
         SizeChanged += OnSizeChanged;
         RootNavigation.PaneOpened += (_, _) => ShowMenuTitles();

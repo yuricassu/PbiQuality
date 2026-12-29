@@ -44,6 +44,7 @@ public sealed class UnusedItem(ObjectUsage usage, string? ignoredReason = null, 
     /// <summary>"Coluna · em cadeia · vendas": the table goes last, since a long name is cut. "Sem uso" is what the page is about.</summary>
     public string SecondLine => string.Join(" · ", new[] { Type, IsIgnored ? "ignorado" : IsChain ? "em cadeia" : "", TableLine }.Where(p => p.Length > 0));
 
+    public string? IgnoredReason => ignoredReason;
     public bool IsIgnored => ignoredReason is not null;
 
     /// <summary>"Ignorado: usado em outro relatório".</summary>
@@ -107,6 +108,12 @@ public sealed partial class UsageViewModel : ObservableObject
 
     /// <summary>The reports whose visuals count as use.</summary>
     public ReportsViewModel Reports { get; }
+
+    /// <summary>Every unused object, whatever the filters.</summary>
+    public IReadOnlyList<UnusedItem> All => _all;
+
+    /// <summary>What is unused, ignored or measured is not the same any more, or is being read again.</summary>
+    public event Action? ListChanged;
 
     /// <summary>Raised when an analysis is ready (or cleared), so other pages can show where objects are used.</summary>
     public event Action<UsageAnalysis?>? AnalysisChanged;
@@ -401,7 +408,11 @@ public sealed partial class UsageViewModel : ObservableObject
         _isOrderChosen = true;
         Apply();
     }
-    partial void OnStateChanged(UsageState value) => OnPropertyChanged(nameof(NoUnused));
+    partial void OnStateChanged(UsageState value)
+    {
+        OnPropertyChanged(nameof(NoUnused));
+        ListChanged?.Invoke();
+    }
 
     private void SetAnalysis(UsageAnalysis? analysis)
     {
@@ -417,6 +428,7 @@ public sealed partial class UsageViewModel : ObservableObject
         foreach (var name in new[] { nameof(UnusedTables), nameof(UnusedColumns), nameof(UnusedMeasures), nameof(ChainCount),
                      nameof(IgnoredCount), nameof(HasIgnored), nameof(TotalUnused), nameof(TotalCaption), nameof(HasUnused), nameof(NoUnused), nameof(WarningText), nameof(Summary) })
             OnPropertyChanged(name);
+        ListChanged?.Invoke();
     }
 
     private void Apply()

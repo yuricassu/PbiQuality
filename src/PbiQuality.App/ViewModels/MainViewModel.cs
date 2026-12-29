@@ -33,6 +33,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IReportListStore? _reportLists;
     private readonly IStorageService? _storage;
     private readonly VersionServices? _versionServices;
+    private readonly IColumnService? _columns;
     private Task _sizes = Task.CompletedTask;
     private CancellationTokenSource? _loadCts;
 
@@ -40,8 +41,10 @@ public sealed partial class MainViewModel : ObservableObject
         IModelService models, ISnapshotStore store, Action<string> copyToClipboard, IReportService reports, IUserFiles files,
         IBackupStore? backups = null, IConfirmationService? confirm = null, IQualityReportStore? reportStore = null,
         IIgnoreStore? ignoreStore = null, INarrator? narrator = null, IHistoryStore? historyStore = null,
-        IReportListStore? reportLists = null, IStorageService? storage = null, VersionServices? versions = null)
+        IReportListStore? reportLists = null, IStorageService? storage = null, VersionServices? versions = null,
+        IColumnService? columns = null)
     {
+        _columns = columns;
         _versionServices = versions;
         _storage = storage;
         _reportLists = reportLists;
@@ -100,6 +103,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>The window should open "Restaurar de um backup".</summary>
     public event Action? RestorePageRequested;
+
+    /// <summary>The window should open "Excluir colunas".</summary>
+    public event Action? DeletionPageRequested;
 
     /// <summary>The window should open "Descrever por planilha".</summary>
     public event Action? SheetPageRequested;
@@ -249,7 +255,20 @@ public sealed partial class MainViewModel : ObservableObject
             ErrorAfterWrite = true;
         }
 
-        // async void (event handler): nothing may escape, or the dispatcher would take the app down.
+        await ReadAgainAsync();
+    }
+
+    private async void OnColumnsWritten(ColumnBatch batch)
+    {
+        Edits.LastColumns = batch;
+        if (batch.Kind == WriteKind.Restore) DeletionPageRequested?.Invoke(); // its result is there
+        if (batch.Columns.Count > 0) ModelChanged = ErrorAfterWrite = true;
+        await ReadAgainAsync();
+    }
+
+    /// <summary>For the "async void" handlers of a write: nothing may escape, or the dispatcher would take the app down.</summary>
+    private async Task ReadAgainAsync()
+    {
         try
         {
             if (CurrentInstance is not null) await LoadAsync(CurrentInstance, identifyAgain: true);
@@ -278,6 +297,9 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void OpenRestoreFromStructure() => OpenRestore(WritePage.Structure);
 
+    [RelayCommand]
+    private void OpenRestoreFromColumns() => OpenRestore(WritePage.Columns);
+
     private void OpenRestore(WritePage from)
     {
         if (Model?.Restore is null) return;
@@ -287,6 +309,17 @@ public sealed partial class MainViewModel : ObservableObject
 
     [RelayCommand]
     private void CloseRestore() => ShowWritePage(RestoreFrom);
+
+    // ---- Deleting columns ----
+
+    [RelayCommand]
+    private void OpenDeletion()
+    {
+        if (Model?.Deletion is not null) DeletionPageRequested?.Invoke();
+    }
+
+    [RelayCommand]
+    private void CloseDeletion() => NavigateRequested?.Invoke(Analysis.Overview.ObservationArea.Usage);
 
     // ---- Descriptions from a spreadsheet ----
 
@@ -324,6 +357,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         WritePage.Dax => FormatPageRequested,
         WritePage.Measures => DetailsPageRequested,
+        WritePage.Columns => DeletionPageRequested,
         _ => StructurePageRequested,
     })?.Invoke();
 
@@ -468,8 +502,9 @@ public sealed partial class MainViewModel : ObservableObject
             if (_backups is not null && _confirm is not null)
             {
                 // One per loaded model: every page that writes shares it.
-                writes = new ModelWriteFlow(snapshot, instance, _models, _backups, _confirm);
+                writes = new ModelWriteFlow(snapshot, instance, _models, _backups, _confirm, _columns);
                 writes.Written += OnWritten;
+                writes.ColumnsWritten += OnColumnsWritten;
                 writes.WritingChanged += writing => IsWriting = writing;
                 format = new FormatViewModel(snapshot, writes, Edits.LastWrite(ModelProperty.Expression));
                 details = new MeasureDetailsViewModel(snapshot, writes, Edits);
@@ -499,7 +534,6 @@ public sealed partial class MainViewModel : ObservableObject
                 model.Rules.Completed += _ => sheet.UpdateMissing();
             }
             Model?.Usage.Reports.Cancel(); // its page is gone: the disk is for the new one
-            Model = model;
             if (_versionServices is not null)
             {
                 if (Versions is null || Versions.File != path)
@@ -509,6 +543,9 @@ public sealed partial class MainViewModel : ObservableObject
                 }
                 Versions.Attach(model);
             }
+            if (writes is { CanDeleteColumns: true })
+                model.Deletion = new DeleteColumnsViewModel(snapshot, writes, Edits, model.Usage, _reports, _copy, Versions is { HasFile: true } versions ? versions.KeepAsync : null);
+            Model = model;
             State = ShellState.Ready;
             ErrorAfterWrite = false;
         }

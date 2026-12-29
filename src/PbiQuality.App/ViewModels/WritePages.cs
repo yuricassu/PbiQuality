@@ -8,6 +8,9 @@ public enum WritePage
     Dax,
     Measures,
     Structure,
+
+    /// <summary>Under "Não usados". Writes no property: only deletes and brings back columns.</summary>
+    Columns,
 }
 
 internal static class WritePages
@@ -20,6 +23,7 @@ internal static class WritePages
     {
         WritePage.Dax => "Formatar DAX",
         WritePage.Measures => "Ajustar medidas",
+        WritePage.Columns => "Excluir colunas",
         _ => "Colunas e tabelas",
     };
 }

@@ -8,6 +8,9 @@ namespace PbiQuality.App.Services;
 public interface IConfirmationService
 {
     Task<bool> ConfirmAsync(string title, string message, string primary, string cancel);
+
+    /// <summary>The same question about something that is deleted: the button that does it looks like danger.</summary>
+    Task<bool> ConfirmDeletionAsync(string title, string message, string primary, string cancel) => ConfirmAsync(title, message, primary, cancel);
 }
 
 /// <summary>A Fluent ContentDialog whose default button is Cancel, so Enter never writes.</summary>
@@ -17,7 +20,11 @@ public sealed class ConfirmationService : IConfirmationService
 
     public void SetHost(ContentDialogHost host) => _dialogs.SetDialogHost(host);
 
-    public async Task<bool> ConfirmAsync(string title, string message, string primary, string cancel)
+    public Task<bool> ConfirmAsync(string title, string message, string primary, string cancel) => AskAsync(title, message, primary, cancel, ControlAppearance.Primary);
+
+    public Task<bool> ConfirmDeletionAsync(string title, string message, string primary, string cancel) => AskAsync(title, message, primary, cancel, ControlAppearance.Danger);
+
+    private async Task<bool> AskAsync(string title, string message, string primary, string cancel, ControlAppearance appearance)
     {
         var dialog = new ContentDialog
         {
@@ -26,7 +33,7 @@ public sealed class ConfirmationService : IConfirmationService
             PrimaryButtonText = primary,
             CloseButtonText = cancel,
             DefaultButton = ContentDialogButton.Close,
-            PrimaryButtonAppearance = ControlAppearance.Primary,
+            PrimaryButtonAppearance = appearance,
         };
         return await _dialogs.ShowAsync(dialog, CancellationToken.None) == ContentDialogResult.Primary;
     }

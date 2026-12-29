@@ -148,6 +148,9 @@
                 <!-- Above both columns: in a small window they would leave no room for the list -->
                 <DockPanel Grid.Row="0" Grid.ColumnSpan="3" Margin="0,0,0,12">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                        <ui:Button Content="Excluir colunas…" Icon="{ui:SymbolIcon Delete24}" Margin="0,0,4,0"
+                                   Command="{Binding DataContext.OpenDeletionCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                   Visibility="{Binding DataContext.Model.Deletion, RelativeSource={RelativeSource AncestorType=Page}, Converter={StaticResource EmptyToCollapsed}}" />
                         <ui:Button Appearance="Transparent" Content="Copiar lista" Icon="{ui:SymbolIcon Copy24}" Command="{Binding CopyListCommand}" Margin="0,0,4,0" />
                         <ui:Button Appearance="Transparent" Content="Exportar CSV…" Icon="{ui:SymbolIcon ArrowDownload24}" Command="{Binding ExportCsvCommand}" />
                     </StackPanel>
@@ -295,7 +298,7 @@
                         <ui:Button Content="Copiar referência" Icon="{ui:SymbolIcon Copy24}" Margin="0,16,0,0"
                                    Command="{Binding DataContext.CopyReferenceCommand, ElementName=Root}" />
                         <ui:TextBlock Style="{StaticResource Caption}" Margin="0,12,0,0" TextWrapping="Wrap"
-                                      Text="Para remover, use o Power BI Desktop. Esta ferramenta nunca remove nada do modelo." />
+                                      Text="Colunas calculadas podem ser excluídas em Excluir colunas, com conferência e backup. O resto sai pelo Power BI Desktop." />
                     </StackPanel>
                 </ui:Card>
             </Grid>

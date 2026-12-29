@@ -1,0 +1,406 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using PbiQuality.Analysis.Usage;
+using PbiQuality.App.Services;
+using PbiQuality.Core;
+using PbiQuality.Core.Model;
+using PbiQuality.Files;
+using PbiQuality.ReportLayout;
+using Wpf.Ui.Controls;
+
+namespace PbiQuality.App.ViewModels;
+
+/// <summary>
+/// "Excluir colunas", under "Não usados": mark, check against the open model and the reports, delete (CLAUDE.md rule 2) and see the
+/// result, with its Desfazer. Nothing comes marked, and a mark is only good for the check made with it.
+/// </summary>
+public sealed partial class DeleteColumnsViewModel : ObservableObject
+{
+    private readonly ModelSnapshot _snapshot;
+    private readonly ModelWriteFlow _writes;
+    private readonly EditSession _edits;
+    private readonly UsageViewModel _usage;
+    private readonly IReportService _reports;
+    private readonly Action<string> _copy;
+    private readonly Func<string, Task<string?>>? _keepVersion;
+    private IReadOnlyList<ColumnRow> _all = [];
+    private int _checkVersion;
+
+    /// <param name="keepVersion">Keeps a version of the report with this comment; gives why it could not, or null. Null when the file is not known.</param>
+    public DeleteColumnsViewModel(ModelSnapshot snapshot, ModelWriteFlow writes, EditSession edits, UsageViewModel usage, IReportService reports,
+        Action<string> copyToClipboard, Func<string, Task<string?>>? keepVersion = null)
+    {
+        (_snapshot, _writes, _edits, _usage, _reports, _copy, _keepVersion) = (snapshot, writes, edits, usage, reports, copyToClipboard, keepVersion);
+        Last = edits.LastColumns;
+        KeepsVersion = CanKeepVersion;
+        // Same lifetime as this page.
+        writes.WritingChanged += writing => { if (writing) ClearError(); IsWriting = writing; };
+        writes.ProgressChanged += text => ProgressText = text;
+        usage.ListChanged += Rebuild;
+        Rebuild();
+    }
+
+    // ---- The list ----
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NoResults), nameof(MarkFoundText), nameof(CanMarkFound))]
+    private IReadOnlyList<ColumnRow> _items = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(QueryStep), nameof(QueryStepNote))]
+    private ColumnRow? _selectedItem;
+
+    [ObservableProperty] private string _searchText = "";
+    partial void OnSearchTextChanged(string value) => Filter();
+
+    /// <summary>Why nothing can be deleted now, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasProblem), nameof(ShowList), nameof(ShowEmpty), nameof(CanEdit))]
+    private string? _problem;
+
+    public bool HasProblem => Problem is not null;
+    public bool IsLoading => _usage.IsLoading;
+    public bool ShowList => !IsLoading && _all.Count > 0;
+    public bool ShowEmpty => !IsLoading && !HasProblem && _all.Count == 0;
+    public bool NoResults => ShowList && Items.Count == 0;
+    public string CountText => ChangeText.Join(new[]
+    {
+        Part(0, "coluna calculada", "colunas calculadas"), Part(1, "que não pode ser excluída", "que não podem ser excluídas"), Part(2, "coluna do Power Query", "colunas do Power Query"),
+    }.OfType<string>().ToList());
+    private string? Part(int rank, string one, string many) => _all.Count(r => r.Rank == rank) is > 0 and var n ? TableItem.Plural(n, one, many) : null;
+
+    /// <summary>The reports, the ignored findings or the sizes changed. The marks stay; what was checked does not count any more.</summary>
+    private void Rebuild()
+    {
+        var marked = Marked.Select(r => r.Wanted).ToHashSet();
+        var sizes = _usage.All.Where(i => i.Usage.Object.ObjectType == ObjectTypes.Column).ToLookup(i => (i.Table, i.Name));
+        Problem = _usage.IsLoading ? null : RemovalCandidates.ProblemOf(_usage.Analysis);
+        _all = _usage.Analysis is not { } analysis ? [] : RemovalCandidates.Of(_snapshot, analysis, c => sizes[(c.Table, c.Name)].FirstOrDefault()?.IgnoredReason)
+            .Select(c => new ColumnRow(c, sizes[(c.Column.Table, c.Column.Name)].FirstOrDefault()?.Size ?? ObjectSize.None, OnMarked))
+            .OrderBy(r => r.Rank).ThenByDescending(r => r.Size.Bytes ?? -1).ThenBy(r => r.Table, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        foreach (var row in _all.Where(r => r.CanSelect && marked.Contains(r.Wanted))) row.IsSelected = true;
+        Filter();
+        OnMarked();
+        foreach (var name in new[] { nameof(IsLoading), nameof(ShowList), nameof(ShowEmpty), nameof(CountText), nameof(CheckedWhat) }) OnPropertyChanged(name);
+    }
+
+    private void Filter()
+    {
+        var term = SearchText.Trim();
+        var keep = SelectedItem?.Reference;
+        Items = _all.Where(r => term.Length == 0 || r.Matches(term)).ToList();
+        SelectedItem = Items.FirstOrDefault(r => r.Reference == keep) ?? Items.FirstOrDefault();
+    }
+
+    [RelayCommand]
+    private void ClearSearch() => SearchText = "";
+
+    /// <summary>Only what a search found, so that nobody marks hundreds by accident.</summary>
+    public bool CanMarkFound => SearchText.Trim().Length > 0 && Found.Count > 0;
+    private List<ColumnRow> Found => Items.Where(r => r.CanSelect && !r.IsSelected).ToList();
+    public string MarkFoundText => Found.Count == 1 ? "Marcar a encontrada" : $"Marcar as {Found.Count} encontradas";
+
+    [RelayCommand]
+    private void MarkFound()
+    {
+        if (CanEdit) foreach (var row in Found) row.IsSelected = true;
+    }
+
+    [RelayCommand]
+    private void ToggleSelected()
+    {
+        if (CanEdit && SelectedItem is { CanSelect: true } row) row.IsSelected = !row.IsSelected;
+    }
+
+    private List<ColumnRow> Marked => _all.Where(r => r is { IsSelected: true, CanSelect: true }).ToList();
+
+    private void OnMarked()
+    {
+        _checkVersion++; // an answer on its way is about other marks
+        IsUnderstood = false;
+        if (!Marked.All(r => r.IsFree)) CheckedAt = null;
+        foreach (var name in new[] { nameof(MarkedText), nameof(CheckText), nameof(DeleteText), nameof(IsChecked), nameof(Hint), nameof(MarkFoundText), nameof(CanMarkFound) }) OnPropertyChanged(name);
+        CheckCommand.NotifyCanExecuteChanged();
+        DeleteCommand.NotifyCanExecuteChanged();
+    }
+
+    private static long BytesOf(IEnumerable<ColumnRow> rows) => rows.Where(r => r.Size.IsMeasured).Sum(r => r.Size.Bytes ?? 0);
+
+    private static string Count(int n) => TableItem.Plural(n, "coluna", "colunas");
+
+    public string MarkedText
+    {
+        get
+        {
+            var marked = Marked;
+            if (marked.Count == 0) return "Nenhuma coluna marcada";
+            var bytes = BytesOf(marked);
+            return TableItem.Plural(marked.Count, "coluna marcada", "colunas marcadas") + (bytes > 0 ? $" · {ModelSizes.Format(bytes)}" : "");
+        }
+    }
+
+    // ---- What has to leave a query ----
+
+    /// <summary>For the table of the selected column: all its unused columns go in one step.</summary>
+    public string? QueryStep => SelectedItem is { IsFromQuery: true } row ? RemovalCandidates.QueryStep(SameQuery(row)) : null;
+    public string? QueryStepNote => SelectedItem is not { IsFromQuery: true } row ? null
+        : SameQuery(row).Count == 1 ? "Troque \"Etapa anterior\" pelo nome da última etapa da consulta."
+        : $"Tira as {SameQuery(row).Count} colunas não usadas de {row.Table}. Troque \"Etapa anterior\" pelo nome da última etapa da consulta.";
+    private List<string> SameQuery(ColumnRow row) => _all.Where(r => r.IsFromQuery && r.Table == row.Table).Select(r => r.Name).ToList();
+
+    [ObservableProperty] private string? _copyMessage;
+
+    [RelayCommand]
+    private void CopyQueryStep()
+    {
+        if (QueryStep is not { } step) return;
+        try
+        {
+            _copy(step);
+            CopyMessage = "Etapa copiada.";
+        }
+        catch (System.Runtime.InteropServices.ExternalException) { CopyMessage = "Não foi possível copiar. Tente de novo."; }
+    }
+
+    partial void OnSelectedItemChanged(ColumnRow? value) => CopyMessage = null;
+
+    // ---- The check ----
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEdit), nameof(IsBusy), nameof(Hint))]
+    [NotifyCanExecuteChangedFor(nameof(CheckCommand), nameof(DeleteCommand))]
+    private bool _isChecking;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEdit), nameof(IsBusy), nameof(Hint))]
+    [NotifyCanExecuteChangedFor(nameof(CheckCommand), nameof(DeleteCommand), nameof(UndoCommand))]
+    private bool _isWriting;
+
+    public bool IsBusy => IsChecking || IsWriting;
+    public bool CanEdit => !IsBusy && !HasProblem;
+    [ObservableProperty] private string _progressText = "";
+
+    /// <summary>When everything marked was checked; null when something was not.</summary>
+    [ObservableProperty] private DateTime? _checkedAt;
+    public bool IsChecked => CheckedAt is not null && Marked is { Count: > 0 } marked && marked.All(r => r.IsFree);
+
+    /// <summary>"Conferência pronta: 2 sem uso encontrado, 1 bloqueada."</summary>
+    [ObservableProperty] private string? _checkResult;
+
+    public string CheckText => Marked.Count == 0 ? "Conferir" : $"Conferir {Count(Marked.Count)}";
+    private bool CanCheck() => CanEdit && Marked.Count > 0 && !IsChecked;
+
+    [RelayCommand(CanExecute = nameof(CanCheck))]
+    private async Task CheckAsync()
+    {
+        ClearError();
+        CheckResult = null;
+        var marked = Marked;
+        var version = _checkVersion;
+        ProgressText = $"Conferindo {Count(marked.Count)} nos relatórios e no modelo…";
+        IsChecking = true;
+        try
+        {
+            var (problem, uses) = await LookAtReportsAsync(marked);
+            if (problem is not null) { ShowError("Não dá para conferir", problem, null); return; }
+            var answers = await _writes.CheckColumnsAsync(marked.Select(r => r.Wanted).ToList());
+            if (version != _checkVersion)
+            {
+                CheckResult = "A lista mudou durante a conferência. Confira de novo.";
+                return;
+            }
+            for (var i = 0; i < marked.Count; i++)
+            {
+                var blocks = uses[marked[i]].Concat(answers[i].Blocks).ToList();
+                marked[i].Check = blocks.Count > 0 ? answers[i] with { Definition = null, Blocks = blocks } : answers[i];
+            }
+            var free = marked.Count(r => r.IsFree);
+            foreach (var row in marked.Where(r => !r.IsFree)) row.IsSelected = false;
+            if (free > 0) CheckedAt = DateTime.Now;
+            OnMarkedChecked();
+            CheckResult = free == marked.Count ? $"Conferência pronta: nenhum uso encontrado {(free == 1 ? "da coluna marcada" : $"das {free} colunas marcadas")}."
+                : free == 0 ? $"{(marked.Count == 1 ? "A coluna marcada não pode ser excluída" : "Nenhuma das colunas marcadas pode ser excluída")}. Veja o motivo na lista."
+                : $"Conferência pronta: {free} sem uso encontrado, {TableItem.Plural(marked.Count - free, "bloqueada", "bloqueadas")}.";
+        }
+        catch (Exception ex) { ShowError("Não foi possível conferir", ex is Tom.ModelConnectionException ? ex.Message : "O modelo continua como estava.", ex); }
+        finally { IsChecking = false; }
+    }
+
+    private void OnMarkedChecked()
+    {
+        foreach (var name in new[] { nameof(IsChecked), nameof(Hint), nameof(DeleteText), nameof(MarkedText), nameof(CheckText), nameof(CheckedWhat), nameof(CheckedShort) }) OnPropertyChanged(name);
+        CheckCommand.NotifyCanExecuteChanged();
+        DeleteCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>The files may have been saved since the page read them: reads every report of the list again.</summary>
+    /// <returns>Why the check cannot be made, or the uses found for each column.</returns>
+    private async Task<(string? Problem, IReadOnlyDictionary<ColumnRow, IReadOnlyList<string>> Uses)> LookAtReportsAsync(IReadOnlyList<ColumnRow> rows)
+    {
+        var none = new Dictionary<ColumnRow, IReadOnlyList<string>>();
+        if (_usage.Analysis is not { } shown || Problem is not null) return (Problem ?? "Os relatórios ainda não foram lidos.", none);
+        var (read, failed) = (new List<ReportUsage>(), new List<ReportFailure>());
+        foreach (var path in shown.Reports.Select(r => r.Path))
+        {
+            try { read.Add(await _reports.ReadAsync(path)); }
+            catch (Exception ex) { failed.Add(new(path, ex.Message)); }
+        }
+        var now = await Task.Run(() => UsageAnalyzer.Analyze(_snapshot, read, failed));
+        if (RemovalCandidates.ProblemOf(now) is { } problem) return (problem, none);
+        ReadReports = now.Reports;
+        return (null, rows.ToDictionary(r => r, r => now.Find(ObjectTypes.Column, r.Table, r.Name) is { IsUnused: false } use ? Where(use) : (IReadOnlyList<string>)[]));
+    }
+
+    private static IReadOnlyList<string> Where(ObjectUsage use) =>
+        use.Locations.Count == 0 ? [use.Reason] : [$"Usada em {ChangeText.Join(use.Locations.Take(3).Select(l => l.Describe()).ToList())}{(use.Locations.Count > 3 ? $" e mais {use.Locations.Count - 3}" : "")}."];
+
+    private IReadOnlyList<ReportUsage>? ReadReports { get; set; }
+
+    /// <summary>The same words on the page and in the confirmation.</summary>
+    public string CheckedShort => $"Conferidos: o modelo aberto e {TableItem.Plural((ReadReports ?? []).Count, "relatório", "relatórios")} da lista, como {((ReadReports ?? []).Count == 1 ? "está salvo" : "estão salvos")}.";
+    public string NotChecked => "Não conferidos: relatórios publicados, relatórios fora da lista, Analisar no Excel e outros modelos.";
+
+    /// <summary>What was looked at, in full: nothing here says that a column is safe to delete.</summary>
+    public string CheckedWhat
+    {
+        get
+        {
+            var reports = ReadReports ?? _usage.Analysis?.Reports ?? [];
+            var name = _usage.Analysis is { } a ? (Func<string, string>)a.NameOf : ReportNames.Of;
+            return string.Join("\n", new[]
+            {
+                $"Visuais, filtros e indicadores de {ChangeText.Join(reports.Select(r => $"{name(r.Path)} (salvo em {r.SavedAt:dd/MM/yyyy 'às' HH:mm})").ToList())}.",
+                $"DAX de {TableItem.Plural(_snapshot.AllMeasures.Count(), "medida", "medidas")}, das colunas e tabelas calculadas, dos itens de cálculo e dos filtros de segurança.",
+                "Relacionamentos, hierarquias, ordenação, agrupamentos, agregações, perspectivas, traduções e permissões de coluna.",
+            });
+        }
+    }
+
+    // ---- Deleting ----
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Hint))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteCommand))]
+    private bool _isUnderstood;
+
+    public bool CanKeepVersion => _keepVersion is not null;
+    [ObservableProperty] private bool _keepsVersion;
+
+    public string DeleteText => Marked.Count == 0 ? "Excluir…" : $"Excluir {Count(Marked.Count)}…";
+    public string? Hint => HasProblem || IsBusy ? null : Marked.Count == 0 ? "Marque o que quer excluir. Nada vem marcado."
+        : !IsChecked ? "Antes de excluir, a ferramenta confere o modelo aberto e os relatórios da lista."
+        : !IsUnderstood ? "Marque que entendeu o que foi conferido." : null;
+
+    private bool CanDelete() => CanEdit && IsChecked && IsUnderstood;
+
+    [RelayCommand(CanExecute = nameof(CanDelete))]
+    private async Task DeleteAsync()
+    {
+        var marked = Marked;
+        var definitions = marked.Select(r => r.Check!.Definition!).ToList();
+        var n = Count(marked.Count);
+        var names = string.Join("\n", marked.Take(8).Select(r => r.Reference)) + (marked.Count > 8 ? $"\ne mais {marked.Count - 8}" : "");
+        var question = new WriteConfirmation($"Excluir {n} do modelo?", string.Join("\n\n",
+            names + (BytesOf(marked) is > 0 and var bytes ? $"\nAo todo, {ModelSizes.Format(bytes)} na memória." : ""),
+            $"{CheckedShort} {NotChecked}",
+            "Antes, a definição de cada coluna vai para um backup. O Ctrl+Z do Power BI não desfaz: use Desfazer aqui. Para manter a exclusão, salve no Power BI Desktop."),
+            $"Excluir {n}");
+        var failure = await _writes.DeleteColumnsAsync(definitions, question, say => BeforeDeletingAsync(marked, say), BytesOf(marked));
+        if (failure is not null) ShowError(failure.Title, failure.Message, failure.Detail);
+    }
+
+    /// <summary>The reports once more, since a visual may have been saved after the check; then the version, when it was asked for.</summary>
+    private async Task<WriteFailure?> BeforeDeletingAsync(IReadOnlyList<ColumnRow> marked, Action<string> say)
+    {
+        const string nothing = "Nada foi excluído";
+        say("Conferindo os relatórios mais uma vez…");
+        var (problem, uses) = await LookAtReportsAsync(marked);
+        if (problem is not null) return new(nothing, problem, null);
+        if (uses.Where(u => u.Value.Count > 0).ToList() is { Count: > 0 } used)
+            return new(nothing, "O relatório mudou depois da conferência:\n" + string.Join("\n", used.Select(u => $"{u.Key.Reference}: {string.Join(" ", u.Value)}")), null);
+        if (!KeepsVersion || _keepVersion is null) return null;
+        say("Guardando uma versão do relatório…");
+        return await _keepVersion($"Antes de excluir {Count(marked.Count)}") is { } why
+            ? new(nothing, $"Não foi possível guardar a versão antes: {why} Desmarque a versão para excluir sem ela.", null) : null;
+    }
+
+    // ---- The result ----
+
+    /// <summary>The last time columns were deleted or came back, in this session.</summary>
+    public ColumnBatch? Last { get; }
+    public bool HasLast => Last is not null;
+    public bool CanUndoLast => Last is { Kind: WriteKind.Remove, Columns.Count: > 0 };
+    public InfoBarSeverity LastSeverity => Last is null ? InfoBarSeverity.Informational : Last.NewErrors.Count > 0 ? InfoBarSeverity.Error
+        : Last.Skipped.Count > 0 || Last.Notes.Count > 0 || Last.Columns.Count == 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success;
+
+    public string LastTitle => Last switch
+    {
+        null => "",
+        { NewErrors.Count: > 0 and var n } => $"Depois de {(Last.Kind == WriteKind.Remove ? "excluir" : "recriar")}, {TableItem.Plural(n, "item passou a ter erro", "itens passaram a ter erro")}",
+        { Kind: WriteKind.Remove } l => TableItem.Plural(l.Columns.Count, "coluna excluída", "colunas excluídas"),
+        { Columns.Count: 0 } => "Nenhuma coluna voltou",
+        var l => TableItem.Plural(l.Columns.Count, "coluna voltou", "colunas voltaram"),
+    };
+
+    public string LastMessage
+    {
+        get
+        {
+            if (Last is not { } last) return "";
+            var parts = new List<string>();
+            if (last.NewErrors.Count > 0)
+            {
+                parts.AddRange(last.NewErrors.Take(5).Select(e => $"{char.ToUpperInvariant(e.Where[0])}{e.Where[1..]}: {e.Message}"));
+                if (last.NewErrors.Count > 5) parts.Add($"e mais {last.NewErrors.Count - 5}");
+                parts.Add(last.Kind == WriteKind.Remove ? "Use Desfazer para trazer de volta o que foi excluído."
+                    : $"{TableItem.Plural(last.Columns.Count, "coluna voltou", "colunas voltaram")}. Veja se falta outra coluna que ela usa.");
+            }
+            else if (last.Kind == WriteKind.Remove)
+                parts.Add($"{ChangeText.Join(last.Columns.Take(5).Select(c => c.Reference).ToList())}{(last.Columns.Count > 5 ? $" e mais {last.Columns.Count - 5}" : "")}. {(last.Bytes > 0 ? $"{(last.Columns.Count == 1 ? "Ocupava" : "Ocupavam")} {ModelSizes.Format(last.Bytes)}. " : "")}Nada passou a ter erro no modelo. Salve no Power BI Desktop para manter; fechar sem salvar descarta a exclusão.");
+            else if (last.Columns.Count > 0)
+                parts.Add("Sem valores até você usar Atualizar no Power BI Desktop. Depois, salve o arquivo.");
+            parts.AddRange(last.Skipped.Select(s => $"{s.Column.Reference}: {s.Problem}"));
+            parts.AddRange(last.Notes);
+            return string.Join("\n", parts);
+        }
+    }
+
+    public string LastName => $"{LastTitle}. {LastMessage}";
+
+    private bool CanUndo() => !IsBusy && CanUndoLast;
+
+    [RelayCommand(CanExecute = nameof(CanUndo))]
+    private async Task UndoAsync()
+    {
+        if (Last is not { } last) return;
+        var n = Count(last.Columns.Count);
+        var failure = await _writes.UndoDeletionAsync(last, RecreationQuestion(last.Columns, $"Trazer de volta {n}?", null));
+        if (failure is not null) ShowError(failure.Title, failure.Message, failure.Detail);
+    }
+
+    /// <summary>The same words here and in "Restaurar de um backup".</summary>
+    internal static WriteConfirmation RecreationQuestion(IReadOnlyList<RemovedColumn> columns, string title, string? first) => new(title, string.Join("\n\n", new[]
+    {
+        first,
+        // The DAX too: a backup is a file that anyone may have changed.
+        string.Join("\n", columns.Take(8).Select(c => $"{c.Reference} = {ChangeText.Short(ChangeText.Clean(c.Expression))}")) + (columns.Count > 8 ? $"\ne mais {columns.Count - 8}" : ""),
+        "As propriedades voltam iguais, mas sem valores: eles só voltam depois de Atualizar no Power BI Desktop. Nada do modelo é substituído.",
+    }.OfType<string>()), $"Recriar {Count(columns.Count)}");
+
+    [RelayCommand]
+    private void OpenBackup()
+    {
+        try { _writes.OpenBackupFolder(_edits.LastColumns?.BackupPath); }
+        catch (Exception ex) { ShowError("Não foi possível abrir a pasta", _writes.BackupFolder, ex); }
+    }
+
+    // ---- Errors ----
+
+    [ObservableProperty] private string? _errorTitle;
+    [ObservableProperty] private string? _errorMessage;
+    [ObservableProperty] private string? _errorDetail;
+
+    private void ClearError() => ErrorTitle = ErrorMessage = ErrorDetail = null;
+    private void ShowError(string title, string message, Exception? detail) =>
+        (ErrorTitle, ErrorMessage, ErrorDetail) = (title, message, detail is null ? null : $"{detail.GetType().Name}: {detail.Message}");
+}
