@@ -29,7 +29,11 @@ No PowerShell, rode somente comandos de leitura (`git status`, `git diff`, `git 
 - O .pbix é aberto só para leitura e com `FileShare.ReadWrite`.
 
 **Sem rede**
-- Procure `HttpClient`, `WebClient`, `WebRequest`, `Socket`, URLs `http(s)://` em código e no HTML gerado (CDN, fontes). Exceção única: a conexão TOM com `localhost`.
+- Procure `HttpClient`, `WebClient`, `WebRequest`, `Socket`, URLs `http(s)://` em código e no HTML gerado (CDN, fontes). Exceções: a conexão TOM com `localhost` e, desde a 2.3.0, o endereço `https://github.com` no `PbiQuality.GitHub` (regra 1).
+- Só o `PbiQuality.GitHub` inicia o git, num lugar só: caminho completo, argumentos em lista, ambiente e configuração limpos (nenhum `GIT_*` ou `GCM_*` herdado), só https. Só a App o referencia; o `pbiq`, não.
+- Nada disso roda ao abrir, por temporizador ou em segundo plano: só depois de um clique, com o GitHub conectado pelo usuário.
+- BLOQUEANTE: `--force`, `--force-with-lease`, `+` no destino do envio, pedir ou ler a credencial (`credential fill`, `get`), `git archive`, checkout, mexer num repositório do usuário, ou enviar sem conferir, na hora e nos mesmos bytes, se o repositório é público e se há senha, fonte de dados antiga ou consulta não lida.
+- O que vem do GitHub tem caminhos, tamanhos e referências conferidos antes de qualquer leitura. O texto das consultas enviadas não aparece em tela, HTML, comando ou mensagem de erro.
 
 **Arquitetura**
 - Dependências respeitam a tabela do `CLAUDE.md` (confira os `.csproj`).

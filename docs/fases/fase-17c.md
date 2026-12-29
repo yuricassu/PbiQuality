@@ -1,0 +1,232 @@
+# Fase 17c: versões no GitHub (2.3.0)
+
+## Status
+
+- **Etapa da fase:** Tarefas em andamento. Quadro aprovado pelo usuário em 29/12/2026
+- **Em andamento agora:** T0 (pull request) e T1
+- **Próximo passo:** ⛳ usuário vê o diff da T0, que muda regras, e o pull request é juntado; enquanto isso, T1
+
+Os dois textos de "Regras aprovadas" foram aprovados pelo usuário em 29/12/2026 e estão no `CLAUDE.md`.
+
+## Objetivo
+
+Enviar uma versão guardada do relatório para um repositório do GitHub que não seja público, e trazê-la em outro computador para comparar ou abrir.
+
+## Escopo
+
+**Dentro (2.3.0):**
+- Conectar um repositório que o usuário criou no site, e desconectar. Vem desligado.
+- Enviar **uma** versão por vez, de projeto PBIP e com a cópia dos arquivos.
+- Listar o que está no GitHub e trazer uma versão para este computador. Depois disso, comparar, salvar uma cópia e excluir funcionam como hoje.
+
+**Fora (e por quê):**
+- `.pbix`: leva os dados das tabelas, e o GitHub recusa arquivos acima de 100 MB.
+- Voltar a uma versão por cima do projeto: "Salvar uma cópia desta versão…" já atende sem gravar no projeto. Assim a regra 2 não muda.
+- Achados ignorados para a equipe: não usam rede e valem sozinhos. Entrega separada (2.3.1), porque gravam um arquivo na pasta do projeto.
+- Envio automático ou em lote, branches, mesclar, criar repositório, apagar no GitHub, outros servidores, envio pelo `pbiq`, relatório ligado a modelo publicado.
+- Projeto que já está num repositório git: a ferramenta não oferece o envio e indica o `pbiq comparar`. Senão nasceriam dois históricos.
+
+## Vale a pena? (divergência registrada)
+
+O analytics-engineer recomenda **trocar a ordem**: esta é a fase de maior risco (o que vaza não volta) para o menor público, a pessoa que usa dois
+computadores e não usa git. Quem já usa git ou o Git do Fabric não precisa dela, e uma equipe seria mal atendida, porque não há como mesclar. A fase 18
+não depende desta: a versão local já cobre o "guardar antes de mudar".
+
+O plano segue o roteiro porque o GitHub foi pedido pelo usuário, com uma trava: **a T0 é barata e pode encerrar a fase**.
+
+## O que já foi provado (29/12/2026)
+
+Git 2.56.1, repositórios descartáveis na pasta temporária. Pela rede, só consultas anônimas a endereços públicos.
+
+| Pergunta | Resposta |
+|---|---|
+| Dá para saber se um repositório é público? | Sim: `git ls-remote` sem credencial responde (código 0). Num endereço que não existe, pede usuário (128). Sem rede, outro texto (128). Privado de verdade: falta provar |
+| Os bytes chegam iguais, sem pasta de trabalho? | Sim, com CRLF, acentos e caminho de 418 caracteres, mesmo com um `.gitattributes` que manda trocar os finais de linha |
+| `git archive` serve para ler? | Não: obedece ao `export-ignore` do repositório e esconde arquivos. Usar `ls-tree` e `cat-file` |
+| Dois computadores enviam juntos? | O segundo envio é recusado, e nada é sobrescrito |
+
+### T0, resultado (29/12/2026): dá para seguir
+
+Protótipo descartável, sem console como a janela do PbiQuality, com o ambiente e a configuração do git limpos, contra um repositório privado de teste
+só com dados inventados.
+
+| Pergunta | Resposta |
+|---|---|
+| 1. Entrada com a configuração limpa | Sim. O git abre o **navegador**, que pode concluir sozinho, em 9 a 11 s, com a conta que já estava nele. Interromper no meio não deixa processo nem conta |
+| 2. Conta sem ler a chave de acesso | Sim: `git credential-manager github list` dá só os nomes (com a saída redirecionada, pela saída de erros). Fixada a conta, ler e enviar funcionam; com outra conta fixada, dá erro em 0,5 s. Com `credential.namespace`, a conta do PbiQuality fica separada da do git do usuário, e sair dela não mexe na outra |
+| 3. Respostas que se distinguem | Tabela abaixo |
+| 4. `fast-import` e `cat-file` | 2.003 arquivos em 0,5 s e, pelo GitHub, 87 de 87, idênticos byte a byte. O git recusa nomes que o Windows não aceita. Se falha, grava um `fast_import_crash_*` com nomes de arquivos: apagar |
+| 5. Interromper o envio | Em 0,7 e 1,5 s, o GitHub ficou na versão antiga. Em 2,5 s, **a versão chegou mesmo com o envio interrompido**: sempre conferir antes de dizer. Um segundo envio ao mesmo tempo foi recusado, sem sobrescrever |
+| 6. Só a lista permitida | "Nada mudou" em 5 projetos de teste. O que foi e voltou pelo GitHub abriu no Desktop, com as 3 páginas, e continuou igual. `diagramLayout.json` (posição das tabelas no diagrama) entra na lista |
+| 7. Proxy de empresa | Não há um aqui para testar: fica como limite |
+
+| Situação | Sem conta | Com a conta |
+|---|---|---|
+| Público | código 0 | código 0 |
+| Privado | 128, "could not read Username" | código 0; vazio não traz nenhuma linha |
+| Inexistente, ou sem acesso | 128, "could not read Username" | 128, "Repository not found" |
+| Sem rede | 128, "Could not resolve host" | igual |
+| Proxy fora do ar | 128, "Failed to connect" | igual |
+
+"Não é público" só quando as duas respostas são as da linha Privado. Qualquer outra bloqueia. `GIT_CONFIG_*` e um `git.exe` plantados não mudaram
+nada, e `http://` é recusado.
+
+**O que isso muda no plano:**
+- A tela mostra a conta logo depois da entrada, com "Trocar de conta", porque o navegador escolhe sozinho. Como oferecer outra conta fica para a T2.
+- Desconectar, e remover o programa apagando os dados, também tiram do Windows a credencial do PbiQuality.
+
+Conferido no código:
+- `ReportService.ModelOf` e `ReportFolder` aceitam qualquer caminho escrito no projeto, inclusive `\\servidor\pasta`. Um projeto trazido do GitHub
+  poderia levar a ferramenta a ler fora dele.
+- `ProjectArchive.IsLeftOut` diz o que fica **de fora**. Outros arquivos da pasta do modelo, como `TMDLScripts` e `DAXQueries`, vão na cópia sem que ninguém procure senhas neles.
+- Fontes de dados antigas (`DataSources`) podem ter senha na conexão e não passam pela PQ001.
+
+## Decisões
+
+| Decisão | Por quê | Quem sugeriu |
+|---|---|---|
+| Usar o `git.exe` instalado (Git for Windows) e a janela de entrada dele | Com uma biblioteca ou a API, a ferramenta teria a chave de acesso na mão | sessão, confirmado pelo dev-senior |
+| Projeto novo `PbiQuality.GitHub`, o único que inicia o git. O `pbiq` não o usa | Um lugar só para revisar | dev-senior |
+| Git pelo caminho completo, com ambiente e configuração limpos e só `https://github.com` | Um `git.exe` plantado, uma variável `GIT_*` ou um `insteadOf` desviaria o envio | dev-senior |
+| Repositório de trabalho próprio, sem arquivos soltos, em `%LOCALAPPDATA%\PbiQuality\github`. Nunca o do usuário | Não mexe no git de ninguém; sem hooks nem filtros | todos |
+| Os arquivos vão como texto comum, não como zip nem com as impressões | O GitHub mostra as diferenças, e a chave deste computador não sai daqui | sessão, dev-senior |
+| Uma pasta por relatório, um commit por versão, sem tags. Aceita só repositório vazio, só com README/LICENSE/.gitignore, ou com o marcador `pbiquality.json` | Impede usar por engano um repositório que é de outra coisa | dev-senior. O analytics-engineer preferia um repositório por relatório |
+| Autor do commit: `<conta>@users.noreply.github.com` | O e-mail da pessoa não vai para o histórico | dev-senior |
+| Público **bloqueia**, e "não consegui conferir" também. Conferido de novo antes de cada envio | Um repositório pode virar público depois | todos |
+| A tela diz "não é público, conferido agora", nunca "privado" | A conferência não distingue um repositório interno, que a empresa inteira vê | designer-ui, ajustado |
+| Senha escrita, fonte de dados antiga ou consulta que não pôde ser lida bloqueiam, mesmo com a PQ001 ignorada | O que foi enviado não volta. O analytics-engineer liberaria a consulta ilegível com uma confirmação por consulta; fica para depois, se fizer falta | designer-ui, dev-senior |
+| A procura é refeita nos mesmos bytes que serão enviados | A versão pode ser antiga e ter sido guardada com outra regra | analytics-engineer, dev-senior |
+| Lista do que **pode** ir: `.pbip`, `.platform`, `definition.pbir`, `definition.pbism`, `definition/**`, `model.bim`, `diagramLayout.json`, `report.json`, `StaticResources/**` | O desconhecido fica de fora | analytics-engineer, dev-senior |
+| O que vem do GitHub não é confiável: caminhos, tamanhos e referências são conferidos antes de qualquer leitura | Quem tem acesso ao repositório pode ter mudado os arquivos | dev-senior |
+| Tudo na página Versões. Em Configurações, só ligar, ver a conta e desconectar | Sem página nova | designer-ui |
+| Confirmação num cartão da página, não num diálogo; o foco começa em Cancelar | A lista de arquivos precisa rolar pelo teclado | designer-ui |
+| Cancelado no fim do envio: conferir no GitHub antes de dizer se foi | O resultado é incerto | designer-ui, dev-senior |
+
+## Telas
+
+Lista única por data. A terceira linha de cada versão diz o estado em texto; o ícone só reforça: "Nota 88 · com cópia", "Nota 86 · enviada", "Só no GitHub · Ana Lima".
+
+Confirmação do envio:
+
+> **Enviar esta versão para o GitHub?**
+> **Versão:** 29/12/2026 10:15, Antes de refazer margem
+> **Repositório:** ana/vendas (não é público, conferido agora)
+> **Conta:** ana-lima
+> **Arquivos:** 88, 252 KB [lista]
+>
+> Vão o modelo, o texto das consultas, as páginas e o seu comentário. Os dados carregados não vão, mas estes vão:
+> 2 tabelas digitadas em "Inserir dados", os valores escolhidos em filtros e 3 regras de segurança (podem ter e-mails).
+> ⚠ 3 consultas mostram servidor ou pasta.
+> Procuramos as formas mais comuns de senha. Não achar não garante que não haja.
+> Quem tem acesso ao repositório vê tudo isto, e o PbiQuality não apaga o que já foi enviado. Confira se a sua empresa permite.
+>
+> [Enviar para ana/vendas] [Cancelar]
+
+| Estado | Texto |
+|---|---|
+| Sem Git | Falta o Git for Windows. Instale-o e clique em Verificar de novo. O resto da página funciona sem ele. |
+| Não conectado | Envie versões para um repositório seu. Nada sai sem a sua confirmação. |
+| Esperando a entrada | Continue no navegador, na página de entrada do GitHub. |
+| Entrou | Conectado como ana-lima. [Trocar de conta] |
+| Sem internet | Não foi possível falar com o GitHub. A versão continua neste computador. |
+| Público | Este repositório é público. Nada foi enviado. Torne-o privado no GitHub ou use outro. |
+| Não conferido | Não foi possível saber se o repositório é público. Nada foi enviado. |
+| Sem permissão | A conta ana-lima não pode enviar para ana/vendas, ou ele não existe. Peça acesso ou troque a conta. |
+| Alguém enviou antes | Outra pessoa enviou uma versão antes. Nada foi enviado. Atualize a lista e envie de novo; a dela continua lá. |
+| Senha | 2 consultas têm senha ou chave escrita. Nada foi enviado. Tire-as no Power Query, salve e guarde outra versão. |
+| Consulta não lida | Não conseguimos ler 1 consulta para procurar senhas. Nada foi enviado. |
+| Versão sem cópia | Esta versão foi guardada sem os arquivos e não pode ser enviada. Guarde outra com a cópia. |
+| `.pbix` | Só projetos (.pbip) podem ser enviados: o .pbix leva os dados das tabelas. |
+| Projeto já no git | Este projeto já está num repositório git. Use o seu git para enviar e o `pbiq comparar` para comparar. |
+| Resultado incerto | Não sabemos se o envio terminou. Atualize a lista para conferir. |
+
+Textos que hoje prometem que nada sai do computador e precisam mudar: `README.md`, `SettingsPage.xaml`, `InstallScreens.cs`, `VersionsPage.xaml` e
+`HtmlReportWriter.cs` (muda também os HTML de referência dos testes).
+
+## Regras aprovadas (29/12/2026)
+
+**Regra 1, texto novo** (ajustado com a T0: quem fala com o GitHub é o git e o gerenciador de credenciais dele, e a entrada é pelo navegador):
+
+> **Nenhuma chamada de rede, com uma exceção (2.3.0):** o `PbiQuality.GitHub` pode iniciar o git instalado, com o gerenciador de credenciais dele, para falar só com o GitHub (`https://github.com`),
+> no repositório que o usuário indicou, e só quando ele clica em conectar, atualizar a lista, enviar ou trazer. Vem desligada, e nada roda sozinho.
+> Enviar exige mostrar conta, repositório e o que vai, e confirmar. O envio é bloqueado se o repositório é público ou não se sabe, se há senha ou fonte de
+> dados antiga, se uma consulta não pôde ser lida, e para `.pbix`. A entrada é feita no navegador, pelo git, e a ferramenta nunca lê nem guarda senha ou token, nunca usa `push --force` e nunca toca
+> num repositório do usuário. DAX Formatter online, telemetria e CDN continuam proibidos. O HTML é autocontido.
+
+**Arquitetura, "o texto das consultas não sai da leitura", segunda exceção:**
+
+> Os arquivos do projeto enviados ao GitHub, depois da confirmação, contêm o texto das consultas. Nenhuma tela, HTML ou comando o mostra.
+
+Mudam junto a tabela da arquitetura (projeto novo; o `pbiq` não o usa) e a parte "Sem rede" do `revisor-pbi`: só um lugar inicia o git, com caminho
+completo, ambiente limpo e só https; são bloqueantes `--force`, `git archive`, checkout, pedir a credencial, e enviar sem conferir visibilidade e senhas.
+
+## Critérios de aceite da fase
+
+| Id | Critério | Como verificar | Resultado |
+|---|---|---|---|
+| CA1 | Sem conectar, nenhum git é iniciado. Conectado, só depois de um clique, e só `github.com` | teste | pendente |
+| CA2 | Repositório público, ou que não pôde ser conferido, bloqueia; também se virou público depois de conectado | teste e repositório de teste | pendente |
+| CA3 | Senha em consulta, parâmetro, comentário ou fonte antiga bloqueia, mesmo ignorada; consulta não lida e `.pbix` também | teste | pendente |
+| CA4 | Só vai o que está na lista permitida, e os bytes no GitHub são os mostrados | teste | pendente |
+| CA5 | Nenhuma chave de acesso, impressão ou caminho deste computador aparece no repositório, em arquivo, tela ou mensagem de erro | teste com texto marcado | pendente |
+| CA6 | Projeto dentro de um git: envio não oferecido e a pasta `.git` igual, byte a byte | teste | pendente |
+| CA7 | Enviar num computador, trazer em outro e comparar: "Nada mudou", com as consultas; a cópia abre no Desktop | teste com duas pastas de dados e projeto de teste | pendente |
+| CA8 | Dois envios ao mesmo tempo: nada é sobrescrito e os dois ficam | teste | pendente |
+| CA9 | Cancelar ou perder a rede não deixa versão pela metade nem processo aberto, e a tela diz se foi enviada | teste | pendente |
+| CA10 | Repositório adulterado (caminho para fora, link, nome reservado, tamanho absurdo, referência a `\\servidor`) é recusado sem acessar nada fora dele | teste | pendente |
+| CA11 | Em 960x640: estados distintos sem cor nem ícone; conta, repositório, quantidade e botões da confirmação à vista sem rolar | captura | pendente |
+| CA12 | Tudo pelo teclado; Enter ao abrir a confirmação não envia; o foco volta ao botão de origem | qa-tester, designer-ui | pendente |
+| CA13 | Remover o programa com "Apagar também os meus dados" leva a pasta `github` e a credencial do PbiQuality no Windows; a do git do usuário fica | teste | pendente |
+
+## Riscos
+
+- **Enviar dados ou senhas da empresa:** bloqueios, lista permitida e confirmação. A procura de senhas não garante, e a tela diz.
+- **Mudar a promessa de "nada sai do computador":** quem nunca ligar o GitHub não pode notar diferença nenhuma (CA1).
+- **Entrar com a conta errada:** o navegador pode concluir sozinho; a conta aparece antes de cada envio.
+- **Trazer arquivos de outra pessoa:** CA10, e a cópia só sai para uma pasta vazia, como hoje.
+
+## Quadro de tarefas
+
+Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Integrada. T2, T3 e T4 correm juntas: não tocam os mesmos arquivos.
+
+| Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Pull request |
+|---|---|---|---|---|---|---|---|
+| T0 | Prova com um repositório de teste e ⛳ regras novas | este arquivo, `CLAUDE.md`, `revisor-pbi.md` | — | esteira | `fase-17c/plano` | Desenvolvimento | |
+| T1 | Contratos e projeto novo | `PbiQuality.sln`, `src/PbiQuality.GitHub/` (tipos públicos), `App/Services/IVersionSharing.cs`, teste de arquitetura | T0 | esteira | — | Pendente | |
+| T2 | Motor do git: achar, rodar, conferir, listar, enviar, trazer | `src/PbiQuality.GitHub/`, `tests/…/GitHub/` | T1 | sessão | `fase-17c/t2-git` | Pendente | |
+| T3 | Pacote seguro: lista permitida, caminhos, origem e vínculo com o repositório | `src/PbiQuality.Files/`, `tests/…/Files/` | T1 | sessão | `fase-17c/t3-pacote` | Pendente | |
+| T4 | Tela, com serviço falso | `VersionsPage.xaml`, `VersionsViewModel.cs`, `VersionRow.cs`, ViewModel novo do GitHub e testes deles | T1 | sessão | `fase-17c/t4-tela` | Pendente | |
+| T5 | Ligar as partes: enviar e trazer, com a procura de senhas | `App/Services/VersionSharing.cs`, `VersionReader.cs` | T2, T3 | esteira | — | Pendente | |
+| T6 | Configurações, remoção, textos, documentos, versão 2.3.0 e validação | `MainViewModel`, `SettingsPage.xaml`, `Installing/`, `HtmlReportWriter.cs`, documentos | T4, T5 | esteira | — | Pendente | |
+
+### Critérios de aceite por tarefa
+
+- **T0**: as respostas abaixo escritas aqui. Se a 1 ou a 3 falhar, a fase para.
+  1. A janela de entrada abre com a configuração limpa; cancelar devolve um erro, sem travar.
+  2. Dá para saber e fixar a conta sem ler a chave de acesso.
+  3. Público, privado, inexistente, vazio e sem rede se distinguem pela resposta.
+  4. `git fast-import` grava e `cat-file` lê os mesmos bytes, num processo só.
+  5. Interromper no meio do envio deixa um estado que dá para conferir.
+  6. O projeto trazido, só com a lista permitida, abre no Desktop e dá "Nada mudou".
+  7. Proxy de empresa: provado, ou escrito como limite.
+- **T1**: build verde; o `pbiq` não referencia o projeto novo; o teste de arquitetura falha com uma violação plantada.
+- **T2**: CA8, CA9; variável `GIT_*` e `git.exe` plantados não têm efeito. Testes com repositório local, sem rede.
+- **T3**: CA10; `TMDLScripts`, `DAXQueries`, `.pbi` e `.abf` de fora.
+- **T4**: CA11, CA12; cada estado da tabela com captura no claro e no escuro.
+- **T5**: CA2 a CA7.
+- **T6**: CA1, CA13 e todos os critérios no conjunto.
+
+## Decisões do usuário
+
+1. Seguir com esta fase, ou fazer antes os achados ignorados para a equipe: seguir, em 29/12/2026.
+2. Os dois textos de regra: aprovados em 29/12/2026.
+3. Para a T0: um repositório privado de teste, criado em 29/12/2026 a pedido do usuário. Fica até a validação da fase.
+
+## Defeitos e ajustes
+
+| Id | Tarefa | Origem | Gravidade | Descrição | Situação |
+|---|---|---|---|---|---|
+
+## Validação no modelo real
+
+Ainda não.
