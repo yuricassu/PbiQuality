@@ -34,7 +34,14 @@ public sealed record VersionManifest
 
     /// <summary>The copy of the files, when there is one.</summary>
     public CopyInfo? Copy { get; init; }
+
+    /// <summary>The same version in GitHub: where it was sent, or where it came from. Null when it is only on this computer.</summary>
+    public RemoteCopy? Remote { get; init; }
 }
+
+/// <param name="Repository">"dono/nome".</param>
+/// <param name="Id">Of the commit.</param>
+public sealed record RemoteCopy(string Repository, string Id);
 
 public enum CopyKind
 {

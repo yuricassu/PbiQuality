@@ -5,6 +5,7 @@
     <ProjectReference Include="..\PbiQuality.Tom\PbiQuality.Tom.csproj" />
     <ProjectReference Include="..\PbiQuality.ReportLayout\PbiQuality.ReportLayout.csproj" />
     <ProjectReference Include="..\PbiQuality.Files\PbiQuality.Files.csproj" />
+    <ProjectReference Include="..\PbiQuality.GitHub\PbiQuality.GitHub.csproj" />
     <ProjectReference Include="..\PbiQuality.Dax\PbiQuality.Dax.csproj" />
     <ProjectReference Include="..\PbiQuality.Analysis\PbiQuality.Analysis.csproj" />
     <ProjectReference Include="..\PbiQuality.Html\PbiQuality.Html.csproj" />

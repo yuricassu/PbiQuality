@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento. Quadro aprovado pelo usuário em 29/12/2026
-- **Em andamento agora:** T0 (pull request) e T1
-- **Próximo passo:** ⛳ usuário vê o diff da T0, que muda regras, e o pull request é juntado; enquanto isso, T1
+- **Em andamento agora:** T1 (pull request)
+- **Próximo passo:** com a T1 na `main`, abrir as três sessões paralelas (T2, T3 e T4)
 
 Os dois textos de "Regras aprovadas" foram aprovados pelo usuário em 29/12/2026 e estão no `CLAUDE.md`.
 
@@ -191,13 +191,27 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Pull request |
 |---|---|---|---|---|---|---|---|
-| T0 | Prova com um repositório de teste e ⛳ regras novas | este arquivo, `CLAUDE.md`, `revisor-pbi.md` | — | esteira | `fase-17c/plano` | Desenvolvimento | |
-| T1 | Contratos e projeto novo | `PbiQuality.sln`, `src/PbiQuality.GitHub/` (tipos públicos), `App/Services/IVersionSharing.cs`, teste de arquitetura | T0 | esteira | — | Pendente | |
+| T0 | Prova com um repositório de teste e ⛳ regras novas | este arquivo, `CLAUDE.md`, `revisor-pbi.md` | — | esteira | `fase-17c/plano` | Integrada | #4 |
+| T1 | Contratos e projeto novo | `PbiQuality.sln`, `src/PbiQuality.GitHub/` (tipos públicos), `App/Services/IVersionSharing.cs`, teste de arquitetura | T0 | esteira | `fase-17c/t1-contratos` | Ajustes (rodada 1/3) | |
 | T2 | Motor do git: achar, rodar, conferir, listar, enviar, trazer | `src/PbiQuality.GitHub/`, `tests/…/GitHub/` | T1 | sessão | `fase-17c/t2-git` | Pendente | |
 | T3 | Pacote seguro: lista permitida, caminhos, origem e vínculo com o repositório | `src/PbiQuality.Files/`, `tests/…/Files/` | T1 | sessão | `fase-17c/t3-pacote` | Pendente | |
 | T4 | Tela, com serviço falso | `VersionsPage.xaml`, `VersionsViewModel.cs`, `VersionRow.cs`, ViewModel novo do GitHub e testes deles | T1 | sessão | `fase-17c/t4-tela` | Pendente | |
-| T5 | Ligar as partes: enviar e trazer, com a procura de senhas | `App/Services/VersionSharing.cs`, `VersionReader.cs` | T2, T3 | esteira | — | Pendente | |
+| T5 | Ligar as partes: enviar e trazer, com a procura de senhas | `App/Services/VersionSharing.cs`, `VersionReader.cs`, `Core` e `Tom` (fonte de dados antiga) | T2, T3 | esteira | — | Pendente | |
 | T6 | Configurações, remoção, textos, documentos, versão 2.3.0 e validação | `MainViewModel`, `SettingsPage.xaml`, `Installing/`, `HtmlReportWriter.cs`, documentos | T4, T5 | esteira | — | Pendente | |
+
+### O que as sessões paralelas precisam saber
+
+- Os contratos da T1 são lei: `IRemoteVersions` (T2), `IVersionSharing` (T4 usa um falso, T5 implementa). Se um deles não servir, parar e avisar a sessão
+  principal, sem mudá-lo.
+- **T2** confere, antes de ler, o que o git diz: arquivo comum (100644 ou 100755), quantidade e tamanho. **T3** confere caminhos e referências.
+- **T3** entrega para a T5, sem mudar `IVersionStore` (o falso dos testes da T4 o implementa):
+  - `IVersionPackages`, implementada por `VersionStore`: `PackAsync` (zip da versão, só a lista permitida), `SavePackageAsync` (guarda o que veio como uma
+    versão, com a cópia) e `NoteRemoteAsync` (grava `Remote` numa versão que já existe).
+  - `ProjectPackage`: `FromRemote` (confere tudo, até `byPath` e `artifacts[].report.path`), `ReadModel` e `ReadReport`, sem passar pelo disco.
+  - `ProjectFiles.IsInsideGit` e `IRemoteLinkStore` (`Load`, `Save`, `Remove`, `IsAccountUsed`), com `RemoteLink(Repository, Account, Report)`.
+- **T4** recebe o serviço por `IVersionSharing? Sharing { get; init; }` em `VersionServices`, porque `App.xaml.cs` é da T6. Sem ele, a página fica como hoje.
+  O exemplo do campo é "dono/nome": "github.com" na App reprova o teste de arquitetura.
+- **T5** também mexe em `Core` e `Tom`: o retrato não diz se há fonte de dados antiga. Grava `Remote` mesmo quando o envio foi cancelado tarde demais.
 
 ### Critérios de aceite por tarefa
 
@@ -213,7 +227,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 - **T2**: CA8, CA9; variável `GIT_*` e `git.exe` plantados não têm efeito. Testes com repositório local, sem rede.
 - **T3**: CA10; `TMDLScripts`, `DAXQueries`, `.pbi` e `.abf` de fora.
 - **T4**: CA11, CA12; cada estado da tabela com captura no claro e no escuro.
-- **T5**: CA2 a CA7.
+- **T5**: CA2 a CA7. Depois de um envio de resultado incerto, atualizar a lista não mostra a mesma versão duas vezes.
 - **T6**: CA1, CA13 e todos os critérios no conjunto.
 
 ## Decisões do usuário
@@ -226,6 +240,11 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 
 | Id | Tarefa | Origem | Gravidade | Descrição | Situação |
 |---|---|---|---|---|---|
+| D1 | T1 | dev-senior | BLOQUEANTE | Os contratos não deixavam trocar de conta, nem saber quais entraram | Corrigido: `AccountsAsync`, `SignInAsync` e `SignOutUnusedAsync` |
+| D2 | T1 | dev-senior | BLOQUEANTE | Não estava escrito o que a T3 entrega para a T5 | Corrigido: seção acima |
+| D3 | T1 | dev-senior | IMPORTANTE | Envio de resultado incerto mostraria a mesma versão duas vezes; cancelar no fim era ambíguo | Corrigido no contrato |
+| D4 | T1 | dev-senior | IMPORTANTE | O teste de arquitetura deixava passar pacote novo, leitura da chave, `--force` dentro de um texto, git por outro programa e outros endereços | Corrigido, com um caso para cada |
+| D5 | T5 | dev-senior | IMPORTANTE | O retrato do modelo não diz se há fonte de dados antiga | `Core` e `Tom` entram na área da T5 |
 
 ## Validação no modelo real
 

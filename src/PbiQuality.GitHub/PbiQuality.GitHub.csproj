@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The only project that may use the network, and only by starting the installed git (rule 1 of CLAUDE.md) -->
+  <ItemGroup>
+    <ProjectReference Include="..\PbiQuality.Core\PbiQuality.Core.csproj" />
+    <ProjectReference Include="..\PbiQuality.Files\PbiQuality.Files.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PbiQuality.Tests" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+
+</Project>
