@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Integração
-- **Em andamento agora:** pacote e instalação da 2.2.2 (espera o OK do usuário)
-- **Próximo passo:** testar pelo botão e concluir (quadro aprovado pelo usuário em 29/12/2026)
+- **Etapa da fase:** Concluída em 29/12/2026: instalada e vista pelo botão num projeto de teste
+- **Em andamento agora:** nada
+- **Próximo passo:** nenhum nesta fase; ver as pendências no fim (quadro aprovado pelo usuário em 29/12/2026)
 
 No roteiro, esta entrega se chamava 2.1.1. Como a 2.2.1 já saiu, ela fica com a 2.2.2.
 
@@ -124,9 +124,9 @@ Com `--detalhes`, o valor de antes inteiro e, abaixo, o de depois; nunca lado a 
 | CA8 | Nada é gravado nos projetos nem em `%LOCALAPPDATA%\PbiQuality`, inclusive a pasta das chaves | teste e comparação dos arquivos | ok (208 arquivos sem alteração) |
 | CA9 | `pbiq <projeto>` dá a mesma saída e os mesmos códigos de antes; uma pasta chamada `comparar` ainda pode ser avaliada e comparada | teste | ok |
 | CA10 | Falta um lado, sobra um caminho, o mesmo projeto duas vezes ou uma opção da avaliação (`--html`): 64, com o motivo | teste | ok |
-| CA11 | No PowerShell 5.1, na tela e com a saída guardada numa variável, acentos e sinais aparecem certos | captura e teste | ok com a saída guardada, nas páginas 850, 1252 e 65001; falta ver na tela |
+| CA11 | No PowerShell 5.1, na tela e com a saída guardada numa variável, acentos e sinais aparecem certos | captura e teste | ok com a saída guardada, nas páginas 850, 1252 e 65001, e na tela do Windows PowerShell |
 | CA12 | A receita do git no README funciona como está escrita, inclusive a limpeza | repositório temporário | ok |
-| CA13 | 1.500 colunas em menos de 5 s, com o `pbiq.exe` do pacote | medida | pendente (com a versão de desenvolvimento: 0,9 s) |
+| CA13 | 1.500 colunas em menos de 5 s, com o `pbiq.exe` do pacote | medida | ok: 2,5 s com o `pbiq.exe` do pacote (1.523 colunas) |
 
 ## Riscos
 
@@ -173,3 +173,17 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D12 | T2 | dev-senior (rodada 2) | MENOR | Trocar o servidor de uma fonte de dados antiga, mantendo o nome, passava | Corrigido: entra só na impressão, sem usuário nem senha |
 | D13 | T3 | qa-tester (rodada 1) | MENOR | Consulta renomeada com quem a usa atualizado conta como "Pode mudar números" | Aceito: as etapas são comparadas por impressões, que não dizem o que mudou. Erra para o lado seguro |
 | D14 | T1 | dev-senior (rodada 3) | IMPORTANTE | Coluna trocada por medida de mesmo nome passava em `--falhar-se-quebrar-visuais`, e uma medida do modelo recriada no relatório escondia a fórmula que quebrou | Corrigido, com testes |
+
+## Validação com a 2.2.2 instalada (29/12/2026)
+
+| Passo | Resultado |
+|---|---|
+| Atualizar da 2.2.1 | sem pedir administrador; o programa instalado é igual ao do pacote (SHA-256) |
+| Abrir pelo botão do Power BI num projeto PBIP de teste | versão 2.2.2, modelo lido, nota 88 como antes |
+| Página Versões: guardar e comparar com o relatório atual, sem mudar nada | não acusa mudança sem salvar; "Nada mudou entre as duas versões" |
+| `pbiq comparar --detalhes` do pacote, na tela do Windows PowerShell | acentos certos |
+
+## Pendências
+
+- Cálculo feito no visual: visto só em arquivos montados para os testes.
+- Funções DAX criadas pelo usuário (D8): esperam uma versão da biblioteca da Microsoft que as leia.
