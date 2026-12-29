@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Integração da 2.2.0 (regra 2 nova e quadro aprovados pelo usuário em 28/12/2026)
-- **Em andamento agora:** revisão final e commits
-- **Próximo passo:** ⛳ instalar a 2.2.0 e conferir pelo botão
+- **Etapa da fase:** 2.2.0 concluída em 28/12/2026 (regra 2 nova e quadro aprovados pelo usuário no mesmo dia)
+- **Em andamento agora:** nada
+- **Próximo passo:** 2.2.1 (colunas da consulta), só com quadro e regra 2 novos aprovados pelo usuário
 
 ## Objetivo
 
@@ -104,12 +104,12 @@ Acrescentar ao `CLAUDE.md`, na 2.2.0:
 
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Commit |
 |---|---|---|---|---|---|---|---|
-| T0 | Regra 2 nova escrita; tipos; formato do backup; conferir `.pbix` de teste | `CLAUDE.md`, `revisor-pbi`, skill `pbi-tom-connection`, `Core/ColumnRemoval.cs`, `BackupStore`, `BackupReader` | ⛳ regra 2 | esteira | — | Integração | |
-| T1 | Candidatas e motivos de bloqueio; fatos novos no retrato | `Analysis/Usage/RemovalCandidates.cs` | T0 | esteira | — | Integração | |
-| T2 | Varredura do modelo aberto, excluir, recriar e conferir erros | `Tom/ColumnReferenceScanner.cs`, `ColumnWriter.cs`, `ColumnDefinition.cs` | T0, T1 | esteira | — | Integração | |
-| T3 | Fluxo: confirmar, backup, versão, excluir, reler, desfazer, restaurar | `App/Services/ModelWriteFlow.Columns.cs`, `ColumnService.cs`, `RestoreViewModel`, `ConfirmationService` | T1, T2 | esteira | — | Integração | |
-| T4 | Tela "Excluir colunas" e grupo "Exclusões" em Restaurar | `UnusedPage`, `DeleteColumnsPage`, `DeleteColumnsViewModel`, `RestorePage` | T3 | esteira | — | Integração | |
-| T5 | Integração, documentos e versão 2.2.0 | `CHANGELOG`, `README`, skills, `docs/` | T4 | esteira | — | Integração | |
+| T0 | Regra 2 nova escrita; tipos; formato do backup; conferir `.pbix` de teste | `CLAUDE.md`, `revisor-pbi`, skill `pbi-tom-connection`, `Core/ColumnRemoval.cs`, `BackupStore`, `BackupReader` | ⛳ regra 2 | esteira | — | Concluída | `9b9e7f4`, `91a13dd` |
+| T1 | Candidatas e motivos de bloqueio; fatos novos no retrato | `Analysis/Usage/RemovalCandidates.cs` | T0 | esteira | — | Concluída | `9b9e7f4` |
+| T2 | Varredura do modelo aberto, excluir, recriar e conferir erros | `Tom/ColumnReferenceScanner.cs`, `ColumnWriter.cs`, `ColumnDefinition.cs` | T0, T1 | esteira | — | Concluída | `9b9e7f4` |
+| T3 | Fluxo: confirmar, backup, versão, excluir, reler, desfazer, restaurar | `App/Services/ModelWriteFlow.Columns.cs`, `ColumnService.cs`, `RestoreViewModel`, `ConfirmationService` | T1, T2 | esteira | — | Concluída | `91a13dd` |
+| T4 | Tela "Excluir colunas" e grupo "Exclusões" em Restaurar | `UnusedPage`, `DeleteColumnsPage`, `DeleteColumnsViewModel`, `RestorePage` | T3 | esteira | — | Concluída | `91a13dd` |
+| T5 | Integração, documentos e versão 2.2.0 | `CHANGELOG`, `README`, skills, `docs/` | T4 | esteira | — | Concluída | `91a13dd` |
 
 ## Defeitos e ajustes
 
@@ -133,5 +133,8 @@ Na cópia de teste `artifacts/v21` (PBIP), com a versão de desenvolvimento, em 
 - excluir tirou só a coluna; Desfazer a trouxe com a mesma identidade;
 - excluir, fechar a ferramenta, reabrir, restaurar e atualizar: a coluna voltou a ter valores;
 - excluir, salvar, fechar o Power BI, reabrir e atualizar: a coluna não voltou e nenhuma medida ficou com erro; depois, Restaurar a trouxe de volta.
+
+Com a 2.2.0 instalada (atualizada da 2.1.0), aberta pelo botão do Power BI na mesma cópia: a tela abriu, a coluna livre foi conferida e o botão
+Excluir só libera depois de "Entendi que só isso foi conferido". Nada foi excluído nesse teste.
 
 **Não visto:** `.pbix`, atualização incremental, DirectQuery e a tela com o Narrador.
