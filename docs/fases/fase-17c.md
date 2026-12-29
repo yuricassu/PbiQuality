@@ -4,7 +4,7 @@
 
 - **Etapa da fase:** Tarefas em andamento. Quadro aprovado pelo usuário em 29/12/2026
 - **Em andamento agora:** T0
-- **Próximo passo:** terminar a T0, a prova com um repositório de teste que decide se a fase continua; depois, ⛳ as regras novas
+- **Próximo passo:** ⛳ usuário aprova os dois textos de "Regras a aprovar"; depois, T1. A T0 provou que dá para seguir
 
 Nenhuma regra inviolável mudou ainda. Os textos novos estão em "Regras a aprovar" e só entram no `CLAUDE.md` com o OK do usuário, no fim da T0.
 
@@ -45,21 +45,35 @@ Git 2.56.1, repositórios descartáveis na pasta temporária. Pela rede, só con
 | `git archive` serve para ler? | Não: obedece ao `export-ignore` do repositório e esconde arquivos. Usar `ls-tree` e `cat-file` |
 | Dois computadores enviam juntos? | O segundo envio é recusado, e nada é sobrescrito |
 
-### T0, parte sem repositório (29/12/2026)
+### T0, resultado (29/12/2026): dá para seguir
 
-Protótipo descartável, sem console como a janela do PbiQuality, com o ambiente e a configuração do git limpos.
+Protótipo descartável, sem console como a janela do PbiQuality, com o ambiente e a configuração do git limpos, contra um repositório privado de teste
+só com dados inventados.
 
 | Pergunta | Resposta |
 |---|---|
-| 1. Entrada com a configuração limpa | **Falta ver a janela.** Sem conta e sem janela, devolve erro em 0,4 s, sem travar |
-| 2. Conta sem ler a chave de acesso | `git credential-manager github list` dá só os nomes. Com `credential.namespace`, as contas do PbiQuality ficam separadas das do git do usuário. **Falta** fixar a conta num envio |
-| 3. Respostas que se distinguem | Público: código 0. Inexistente: "could not read Username". Sem rede: "Could not resolve host". Proxy fora do ar: "Failed to connect". Só `could not read Username` pode contar como "não é público". **Falta** privado e vazio |
-| 4. `fast-import` e `cat-file` | 2.003 arquivos em 0,5 s, idênticos byte a byte. O git recusa nomes que o Windows não aceita. Se falha, grava um `fast_import_crash_*` com nomes de arquivos: apagar |
-| 5. Interromper o envio | Num repositório local, 6 interrupções de 60 a 1.200 ms: o destino ficou na versão antiga, sem processo sobrando, e repetir funcionou. **Falta** pela rede |
-| 6. Só a lista permitida | "Nada mudou" em 5 projetos de teste. `diagramLayout.json` (posição das tabelas no diagrama) entra na lista. **Falta** abrir no Desktop |
+| 1. Entrada com a configuração limpa | Sim. O git abre o **navegador**, que pode concluir sozinho, em 9 a 11 s, com a conta que já estava nele. Interromper no meio não deixa processo nem conta |
+| 2. Conta sem ler a chave de acesso | Sim: `git credential-manager github list` dá só os nomes (com a saída redirecionada, pela saída de erros). Fixada a conta, ler e enviar funcionam; com outra conta fixada, dá erro em 0,5 s. Com `credential.namespace`, a conta do PbiQuality fica separada da do git do usuário, e sair dela não mexe na outra |
+| 3. Respostas que se distinguem | Tabela abaixo |
+| 4. `fast-import` e `cat-file` | 2.003 arquivos em 0,5 s e, pelo GitHub, 87 de 87, idênticos byte a byte. O git recusa nomes que o Windows não aceita. Se falha, grava um `fast_import_crash_*` com nomes de arquivos: apagar |
+| 5. Interromper o envio | Em 0,7 e 1,5 s, o GitHub ficou na versão antiga. Em 2,5 s, **a versão chegou mesmo com o envio interrompido**: sempre conferir antes de dizer. Um segundo envio ao mesmo tempo foi recusado, sem sobrescrever |
+| 6. Só a lista permitida | "Nada mudou" em 5 projetos de teste. O que foi e voltou pelo GitHub abriu no Desktop, com as 3 páginas, e continuou igual. `diagramLayout.json` (posição das tabelas no diagrama) entra na lista |
 | 7. Proxy de empresa | Não há um aqui para testar: fica como limite |
 
-`GIT_CONFIG_*` e um `git.exe` plantados não mudaram nada, e `http://` é recusado.
+| Situação | Sem conta | Com a conta |
+|---|---|---|
+| Público | código 0 | código 0 |
+| Privado | 128, "could not read Username" | código 0; vazio não traz nenhuma linha |
+| Inexistente, ou sem acesso | 128, "could not read Username" | 128, "Repository not found" |
+| Sem rede | 128, "Could not resolve host" | igual |
+| Proxy fora do ar | 128, "Failed to connect" | igual |
+
+"Não é público" só quando as duas respostas são as da linha Privado. Qualquer outra bloqueia. `GIT_CONFIG_*` e um `git.exe` plantados não mudaram
+nada, e `http://` é recusado.
+
+**O que isso muda no plano:**
+- A tela mostra a conta logo depois da entrada, com "Trocar de conta", porque o navegador escolhe sozinho. Como oferecer outra conta fica para a T2.
+- Desconectar, e remover o programa apagando os dados, também tiram do Windows a credencial do PbiQuality.
 
 Conferido no código:
 - `ReportService.ModelOf` e `ReportFolder` aceitam qualquer caminho escrito no projeto, inclusive `\\servidor\pasta`. Um projeto trazido do GitHub
@@ -112,7 +126,8 @@ Confirmação do envio:
 |---|---|
 | Sem Git | Falta o Git for Windows. Instale-o e clique em Verificar de novo. O resto da página funciona sem ele. |
 | Não conectado | Envie versões para um repositório seu. Nada sai sem a sua confirmação. |
-| Esperando a entrada | Continue na janela de entrada do GitHub. Ela pode estar atrás desta. |
+| Esperando a entrada | Continue no navegador, na página de entrada do GitHub. |
+| Entrou | Conectado como ana-lima. [Trocar de conta] |
 | Sem internet | Não foi possível falar com o GitHub. A versão continua neste computador. |
 | Público | Este repositório é público. Nada foi enviado. Torne-o privado no GitHub ou use outro. |
 | Não conferido | Não foi possível saber se o repositório é público. Nada foi enviado. |
@@ -130,12 +145,12 @@ Textos que hoje prometem que nada sai do computador e precisam mudar: `README.md
 
 ## Regras a aprovar ⛳
 
-**Regra 1, texto novo:**
+**Regra 1, texto novo** (ajustado com a T0: quem fala com o GitHub é o git e o gerenciador de credenciais dele, e a entrada é pelo navegador):
 
-> **Nenhuma chamada de rede, com uma exceção (2.3.0):** o `PbiQuality.GitHub` pode iniciar o `git.exe` instalado para falar só com `https://github.com`,
+> **Nenhuma chamada de rede, com uma exceção (2.3.0):** o `PbiQuality.GitHub` pode iniciar o git instalado, com o gerenciador de credenciais dele, para falar só com o GitHub (`https://github.com`),
 > no repositório que o usuário indicou, e só quando ele clica em conectar, atualizar a lista, enviar ou trazer. Vem desligada, e nada roda sozinho.
 > Enviar exige mostrar conta, repositório e o que vai, e confirmar. O envio é bloqueado se o repositório é público ou não se sabe, se há senha ou fonte de
-> dados antiga, se uma consulta não pôde ser lida, e para `.pbix`. A ferramenta nunca lê nem guarda senha ou token, nunca usa `push --force` e nunca toca
+> dados antiga, se uma consulta não pôde ser lida, e para `.pbix`. A entrada é feita no navegador, pelo git, e a ferramenta nunca lê nem guarda senha ou token, nunca usa `push --force` e nunca toca
 > num repositório do usuário. DAX Formatter online, telemetria e CDN continuam proibidos. O HTML é autocontido.
 
 **Arquitetura, "o texto das consultas não sai da leitura", segunda exceção:**
@@ -161,13 +176,13 @@ completo, ambiente limpo e só https; são bloqueantes `--force`, `git archive`,
 | CA10 | Repositório adulterado (caminho para fora, link, nome reservado, tamanho absurdo, referência a `\\servidor`) é recusado sem acessar nada fora dele | teste | pendente |
 | CA11 | Em 960x640: estados distintos sem cor nem ícone; conta, repositório, quantidade e botões da confirmação à vista sem rolar | captura | pendente |
 | CA12 | Tudo pelo teclado; Enter ao abrir a confirmação não envia; o foco volta ao botão de origem | qa-tester, designer-ui | pendente |
-| CA13 | Remover o programa com "Apagar também os meus dados" leva a pasta `github` | teste | pendente |
+| CA13 | Remover o programa com "Apagar também os meus dados" leva a pasta `github` e a credencial do PbiQuality no Windows; a do git do usuário fica | teste | pendente |
 
 ## Riscos
 
 - **Enviar dados ou senhas da empresa:** bloqueios, lista permitida e confirmação. A procura de senhas não garante, e a tela diz.
 - **Mudar a promessa de "nada sai do computador":** quem nunca ligar o GitHub não pode notar diferença nenhuma (CA1).
-- **A entrada pela janela do git falhar** com o ambiente limpo, ou atrás de um proxy: a T0 responde antes de haver código.
+- **Entrar com a conta errada:** o navegador pode concluir sozinho; a conta aparece antes de cada envio.
 - **Trazer arquivos de outra pessoa:** CA10, e a cópia só sai para uma pasta vazia, como hoje.
 
 ## Quadro de tarefas
