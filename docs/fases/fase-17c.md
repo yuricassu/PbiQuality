@@ -192,7 +192,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Pull request |
 |---|---|---|---|---|---|---|---|
 | T0 | Prova com um repositório de teste e ⛳ regras novas | este arquivo, `CLAUDE.md`, `revisor-pbi.md` | — | esteira | `fase-17c/plano` | Desenvolvimento | |
-| T1 | Contratos e projeto novo | `PbiQuality.sln`, `src/PbiQuality.GitHub/` (tipos públicos), `App/Services/IVersionSharing.cs`, teste de arquitetura | T0 | esteira | — | Pendente | |
+| T1 | Contratos e projeto novo | `PbiQuality.sln`, `src/PbiQuality.GitHub/` (tipos públicos), `App/Services/IVersionSharing.cs`, teste de arquitetura | T0 | esteira | `fase-17c/t1-contratos` | Testes | |
 | T2 | Motor do git: achar, rodar, conferir, listar, enviar, trazer | `src/PbiQuality.GitHub/`, `tests/…/GitHub/` | T1 | sessão | `fase-17c/t2-git` | Pendente | |
 | T3 | Pacote seguro: lista permitida, caminhos, origem e vínculo com o repositório | `src/PbiQuality.Files/`, `tests/…/Files/` | T1 | sessão | `fase-17c/t3-pacote` | Pendente | |
 | T4 | Tela, com serviço falso | `VersionsPage.xaml`, `VersionsViewModel.cs`, `VersionRow.cs`, ViewModel novo do GitHub e testes deles | T1 | sessão | `fase-17c/t4-tela` | Pendente | |
