@@ -195,7 +195,7 @@ Plano em `fase-14.md`.
 **Maior risco:** afirmar algo sobre desempenho ("query folding") só pelo texto; a ferramenta não vai afirmar.
 **Decisões do usuário:** se Power Query entra na nota.
 
-## Fase 16: excluir colunas não usadas (2.2.0)
+## Fase 16: excluir colunas não usadas (2.2.0; colunas da consulta na 2.2.1, registro em [fase-16b.md](fase-16b.md))
 
 **O que muda para quem usa:** em Não usados, escolher colunas e excluí-las pela ferramenta, com verificação antes, aprovação, backup e
 Restaurar.

@@ -273,7 +273,7 @@ public class QuerySetReaderTests
         Assert.DoesNotContain(canary, System.Text.Json.JsonSerializer.Serialize(facts) + System.Text.Json.JsonSerializer.Serialize(inputs) + string.Concat(facts) + string.Concat(inputs));
         var exposed = typeof(QueryText).Assembly.GetExportedTypes().Where(t => t.Namespace == "PbiQuality.PowerQuery");
         Assert.Equal(["QuerySetReader", "QueryText"], exposed.Select(t => t.Name).Order());
-        Assert.Equal(["Group", "IsKnownFunction", "IsLoaded", "IsUsedByTables", "LineageTag", "Mode", "Name"],
+        Assert.Equal(["Group", "IsIncremental", "IsKnownFunction", "IsLoaded", "IsUsedByTables", "LineageTag", "Mode", "Name", "Partitions"],
             typeof(QueryText).GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.GetMethod?.IsPublic == true).Select(p => p.Name).Order());
     }
 }

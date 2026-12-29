@@ -237,10 +237,18 @@ public sealed partial class RestoreViewModel : ObservableObject
     partial void OnSelectedChanged(BackupRow? value)
     {
         IsOriginConfirmed = false;
+        _markedTogether = null;
         // What can be restored first; the order of the backup inside each part.
         if (value?.Entry.Backup.Removals is { } removals)
         {
-            var columns = removals.Select(c => new RemovedColumnRow(c, _snapshot, OnMarked, value.Entry.IsTrusted)).ToList();
+            var columns = new List<RemovedColumnRow>();
+            foreach (var removed in removals)
+            {
+                RemovedColumnRow? row = null;
+                row = new(removed, _snapshot, () => OnColumnMarked(row!), value.Entry.IsTrusted, value.Entry.Backup.Steps?.FirstOrDefault(s => s.Table == removed.Table),
+                    removals.Where(c => c != removed && removed.IsFromQuery && c.IsFromQuery && c.Table == removed.Table).ToList());
+                columns.Add(row);
+            }
             AlreadyThere = columns.Count(c => c.IsThere);
             Rows = columns.Where(c => !c.IsThere).OrderBy(c => !c.CanSelect).ToList();
         }
@@ -283,8 +291,28 @@ public sealed partial class RestoreViewModel : ObservableObject
     /// <summary>Why the button is off, or null.</summary>
     public string? Hint => !CanMark ? NothingText
         : NeedsConfirmation && !IsOriginConfirmed ? "Confirme que o backup é deste modelo."
+        : _markedTogether is not null ? _markedTogether
         : MarkedCount == 0 ? "Marque o que quer restaurar."
         : HasChanged ? "O que mudou depois do backup vem desmarcado." : null;
+
+    private bool _isMarkingTogether;
+    private string? _markedTogether;
+
+    /// <summary>The columns that left by the same step of a query only come back together.</summary>
+    private void OnColumnMarked(RemovedColumnRow row)
+    {
+        if (_isMarkingTogether || row is null) return;
+        _isMarkingTogether = true;
+        try
+        {
+            var others = Rows.OfType<RemovedColumnRow>().Where(r => r != row && r.CanSelect && row.Column.IsFromQuery && r.Column.IsFromQuery && r.Column.Table == row.Column.Table).ToList();
+            foreach (var other in others) other.IsSelected = row.IsSelected;
+            _markedTogether = others.Count == 0 ? null
+                : $"{others.Count + 1} colunas de {row.Column.Table} {(row.IsSelected ? "marcadas" : "desmarcadas")} juntas: saíram pela mesma etapa.";
+        }
+        finally { _isMarkingTogether = false; }
+        OnMarked();
+    }
 
     private void OnMarked()
     {

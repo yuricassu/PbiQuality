@@ -7,8 +7,8 @@ public enum RemovalStatus
     /// <summary>Nothing in the reports that were read nor in the model as it was read uses it: the open model is asked next.</summary>
     Candidate,
 
-    /// <summary>Power BI would bring it back at the next refresh: it has to leave the query.</summary>
-    FromQuery,
+    /// <summary>The tool cannot change the query it comes from, but the user can, with a step that is ready to copy.</summary>
+    ByHand,
 
     Blocked,
 }
@@ -17,8 +17,8 @@ public enum RemovalStatus
 public sealed record RemovalCandidate(ColumnSnapshot Column, RemovalStatus Status, string? Reason);
 
 /// <summary>
-/// Which unused columns may be deleted by the tool (CLAUDE.md rule 2): only calculated ones, only when every report of the list was
-/// read whole. In doubt, a column is blocked. The last word is of the open model, right before writing.
+/// Which unused columns may be deleted by the tool (CLAUDE.md rule 2): calculated ones, and those of a query that can get one more step at
+/// its end. Only when every report of the list was read whole. In doubt, a column is blocked. The last word is of the open model, right before writing.
 /// </summary>
 public static class RemovalCandidates
 {
@@ -48,13 +48,13 @@ public static class RemovalCandidates
         {
             if (tables.GetValueOrDefault(use.Object.Table!) is not { } table
                 || table.Columns.FirstOrDefault(c => string.Equals(c.Name, use.Object.Name, StringComparison.OrdinalIgnoreCase)) is not { } column) continue;
-            var (status, reason) = Judge(use, table, column, ignored?.Invoke(column));
+            var (status, reason) = Judge(use, model, table, column, ignored?.Invoke(column));
             result.Add(new(column, status, reason));
         }
         return result;
     }
 
-    private static (RemovalStatus, string?) Judge(ObjectUsage use, TableSnapshot table, ColumnSnapshot column, string? ignored)
+    private static (RemovalStatus, string?) Judge(ObjectUsage use, ModelSnapshot model, TableSnapshot table, ColumnSnapshot column, string? ignored)
     {
         if (table.Kind is TableKind.AutoDate or TableKind.CalculationGroup or TableKind.FieldParameter) return Blocked("É de uma tabela que o próprio Power BI mantém.");
         if (column.Kind == ColumnKind.CalculatedTableColumn) return Blocked("Vem do DAX da tabela calculada: para tirar, mude o DAX da tabela no Power BI.");
@@ -65,13 +65,26 @@ public static class RemovalCandidates
             return Blocked($"É usada por {string.Join(", ", use.ReferencedBy.Take(3).Select(r => UsageAnalyzer.Describe(r)))}, que também não {(use.ReferencedBy.Count == 1 ? "é usado" : "são usados")}. "
                 + "Tire primeiro quem usa e leia de novo.");
         // After the uses: a step that takes away what a hierarchy or a measure has would break the refresh.
-        if (column.Kind == ColumnKind.Data) return (RemovalStatus.FromQuery, "Vem do Power Query: se sair só do modelo, volta na próxima atualização.");
+        if (column.Kind == ColumnKind.Data)
+        {
+            if (table.Columns.Count(c => c.Kind == ColumnKind.Data) == 1) return Blocked(QueryBlock.LastColumn);
+            if (QueryBlock.Of(model.Queries, table.Name) is { } block) return (block.CanBeDoneByHand ? RemovalStatus.ByHand : RemovalStatus.Blocked, block.Reason);
+            if (column.SourceColumn is null) return Blocked("Não dá para saber o nome dela na consulta.");
+            return table.Columns.Any(c => c != column && c.SourceColumn == column.SourceColumn) ? Blocked("Outra coluna da tabela vem da mesma coluna da consulta.") : (RemovalStatus.Candidate, null);
+        }
         return string.IsNullOrWhiteSpace(column.Expression) ? Blocked("O DAX dela não pôde ser lido.") : (RemovalStatus.Candidate, null);
     }
 
     private static (RemovalStatus, string?) Blocked(string reason) => (RemovalStatus.Blocked, reason);
 
+    /// <summary>What takes the place of the name of the last step when it is not known.</summary>
+    public const string UnknownStep = "Etapa anterior";
+
     /// <summary>The step that takes these columns out of a query, to be pasted by the user in Power BI. Only names: the query is not read here.</summary>
-    public static string QueryStep(IEnumerable<string> columns) =>
-        $"= Table.RemoveColumns(#\"Etapa anterior\", {{{string.Join(", ", columns.Select(c => $"\"{c.Replace("\"", "\"\"")}\""))}}})";
+    /// <param name="last">The last step of the query, or null when not known.</param>
+    /// <param name="columns">Their names in the query.</param>
+    public static string QueryStep(string? last, IEnumerable<string> columns) =>
+        $"= Table.RemoveColumns(#{Quoted(last ?? UnknownStep)}, {{{string.Join(", ", columns.Select(Quoted))}}}, MissingField.Ignore)";
+
+    private static string Quoted(string name) => $"\"{name.Replace("#(", "#(#)(").Replace("\"", "\"\"")}\"";
 }

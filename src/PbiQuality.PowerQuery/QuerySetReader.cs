@@ -21,6 +21,12 @@ public sealed class QueryText(string name, params string?[]? texts)
     public string? Group { get; init; }
     public string? Mode { get; init; }
 
+    /// <summary>Power BI makes the partitions of the table by itself, from a policy.</summary>
+    public bool IsIncremental { get; init; }
+
+    /// <summary>Partitions of the table, even with the same text.</summary>
+    public int Partitions { get; init; } = 1;
+
     public bool IsUsedByTables { get; init; }
 
     /// <summary>Power BI says that the result is a function.</summary>
@@ -90,7 +96,12 @@ public static partial class QuerySetReader
             Group = query.Group,
             Mode = query.Mode,
             IsReadable = parts.All(p => p is not null),
-            Steps = first is null ? [] : first.Steps.Select((s, i) => StepOf(first, i) with { Print = print?.Of(Code(first, s.Start, s.End)) }).ToList(),
+            IsIncremental = query.IsIncremental,
+            Partitions = query.Partitions,
+            End = first is null ? QueryEnd.Unknown : QueryStepEditor.EndOf(first),
+            ResultStep = first is not null && QueryStepEditor.EndOf(first) == QueryEnd.Step
+                ? StepOf(first, first.Steps.ToList().FindIndex(s => s.Name == first.Items[first.ResultStart!.Value].Value)).Name : null,
+            Steps = first is null ? [] : first.Steps.Select((s, i) => StepOf(first, i) with { Print = print?.Of(first.Code(s.Start, s.End)) }).ToList(),
             Sources = parts.OfType<MQuery>().SelectMany(SourceFunctions.In).Distinct().ToList(),
             ReadsFiles = parts.OfType<MQuery>().Any(p => p.Items.Any(i => i.IsReference && SourceFunctions.ReadsPath(i.Value))),
             Uses = uses.Where(u => u != query.Name).Distinct(StringComparer.Ordinal).ToList(),
@@ -98,18 +109,12 @@ public static partial class QuerySetReader
             IsUsedByTables = query.IsUsedByTables,
             Hits = hits.Distinct().ToList(),
             // What cannot be understood is compared as it is, except for the spaces: the files of a project indent the text.
-            Print = print?.Of(string.Join('\n', parts.Select((p, i) => p is null ? Spaces().Replace(query.Texts[i] ?? "", " ").Trim() : Code(p, 0, p.Items.Count)))),
+            Print = print?.Of(string.Join('\n', parts.Select((p, i) => p is null ? Spaces().Replace(query.Texts[i] ?? "", " ").Trim() : p.Code(0, p.Items.Count)))),
         };
     }
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
-
-    /// <summary>
-    /// The length tells where each piece ends: two different queries never give the same text. #"Fonte" and Fonte are the same name.
-    /// </summary>
-    private static string Code(MQuery query, int start, int end) =>
-        string.Concat(query.Items.Skip(start).Take(end - start).Select(i => $"{(int)(i.Kind == MTokenKind.QuotedName ? MTokenKind.Name : i.Kind)},{(int)i.Role},{i.Value.Length}:{i.Value};"));
 
     private static QueryStep StepOf(MQuery query, int index)
     {
@@ -128,7 +133,9 @@ public static partial class QuerySetReader
         private readonly Dictionary<string, bool> _dynamic = new(StringComparer.Ordinal);
 
         /// <summary>Names that are not steps of this query. A name of an inner let counts: better to see a use too many than to call a query unused.</summary>
-        public IEnumerable<string> References() => query.Items.Where(i => i.IsReference && !_steps.ContainsKey(i.Value)).Select(i => i.Value);
+        /// A step named after a query may still use it: in "Vendas = f(Vendas)", the second one is the query.
+        public IEnumerable<string> References() => query.Items.Where((item, i) => item.IsReference
+            && (!_steps.TryGetValue(item.Value, out var step) || i >= step.Start && i < step.End && !(i > 0 && query.Items[i - 1].Is("@")))).Select(i => i.Value);
 
         public IEnumerable<QueryHit> Hits()
         {

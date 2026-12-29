@@ -215,10 +215,9 @@ public class ColumnWriterTests
     }
 
     [Fact]
-    public void A_column_from_a_query_or_that_changed_is_refused()
+    public void A_column_that_changed_is_refused()
     {
         var model = NewModel();
-        Assert.Contains("Não é uma coluna calculada.", CheckOne(model, new("Vendas", "Valor", "")).Blocks);
         Assert.Contains("Não existe mais no modelo com esse nome.", CheckOne(model, new("Vendas", "Sumiu", "1")).Blocks);
         Assert.Contains(CheckOne(model, Wanted with { Expression = "1" }).Blocks, b => b.StartsWith("O DAX da coluna mudou"));
         var saved = CheckOne(model).Definition!;
@@ -282,7 +281,7 @@ public class ColumnWriterTests
         foreach (var wrong in new[]
                  {
                      saved with { Definition = "{" }, saved with { Definition = "[]" }, saved with { Expression = "1" }, saved with { Name = "Outro" },
-                     saved with { Definition = saved.Definition.Replace("calculated", "data") }, saved with { Definition = """{"name":"Dobro","dataType":"double","sourceColumn":"x"}""" },
+                     saved with { SourceColumn = "Dobro", Expression = "" }, saved with { Definition = saved.Definition.Replace("calculated", "data") }, saved with { Definition = """{"name":"Dobro","dataType":"double","sourceColumn":"x"}""" },
                  })
             Assert.Equal("A definição guardada no backup está danificada.", Problem(wrong));
     }
@@ -349,8 +348,10 @@ public class ColumnWriterTests
     public void Only_a_local_server_is_accepted()
     {
         Assert.Throws<ArgumentException>(() => ColumnWriter.Check("powerbi://api", "db", [Wanted]));
-        Assert.Throws<ArgumentException>(() => ColumnWriter.Remove("servidor:1", "db", []));
-        Assert.Throws<ArgumentException>(() => ColumnWriter.Recreate("servidor:1", "db", []));
+        Assert.Throws<ArgumentException>(() => ColumnWriter.Remove("servidor:1", "db", [], [], null));
+        Assert.Throws<ArgumentException>(() => ColumnWriter.Recreate("servidor:1", "db", [], [], null));
+        Assert.Throws<ArgumentException>(() => ColumnWriter.PlanSteps("servidor:1", "db", [], Fingerprint.Temporary()));
+        Assert.Throws<ArgumentException>(() => ColumnWriter.HasSteps("servidor:1", "db", [], Fingerprint.Temporary()));
     }
 
     /// <summary>Rule 2: one place deletes, one place adds, and only columns.</summary>
@@ -360,8 +361,12 @@ public class ColumnWriterTests
         var root = AppContext.BaseDirectory;
         while (!File.Exists(Path.Combine(root, "PbiQuality.sln")) && Directory.GetParent(root) is { } parent) root = parent.FullName;
         var hits = Directory.EnumerateFiles(Path.Combine(root, "src", "PbiQuality.Tom"), "*.cs")
-            .SelectMany(f => File.ReadLines(f).Where(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"\b(Tables|Columns|Measures|Relationships|Roles|Partitions|Hierarchies|Annotations|Expressions|Levels)\.(Add|Remove|Clear|Insert)\w*\(|RequestRefresh"))
+            .SelectMany(f => File.ReadLines(f).Where(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"\b(Tables|Columns|Measures|Relationships|Roles|Partitions|Hierarchies|Annotations|Expressions|Levels)\.(Add|Remove|Clear|Insert)\w*\(|RequestRefresh|\.Expression\s*=[^=>]"))
                 .Select(l => Path.GetFileName(f) + ": " + l.Trim())).ToList();
-        Assert.Equal(["ColumnWriter.cs: column.Table.Columns.Remove(column);", "ColumnWriter.cs: table.Columns.Add(column);"], hits);
+        Assert.Equal([
+            "ColumnWriter.cs: foreach (var (query, text) in texts) query.Expression = text;", "ColumnWriter.cs: column.Table.Columns.Remove(column);",
+            "ColumnWriter.cs: foreach (var (query, text) in texts) query.Expression = text;", "ColumnWriter.cs: table.Columns.Add(column);",
+            "ModelWriter.cs: case (ModelProperty.Expression, Measure m): m.Expression = change.After; break;",
+        ], hits);
     }
 }

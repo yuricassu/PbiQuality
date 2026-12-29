@@ -47,6 +47,18 @@ public static class ProjectFiles
         }
     }
 
+    /// <summary>
+    /// Whether a project was saved with changes of the Power Query editor that were not applied: Power BI then drops the changes that
+    /// others make to its queries. False for a .pbix or an unknown file, which do not tell (the user is warned); null for a project that could
+    /// not be looked at.
+    /// </summary>
+    public static bool? HasPendingQueries(string? file)
+    {
+        if (Path.GetExtension(file)?.Equals(".pbip", StringComparison.OrdinalIgnoreCase) != true) return false;
+        try { return File.Exists(Path.Combine(Locate(file!).ModelFolder, ".pbi", "unappliedChanges.json")); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return null; }
+    }
+
     /// <summary>The files of the model, each with its path relative to the "definition" folder; or the single "model.bim" of the older format.</summary>
     /// <exception cref="ProjectFileException"/>
     public static (IReadOnlyList<(string Path, string Text)> Tmdl, string? Bim) ReadModel(ProjectLocation project, CancellationToken cancellationToken = default)

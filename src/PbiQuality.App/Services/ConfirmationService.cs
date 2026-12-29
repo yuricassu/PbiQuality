@@ -29,7 +29,12 @@ public sealed class ConfirmationService : IConfirmationService
         var dialog = new ContentDialog
         {
             Title = title,
-            Content = new System.Windows.Controls.TextBlock { Text = message, TextWrapping = System.Windows.TextWrapping.Wrap, MaxWidth = 520 },
+            // A long list scrolls: the buttons are always on the screen.
+            Content = new ScrollViewer
+            {
+                MaxHeight = 380, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false,
+                Content = new System.Windows.Controls.TextBlock { Text = message, TextWrapping = System.Windows.TextWrapping.Wrap, MaxWidth = 520 },
+            },
             PrimaryButtonText = primary,
             CloseButtonText = cancel,
             DefaultButton = ContentDialogButton.Close,

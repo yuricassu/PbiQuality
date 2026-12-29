@@ -19,7 +19,7 @@ public enum WriteKind
     /// <summary>The values of a backup. Can be undone.</summary>
     Restore,
 
-    /// <summary>Calculated columns deleted: the backup has their definition, and no values.</summary>
+    /// <summary>Columns deleted: the backup has their definition, and no values.</summary>
     Remove,
 }
 
@@ -119,7 +119,7 @@ public sealed partial class ModelWriteFlow(
             }
             catch (Exception ex)
             {
-                return new("Nada foi gravado", $"Não foi possível salvar o backup ({ex.Message}). O modelo continua como estava.", ex);
+                return new("Nada foi gravado", "Não foi possível salvar o backup. O modelo continua como estava.", ex);
             }
 
             ProgressChanged?.Invoke(kind != WriteKind.Write ? "Restaurando no modelo…" : "Gravando no modelo…");

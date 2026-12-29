@@ -68,6 +68,7 @@ public static class BackupReader
             || backup.IsRemoval != backup.Removals is { Count: > 0 } || backup.IsRemoval && backup.Changes.Count > 0
             || backup.Removals is { } removals && (removals.Any(c => c is not { IsValid: true })
                 || removals.DistinctBy(c => (c.Table.ToUpperInvariant(), c.Name.ToUpperInvariant())).Count() != removals.Count)
+            || !HasRightSteps(backup)
             || backup.CreatedAt == default)
             throw new BackupFileException(Damaged);
 
@@ -81,6 +82,15 @@ public static class BackupReader
             File = string.IsNullOrWhiteSpace(backup.File) ? "arquivo sem nome" : backup.File,
             Changes = changes,
         };
+    }
+
+    /// <summary>One step for each table with a column from a query, with those columns and no other.</summary>
+    private static bool HasRightSteps(ModelBackup backup)
+    {
+        var tables = (backup.Removals ?? []).Where(c => c.IsFromQuery).ToLookup(c => c.Table, c => c.SourceColumn!, StringComparer.Ordinal);
+        if (backup.Steps is not { } steps) return tables.Count == 0;
+        return steps.Count > 0 && steps.Count == tables.Count && steps.All(s => s is { IsValid: true })
+            && steps.DistinctBy(s => s.Table).Count() == steps.Count && steps.All(s => s.Columns.Order(StringComparer.Ordinal).SequenceEqual(tables[s.Table].Order(StringComparer.Ordinal), StringComparer.Ordinal));
     }
 
     /// <param name="modelPath">The open file, or null when not known.</param>

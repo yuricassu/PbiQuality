@@ -40,6 +40,8 @@ public static class TomQueryReader
                 LineageTag = Text(table.LineageTag),
                 Group = Text(partitions[0].QueryGroup?.Folder),
                 Mode = mode.ToString(),
+                IsIncremental = table.RefreshPolicy is not null,
+                Partitions = table.Partitions.Count,
             });
         }
         foreach (var expression in model.Expressions.Where(e => e.Kind == ExpressionKind.M))

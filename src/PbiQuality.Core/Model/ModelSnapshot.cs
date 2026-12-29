@@ -106,6 +106,9 @@ public sealed record ColumnSnapshot
     /// <summary>DAX expression for calculated columns.</summary>
     public string? Expression { get; init; }
 
+    /// <summary>Name in the result of the Power Query query; only for columns that come from one, and only in memory.</summary>
+    [JsonIgnore] public string? SourceColumn { get; init; }
+
     public bool IsHidden { get; init; }
     public bool IsKey { get; init; }
     public string? SortByColumn { get; init; }

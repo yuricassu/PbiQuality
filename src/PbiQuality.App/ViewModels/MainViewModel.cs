@@ -502,7 +502,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (_backups is not null && _confirm is not null)
             {
                 // One per loaded model: every page that writes shares it.
-                writes = new ModelWriteFlow(snapshot, instance, _models, _backups, _confirm, _columns);
+                writes = new ModelWriteFlow(snapshot, instance, _models, _backups, _confirm, _columns) { HasPendingQueries = () => ProjectFiles.HasPendingQueries(ModelIdentity.PathOf(instance)) };
                 writes.Written += OnWritten;
                 writes.ColumnsWritten += OnColumnsWritten;
                 writes.WritingChanged += writing => IsWriting = writing;

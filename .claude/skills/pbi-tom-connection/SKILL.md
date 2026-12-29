@@ -147,10 +147,10 @@ Como está implementado (`ModelWriter.Apply` em `PbiQuality.Tom`, chamado por `M
 Operações que o Desktop suporta de ferramentas externas incluem editar medidas, formatos, descrições, pastas de exibição,
 grupos de cálculo, perspectivas, traduções e RLS. **Só gravamos `Measure.Expression`, `Measure.FormatString`, `Measure.Description`, `Measure.DisplayFolder`, `Column.IsHidden`, `Column.SummarizeBy`, `Column.FormatString`, `Column.Description` e `Table.Description`**
 (regra 2 do CLAUDE.md), e nenhuma anotação.
-A única exceção é excluir uma coluna calculada e recriar a que a própria ferramenta excluiu (abaixo).
-Nunca crie nem remova outra coisa, nem altere partições ou consultas Power Query, nem chame `RequestRefresh`.
+As únicas exceções são excluir uma coluna sem uso e recriar a que a própria ferramenta excluiu, e a etapa que acompanha uma coluna da consulta
+(abaixo). Nunca crie nem remova outra coisa, nem altere partições ou outra parte de uma consulta, nem chame `RequestRefresh`.
 
-## Excluir e recriar colunas calculadas
+## Excluir e recriar colunas
 
 O Power BI recusa excluir coluna de relacionamento, ordenação, hierarquia ou perspectiva, mas **aceita** excluir a que é usada em DAX ou RLS e só
 depois marca o erro (provado em PBIP na fase 16). A proteção é da ferramenta:
@@ -166,9 +166,24 @@ depois marca o erro (provado em PBIP na fase 16). A proteção é da ferramenta:
 - **Selo:** o `BackupStore` assina as exclusões (HMAC, `keys/backups.key`, desta conta do Windows). Sem o selo certo (arquivo alterado ou de outro
   computador), o backup aparece em Restaurar, mas nenhuma coluna dele pode ser recriada: é o que garante "só o que a ferramenta excluiu".
 - Não compare o tamanho do modelo antes e depois: o Power BI libera memória por conta própria. Mostre só o que as colunas ocupavam.
-- **Coluna que vem da consulta** volta ao atualizar se sair só do modelo: a tela só mostra a etapa para o usuário colar. Só entram na etapa as
-  colunas sem nenhum uso.
 - O backup com `WriteKind.Remove` é recusado inteiro pelas versões anteriores à 2.2.0.
+
+### Coluna que vem da consulta (2.2.1)
+
+Se sair só do modelo, volta ao atualizar. Por isso a consulta ganha, na mesma gravação, uma etapa no fim:
+`#"Colunas Removidas (PbiQuality)" = Table.RemoveColumns(<etapa do in>, {"nome na consulta"}, MissingField.Ignore)`.
+
+- `QueryStepEditor` (PowerQuery) põe e tira a etapa no texto; `ColumnStager` (Tom) é o único lugar que grava `Expression` de uma consulta.
+  Tirar devolve o texto anterior, e só acontece se a etapa é a que foi posta (`AddedStep.Print`, HMAC com a chave dos backups).
+- O nome é o `SourceColumn`, não o nome no modelo.
+- `QueryBlock` diz por que uma consulta não pode ganhar a etapa, e a lista e a gravação usam o mesmo. Outra consulta que use esta bloqueia: a
+  falha de uma derruba a atualização inteira. Sem nenhuma coluna, o Power BI desliga a carga da tabela: a última sempre fica.
+- **Espere depois de gravar** (`ModelWriteFlow.SettleTime`): salvar ou atualizar no mesmo instante perdeu a mudança ou deu erro. Com a espera,
+  10 gravações seguidas, atualizadas ou salvas logo depois, deram certo.
+- **Alterações não aplicadas no editor** vencem a gravação: a etapa some e a coluna volta. Em PBIP há o arquivo `.pbi/unappliedChanges.json`; num
+  `.pbix` não dá para ver, e a confirmação avisa.
+- O Power BI só muda fins de linha e espaços do texto gravado. A coluna recriada vai para o fim da tabela.
+- Backup: `Steps` guarda nomes e impressões, nunca o texto. Sem `Steps`, o selo é o da 2.2.0; com, é `backup-removals-2`.
 
 ## Armadilhas
 

@@ -1,5 +1,30 @@
 # Changelog
 
+## [2.2.1] - 2026-12-29
+
+### Adicionado
+- **Excluir colunas** agora também exclui colunas sem uso que vêm do Power Query. A coluna sai do modelo e, na mesma gravação, a consulta
+  da tabela ganha uma etapa no fim, "Colunas Removidas (PbiQuality)", para a coluna não voltar na atualização. O resto da consulta não muda.
+- **Desfazer** e **Restaurar de um backup** tiram essa etapa e trazem a coluna igual. Se alguém mudou a etapa, a ferramenta não mexe na
+  consulta e explica como fazer. Colunas que saíram pela mesma etapa só voltam juntas.
+- Antes de excluir, confere também as consultas: bloqueia, com o motivo, quando outra consulta usa a da tabela, quando a coluna é a última
+  da consulta, em DirectQuery, em atualização incremental e quando o projeto tem alterações do Power Query não aplicadas.
+- Depois de gravar, a ferramenta espera alguns segundos, até o Power BI terminar de receber a mudança, e só então diz que acabou.
+
+### Alterado
+- A lista tem um grupo para as colunas calculadas e outro para as do Power Query.
+- Quando a etapa só pode ser posta à mão, o texto para copiar já traz o nome da última etapa e o nome da coluna na consulta.
+- Coluna bloqueada porque o nome dela aparece como texto no modelo: o motivo agora diz que é só o texto.
+- Se o backup falha, a mensagem fica simples, e o erro técnico vai para os detalhes.
+
+### Limitações conhecidas
+- Num `.pbix`, a ferramenta não consegue ver se há alterações pendentes no editor do Power Query. Aplique ou descarte antes: se não, a
+  etapa se perde e a coluna volta. O que você editou não se perde.
+- Colunas de uma consulta que outra consulta usa ficam bloqueadas, mesmo que a outra não precise delas.
+- A coluna recriada pode mudar de posição na lista de colunas da tabela, e fica sem valores até você usar Atualizar.
+- Um backup com colunas do Power Query não abre na 2.2.0.
+- Visto em cópias de teste (.pbip e .pbix) com dados digitados; ainda não com SQL Server, Excel, pasta nem fluxo de dados reais.
+
 ## [2.2.0] - 2026-12-28
 
 ### Adicionado

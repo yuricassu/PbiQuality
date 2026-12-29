@@ -65,9 +65,10 @@ public sealed partial class DeleteColumnsViewModel : ObservableObject
     public bool NoResults => ShowList && Items.Count == 0;
     public string CountText => ChangeText.Join(new[]
     {
-        Part(0, "coluna calculada", "colunas calculadas"), Part(1, "que não pode ser excluída", "que não podem ser excluídas"), Part(2, "coluna do Power Query", "colunas do Power Query"),
+        Part(r => r.IsCandidate && r.IsCalculated, "coluna calculada", "colunas calculadas"), Part(r => r.IsCandidate && r.IsFromQuery, "do Power Query", "do Power Query"),
+        Part(r => !r.IsCandidate, "que não sai por aqui", "que não saem por aqui"),
     }.OfType<string>().ToList());
-    private string? Part(int rank, string one, string many) => _all.Count(r => r.Rank == rank) is > 0 and var n ? TableItem.Plural(n, one, many) : null;
+    private string? Part(Func<ColumnRow, bool> which, string one, string many) => _all.Count(which) is > 0 and var n ? TableItem.Plural(n, one, many) : null;
 
     /// <summary>The reports, the ignored findings or the sizes changed. The marks stay; what was checked does not count any more.</summary>
     private void Rebuild()
@@ -135,18 +136,24 @@ public sealed partial class DeleteColumnsViewModel : ObservableObject
             var marked = Marked;
             if (marked.Count == 0) return "Nenhuma coluna marcada";
             var bytes = BytesOf(marked);
-            return TableItem.Plural(marked.Count, "coluna marcada", "colunas marcadas") + (bytes > 0 ? $" · {ModelSizes.Format(bytes)}" : "");
+            var queries = marked.Where(r => r.IsFromQuery).ToList();
+            var kinds = queries.Count == 0 ? "" : queries.Count == marked.Count ? $" {FromQueries(queries)}"
+                : $": {TableItem.Plural(marked.Count - queries.Count, "calculada", "calculadas")} e {queries.Count} {FromQueries(queries)}";
+            return TableItem.Plural(marked.Count, "coluna marcada", "colunas marcadas") + kinds + (bytes > 0 ? $" · {ModelSizes.Format(bytes)}" : "");
         }
     }
 
-    // ---- What has to leave a query ----
+    private static string FromQueries(IReadOnlyList<ColumnRow> rows) => rows.Select(r => r.Table).Distinct().ToList() is [var one] ? $"da consulta {one}" : "do Power Query";
+
+    // ---- What the user has to take out of a query ----
 
     /// <summary>For the table of the selected column: all its unused columns go in one step.</summary>
-    public string? QueryStep => SelectedItem is { IsFromQuery: true } row ? RemovalCandidates.QueryStep(SameQuery(row)) : null;
-    public string? QueryStepNote => SelectedItem is not { IsFromQuery: true } row ? null
-        : SameQuery(row).Count == 1 ? "Troque \"Etapa anterior\" pelo nome da última etapa da consulta."
-        : $"Tira as {SameQuery(row).Count} colunas não usadas de {row.Table}. Troque \"Etapa anterior\" pelo nome da última etapa da consulta.";
-    private List<string> SameQuery(ColumnRow row) => _all.Where(r => r.IsFromQuery && r.Table == row.Table).Select(r => r.Name).ToList();
+    public string? QueryStep => SelectedItem is { IsByHand: true } row ? RemovalCandidates.QueryStep(LastStep(row), SameQuery(row)) : null;
+    public string? QueryStepNote => SelectedItem is not { IsByHand: true } row ? null
+        : (SameQuery(row).Count == 1 ? "" : $"Tira as {SameQuery(row).Count} colunas não usadas de {row.Table}. ")
+            + (LastStep(row) is null ? $"Troque \"{RemovalCandidates.UnknownStep}\" pelo nome da última etapa da consulta." : "Cole como a última etapa da consulta, em Transformar dados.");
+    private string? LastStep(ColumnRow row) => _snapshot.Queries?.FirstOrDefault(q => q.Kind == QueryKind.Table && q.Name == row.Table)?.ResultStep;
+    private List<string> SameQuery(ColumnRow row) => _all.Where(r => r.IsByHand && r.Table == row.Table).Select(r => r.Column.SourceColumn ?? r.Name).ToList();
 
     [ObservableProperty] private string? _copyMessage;
 
@@ -204,6 +211,7 @@ public sealed partial class DeleteColumnsViewModel : ObservableObject
             var (problem, uses) = await LookAtReportsAsync(marked);
             if (problem is not null) { ShowError("Não dá para conferir", problem, null); return; }
             var answers = await _writes.CheckColumnsAsync(marked.Select(r => r.Wanted).ToList());
+            var pending = marked.Any(r => r.IsFromQuery) ? await _writes.ProblemOfQueriesAsync() : null;
             if (version != _checkVersion)
             {
                 CheckResult = "A lista mudou durante a conferência. Confira de novo.";
@@ -212,6 +220,7 @@ public sealed partial class DeleteColumnsViewModel : ObservableObject
             for (var i = 0; i < marked.Count; i++)
             {
                 var blocks = uses[marked[i]].Concat(answers[i].Blocks).ToList();
+                if (pending is not null && marked[i].IsFromQuery) blocks.Add(pending);
                 marked[i].Check = blocks.Count > 0 ? answers[i] with { Definition = null, Blocks = blocks } : answers[i];
             }
             var free = marked.Count(r => r.IsFree);
@@ -272,7 +281,8 @@ public sealed partial class DeleteColumnsViewModel : ObservableObject
                 $"Visuais, filtros e indicadores de {ChangeText.Join(reports.Select(r => $"{name(r.Path)} (salvo em {r.SavedAt:dd/MM/yyyy 'às' HH:mm})").ToList())}.",
                 $"DAX de {TableItem.Plural(_snapshot.AllMeasures.Count(), "medida", "medidas")}, das colunas e tabelas calculadas, dos itens de cálculo e dos filtros de segurança.",
                 "Relacionamentos, hierarquias, ordenação, agrupamentos, agregações, perspectivas, traduções e permissões de coluna.",
-            });
+                Marked.Any(r => r.IsFromQuery) ? "Consultas do Power Query: nenhuma outra usa as consultas das colunas marcadas." : null,
+            }.OfType<string>());
         }
     }
 
@@ -299,11 +309,19 @@ public sealed partial class DeleteColumnsViewModel : ObservableObject
         var marked = Marked;
         var definitions = marked.Select(r => r.Check!.Definition!).ToList();
         var n = Count(marked.Count);
-        var names = string.Join("\n", marked.Take(8).Select(r => r.Reference)) + (marked.Count > 8 ? $"\ne mais {marked.Count - 8}" : "");
-        var question = new WriteConfirmation($"Excluir {n} do modelo?", string.Join("\n\n",
-            names + (BytesOf(marked) is > 0 and var bytes ? $"\nAo todo, {ModelSizes.Format(bytes)} na memória." : ""),
+        var calculated = marked.Where(r => !r.IsFromQuery).Select(r => r.Reference).ToList();
+        var queries = marked.Where(r => r.IsFromQuery).GroupBy(r => r.Table).ToList();
+        static string Some(IReadOnlyList<string> names, string between) => string.Join(between, names.Take(8)) + (names.Count > 8 ? $"{between}e mais {names.Count - 8}" : "");
+        var question = new WriteConfirmation($"Excluir {n} do modelo?", string.Join("\n\n", new[]
+        {
+            calculated.Count == 0 ? null : (queries.Count == 0 ? "" : calculated.Count == 1 ? "Coluna calculada:\n" : "Colunas calculadas:\n") + Some(calculated, "\n"),
+            queries.Count == 0 ? null : $"{(queries.Count == 1 ? "Do Power Query. A consulta ganha" : "Do Power Query. Cada consulta ganha")} uma etapa no fim, \"{AddedStep.BaseName}\", e o resto dela não muda:\n"
+                + Some(queries.Select(q => $"{q.Key}: {Some(q.Select(r => r.Name).ToList(), ", ")}").ToList(), "\n"),
+            BytesOf(marked) is > 0 and var bytes ? $"Ao todo, {ModelSizes.Format(bytes)} na memória." : null,
+            queries.Count == 0 ? null : "Feche antes o editor do Power Query e aplique ou descarte o que estiver pendente nele: senão, a etapa se perde e a coluna volta.",
             $"{CheckedShort} {NotChecked}",
-            "Antes, a definição de cada coluna vai para um backup. O Ctrl+Z do Power BI não desfaz: use Desfazer aqui. Para manter a exclusão, salve no Power BI Desktop."),
+            $"Antes, a definição de cada coluna vai para um backup{(queries.Count > 0 ? ", sem o texto da consulta" : "")}. O Ctrl+Z do Power BI não desfaz: use Desfazer aqui.",
+        }.OfType<string>()),
             $"Excluir {n}");
         var failure = await _writes.DeleteColumnsAsync(definitions, question, say => BeforeDeletingAsync(marked, say), BytesOf(marked));
         if (failure is not null) ShowError(failure.Title, failure.Message, failure.Detail);
@@ -356,16 +374,18 @@ public sealed partial class DeleteColumnsViewModel : ObservableObject
                     : $"{TableItem.Plural(last.Columns.Count, "coluna voltou", "colunas voltaram")}. Veja se falta outra coluna que ela usa.");
             }
             else if (last.Kind == WriteKind.Remove)
-                parts.Add($"{ChangeText.Join(last.Columns.Take(5).Select(c => c.Reference).ToList())}{(last.Columns.Count > 5 ? $" e mais {last.Columns.Count - 5}" : "")}. {(last.Bytes > 0 ? $"{(last.Columns.Count == 1 ? "Ocupava" : "Ocupavam")} {ModelSizes.Format(last.Bytes)}. " : "")}Nada passou a ter erro no modelo. Salve no Power BI Desktop para manter; fechar sem salvar descarta a exclusão.");
+                parts.Add($"{ChangeText.Join(last.Columns.Take(5).Select(c => c.Reference).ToList())}{(last.Columns.Count > 5 ? $" e mais {last.Columns.Count - 5}" : "")}. {(last.Bytes > 0 ? $"{(last.Columns.Count == 1 ? "Ocupava" : "Ocupavam")} {ModelSizes.Format(last.Bytes)}. " : "")}Nada passou a ter erro no modelo. {(last.Steps.Count == 0 ? "Salve no Power BI Desktop para manter; fechar sem salvar descarta a exclusão."
+                    : $"{(last.Steps.Count == 1 ? $"A consulta {last.Steps[0].Table} ganhou" : $"{last.Steps.Count} consultas ganharam")} uma etapa no fim. Agora salve no Power BI Desktop (Ctrl+S) e só depois use Atualizar; fechar sem salvar descarta a exclusão.")}");
             else if (last.Columns.Count > 0)
-                parts.Add("Sem valores até você usar Atualizar no Power BI Desktop. Depois, salve o arquivo.");
+                parts.Add((last.Steps.Count == 0 ? "" : last.Steps.Count == 1 ? $"A etapa saiu da consulta {last.Steps[0].Table}. " : "As etapas saíram das consultas. ")
+                    + "Agora salve no Power BI Desktop (Ctrl+S) e só depois use Atualizar, para os valores voltarem; fechar sem salvar descarta a mudança.");
             parts.AddRange(last.Skipped.Select(s => $"{s.Column.Reference}: {s.Problem}"));
             parts.AddRange(last.Notes);
             return string.Join("\n", parts);
         }
     }
 
-    public string LastName => $"{LastTitle}. {LastMessage}";
+    public string? LastName => HasLast ? $"{LastTitle}. {LastMessage}" : null;
 
     private bool CanUndo() => !IsBusy && CanUndoLast;
 
@@ -383,7 +403,8 @@ public sealed partial class DeleteColumnsViewModel : ObservableObject
     {
         first,
         // The DAX too: a backup is a file that anyone may have changed.
-        string.Join("\n", columns.Take(8).Select(c => $"{c.Reference} = {ChangeText.Short(ChangeText.Clean(c.Expression))}")) + (columns.Count > 8 ? $"\ne mais {columns.Count - 8}" : ""),
+        string.Join("\n", columns.Take(8).Select(c => c.IsFromQuery ? $"{c.Reference}, da consulta {c.Table}" : $"{c.Reference} = {ChangeText.Short(ChangeText.Clean(c.Expression))}")) + (columns.Count > 8 ? $"\ne mais {columns.Count - 8}" : ""),
+        columns.Any(c => c.IsFromQuery) ? "A etapa que a ferramenta pôs no fim da consulta sai dela, se ninguém a mudou. Feche antes o editor do Power Query, sem nada pendente." : null,
         "As propriedades voltam iguais, mas sem valores: eles só voltam depois de Atualizar no Power BI Desktop. Nada do modelo é substituído.",
     }.OfType<string>()), $"Recriar {Count(columns.Count)}");
 
@@ -397,8 +418,12 @@ public sealed partial class DeleteColumnsViewModel : ObservableObject
     // ---- Errors ----
 
     [ObservableProperty] private string? _errorTitle;
-    [ObservableProperty] private string? _errorMessage;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ErrorName))]
+    private string? _errorMessage;
     [ObservableProperty] private string? _errorDetail;
+
+    public string? ErrorName => ErrorTitle is null ? null : $"{ErrorTitle}. {ErrorMessage}";
 
     private void ClearError() => ErrorTitle = ErrorMessage = ErrorDetail = null;
     private void ShowError(string title, string message, Exception? detail) =>

@@ -38,6 +38,19 @@ public enum SecretPlace
     Comment,
 }
 
+/// <summary>What a query gives as its result.</summary>
+public enum QueryEnd
+{
+    /// <summary>The text could not be read.</summary>
+    Unknown,
+    /// <summary>The value of one of its steps, as the Power Query editor writes it.</summary>
+    Step,
+    /// <summary>Something calculated after "in".</summary>
+    Expression,
+    /// <summary>It has no steps (let … in).</summary>
+    NoSteps,
+}
+
 /// <param name="Name">Null when the name itself could tell a path or an address: Power BI names steps after the folder they open.</param>
 /// <param name="Number">1 for the first step.</param>
 public sealed record QueryStep(int Number, string? Name)
@@ -64,6 +77,16 @@ public sealed record QueryFacts(QueryKind Kind, string Name)
 
     /// <summary>Import, DirectQuery…; null when it loads no table.</summary>
     public string? Mode { get; init; }
+
+    /// <summary>Power BI makes the partitions of the table by itself (incremental refresh).</summary>
+    public bool IsIncremental { get; init; }
+
+    public int Partitions { get; init; } = 1;
+
+    public QueryEnd End { get; init; }
+
+    /// <summary>The step whose value the query gives; null when there is none or when its name could tell a path.</summary>
+    public string? ResultStep { get; init; }
 
     /// <summary>False when the text is empty or could not be understood: nothing is known about its problems.</summary>
     public bool IsReadable { get; init; } = true;

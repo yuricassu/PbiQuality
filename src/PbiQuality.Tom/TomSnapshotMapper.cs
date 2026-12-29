@@ -106,6 +106,7 @@ public static class TomSnapshotMapper
         },
         DataType = column.DataType.ToString(),
         Expression = column is CalculatedColumn cc ? Blank(cc.Expression) : null,
+        SourceColumn = column is DataColumn data ? Blank(data.SourceColumn) : null,
         IsHidden = column.IsHidden,
         IsKey = column.IsKey,
         SortByColumn = column.SortByColumn?.Name,

@@ -42,6 +42,19 @@ public sealed class ProjectFilesTests : IDisposable
     }
 
     [Fact]
+    public void Changes_of_the_editor_saved_without_being_applied_are_seen()
+    {
+        Project("Vendas", "Base");
+        Assert.False(ProjectFiles.HasPendingQueries(At("Vendas.pbip")));
+        Write(@"Base.SemanticModel\.pbi\unappliedChanges.json", "{}");
+        Assert.True(ProjectFiles.HasPendingQueries(At("Vendas.pbip")));
+        // Anything else does not tell.
+        Assert.All(new[] { null, "", At("Vendas.pbix") }, file => Assert.False(ProjectFiles.HasPendingQueries(file)));
+        // A project that cannot be looked at is not a project without changes.
+        Assert.All(new[] { At("outro.pbip"), @"Z:\nao existe\a.pbip" }, file => Assert.Null(ProjectFiles.HasPendingQueries(file)));
+    }
+
+    [Fact]
     public void The_folder_of_the_model_has_no_report()
     {
         Project("Vendas", "Base");

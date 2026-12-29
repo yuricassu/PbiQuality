@@ -145,8 +145,8 @@ public class ModelWriteFlowTests
         var writing = new List<bool>();
         flow.WritingChanged += writing.Add;
 
-        Assert.Contains("disco cheio", (await flow.RunAsync([Change], Question, WriteKind.Write))?.Message);
-        Assert.Contains("disco cheio", (await flow.RunAsync([Change], Question, WriteKind.Write))?.Message);
+        Assert.Contains("disco cheio", (await flow.RunAsync([Change], Question, WriteKind.Write))?.Detail?.Message);
+        Assert.Contains("disco cheio", (await flow.RunAsync([Change], Question, WriteKind.Write))?.Detail?.Message);
 
         Assert.Equal(["confirm", "backup", "confirm", "backup"], s.Log);
         Assert.Equal([true, false, true, false], writing);

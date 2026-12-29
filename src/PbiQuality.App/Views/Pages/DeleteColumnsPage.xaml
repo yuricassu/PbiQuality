@@ -22,6 +22,13 @@
     </Page.Height>
 
     <Grid x:Name="Root" Margin="{StaticResource PageMargin}" DataContext="{Binding Model.Deletion}">
+        <Grid.Resources>
+            <CollectionViewSource x:Key="GroupedColumns" Source="{Binding Items}">
+                <CollectionViewSource.GroupDescriptions>
+                    <PropertyGroupDescription PropertyName="Group" />
+                </CollectionViewSource.GroupDescriptions>
+            </CollectionViewSource>
+        </Grid.Resources>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -37,13 +44,15 @@
                 <ui:Button DockPanel.Dock="Right" Content="Restaurar de um backup…" Icon="{ui:SymbolIcon History24}" Margin="12,0,0,0" VerticalAlignment="Top"
                            Command="{Binding DataContext.OpenRestoreFromColumnsCommand, RelativeSource={RelativeSource AncestorType=Page}}" />
                 <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center"
-                              Text="Só colunas calculadas saem por aqui. As do Power Query voltariam na próxima atualização: a etapa para tirá-las da consulta está em cada uma." />
+                              Text="Colunas sem uso nos relatórios da lista. As do Power Query também saem da consulta: a ferramenta põe uma etapa no fim dela." />
             </DockPanel>
 
             <!-- What happened to the last ones -->
             <StackPanel Margin="0,0,0,12" Visibility="{Binding HasLast, Converter={StaticResource BoolToVisibility}}">
                 <ui:InfoBar x:Name="ResultBar" Severity="{Binding LastSeverity}" IsOpen="True" IsClosable="False" Title="{Binding LastTitle}" Message="{Binding LastMessage}"
                             AutomationProperties.Name="{Binding LastName}" />
+                <!-- An InfoBar is not announced by itself -->
+                <ui:TextBlock Height="0" Text="{Binding LastName, Mode=OneWay, NotifyOnTargetUpdated=True}" AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="OnLiveTextUpdated" />
                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                     <ui:Button Content="Desfazer" Icon="{ui:SymbolIcon ArrowUndo24}" Margin="0,0,8,0" Command="{Binding UndoCommand}"
                                AutomationProperties.Name="Desfazer a exclusão" Visibility="{Binding CanUndoLast, Converter={StaticResource BoolToVisibility}}" />
@@ -56,6 +65,7 @@
 
             <StackPanel Margin="0,0,0,12" Visibility="{Binding ErrorTitle, Converter={StaticResource EmptyToCollapsed}}">
                 <ui:InfoBar Severity="Error" IsOpen="True" IsClosable="False" Title="{Binding ErrorTitle}" Message="{Binding ErrorMessage}" />
+                <ui:TextBlock Height="0" Text="{Binding ErrorName, NotifyOnTargetUpdated=True}" AutomationProperties.LiveSetting="Assertive" Binding.TargetUpdated="OnLiveTextUpdated" />
                 <Expander Header="Detalhe técnico" Margin="0,4,0,0" Visibility="{Binding ErrorDetail, Converter={StaticResource EmptyToCollapsed}}">
                     <TextBox Style="{StaticResource DaxBox}" TextWrapping="Wrap" Text="{Binding ErrorDetail, Mode=OneWay}" MaxHeight="160" />
                 </Expander>
@@ -95,13 +105,23 @@
                     <ui:TextBlock FontTypography="Body" Text="Nenhuma coluna encontrada com essa busca." />
                     <ui:HyperlinkButton Content="Limpar busca" Command="{Binding ClearSearchCommand}" Padding="0,4" />
                 </StackPanel>
-                <ui:ListView x:Name="ColumnList" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" SelectionMode="Single" IsEnabled="{Binding CanEdit}"
+                <ui:ListView x:Name="ColumnList" ItemsSource="{Binding Source={StaticResource GroupedColumns}}" SelectedItem="{Binding SelectedItem}" IsSynchronizedWithCurrentItem="False"
+                             SelectionMode="Single" IsEnabled="{Binding CanEdit}"
                              AutomationProperties.Name="Colunas não usadas. Espaço marca ou desmarca."
-                             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
+                             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel"
                              ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ui:ListView.InputBindings>
                         <KeyBinding Key="Space" Command="{Binding ToggleSelectedCommand}" />
                     </ui:ListView.InputBindings>
+                    <ui:ListView.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.HeaderTemplate>
+                                <DataTemplate>
+                                    <ui:TextBlock Style="{StaticResource Caption}" FontWeight="SemiBold" Margin="4,8,0,4" Text="{Binding Name}" TextWrapping="Wrap" />
+                                </DataTemplate>
+                            </GroupStyle.HeaderTemplate>
+                        </GroupStyle>
+                    </ui:ListView.GroupStyle>
                     <ui:ListView.ItemContainerStyle>
                         <Style TargetType="{x:Type ui:ListViewItem}" BasedOn="{StaticResource {x:Type ui:ListViewItem}}">
                             <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
@@ -115,7 +135,7 @@
                                     <CheckBox IsChecked="{Binding IsSelected}" Focusable="False" MinWidth="0" VerticalAlignment="Center" AutomationProperties.Name="{Binding SelectName}"
                                               Visibility="{Binding CanSelect, Converter={StaticResource BoolToVisibility}}" />
                                 </Grid>
-                                <ui:TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,16,0" Typography.NumeralAlignment="Tabular" Text="{Binding Size.Text}" />
+                                <ui:TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,16,0" TextWrapping="NoWrap" Typography.NumeralAlignment="Tabular" Text="{Binding Size.Text}" />
                                 <StackPanel>
                                     <ui:TextBlock FontTypography="Body" TextTrimming="CharacterEllipsis" ToolTip="{Binding Reference}">
                                         <Run Text="{Binding Name, Mode=OneWay}" /> <Run Text="·" /> <Run Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Table, Mode=OneWay}" />
@@ -140,6 +160,8 @@
                         <ui:TextBlock Style="{StaticResource SectionTitle}" Margin="0,0,0,4" Text="{Binding SelectedItem.StatusText}" />
                         <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,0,0,12" Text="{Binding SelectedItem.Reason}"
                                       Visibility="{Binding SelectedItem.Reason, Converter={StaticResource EmptyToCollapsed}}" />
+                        <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,0,0,12" Text="{Binding SelectedItem.Note}"
+                                      Visibility="{Binding SelectedItem.Note, Converter={StaticResource EmptyToCollapsed}}" />
                         <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,0,0,12" Text="{Binding SelectedItem.Size.Detail}"
                                       Visibility="{Binding SelectedItem.Size.Detail, Converter={StaticResource EmptyToCollapsed}}" />
                         <StackPanel Visibility="{Binding SelectedItem.Expression, Converter={StaticResource EmptyToCollapsed}}">

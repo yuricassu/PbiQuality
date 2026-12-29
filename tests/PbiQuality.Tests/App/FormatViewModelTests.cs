@@ -137,7 +137,7 @@ public class FormatViewModelTests
 
         Assert.Empty(writer.Applied);
         Assert.Equal("Nada foi gravado", vm.ErrorTitle);
-        Assert.Contains("disco cheio", vm.ErrorMessage);
+        Assert.Contains("disco cheio", vm.ErrorDetail);
         Assert.False(vm.IsWriting);
     }
 

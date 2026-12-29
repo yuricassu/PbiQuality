@@ -59,7 +59,9 @@ internal sealed class ColumnReferenceScanner
 
         Add(_model.Database.CompatibilityLevel >= FirstUnreadLevel,
             $"O modelo usa o nível de compatibilidade {_model.Database.CompatibilityLevel}, que pode ter funções DAX próprias, e esta versão da ferramenta não as lê.");
-        Add(column is not CalculatedColumn, "Não é uma coluna calculada.");
+        Add(column is not (CalculatedColumn or DataColumn), "Vem do DAX de uma tabela calculada.");
+        Add(column is DataColumn { SourceColumn: null or "" }, "Não dá para saber o nome dela na consulta.");
+        Add(column is DataColumn own && table.Columns.OfType<DataColumn>().Any(c => c != own && c.SourceColumn == own.SourceColumn), "Outra coluna da tabela vem da mesma coluna da consulta.");
         Add(TomSnapshotMapper.IsKeptByPowerBi(table), "É de uma tabela que o próprio Power BI mantém.");
         Add(table.RefreshPolicy is not null, "A tabela usa atualização incremental.");
         Add(column.IsKey, "É a chave da tabela.");
@@ -84,13 +86,14 @@ internal sealed class ColumnReferenceScanner
             Add(true, $"Tem uma permissão própria na função de segurança {role.Name}.");
 
         foreach (var text in _texts.Where(t => !(Same(t.Table, table.Name) && Same(t.Column, column.Name))))
-            if (RefersTo(text, table.Name, column.Name)) Add(true, Describe(text));
+            if (RefersTo(text, table.Name, column.Name)) Add(true, Describe(text, RefersInDax(text, table.Name, column.Name)));
         return blocks;
     }
 
-    private bool RefersTo(Text text, string table, string column)
-    {
-        if (text.References.Any(r => Same(r.Name, column) && r.Kind switch
+    private bool RefersTo(Text text, string table, string column) => RefersInDax(text, table, column) || HasName(text, column);
+
+    private bool RefersInDax(Text text, string table, string column) =>
+        text.References.Any(r => Same(r.Name, column) && r.Kind switch
             {
                 // A table that is not in the model: nobody knows, so it counts.
                 DaxReferenceKind.Qualified => Same(r.Table, table) || _model.Tables.Find(r.Table!) is null,
@@ -98,14 +101,16 @@ internal sealed class ColumnReferenceScanner
                 // A measure with the same name cannot be told apart, and also counts.
                 DaxReferenceKind.Unqualified => Same(text.Table, table) || text.Column is null || _model.Tables.Find(text.Table!)?.Columns.Find(column) is null,
                 _ => false,
-            })) return true;
-        // The name by itself, or inside a text with its own format (the groups of a column, for example).
-        return text.Property != "sourceColumn" && (Same(text.Value, column) || text.Value.Contains($"\"{column}\"", StringComparison.OrdinalIgnoreCase)
+            });
+
+    /// <summary>The name by itself, or inside a text with its own format (the groups of a column, for example).</summary>
+    private static bool HasName(Text text, string column) =>
+        text.Property != "sourceColumn" && (Same(text.Value, column) || text.Value.Contains($"\"{column}\"", StringComparison.OrdinalIgnoreCase)
             || text.Value.Contains($"\"{JsonEncodedText.Encode(column)}\"", StringComparison.OrdinalIgnoreCase)
             || text.Value.Contains($"\"{JsonEncodedText.Encode(column, System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping)}\"", StringComparison.OrdinalIgnoreCase));
-    }
 
-    private static string Describe(Text text) => text.Owner is { } owner ? $"Usada {owner}."
+    private static string Describe(Text text, bool isReference) => text.Owner is { } owner
+        ? isReference ? $"Usada {owner}." : $"O nome dela aparece como texto {owner}. Pode ser coincidência, mas a ferramenta não arrisca."
         : $"Há uma referência que a ferramenta não reconhece, em {text.Path}.";
 
     /// <summary>Spaces around and the two ways of writing an accent count as the same: rather a block too many than a use missed.</summary>

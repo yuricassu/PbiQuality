@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\PbiQuality.Core\PbiQuality.Core.csproj" />
     <InternalsVisibleTo Include="PbiQuality.Tests" />
+    <InternalsVisibleTo Include="PbiQuality.Tom" />
   </ItemGroup>
 
   <PropertyGroup>

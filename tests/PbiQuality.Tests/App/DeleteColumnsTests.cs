@@ -19,11 +19,13 @@ public class DeleteColumnsTests
     private static readonly PowerBiInstance Pbi = new(1, "vendas", Path);
 
     private static ColumnSnapshot Column(string name, string? dax = null, bool query = false) =>
-        new() { Table = "vendas", Name = name, DataType = "Double", Kind = query ? ColumnKind.Data : ColumnKind.Calculated, Expression = dax };
+        new() { Table = "vendas", Name = name, DataType = "Double", Kind = query ? ColumnKind.Data : ColumnKind.Calculated, Expression = dax, SourceColumn = query ? name + "_origem" : null };
+
+    private static readonly QueryFacts Query = new(QueryKind.Table, "vendas") { Mode = "Import", End = QueryEnd.Step, ResultStep = "Tipos", Steps = [new(1, "Fonte"), new(2, "Tipos")] };
 
     private static readonly ModelSnapshot Model = new()
     {
-        DatabaseName = "db", DatabaseId = "id",
+        DatabaseName = "db", DatabaseId = "id", Queries = [Query],
         Tables =
         [
             new()
@@ -37,6 +39,9 @@ public class DeleteColumnsTests
         ],
     };
 
+    /// <summary>A query that only the user can change.</summary>
+    private static readonly ModelSnapshot ByHand = Model with { Queries = [Query with { Mode = "DirectQuery" }] };
+
     private static ReportUsage Report(params string[] columns) => new(Path, ReportFormat.PbixLegacy, new DateTime(2026, 12, 28, 9, 5, 0),
         [Use(new FieldRef("medidas", "Total", FieldKind.Measure)), .. columns.Select(c => Use(new FieldRef("vendas", c, FieldKind.Column)))]) { VisualCount = 1 };
     private static FieldUse Use(FieldRef field) => new(field, new UsageLocation(UsageSource.Visual, "Página 1", "Cartão"));
@@ -44,6 +49,7 @@ public class DeleteColumnsTests
     private sealed class Services : IModelService, IColumnService, IBackupStore, IConfirmationService, IReportService, IUserFiles, ISnapshotStore
     {
         public List<string> Log { get; } = [];
+        private static readonly Fingerprint Key = Fingerprint.Temporary();
         public Func<ReportUsage> Report { get; set; } = () => DeleteColumnsTests.Report();
         public Func<ColumnToRemove, IReadOnlyList<string>> Blocks { get; set; } = _ => [];
         public RemovalResult? Result { get; set; }
@@ -61,18 +67,41 @@ public class DeleteColumnsTests
         {
             Log.Add("check");
             await Checking;
-            return columns.Select(c => Blocks(c) is { Count: > 0 } blocks ? new ColumnCheck(c, null, blocks) : new ColumnCheck(c, new RemovedColumn(c.Table, c.Name, c.Expression, "{}"), [])).ToList();
+            return columns.Select(c => Blocks(c) is { Count: > 0 } blocks ? new ColumnCheck(c, null, blocks) : new ColumnCheck(c, new RemovedColumn(c.Table, c.Name, c.Expression, "{}") { SourceColumn = c.SourceColumn }, [])).ToList();
         }
 
-        public Task<RemovalResult> RemoveAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<RemovedColumn> columns)
+        /// <summary>False: Power BI answers the opposite of what was written.</summary>
+        public bool HasSteps { get; set; } = true;
+        private bool _written;
+        public IReadOnlyList<AddedStep>? Steps { get; private set; }
+        public Fingerprint GetKey() => Key;
+
+        public Task<IReadOnlyList<AddedStep>> PlanStepsAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<RemovedColumn> columns, Fingerprint print)
         {
+            Log.Add("plan");
+            Assert.Same(Key, print);
+            return Task.FromResult<IReadOnlyList<AddedStep>>(columns.Where(c => c.IsFromQuery).GroupBy(c => c.Table).Select(t => new AddedStep(t.Key, AddedStep.BaseName, t.Select(c => c.SourceColumn!).ToList(), "p", "b")).ToList());
+        }
+
+        public Task<bool> HasStepsAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<AddedStep> steps, Fingerprint print)
+        {
+            Log.Add("look");
+            return Task.FromResult(HasSteps == _written);
+        }
+
+        public Task<RemovalResult> RemoveAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<RemovedColumn> columns, IReadOnlyList<AddedStep> steps, Fingerprint? print)
+        {
+            Steps = steps;
+            _written = true;
             Log.Add("remove " + string.Join(", ", columns.Select(c => c.Name)));
             if (RemoveError is not null) return Task.FromException<RemovalResult>(RemoveError);
             return Task.FromResult(Result ?? new RemovalResult(columns, [], []));
         }
 
-        public Task<RecreationResult> RecreateAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<RemovedColumn> columns)
+        public Task<RecreationResult> RecreateAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<RemovedColumn> columns, IReadOnlyList<AddedStep> steps, Fingerprint? print)
         {
+            Steps = steps;
+            _written = false;
             Log.Add("recreate " + string.Join(", ", columns.Select(c => c.Name)));
             return Task.FromResult(Recreation ?? new RecreationResult(columns, [], []));
         }
@@ -107,11 +136,12 @@ public class DeleteColumnsTests
         public void OpenFolder() { }
     }
 
-    private static async Task<DeleteColumnsViewModel> Page(Services s, Func<string, Task<string?>>? keep = null, Action<string>? copy = null)
+    private static async Task<DeleteColumnsViewModel> Page(Services s, Func<string, Task<string?>>? keep = null, Action<string>? copy = null, ModelSnapshot? model = null, ModelWriteFlow? flow = null)
     {
-        var usage = new UsageViewModel(Model, s, s, _ => { });
+        model ??= Model;
+        var usage = new UsageViewModel(model, s, s, _ => { });
         await usage.LoadAsync(Path);
-        var vm = new DeleteColumnsViewModel(Model, new ModelWriteFlow(Model, Pbi, s, s, s, s), new EditSession(), usage, s, copy ?? (_ => { }), keep);
+        var vm = new DeleteColumnsViewModel(model, flow ?? new ModelWriteFlow(model, Pbi, s, s, s, s), new EditSession(), usage, s, copy ?? (_ => { }), keep);
         s.Log.Clear();
         return vm;
     }
@@ -129,16 +159,20 @@ public class DeleteColumnsTests
     // ---- Which ones ----
 
     [Fact]
-    public async Task Only_a_calculated_column_without_use_can_be_marked()
+    public async Task Only_a_column_without_use_can_be_marked()
     {
         var vm = await Page(new Services());
 
-        Assert.Equal(["Dobro", "Triplo", "Usa base"], vm.Items.Where(r => r.CanSelect).Select(r => r.Name).Order());
+        Assert.Equal(["cor \"x\"", "Dobro", "obs", "Triplo", "Usa base"], vm.Items.Where(r => r.CanSelect).Select(r => r.Name).Order());
         Assert.All(vm.Items, r => Assert.False(r.IsSelected));
         Assert.StartsWith("É usada por ", Row(vm, "Base").Reason);
         Assert.Contains("Tire primeiro quem usa", Row(vm, "Base").Reason);
-        Assert.Equal("Sai pelo Power Query", Row(vm, "obs").StatusText);
-        Assert.Contains("volta na próxima atualização", Row(vm, "obs").Reason);
+        Assert.Contains("a consulta vendas ganha no fim uma etapa que tira a coluna, que lá se chama obs_origem", Row(vm, "obs").Note);
+        Assert.Contains("a consulta muda ao excluir", Row(vm, "obs").AccessibleName);
+        Assert.Null(Row(vm, "Dobro").Note);
+        // The calculated ones first, each kind in one piece.
+        Assert.Equal(2, vm.Items.Select(r => r.Group).Distinct().Count());
+        Assert.Equal(vm.Items.Select(r => r.IsFromQuery), vm.Items.Select(r => r.IsFromQuery).Order());
         Assert.DoesNotContain(vm.Items, r => r.Name == "valor");
         Assert.DoesNotContain(vm.Items, r => r.CanSelect && r.Name == "Nível");
     }
@@ -181,13 +215,14 @@ public class DeleteColumnsTests
     public async Task The_step_for_a_query_has_all_the_unused_columns_of_the_table()
     {
         string? copied = null;
-        var vm = await Page(new Services(), copy: t => copied = t);
+        var vm = await Page(new Services(), copy: t => copied = t, model: ByHand);
         vm.SelectedItem = Row(vm, "obs");
-        Assert.Contains("\"obs\"", vm.QueryStep);
-        Assert.Contains("\"cor \"\"x\"\"\"", vm.QueryStep);
-        Assert.StartsWith("= Table.RemoveColumns(#\"Etapa anterior\", {", vm.QueryStep);
+        Assert.Equal((false, "Só dá para tirar no Power Query"), (vm.SelectedItem.CanSelect, vm.SelectedItem.StatusText));
+        Assert.Contains("\"obs_origem\"", vm.QueryStep);
+        Assert.Contains("\"cor \"\"x\"\"_origem\"", vm.QueryStep);
+        Assert.StartsWith("= Table.RemoveColumns(#\"Tipos\", {", vm.QueryStep);
         Assert.StartsWith("Tira as 2 colunas", vm.QueryStepNote); // not the one in a hierarchy, nor the one a measure uses
-        Assert.All(new[] { "faixa", "peso" }, name => Assert.DoesNotContain(vm.Items, r => r.IsFromQuery && r.Name == name));
+        Assert.All(new[] { "faixa", "peso" }, name => Assert.DoesNotContain(vm.Items, r => r.IsByHand && r.Name == name));
         Assert.DoesNotContain("faixa", vm.QueryStep);
         Assert.DoesNotContain("peso", vm.QueryStep);
         vm.CopyQueryStepCommand.Execute(null);
@@ -318,7 +353,8 @@ public class DeleteColumnsTests
         s.BackupError = new IOException("disco cheio");
         await vm.DeleteCommand.ExecuteAsync(null);
         Assert.Equal("Nada foi excluído", vm.ErrorTitle);
-        Assert.Contains("disco cheio", vm.ErrorMessage);
+        Assert.Equal("Não foi possível salvar o backup. O modelo continua como estava.", vm.ErrorMessage);
+        Assert.Contains("disco cheio", vm.ErrorDetail);
         Assert.DoesNotContain(s.Log, l => l.StartsWith("remove"));
     }
 
@@ -350,6 +386,127 @@ public class DeleteColumnsTests
         await vm.DeleteCommand.ExecuteAsync(null);
         Assert.Equal("O Power BI recusou.", vm.ErrorMessage);
         Assert.False(vm.IsWriting);
+    }
+
+    // ---- Columns from a query ----
+
+    [Fact]
+    public void Without_the_facts_of_the_query_or_with_another_one_that_uses_it_nothing_is_offered()
+    {
+        RemovalCandidate Obs(params QueryFacts[]? queries)
+        {
+            var model = Model with { Queries = queries };
+            return RemovalCandidates.Of(model, UsageAnalyzer.Analyze(model, [Report()], [])).Single(c => c.Column.Name == "obs");
+        }
+        Assert.Equal(RemovalStatus.Candidate, Obs(Query, new(QueryKind.Table, "outra")).Status);
+        Assert.Equal((RemovalStatus.Blocked, "A consulta desta tabela não pôde ser lida."), (Obs(null).Status, Obs(null).Reason));
+        var used = Obs(Query, new(QueryKind.Unloaded, "base") { Uses = ["vendas"] }, new(QueryKind.Table, "resumo") { Uses = ["vendas"] });
+        Assert.Equal((RemovalStatus.Blocked, "As consultas base, resumo usam esta consulta. Se precisar da coluna, a atualização do relatório inteiro falha sem ela."), (used.Status, used.Reason));
+        Assert.Equal(RemovalStatus.Blocked, Obs(Query with { MayUseAny = true }).Status);
+        var alone = Model with { Tables = [Model.Tables[0] with { Columns = Model.Tables[0].Columns.Where(c => c.Kind != ColumnKind.Data || c.Name == "obs").ToList() }, .. Model.Tables.Skip(1)] };
+        Assert.Equal(QueryBlock.LastColumn, RemovalCandidates.Of(alone, UsageAnalyzer.Analyze(alone, [Report()], [])).Single(c => c.Column.Name == "obs").Reason);
+        Assert.Equal(RemovalStatus.Blocked, Obs(Query, new(QueryKind.Unloaded, "base") { IsReadable = false }).Status);
+        Assert.Equal(RemovalStatus.ByHand, Obs(Query with { IsReadable = false }).Status);
+        Assert.Equal(RemovalStatus.ByHand, Obs(Query with { IsIncremental = true }).Status);
+        Assert.Equal(RemovalStatus.ByHand, Obs(Query with { Partitions = 2 }).Status);
+        Assert.Equal(RemovalStatus.ByHand, Obs(Query with { End = QueryEnd.Expression }).Status);
+    }
+
+    private static ModelWriteFlow Flow(Services s, bool? pending = false, ModelSnapshot? model = null) => new(model ?? Model, Pbi, s, s, s, s)
+    {
+        Settle = () => { s.Log.Add("wait"); return Task.CompletedTask; }, HasPendingQueries = () => pending,
+    };
+
+    [Fact]
+    public async Task A_column_from_a_query_goes_with_its_step_and_the_tool_waits_for_Power_BI()
+    {
+        var s = new Services();
+        var flow = Flow(s);
+        ColumnBatch? written = null;
+        flow.ColumnsWritten += b => { s.Log.Add("done"); written = b; };
+        var vm = await Page(s, flow: flow);
+        foreach (var name in new[] { "Dobro", "obs", "cor \"x\"" }) Row(vm, name).IsSelected = true;
+        Assert.Equal("3 colunas marcadas: 1 calculada e 2 da consulta vendas", vm.MarkedText);
+        await vm.CheckCommand.ExecuteAsync(null);
+        Assert.Contains("Consultas do Power Query", vm.CheckedWhat);
+        vm.IsUnderstood = true;
+        s.Log.Clear();
+        await vm.DeleteCommand.ExecuteAsync(null);
+
+        Assert.Equal(["danger", "report", "plan", "backup", "remove Dobro, cor \"x\", obs", "wait", "look", "done"], s.Log);
+        Assert.Contains("Coluna calculada:\nvendas[Dobro]\n\nDo Power Query. A consulta ganha uma etapa no fim, \"Colunas Removidas (PbiQuality)\", e o resto dela não muda:\nvendas: cor \"x\", obs", s.Question);
+        Assert.Contains("Feche antes o editor do Power Query", s.Question);
+        Assert.Equal(["cor \"x\"_origem", "obs_origem"], Assert.Single(s.Backup!.Steps!).Columns);
+        Assert.Same(s.Backup.Steps, s.Steps);
+        Assert.Empty(written!.Notes);
+        var after = new DeleteColumnsViewModel(Model, flow, new EditSession { LastColumns = written }, new UsageViewModel(Model, s, s, _ => { }), s, _ => { });
+        Assert.Contains("A consulta vendas ganhou uma etapa no fim. Agora salve no Power BI Desktop (Ctrl+S) e só depois use Atualizar", after.LastMessage);
+        s.Log.Clear();
+        s.Recreation = new RecreationResult(written.Columns, [], []) { RemovedSteps = written.Steps };
+        await after.UndoCommand.ExecuteAsync(null);
+        Assert.Equal(["ask", "recreate Dobro, cor \"x\", obs", "wait", "look", "done"], s.Log);
+        Assert.Empty(written.Notes);
+        Assert.Contains("vendas[obs], da consulta vendas", s.Question);
+        Assert.Same(written.Steps, s.Steps);
+    }
+
+    [Fact]
+    public async Task A_step_that_cannot_be_seen_afterwards_is_a_warning_and_not_a_failure()
+    {
+        var s = new Services { HasSteps = false };
+        var flow = Flow(s);
+        ColumnBatch? written = null;
+        flow.ColumnsWritten += b => written = b;
+        var vm = await Page(s, flow: flow);
+        Row(vm, "obs").IsSelected = true;
+        await vm.CheckCommand.ExecuteAsync(null);
+        vm.IsUnderstood = true;
+        await vm.DeleteCommand.ExecuteAsync(null);
+        Assert.Null(vm.ErrorTitle);
+        Assert.Contains("Não deu para confirmar a etapa na consulta vendas.", Assert.Single(written!.Notes));
+
+        s.Recreation = new RecreationResult(written.Columns, [], []) { RemovedSteps = written.Steps };
+        await flow.UndoDeletionAsync(written, new("t", "m", "p"));
+        Assert.Equal(WriteKind.Undo, written.Kind);
+        Assert.Contains("Não deu para confirmar que a etapa saiu da consulta.", Assert.Single(written.Notes));
+    }
+
+    [Fact]
+    public async Task What_Power_BI_says_about_a_query_is_not_shown()
+    {
+        const string quote = "Sql.Database(\"servidor-secreto\")";
+        foreach (var error in new Exception[] { new ModelWriteException("O Power BI Desktop recusou a alteração. Nada foi gravado.", new InvalidOperationException(quote)), new InvalidOperationException(quote) })
+        {
+            var s = new Services { RemoveError = error };
+            var vm = await Page(s, flow: Flow(s));
+            Row(vm, "obs").IsSelected = true;
+            await vm.CheckCommand.ExecuteAsync(null);
+            vm.IsUnderstood = true;
+            await vm.DeleteCommand.ExecuteAsync(null);
+            Assert.Equal("Nada foi excluído", vm.ErrorTitle);
+            Assert.Contains("InvalidOperationException, código 0x", vm.ErrorDetail);
+            Assert.DoesNotContain("servidor-secreto", vm.ErrorDetail + vm.ErrorMessage);
+        }
+    }
+
+    [Fact]
+    public async Task Changes_of_the_editor_that_were_not_applied_block_only_the_columns_from_queries()
+    {
+        var s = new Services();
+        var vm = await Page(s, flow: Flow(s, pending: true));
+        foreach (var name in new[] { "Dobro", "obs" }) Row(vm, name).IsSelected = true;
+        await vm.CheckCommand.ExecuteAsync(null);
+        Assert.Equal((true, false), (Row(vm, "Dobro").IsFree, Row(vm, "obs").CanSelect));
+        Assert.Contains("ainda não foram aplicadas", Row(vm, "obs").Reason);
+
+        // A project that could not be looked at blocks too.
+        Assert.Contains("Não foi possível conferir na pasta do projeto", await Flow(s, pending: null).ProblemOfQueriesAsync());
+
+        // Saved after the check: the gate looks again.
+        var column = new RemovedColumn("vendas", "obs", "", "{}") { SourceColumn = "obs" };
+        var failure = await Flow(s, pending: true).DeleteColumnsAsync([column], new("t", "m", "p"), _ => Task.FromResult<WriteFailure?>(null));
+        Assert.Contains("ainda não foram aplicadas", failure!.Message);
+        Assert.DoesNotContain("backup", s.Log);
     }
 
     // ---- The result, in the whole window ----
@@ -386,7 +543,7 @@ public class DeleteColumnsTests
         await UiThread.Until(() => main.Model?.Deletion is { CanUndoLast: false, HasLast: true });
         Assert.Equal(["ask", "recreate Dobro"], s.Log.Where(l => l is not "report").TakeLast(2));
         Assert.Equal("1 coluna voltou", main.Model!.Deletion!.LastTitle);
-        Assert.Contains("Atualizar no Power BI Desktop", main.Model.Deletion.LastMessage);
+        Assert.Contains("só depois use Atualizar", main.Model.Deletion.LastMessage);
     });
 
     [Fact]
@@ -468,6 +625,88 @@ public class DeleteColumnsTests
         var row = new RemovedColumnRow(new("vendas", "Nova", "1", "{}"), Model, () => { }, isTrusted: false);
         Assert.Equal((false, false), (row.CanSelect, row.IsSelected));
         Assert.Contains("não recria", row.StateText);
+    }
+
+    private static readonly RemovedColumn FromQuery = new("vendas", "obs", "", "{\"name\":\"obs\"}") { SourceColumn = "obs_origem" };
+    private static readonly AddedStep Step = new("vendas", AddedStep.BaseName, ["obs_origem"], "p", "b");
+
+    [Fact]
+    public async Task The_steps_are_in_the_backup_under_the_same_seal_and_the_old_backups_are_still_good()
+    {
+        var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "pbiq-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new BackupStore(folder);
+            var path = await store.SaveAsync(Removal(FromQuery) with { Steps = [Step] });
+            async Task<BackupEntry> Read() => Assert.Single((await store.ListAsync(Path, "id")).Backups);
+            var entry = await Read();
+            Assert.True(entry.IsTrusted);
+            Assert.True(Step.IsSame(Assert.Single(entry.Backup.Steps!)));
+            var original = await System.IO.File.ReadAllTextAsync(path);
+            await System.IO.File.WriteAllTextAsync(path, original.Replace("\"Print\": \"p\"", "\"Print\": \"q\""));
+            Assert.False((await Read()).IsTrusted);
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+
+        // The seal of 2.2.0, as it was made there.
+        var key = Fingerprint.Temporary();
+        var old = Removal(new RemovedColumn("vendas", "Dobro", "1", "{}"));
+        Assert.Equal(key.Of("""{"Use":"backup-removals","FilePath":"C:\\x\\vendas.pbix","DatabaseId":"id","CreatedAt":"2026-12-28T10:00:00","Removals":[{"Table":"vendas","Name":"Dobro","Expression":"1","Definition":"{}"}]}"""), old.SealWith(key));
+    }
+
+    [Fact]
+    public void Steps_that_do_not_match_the_columns_refuse_the_backup()
+    {
+        string Json(ModelBackup b) => JsonSerializer.Serialize(b, JsonFiles.Options);
+        var good = Removal(FromQuery) with { Steps = [Step] };
+        Assert.NotNull(BackupReader.Parse(Json(good)).Steps);
+        var calculated = new RemovedColumn("vendas", "Dobro", "1", "{}");
+        foreach (var wrong in new[]
+                 {
+                     good with { Steps = null }, good with { Steps = [] }, good with { Steps = [Step, Step] }, good with { Steps = [Step with { Columns = ["obs_origem", "id"] }] },
+                     good with { Steps = [Step with { Table = "outra" }] }, good with { Steps = [Step with { Name = "Tipos" }] }, good with { Steps = [Step with { Print = "" }] },
+                     Removal(calculated) with { Steps = [Step] }, Removal(FromQuery with { Expression = "1" }) with { Steps = [Step] },
+                 })
+            Assert.Throws<BackupFileException>(() => BackupReader.Parse(Json(wrong)));
+    }
+
+    [Fact]
+    public async Task Columns_of_one_step_are_marked_together_in_the_restore_page()
+    {
+        var s = new Services();
+        var step = Step with { Columns = ["obs_origem", "cor \"x\"_origem"] };
+        await s.SaveAsync(Removal(FromQuery, FromQuery with { Name = "cor \"x\"", SourceColumn = "cor \"x\"_origem" }, new("vendas", "Dobro", "vendas[valor] * 2", "{}")) with { Steps = [step] });
+        async Task<RestoreViewModel> Page(params QueryStep[] steps)
+        {
+            var model = Model with
+            {
+                Tables = [Model.Tables[0] with { Columns = Model.Tables[0].Columns.Where(c => c.Name is not ("obs" or "cor \"x\"" or "Dobro")).ToList() }, Model.Tables[1]],
+                Queries = [Query with { Steps = steps, ResultStep = steps[^1].Name }],
+            };
+            var vm = new RestoreViewModel(model, Pbi, Flow(s, model: model), s);
+            await vm.LoadAsync();
+            return vm;
+        }
+        var vm = await Page(new(1, "Tipos"), new(2, step.Name));
+        Assert.Equal("3 de 3 colunas marcadas", vm.MarkedText);
+        vm.Rows[0].IsSelected = false;
+        Assert.Equal([false, false, true], vm.Rows.Select(r => r.IsSelected));
+        Assert.Equal("2 colunas de vendas desmarcadas juntas: saíram pela mesma etapa.", vm.Hint);
+        Assert.Contains("e vendas[cor \"x\"] volta junto", vm.Rows[0].StateText);
+        vm.Rows[1].IsSelected = true;
+        Assert.Equal([true, true, true], vm.Rows.Select(r => r.IsSelected));
+        Assert.Equal(("Origem", "obs_origem, da consulta vendas"), (vm.Rows[0].NewLabel, vm.Rows[0].NewText));
+        Assert.StartsWith("A etapa sai do fim da consulta", vm.Rows[0].StateText);
+        await vm.RestoreCommand.ExecuteAsync(null);
+        Assert.True(step.IsSame(Assert.Single(s.Steps!)));
+
+        vm = await Page(new QueryStep(1, "Tipos"));
+        Assert.StartsWith("A etapa já não está na consulta", vm.Rows[0].StateText);
+        vm = await Page(new(1, step.Name), new(2, "Minha"));
+        Assert.Equal((false, true), (vm.Rows.Single(r => r.Reference == "vendas[obs]").CanSelect, vm.Rows.Single(r => r.Reference == "vendas[Dobro]").CanSelect));
+        Assert.Contains("Há outra etapa depois", vm.Rows.Single(r => r.Reference == "vendas[obs]").StateText);
+        vm = await Page(new(1, step.Name), new(2, step.Name + " 2"));
+        Assert.StartsWith("Outra exclusão desta tabela veio depois", vm.Rows.Single(r => r.Reference == "vendas[obs]").StateText);
     }
 
     [Fact]

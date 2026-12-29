@@ -143,6 +143,13 @@ internal sealed class MQuery
         }
     }
 
+    /// <summary>
+    /// What these items say, without spaces and comments. The length tells where each piece ends: two different queries never give the
+    /// same text. #"Fonte" and Fonte are the same name.
+    /// </summary>
+    public string Code(int start, int end) =>
+        string.Concat(Items.Skip(start).Take(end - start).Select(i => $"{(int)(i.Kind == MTokenKind.QuotedName ? MTokenKind.Name : i.Kind)},{(int)i.Role},{i.Value.Length}:{i.Value};"));
+
     /// <summary>Items between the brackets that open at <paramref name="opening"/>, which are known to close.</summary>
     public (int Start, int End) Inside(int opening)
     {

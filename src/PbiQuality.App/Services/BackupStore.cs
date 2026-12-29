@@ -26,6 +26,10 @@ public sealed record ModelBackup(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<RemovedColumn>? Removals { get; init; }
 
+    /// <summary>The steps that took the columns of <see cref="Removals"/> out of their queries: one for each table with a column from a query.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<AddedStep>? Steps { get; init; }
+
     /// <summary>
     /// Proof that this tool wrote the removals, on this Windows account: bringing a column back creates it, and only what the tool deleted may be
     /// created (CLAUDE.md rule 2). A file edited by hand does not have it, and neither does one from another computer.
@@ -33,8 +37,14 @@ public sealed record ModelBackup(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Seal { get; init; }
 
-    internal string SealWith(Fingerprint key) =>
-        key.Of(JsonSerializer.Serialize(new { Use = "backup-removals", FilePath, DatabaseId, CreatedAt = CreatedAt.ToString("s", CultureInfo.InvariantCulture), Removals }, JsonFiles.Compact));
+    /// <summary>Without steps, the same as in 2.2.0: the seals of its backups are still good.</summary>
+    internal string SealWith(Fingerprint key)
+    {
+        var createdAt = CreatedAt.ToString("s", CultureInfo.InvariantCulture);
+        return key.Of(Steps is null
+            ? JsonSerializer.Serialize(new { Use = "backup-removals", FilePath, DatabaseId, CreatedAt = createdAt, Removals }, JsonFiles.Compact)
+            : JsonSerializer.Serialize(new { Use = "backup-removals-2", FilePath, DatabaseId, CreatedAt = createdAt, Removals, Steps }, JsonFiles.Compact));
+    }
 
     [JsonIgnore] public bool IsRemoval => Kind == WriteKind.Remove;
 }
@@ -66,6 +76,9 @@ public interface IBackupStore
     Task<BackupList> ListAsync(string? modelPath, string databaseId);
 
     void OpenFolder(string? selectFile = null);
+
+    /// <summary>The key of the seals, also for the fingerprints of the steps. Throws when it cannot be read nor made.</summary>
+    Fingerprint GetKey() => throw new NotSupportedException();
 }
 
 /// <param name="keys">Where the key of the seals is, away from the backups.</param>
@@ -79,6 +92,8 @@ public sealed class BackupStore(string? folder = null, VersionKeyStore? keys = n
         try { return backup.Seal is { } seal && seal == backup.SealWith(_keys.Get()); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
+
+    public Fingerprint GetKey() => _keys.Get();
 
     public string Folder { get; } = folder ?? Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PbiQuality", "backups");
