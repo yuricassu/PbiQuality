@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento. Quadro aprovado pelo usuário em 29/12/2026
-- **Em andamento agora:** T1 (pull request)
-- **Próximo passo:** com a T1 na `main`, abrir as três sessões paralelas (T2, T3 e T4)
+- **Em andamento agora:** T2, T3 e T4, em sessões paralelas
+- **Próximo passo:** conferir o resultado de cada sessão e abrir o pull request dela; com a T2 e a T3 na `main`, T5
 
 Os dois textos de "Regras aprovadas" foram aprovados pelo usuário em 29/12/2026 e estão no `CLAUDE.md`.
 
@@ -192,10 +192,10 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Pull request |
 |---|---|---|---|---|---|---|---|
 | T0 | Prova com um repositório de teste e ⛳ regras novas | este arquivo, `CLAUDE.md`, `revisor-pbi.md` | — | esteira | `fase-17c/plano` | Integrada | #4 |
-| T1 | Contratos e projeto novo | `PbiQuality.sln`, `src/PbiQuality.GitHub/` (tipos públicos), `App/Services/IVersionSharing.cs`, teste de arquitetura | T0 | esteira | `fase-17c/t1-contratos` | Ajustes (rodada 1/3) | |
-| T2 | Motor do git: achar, rodar, conferir, listar, enviar, trazer | `src/PbiQuality.GitHub/`, `tests/…/GitHub/` | T1 | sessão | `fase-17c/t2-git` | Pendente | |
-| T3 | Pacote seguro: lista permitida, caminhos, origem e vínculo com o repositório | `src/PbiQuality.Files/`, `tests/…/Files/` | T1 | sessão | `fase-17c/t3-pacote` | Pendente | |
-| T4 | Tela, com serviço falso | `VersionsPage.xaml`, `VersionsViewModel.cs`, `VersionRow.cs`, ViewModel novo do GitHub e testes deles | T1 | sessão | `fase-17c/t4-tela` | Pendente | |
+| T1 | Contratos e projeto novo | `PbiQuality.sln`, `src/PbiQuality.GitHub/` (tipos públicos), `App/Services/IVersionSharing.cs`, teste de arquitetura | T0 | esteira | `fase-17c/t1-contratos` | Integrada | #5 |
+| T2 | Motor do git: achar, rodar, conferir, listar, enviar, trazer | `src/PbiQuality.GitHub/`, `tests/…/GitHub/` | T1 | sessão | t2-git / `claude/fase-17c-t2-git-307535` | Desenvolvimento | |
+| T3 | Pacote seguro: lista permitida, caminhos, origem e vínculo com o repositório | `src/PbiQuality.Files/`, `tests/…/Files/` | T1 | sessão | t3-pacote / `claude/fase-17c-t3-pacote-ba307b` | Desenvolvimento | |
+| T4 | Tela, com serviço falso | `VersionsPage.xaml`, `VersionsViewModel.cs`, `VersionRow.cs`, ViewModel novo do GitHub e testes deles | T1 | sessão | t4-tela / `claude/fase-17c-t4-tela-46511a` | Desenvolvimento | |
 | T5 | Ligar as partes: enviar e trazer, com a procura de senhas | `App/Services/VersionSharing.cs`, `VersionReader.cs`, `Core` e `Tom` (fonte de dados antiga) | T2, T3 | esteira | — | Pendente | |
 | T6 | Configurações, remoção, textos, documentos, versão 2.3.0 e validação | `MainViewModel`, `SettingsPage.xaml`, `Installing/`, `HtmlReportWriter.cs`, documentos | T4, T5 | esteira | — | Pendente | |
 
