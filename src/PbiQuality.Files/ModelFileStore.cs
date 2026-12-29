@@ -36,7 +36,6 @@ internal sealed class ModelFileStore<T>(string folder, string lockName, int curr
 {
     private const int HashLength = 16;
     private const int MaxNameLength = 60; // the hash tells the files apart; the name is for whoever opens the folder
-    private static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(5);
 
     public string Folder => folder;
 
@@ -73,23 +72,28 @@ internal sealed class ModelFileStore<T>(string folder, string lockName, int curr
         });
     }
 
+    /// <summary>Forgets what is kept about this file. A damaged one is copied aside first; one from a newer version is refused.</summary>
+    /// <exception cref="NewerModelFileException"/>
+    public void Remove(string modelPath)
+    {
+        var path = PathFor(modelPath);
+        Locked(path, () =>
+        {
+            try { if (Read(path) is null) return false; }
+            catch (UnreadableModelFileException ex) when (ex is not NewerModelFileException) { CopyAside(path); }
+            File.Delete(path);
+            return true;
+        });
+    }
+
     public bool Exists(string modelPath) => File.Exists(PathFor(modelPath));
 
     /// <summary>Everything that can be read, the most recently written first.</summary>
     public IEnumerable<T> All() => !Directory.Exists(folder) ? [] :
         new DirectoryInfo(folder).GetFiles("*.json").OrderByDescending(f => f.LastWriteTimeUtc).Select(f => TryRead(f.FullName)).OfType<T>();
 
-    private TResult Locked<TResult>(string path, Func<TResult> action)
-    {
-        // Two windows may have the same file open. A mutex belongs to its thread: nothing is awaited while it is held.
-        using var mutex = new Mutex(false, $"PbiQuality.{lockName}." + Path.GetFileNameWithoutExtension(path)[^HashLength..]);
-        bool owned;
-        try { owned = mutex.WaitOne(LockTimeout); }
-        catch (AbandonedMutexException) { owned = true; } // the other window died; the file itself is always whole
-        if (!owned) throw new BusyModelFileException();
-        try { return action(); }
-        finally { mutex.ReleaseMutex(); }
-    }
+    private TResult Locked<TResult>(string path, Func<TResult> action) =>
+        FileLock.Run($"{lockName}.{Path.GetFileNameWithoutExtension(path)[^HashLength..]}", action);
 
     private string PathFor(string modelPath)
     {

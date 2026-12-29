@@ -86,6 +86,42 @@ public static class ProjectFiles
         throw new ProjectFileException($"A pasta {Path.GetFileName(project.ModelFolder)} não tem um modelo: faltam os arquivos .tmdl da pasta definition ou o model.bim.");
     }
 
+    /// <summary>
+    /// Whether the project is in a git repository, seen only by its folders: git is not started. Looks for ".git", which is a file in a worktree or in a
+    /// submodule, in the folders of the project and above them, and also where a link leads.
+    /// </summary>
+    /// <param name="file">What <see cref="Locate"/> accepts. When its folders are not found, only where it is counts.</param>
+    public static bool IsInsideGit(string file)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(file);
+        var full = Path.GetFullPath(file);
+        var folders = new Stack<string>([full]);
+        try
+        {
+            var project = Locate(full);
+            folders.Push(project.ModelFolder);
+            if (project.ReportFolder is { } report) folders.Push(report);
+        }
+        catch (ProjectFileException) { /* a .pbix, or a project that is not whole */ }
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        while (folders.TryPop(out var folder))
+        {
+            for (var current = Path.GetFullPath(folder); current is not null && seen.Add(current); current = Path.GetDirectoryName(current))
+            {
+                if (Path.Exists(Path.Combine(current, ".git"))) return true;
+                if (TargetOf(current) is { } target) folders.Push(target);
+            }
+        }
+        return false;
+    }
+
+    private static string? TargetOf(string folder)
+    {
+        try { return Directory.ResolveLinkTarget(folder, returnFinalTarget: true)?.FullName; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
     private static ProjectLocation InFolder(string folder)
     {
         if (folder.EndsWith(ReportExtension, StringComparison.OrdinalIgnoreCase)) return OfReport(folder);
