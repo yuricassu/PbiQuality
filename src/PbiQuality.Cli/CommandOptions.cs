@@ -23,6 +23,7 @@ public sealed record CommandOptions(
 
         Uso:
           pbiq <arquivo .pbip ou pasta do projeto> [opções]
+          pbiq comparar <antes> <depois>     Mostra o que mudou entre dois projetos. Veja pbiq comparar --ajuda.
 
         Opções:
           {HtmlOption} <arquivo>              Grava o relatório HTML neste arquivo.
@@ -48,6 +49,10 @@ public sealed record CommandOptions(
 
     public static bool AsksVersion(IReadOnlyList<string> args) => args.Any(a => a is "--versao" or "--version" or "--versão");
 
+    /// <summary>Whether an argument is one of these options, with or without its value.</summary>
+    internal static bool IsKnown(string arg) => arg.Split('=')[0].ToLowerInvariant()
+        is HtmlOption or ReportOption or "--relatório" or FailUnderOption or FailOnCriticalOption or "--falhar-com-crítico" or NoIgnoredOption;
+
     /// <exception cref="CommandOptionException"/>
     public static CommandOptions Parse(IReadOnlyList<string> args)
     {
@@ -62,7 +67,7 @@ public sealed record CommandOptions(
             var arg = args[i];
             if (!arg.StartsWith('-'))
             {
-                if (project is not null) throw new CommandOptionException($"Só um projeto por vez: \"{project}\" e \"{arg}\". Se o caminho tem espaços, ponha entre aspas.");
+                if (project is not null) throw new CommandOptionException($"Só um projeto por vez: \"{project}\" e \"{arg}\". Se o caminho tem espaços, ponha entre aspas. Para ver o que mudou de um para o outro, use pbiq comparar.");
                 project = CleanPath(arg);
                 continue;
             }
@@ -109,7 +114,7 @@ public sealed record CommandOptions(
     }
 
     /// <summary>Windows hands over "C:\a b\" (quoted, with a bar at the end) with a quote left at the end.</summary>
-    private static string CleanPath(string path)
+    internal static string CleanPath(string path)
     {
         var clean = path.TrimEnd('"');
         // With more options after it, the same quote swallows them too.

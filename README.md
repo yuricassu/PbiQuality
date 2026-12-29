@@ -3,7 +3,7 @@
 Ferramenta externa do Power BI Desktop que avalia a qualidade do modelo e do relatório aberto. Tudo roda na sua
 máquina: nada é enviado para a internet.
 
-Versão atual: **2.2.1** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
+Versão atual: **2.2.2** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
 
 ## O que faz
 
@@ -119,6 +119,64 @@ No PowerShell, o código fica em `$LASTEXITCODE`. O HTML tem nomes e DAX do mode
 tipo das medidas e de algumas colunas calculadas, nem o tamanho das tabelas. O comando não adivinha: mostra o que ficou "não avaliado", e a
 nota pode sair mais alta que a da janela. Os achados ignorados e a lista de relatórios da janela são de cada computador: num servidor, eles
 não existem, e a nota pode ser outra.
+
+### Comparar dois projetos
+
+Mostra o que mudou de um projeto para o outro, começando pelo que pode mudar números ou quebrar visuais. O primeiro é sempre o "Antes".
+
+```powershell
+.\pbiq.exe comparar C:\antes\Vendas C:\projetos\Vendas
+.\pbiq.exe comparar C:\antes\Vendas C:\projetos\Vendas --falhar-se-mudar-numeros --falhar-se-quebrar-visuais
+```
+
+| Opção | O que faz |
+|---|---|
+| `--detalhes` | Mostra também os valores e o DAX de antes e de depois |
+| `--falhar-se-mudar-numeros` | Reprova (código 1) se algo puder mudar números |
+| `--falhar-se-quebrar-visuais` | Reprova (código 1) se um visual passou a pedir um campo que não existe |
+
+Com uma opção de reprovar, o código é 2 quando parte do que ela verifica não pôde ser comparada: nunca conta como aprovado. Se faltar um
+lado, ou se os dois forem o mesmo projeto, o código é 64.
+
+A saída é assim, aqui encurtada:
+
+```text
+2 mudanças: 1 pode mudar números, 1 pode quebrar visuais
+
+PODE MUDAR NÚMEROS (1)
+  Medida alterada: Receita, em Vendas
+    Expressão
+
+PODE QUEBRAR VISUAIS (1)
+  Coluna removida: Canal, em Vendas
+    Visuais que ainda pedem este campo: Resumo > Por canal (Cartão).
+```
+
+**Contra a última versão guardada no git.** Salve no Power BI Desktop e rode na pasta do repositório, com o projeto numa pasta `Vendas`:
+
+```powershell
+git worktree add --detach ..\antes HEAD
+& C:\ferramentas\pbiq.exe comparar ..\antes\Vendas .\Vendas
+git worktree remove ..\antes
+```
+
+Troque `C:\ferramentas` pela pasta em que você guardou o `pbiq.exe`. O primeiro comando cria, ao lado do repositório, uma cópia do último
+commit; o terceiro apaga essa cópia. A sua pasta de trabalho não muda. No lugar de `HEAD`, use o nome de uma branch, de uma tag ou o código de um commit.
+
+O que saber antes de confiar no resultado:
+
+- "Pode mudar números" é um aviso, não uma prova. E números também mudam pelo que os arquivos não dizem: dados atualizados, erros nas medidas
+  e o tipo de dados das colunas calculadas.
+- Trocar o campo de um visual, um indicador ou as interações entre visuais aparece na lista, mas não reprova em `--falhar-se-mudar-numeros`.
+- Renomear uma consulta do Power Query conta como "Pode mudar números" em quem a usa, mesmo com tudo atualizado: as etapas são comparadas sem mostrar o texto.
+- Um visual que já pedia um campo inexistente no Antes não é repetido.
+- Um projeto com funções DAX criadas pelo usuário ainda não é lido: o código é 2.
+- Só o relatório de cada projeto é visto. Outro relatório que usa o mesmo modelo pode quebrar sem aparecer aqui.
+- Não compara `.pbix`, relatório ligado a um modelo publicado nem uma versão guardada pela janela (para essa, use a página Versões).
+- O texto das consultas e os valores dos filtros nunca aparecem: só o nome da etapa ou do campo. O DAX aparece com `--detalhes` e pode ter
+  dados, como e-mails em regras de segurança. Cuidado ao guardar essa saída num registro que outras pessoas leem.
+
+### Limites
 
 Um `.pbix` não serve como projeto, porque só o Power BI Desktop abre o modelo de dentro dele. Salve como projeto (.pbip) ou use a janela.
 

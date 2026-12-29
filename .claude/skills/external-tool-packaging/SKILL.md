@@ -73,6 +73,8 @@ gravados em HKCU por um app empacotado podem ficar visíveis só para ele.
 - Não se instala nem entra no PATH, e não depende do `PbiQuality.App`.
 - Os códigos de saída (`ExitCodes`) e os nomes das opções são um contrato com os scripts dos usuários: não mude os que existem.
 - Não troque a codificação do console: o PowerShell lê a saída guardada com a que já está lá, e os acentos quebrariam.
+- `pbiq comparar` tem opções e ajuda próprias (`CompareOptions`) e só lê: usa uma chave de impressões temporária, nunca a deste computador. Os
+  textos são os da janela (`DifferenceTexts`, em Analysis). Se uma opção de reprovar depende do que não foi comparado, devolve 2.
 
 ## Versões
 

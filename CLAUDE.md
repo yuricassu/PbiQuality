@@ -19,6 +19,7 @@ dotnet test
 dotnet run --project src/PbiQuality.App                    # procura o Desktop aberto
 dotnet run --project src/PbiQuality.App -- localhost:PORTA   # como o Power BI chama
 dotnet run --project src/PbiQuality.Cli -- PASTA_DO_PROJETO    # o comando sem janela (só lê)
+dotnet run --project src/PbiQuality.Cli -- comparar ANTES DEPOIS   # o que mudou entre dois projetos
 .\tools\package.ps1                                         # pacote para distribuir (exe que se instala, SHA-256, LEIA-ME)
 ```
 
@@ -34,7 +35,7 @@ dotnet run --project src/PbiQuality.Cli -- PASTA_DO_PROJETO    # o comando sem j
 | `PbiQuality.Analysis` | Detecção de não usados, regras (em `Rules/`), nota | Core, Dax, ReportLayout |
 | `PbiQuality.Html` | Relatório HTML | Core, Analysis |
 | `PbiQuality.Files` | Arquivos sem tela: abrir relatórios, achar e ler um projeto PBIP, dados guardados por modelo (ignorados, lista de relatórios) | Core, ReportLayout |
-| `PbiQuality.Cli` | `pbiq.exe`, o comando sem janela: lê um projeto PBIP com o Power BI fechado, mostra a nota, grava só o HTML pedido e devolve um código de saída | todos, menos App |
+| `PbiQuality.Cli` | `pbiq.exe`, o comando sem janela: lê um projeto PBIP com o Power BI fechado, mostra a nota, grava só o HTML pedido e devolve um código de saída; `comparar` mostra o que mudou entre dois projetos, sem gravar nada | todos, menos App |
 | `PbiQuality.App` | Executável aberto pelo Power BI: janela WPF (MVVM; serviços em `Services/`, telas em `Views/`, instalação em `Installing/`) | todos |
 
 - A análise trabalha sobre o **retrato** (`Core`), nunca sobre objetos TOM. Assim tudo é testável sem Power BI aberto.
@@ -109,6 +110,6 @@ Fluxo de uma fase (detalhes na skill `fluxo-de-fase`; registro e quadro de taref
 14. Instalador, para a 1.8.0 ← concluída, validada atualizando da 1.7.0 e pelo botão; falta instalar num computador sem o SDK e remover de verdade (registro em `docs/fases/fase-14.md`)
     comando sem janela, para a 1.8.1 ← concluída, comparada com a janela no projeto de teste; falta rodar num computador sem o SDK (registro em `docs/fases/fase-14b.md`)
 15. Power Query, para a 2.0.0 ← concluída, validada num projeto de teste com senhas inventadas e pelo botão; falta ver num relatório real com muitas consultas e ouvir com o Narrador (registro em `docs/fases/fase-15.md`)
-17. Versões do relatório e comparação, parte local, para a 2.1.0 ← concluída, validada num projeto de teste e pelo botão; falta ver um .pbix pela tela e ouvir com o Narrador (registro em `docs/fases/fase-17.md`)
+17. Versões do relatório e comparação, parte local, para a 2.1.0 ← concluída, validada num projeto de teste e pelo botão; falta ver um .pbix pela tela e ouvir com o Narrador (registro em `docs/fases/fase-17.md`); comparar pelo comando `pbiq`, para a 2.2.2 ← em andamento (registro em `docs/fases/fase-17b.md`)
 16. Excluir colunas calculadas não usadas, para a 2.2.0 ← concluída, validada numa cópia de um projeto PBIP de teste e pelo botão; falta ver um .pbix e ouvir com o Narrador (registro em `docs/fases/fase-16.md`); colunas da consulta, para a 2.2.1 ← concluída, validada em cópias de teste (.pbip e .pbix) e pelo botão; vista também com Excel, CSV, pasta e SQL Server local, com dados de teste; falta ouvir com o Narrador (registro em `docs/fases/fase-16b.md`)
-18 e o resto da 17. Melhorias propostas em `docs/fases/roteiro.md` ← roteiro aprovado; não iniciadas (o GitHub da 17 e a 18 mudam regras invioláveis: só começam com o OK do usuário; `pbiq comparar`, na 2.1.1, não depende disso)
+18 e o resto da 17. Melhorias propostas em `docs/fases/roteiro.md` ← roteiro aprovado; não iniciadas (o GitHub da 17 e a 18 mudam regras invioláveis: só começam com o OK do usuário)

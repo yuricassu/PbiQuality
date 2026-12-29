@@ -4,7 +4,6 @@ using PbiQuality.Analysis.Rules;
 using PbiQuality.Analysis.Scoring;
 using PbiQuality.Analysis.Usage;
 using PbiQuality.Core;
-using PbiQuality.Core.Model;
 using PbiQuality.Files;
 using PbiQuality.Html;
 using PbiQuality.ReportLayout;
@@ -28,20 +27,24 @@ public sealed class Command(
     /// <returns>One of <see cref="ExitCodes"/>. Never throws.</returns>
     public async Task<int> RunAsync(IReadOnlyList<string> args)
     {
+        var help = "pbiq --ajuda";
         try
         {
+            if (CompareOptions.AreIn(args))
+            {
+                help = "pbiq comparar --ajuda";
+                if (CommandOptions.AsksHelp(args)) return Say(CompareOptions.Help, ExitCodes.Ok);
+                if (!CommandOptions.AsksVersion(args)) return await new CompareCommand(output, error, version).RunAsync(CompareOptions.Parse(args));
+            }
             if (CommandOptions.AsksHelp(args)) return Say(CommandOptions.Help, ExitCodes.Ok);
             if (CommandOptions.AsksVersion(args)) return Say($"PbiQuality {version}", ExitCodes.Ok);
             if (args.Count == 0) return Say(CommandOptions.Help, ExitCodes.BadOption);
             return await RunAsync(CommandOptions.Parse(args));
         }
-        catch (CommandOptionException ex) { return Fail($"{ex.Message} Veja as opções com pbiq --ajuda.", ExitCodes.BadOption); }
+        catch (CommandOptionException ex) { return Fail($"{ex.Message} Veja as opções com {help}.", ExitCodes.BadOption); }
         catch (HtmlFileException ex) { return Fail(ex.Message, ExitCodes.HtmlNotSaved); }
         catch (ProjectFileException ex) { return Fail(ex.Message, ExitCodes.NotRead); }
-        catch (ProjectModelException ex)
-        {
-            return Fail($"Não foi possível ler o modelo: {ex.Message} Corrija o arquivo, ou abra o projeto no Power BI Desktop e salve de novo.", ExitCodes.NotRead);
-        }
+        catch (ProjectModelException ex) { return Fail(ProjectReader.Explain(ex), ExitCodes.NotRead); }
         catch (Exception ex) { return Fail($"Erro inesperado ({ex.GetType().Name}): {ex.Message}", ExitCodes.Unexpected); }
     }
 
@@ -49,8 +52,7 @@ public sealed class Command(
     {
         var project = ProjectFiles.Locate(options.Project);
         var html = options.Html is null ? null : HtmlFile.Check(options.Html);
-        var (tmdl, bim) = ProjectFiles.ReadModel(project);
-        var model = bim is not null ? ProjectModelReader.FromBim(bim) : ProjectModelReader.FromTmdl(tmdl.Select(f => new ProjectDocument(f.Path, f.Text)));
+        var model = ProjectReader.Model(project);
 
         output.WriteLine($"PbiQuality {version} · {Path.GetFileName(project.File)}");
         output.WriteLine(WithoutDesktop.ReadFrom + ".");

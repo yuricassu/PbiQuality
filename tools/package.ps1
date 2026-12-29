@@ -44,9 +44,10 @@ Remover: Configurações do Windows > Aplicativos > Aplicativos instalados > Pbi
 Precisa do Power BI Desktop no Windows de 64 bits.
 
 O pbiq.exe é opcional: é um comando, para quem usa projetos do Power BI (.pbip). Com o Power BI Desktop fechado, ele mostra a
-nota e gera o relatório. Só lê o projeto. Não se instala: guarde onde quiser e rode no PowerShell. As opções aparecem com:
+nota, gera o relatório e compara dois projetos. Só lê. Não se instala: guarde onde quiser e rode no PowerShell. As opções aparecem com:
 
       .\pbiq.exe --ajuda
+      .\pbiq.exe comparar --ajuda
 
 Se o Windows mostrar "O Windows protegeu o computador"
   O programa não tem assinatura digital, e o Windows avisa sobre programas assim. Antes de decidir, confira se o

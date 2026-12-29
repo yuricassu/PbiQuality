@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.2.2] - 2026-12-29
+
+### Adicionado
+- **`pbiq comparar <antes> <depois>`** mostra, sem abrir o Power BI, o que mudou entre dois projetos `.pbip`, começando pelo que pode mudar
+  números ou quebrar visuais. Os grupos e os textos são os da página Versões.
+- `--detalhes` mostra os valores e o DAX de antes e de depois. O texto das consultas e os valores dos filtros nunca aparecem.
+- `--falhar-se-mudar-numeros` e `--falhar-se-quebrar-visuais` reprovam com o código 1, para um script parar. Se parte do que elas verificam
+  não pôde ser comparada, o código é 2: nunca conta como aprovado.
+- O LEIA-ME do pacote e o README explicam o comando; o README ensina a comparar com uma versão do git.
+
+### Alterado
+- A comparação, também na página Versões, passou a ver: visual que passa a pedir um campo inexistente (até um nível de hierarquia, uma medida
+  do próprio relatório ou uma cor por regra), coluna que lê outra coluna de origem, dados que não vêm do Power Query, atualização incremental,
+  precedência de grupo de cálculo, opções raras de relacionamento, consulta removida que outra ainda usa e cálculo feito no visual.
+  Trocar soma por média no mesmo campo agora fica em "Pode mudar números". Com uma versão guardada, o que ela não tem fica sem comparar.
+- `pbiq` com dois projetos agora sugere o `pbiq comparar`.
+- Na página Versões, a ordem das mudanças não depende mais do idioma do Windows.
+
+### Limitações conhecidas
+- Não compara `.pbix`, modelo publicado nem versões guardadas pela janela.
+- Outros relatórios do mesmo modelo não são vistos.
+- Um projeto com funções DAX criadas pelo usuário ainda não é lido: a biblioteca da Microsoft que a ferramenta usa não as conhece.
+- Os arquivos não dizem os erros das medidas nem o tipo de dados das colunas calculadas. O comando avisa sempre.
+
 ## [2.2.1] - 2026-12-29
 
 ### Adicionado

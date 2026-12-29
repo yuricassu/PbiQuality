@@ -22,7 +22,7 @@ as anteriores ensinarem.
 | 14 | 1.8.0 | Instalador pronto e uso sem janela | M | não |
 | 15 | 2.0.0 | Power Query | G | não |
 | 17 | 2.1.0 | Versões do relatório e comparação, parte local | G | não |
-| 17 | 2.1.1 | Comparar pelo comando `pbiq` | P | não |
+| 17 | 2.2.2 | Comparar pelo comando `pbiq` (era a 2.1.1; plano em [fase-17b.md](fase-17b.md)) | P | não |
 | 16 | 2.2.0 | Excluir colunas não usadas | G | sim, **muda a regra 2** |
 | 17 | 2.3.0 | Versões no GitHub; voltar a uma versão | G | **muda a regra 1** (e a 2, para voltar a uma versão) |
 | 18 | 3.0.0 | Claude conectado ao relatório (MCP) | G | sim, **muda as regras 1 e 2** |
