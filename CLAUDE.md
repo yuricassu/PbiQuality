@@ -53,7 +53,24 @@ dotnet run --project src/PbiQuality.Cli -- comparar ANTES DEPOIS   # o que mudou
 3. **O formatador não muda o significado**: os tokens antes e depois são iguais (ignorando espaços e comentários) e formatar duas vezes dá o mesmo resultado. Se a verificação falhar, a medida fica como estava.
 4. **Toda regra nova tem teste** com caso que dispara e caso que não dispara, e está documentada na skill `dax-quality-rules`.
 5. Textos para o usuário em português do Brasil; código, identificadores e commits em inglês.
-6. Antes de cada commit, rodar o agente `revisor-pbi` e só commitar com veredito **APROVADO**.
+6. Nada entra na `main` sem pull request com as duas verificações do GitHub verdes: **Build and test** e **Claude review** com veredito **APROVADO**.
+   Pulada, cancelada ou sem veredito não é verde. Única exceção: a revisão terminou **sem veredito** por falha de fora (limite da assinatura, GitHub fora
+   do ar), mesmo rodando de novo. Aí vale o agente `revisor-pbi` aqui, com o veredito copiado no pull request. Nunca para trocar um **BLOQUEADO**.
+
+## GitHub
+
+Repositório público: `yuricassu/PbiQuality`. O usuário autorizou em 29/12/2026: ao concluir uma etapa, enviar sem pedir de novo.
+
+1. Uma tarefa = uma branch (`fase-18/t1-nome-curto`, saindo da `main` atualizada) = um pull request, com o texto do modelo preenchido.
+2. O GitHub compila, testa e o Claude revisa cada envio (`.github/workflows`). A revisão usa a lista de `.claude/agents/revisor-pbi.md`.
+3. BLOQUEANTE e IMPORTANTE são sempre corrigidos na mesma branch. Um apontamento errado é respondido no pull request, com o motivo.
+4. Com tudo verde, a sessão principal junta (squash) e apaga a branch, e avisa o usuário. Nunca juntar por fora das verificações, nem `push --force` na `main`.
+5. ⛳ Continuam com o OK do usuário: criar tag (depois, ela é enviada), instalar, gravar no modelo dele, publicar uma release, mudar as regras invioláveis ou
+   os arquivos de `.github/workflows`.
+6. Pull request que muda `.github/workflows` é revisado pela versão mudada: o veredito não basta, o usuário vê o diff. De um fork, a revisão
+   automática falha de propósito: ler o código aqui, sem rodá-lo, e só juntar com o OK do usuário.
+7. A chave da revisão é o segredo `CLAUDE_CODE_OAUTH_TOKEN` do repositório, criado pelo usuário com `claude setup-token`. Nunca em arquivo nem na conversa.
+8. Antes de cada envio, conferir que não vai segredo, dado de relatório nem caminho pessoal: o que sobe fica público, mesmo se apagado depois.
 
 ## Agentes do projeto (`.claude/agents`)
 
@@ -66,19 +83,19 @@ paralela, só nos arquivos da sua tarefa e no seu worktree; agentes não consegu
 | `designer-ui` | Antes de implementar uma tela (proposta) e depois (revisão do XAML e de capturas) |
 | `dev-senior` | Ao planejar a estrutura e depois de implementar: design, MVVM, async, testes |
 | `qa-tester` | Na etapa de testes e nos retestes: comportamento contra os critérios de aceite, casos de borda, capturas (`tools\capture.ps1`); nunca grava no modelo |
-| `revisor-pbi` | Por último, antes de cada commit: regras invioláveis, build e testes (regra 6) |
+| `revisor-pbi` | A lista dele é a da revisão no GitHub (regra 6). Rodar aqui quando ela não puder rodar, ou antes de gravar num modelo real |
 
 Fluxo de uma fase (detalhes na skill `fluxo-de-fase`; registro e quadro de tarefas em `docs/fases/fase-N.md`):
 
 1. **Planejamento da fase**: analytics-engineer + designer-ui + dev-senior → critérios de aceite e **quadro de tarefas**
    (arquivos de cada uma, dependências, modo). ⛳ usuário aprova o quadro.
 2. **Ciclo de cada tarefa**, até 3 em andamento ao mesmo tempo: desenvolvimento → testes (qa-tester + dev-senior +
-   designer-ui) → ajustes (no máximo 3 rodadas; depois, ⛳ perguntar ao usuário) → revisor-pbi APROVADO → commit na main.
+   designer-ui) → ajustes (no máximo 3 rodadas; depois, ⛳ perguntar ao usuário) → pull request com tudo verde → merge.
    - **Esteira** (padrão): esta sessão desenvolve a próxima tarefa enquanto os agentes testam a anterior.
-   - **Sessão paralela**: tarefa grande e independente, em worktree e branch próprios; ⛳ merge na main com o OK do usuário.
+   - **Sessão paralela**: tarefa grande e independente, em worktree e branch próprios; o pull request dela segue as mesmas verificações.
    - Duas tarefas só correm juntas se não tocam os mesmos arquivos e uma não depende da outra.
 3. **Integração da fase**: qa-tester com todos os critérios → validação no modelo real (⛳ gravações confirmadas pelo
-   usuário) → revisor-pbi APROVADO → commit → reinstalar (⛳ permissão de administrador é do usuário).
+   usuário) → pull request → merge → reinstalar (⛳ permissão de administrador é do usuário).
 
 ## Skills do projeto (`.claude/skills`)
 

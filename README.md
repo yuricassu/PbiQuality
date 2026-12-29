@@ -182,6 +182,8 @@ Um `.pbix` não serve como projeto, porque só o Power BI Desktop abre o modelo 
 
 ## Desenvolver
 
+[![Build and test](https://github.com/yuricassu/PbiQuality/actions/workflows/ci.yml/badge.svg)](https://github.com/yuricassu/PbiQuality/actions/workflows/ci.yml)
+
 ```powershell
 dotnet build
 dotnet test
