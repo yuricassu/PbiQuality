@@ -55,6 +55,7 @@ jobs:
             Revise o pull request ${{ github.event.pull_request.number }} de ${{ github.repository }}. A branch dele já está na pasta atual.
 
             1. Leia `CLAUDE.md`, `.claude/agents/revisor-pbi.md` (a lista do que conferir) e as skills de `.claude/skills` da área alterada.
+               Aqui eles são os da `main`, que valem como regra. Se o pull request muda algum deles, a versão nova está em `.claude-pr/` e no diff.
             2. A mudança está em `.review/diff.patch`, e os comentários das rodadas anteriores em `.review/comments.md`. Leia os arquivos inteiros
                quando o trecho não bastar.
             3. Não rode build nem testes: outra verificação faz isso. Não edite nada nem leia nada fora desta pasta.
@@ -72,7 +73,7 @@ jobs:
           claude_args: |
             --max-turns 80
             --allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment"
-            --disallowedTools "Bash,Write,Edit,NotebookEdit,WebFetch,WebSearch,Read(//proc/**),Read(//home/**/.claude/**),Read(//home/runner/work/_temp/**)"
+            --disallowedTools "Bash,Write,Edit,NotebookEdit,WebFetch,WebSearch,Read(//proc/**),Read(//home/runner/.claude/**),Read(//home/runner/work/_temp/**)"
             --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["APROVADO","BLOQUEADO"]},"summary":{"type":"string"}},"required":["verdict","summary"]}'
 
       # A review that ended without a verdict is not an approval. The summary is posted here, and not by Claude, which has no command to run.
