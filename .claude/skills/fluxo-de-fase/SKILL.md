@@ -82,10 +82,11 @@ se houver tela, `designer-ui`. Enquanto isso, a esteira segue com a próxima tar
 3. **Build and test** e **Claude review** rodam a cada envio. Leia os comentários, não só o resultado. Corrija BLOQUEANTE e IMPORTANTE na mesma
    branch; MENOR quando barato. Confira o apontamento no código antes de mudar: se estiver errado, responda no pull request com o motivo e rode a verificação de novo.
 4. As rodadas de correção contam no limite de 3 dos Ajustes. Passou disso: ⛳ usuário.
-5. Tudo verde: traga a `main` se ela andou, espere verde de novo, junte (squash) sem pedir OK, apague a branch, atualize a `main` local e avise o
-   usuário. Se o pull request muda `.github/workflows`, rode também o `revisor-pbi` aqui e só junte com os dois APROVADO.
+5. Ligue o merge automático (squash) ao abrir o pull request: com tudo verde, o GitHub junta sem outro OK. Se a `main` andou, traga-a para a branch.
+   Depois do merge, apague a branch, atualize a `main` local e avise o usuário. Se o pull request muda `.github/workflows` ou uma regra inviolável, não
+   ligue: ⛳ o usuário vê o diff antes.
 6. A revisão terminou sem veredito (limite da assinatura, GitHub fora do ar): rode de novo. Se ainda falhar, rode o `revisor-pbi` aqui e copie o
-   veredito no pull request. Sem veredito, não junte; e um BLOQUEADO só sai com a correção, ou respondendo no pull request
+   veredito no pull request; a `main` é protegida, então ⛳ o usuário é quem libera esse merge. Sem veredito, não junte; e um BLOQUEADO só sai com a correção, ou respondendo no pull request
    e rodando de novo a verificação **Claude review**, que lê a resposta.
 - Marque a tarefa como integrada no quadro e libere as que dependiam dela.
 
