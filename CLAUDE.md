@@ -64,10 +64,14 @@ Repositório público: `yuricassu/PbiQuality`. O usuário autorizou em 29/12/202
 1. Uma tarefa = uma branch (`fase-18/t1-nome-curto`, saindo da `main` atualizada) = um pull request, com o texto do modelo preenchido.
 2. O GitHub compila, testa e o Claude revisa cada envio (`.github/workflows`). A revisão usa a lista de `.claude/agents/revisor-pbi.md`.
 3. BLOQUEANTE e IMPORTANTE são sempre corrigidos na mesma branch. Um apontamento errado é respondido no pull request, com o motivo.
-4. Com tudo verde, a sessão principal junta (squash) e apaga a branch, e avisa o usuário. Nunca juntar por fora das verificações, nem `push --force` na `main`.
-5. ⛳ Continuam com o OK do usuário: criar tag (depois, ela é enviada), instalar, gravar no modelo dele, publicar uma release, mudar as regras invioláveis ou
-   os arquivos de `.github/workflows`.
-6. Pull request que muda `.github/workflows` é revisado pela versão mudada: o veredito não basta, o usuário vê o diff. De um fork, a revisão
+4. Com tudo verde, o pull request é juntado (squash) sem outro OK do usuário, menos nos casos dos itens 5 e 6: a sessão principal liga o merge automático ao
+   abri-lo, o GitHub junta, e a sessão apaga a branch e avisa o usuário. Nunca juntar por fora das verificações, nem `push --force` na `main`.
+   A `main` é protegida no GitHub: só entra pull request com as duas verificações verdes, sem exceção para ninguém. Afrouxar a proteção é do usuário (⛳),
+   inclusive para a exceção da regra 6 e para juntar um fork.
+5. ⛳ Continuam com o OK do usuário: criar tag (depois, ela é enviada), instalar, gravar no modelo dele, publicar uma release, mudar as regras
+   invioláveis ou os arquivos de `.github/workflows`.
+6. Pull request que muda `.github/workflows` é revisado pela versão mudada: o veredito não basta, o usuário vê o diff antes do merge, e o
+   merge automático fica desligado. De um fork, a revisão
    automática falha de propósito: ler o código aqui, sem rodá-lo, e só juntar com o OK do usuário.
 7. A chave da revisão é o segredo `CLAUDE_CODE_OAUTH_TOKEN` do repositório, criado pelo usuário com `claude setup-token`. Nunca em arquivo nem na conversa.
 8. Antes de cada envio, conferir que não vai segredo, dado de relatório nem caminho pessoal: o que sobe fica público, mesmo se apagado depois.
