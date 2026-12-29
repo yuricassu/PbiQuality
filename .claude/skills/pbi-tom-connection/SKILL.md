@@ -147,7 +147,28 @@ Como está implementado (`ModelWriter.Apply` em `PbiQuality.Tom`, chamado por `M
 Operações que o Desktop suporta de ferramentas externas incluem editar medidas, formatos, descrições, pastas de exibição,
 grupos de cálculo, perspectivas, traduções e RLS. **Só gravamos `Measure.Expression`, `Measure.FormatString`, `Measure.Description`, `Measure.DisplayFolder`, `Column.IsHidden`, `Column.SummarizeBy`, `Column.FormatString`, `Column.Description` e `Table.Description`**
 (regra 2 do CLAUDE.md), e nenhuma anotação.
-Nunca crie/remova tabelas ou colunas, nem altere partições ou consultas Power Query.
+A única exceção é excluir uma coluna calculada e recriar a que a própria ferramenta excluiu (abaixo).
+Nunca crie nem remova outra coisa, nem altere partições ou consultas Power Query, nem chame `RequestRefresh`.
+
+## Excluir e recriar colunas calculadas
+
+O Power BI recusa excluir coluna de relacionamento, ordenação, hierarquia ou perspectiva, mas **aceita** excluir a que é usada em DAX ou RLS e só
+depois marca o erro (provado em PBIP na fase 16). A proteção é da ferramenta:
+
+- `ColumnReferenceScanner` olha os vínculos conhecidos e depois **todo texto** do modelo aberto, menos o M. Referência em lugar desconhecido bloqueia.
+  A partir do nível de compatibilidade 1702 (funções DAX próprias, que esta versão do TOM não lê) nada é excluído.
+- `ColumnWriter.Check` só lê. `Remove` repete a conferência na mesma conexão, compara a definição com a do backup e grava num `SaveChanges` só: todas ou
+  nenhuma. Depois lê os erros e devolve os que não existiam.
+- `ColumnDefinition` guarda o JSON do TOM, sem datas nem estado. A coluna volta com a mesma identidade (`LineageTag`), mas sem valores
+  (`CalculationNeeded`) até o usuário atualizar.
+- `RemovalCandidates` (Analysis) decide o que pode ser marcado. Relatório ilegível, com parte ilegível ou de outro modelo: nada pode.
+- `ModelWriteFlow.Columns`: confirmação → relatórios lidos de novo → versão (se pedida) → backup → excluir. Recriar não substitui nada e não faz backup novo.
+- **Selo:** o `BackupStore` assina as exclusões (HMAC, `keys/backups.key`, desta conta do Windows). Sem o selo certo (arquivo alterado ou de outro
+  computador), o backup aparece em Restaurar, mas nenhuma coluna dele pode ser recriada: é o que garante "só o que a ferramenta excluiu".
+- Não compare o tamanho do modelo antes e depois: o Power BI libera memória por conta própria. Mostre só o que as colunas ocupavam.
+- **Coluna que vem da consulta** volta ao atualizar se sair só do modelo: a tela só mostra a etapa para o usuário colar. Só entram na etapa as
+  colunas sem nenhum uso.
+- O backup com `WriteKind.Remove` é recusado inteiro pelas versões anteriores à 2.2.0.
 
 ## Armadilhas
 

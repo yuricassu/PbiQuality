@@ -22,7 +22,8 @@ No PowerShell, rode somente comandos de leitura (`git status`, `git diff`, `git 
 **Segurança do modelo do usuário**
 - Nada chama `SaveChanges`, altera propriedades TOM ou grava arquivo .pbix/.pbip sem passar pelo fluxo prévia → confirmação → backup.
 - Só `Measure.Expression`, `Measure.FormatString`, `Measure.Description`, `Measure.DisplayFolder`, `Column.IsHidden`, `Column.SummarizeBy`, `Column.FormatString`, `Column.Description` e `Table.Description` são gravados; nenhuma outra propriedade (nem anotação) ou objeto.
-- `Column.IsHidden` só vai de visível para oculta e `Column.SummarizeBy` só vai para `None`; o contrário só por Desfazer ou Restaurar. Nada é criado, renomeado nem excluído (a pasta é só um texto na medida; o nome das medidas não muda).
+- `Column.IsHidden` só vai de visível para oculta e `Column.SummarizeBy` só vai para `None`; o contrário só por Desfazer ou Restaurar. Nada é renomeado (a pasta é só um texto na medida; o nome das medidas não muda).
+- Exceção única para criar e excluir (regra 2, 2.2.0): `ColumnStager` tem o único `Columns.Remove` e o único `Columns.Add` do `PbiQuality.Tom`, só para `CalculatedColumn`. Excluir exige conferência refeita na mesma conexão, confirmação e backup da definição (`WriteKind.Remove`); recriar só aceita o que veio de um backup desses, com o selo válido (`BackupEntry.IsTrusted`) ou da própria sessão (Desfazer), e não substitui nada. Nenhuma tabela, medida ou consulta entra, e nada chama `RequestRefresh`.
 - O .pbix é aberto só para leitura e com `FileShare.ReadWrite`.
 
 **Sem rede**

@@ -15,12 +15,19 @@ public static class ModelWriter
     {
         ArgumentNullException.ThrowIfNull(changes);
 
+        using var server = new Server();
+        var model = Open(server, serverAddress, databaseId);
+        var result = ModelChangeApplier.Stage(model, changes);
+        if (result.Applied.Count > 0) Save(model);
+        return result;
+    }
+
+    /// <summary>A fresh connection for each write: none is kept open while the user looks at the preview.</summary>
+    internal static Model Open(Server server, string serverAddress, string databaseId)
+    {
         // Defense in depth for the "no network" rule: only the local Power BI Desktop instance.
         if (!serverAddress.StartsWith("localhost:", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Only localhost servers are allowed.", nameof(serverAddress));
-
-        // A fresh connection: none is kept open while the user looks at the preview.
-        using var server = new Server();
         try
         {
             server.Connect($"Data Source={serverAddress}");
@@ -32,23 +39,22 @@ public static class ModelWriter
         }
 
         // Strict: the database that was read, never a fallback to another one.
-        var db = server.Databases.Find(databaseId)
+        return server.Databases.Find(databaseId)?.Model
             ?? throw new ModelConnectionException("O modelo lido não está mais aberto no Power BI Desktop. Leia de novo. Nada foi alterado.");
+    }
 
-        var model = db.Model;
-        var result = ModelChangeApplier.Stage(model, changes);
-        if (result.Applied.Count == 0) return result;
-
+    /// <summary>Once per write: everything or nothing.</summary>
+    internal static void Save(Model model)
+    {
         try
         {
-            model.SaveChanges(); // once: everything or nothing
+            model.SaveChanges();
         }
         catch (Exception ex)
         {
             try { model.UndoLocalChanges(); } catch { /* the connection is discarded anyway */ }
             throw new ModelWriteException("O Power BI Desktop recusou a alteração. Nada foi gravado.", ex);
         }
-        return result;
     }
 }
 

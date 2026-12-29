@@ -28,7 +28,7 @@ dotnet run --project src/PbiQuality.Cli -- PASTA_DO_PROJETO    # o comando sem j
 |---|---|---|
 | `PbiQuality.Core` | Tipos de domínio: retrato do modelo, `Finding`, argumentos | nada |
 | `PbiQuality.PowerQuery` | Ler o texto M das consultas e devolver só fatos (`QueryFacts`: tipo, etapas, origem, problemas) | Core |
-| `PbiQuality.Tom` | Encontrar o Desktop aberto (processos locais, `msmdsrv.port.txt`), conectar, gerar o retrato, aplicar alterações | Core, PowerQuery, TOM, System.Management |
+| `PbiQuality.Tom` | Encontrar o Desktop aberto (processos locais, `msmdsrv.port.txt`), conectar, gerar o retrato, aplicar alterações, procurar usos de uma coluna no modelo aberto | Core, PowerQuery, Dax, TOM, System.Management |
 | `PbiQuality.ReportLayout` | Ler visuais de .pbix e PBIP | Core |
 | `PbiQuality.Dax` | Tokenizador, referências e formatador de DAX | Core |
 | `PbiQuality.Analysis` | Detecção de não usados, regras (em `Rules/`), nota | Core, Dax, ReportLayout |
@@ -47,6 +47,7 @@ dotnet run --project src/PbiQuality.Cli -- PASTA_DO_PROJETO    # o comando sem j
 
 1. **Nenhuma chamada de rede.** Nada de DAX Formatter online, telemetria ou CDN. O HTML é autocontido.
 2. **Nada é gravado no modelo sem**: prévia do antes/depois, confirmação explícita do usuário e backup dos valores originais em arquivo. Só são gravados `Measure.Expression` (formatação), `Measure.FormatString`, `Measure.Description`, `Measure.DisplayFolder`, `Column.IsHidden` (só para ocultar), `Column.SummarizeBy` (só para "Não resumir"), `Column.FormatString`, `Column.Description` e `Table.Description`; Desfazer e Restaurar devolvem os valores anteriores. Nenhuma outra propriedade ou objeto, e nada é criado, renomeado nem excluído. A pasta é só um texto na medida: usar uma pasta nova ou trocar o nome de uma muda esse texto em cada medida, e o nome das medidas não muda.
+   **Exceção para excluir (2.2.0, aprovada pelo usuário em 28/12/2026):** pode ser excluída uma **coluna calculada** sem uso conhecido, marcada pelo usuário, depois da conferência contra o modelo aberto e todos os relatórios da lista, com confirmação e backup da definição completa. Restaurar e Desfazer podem recriar **só** uma coluna que a própria ferramenta excluiu. Nenhum outro objeto é criado nem excluído, e nenhuma consulta é alterada.
 3. **O formatador não muda o significado**: os tokens antes e depois são iguais (ignorando espaços e comentários) e formatar duas vezes dá o mesmo resultado. Se a verificação falhar, a medida fica como estava.
 4. **Toda regra nova tem teste** com caso que dispara e caso que não dispara, e está documentada na skill `dax-quality-rules`.
 5. Textos para o usuário em português do Brasil; código, identificadores e commits em inglês.
@@ -108,4 +109,5 @@ Fluxo de uma fase (detalhes na skill `fluxo-de-fase`; registro e quadro de taref
     comando sem janela, para a 1.8.1 ← concluída, comparada com a janela no projeto de teste; falta rodar num computador sem o SDK (registro em `docs/fases/fase-14b.md`)
 15. Power Query, para a 2.0.0 ← concluída, validada num projeto de teste com senhas inventadas e pelo botão; falta ver num relatório real com muitas consultas e ouvir com o Narrador (registro em `docs/fases/fase-15.md`)
 17. Versões do relatório e comparação, parte local, para a 2.1.0 ← concluída, validada num projeto de teste e pelo botão; falta ver um .pbix pela tela e ouvir com o Narrador (registro em `docs/fases/fase-17.md`)
-16, 18 e o resto da 17. Melhorias propostas em `docs/fases/roteiro.md` ← roteiro aprovado; não iniciadas (a 16, o GitHub da 17 e a 18 mudam regras invioláveis: só começam com o OK do usuário; `pbiq comparar`, na 2.1.1, não depende disso)
+16. Excluir colunas calculadas não usadas, para a 2.2.0 ← em validação (registro em `docs/fases/fase-16.md`); colunas da consulta, para a 2.2.1 ← não iniciada, muda a regra 2 de novo
+18 e o resto da 17. Melhorias propostas em `docs/fases/roteiro.md` ← roteiro aprovado; não iniciadas (o GitHub da 17 e a 18 mudam regras invioláveis: só começam com o OK do usuário; `pbiq comparar`, na 2.1.1, não depende disso)
