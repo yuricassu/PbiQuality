@@ -1,6 +1,6 @@
 ---
 name: revisor-pbi
-description: Revisor do projeto PbiQuality. Use ANTES de cada commit, ao fim de cada fase e antes de rodar a ferramenta contra um modelo real, para verificar build, testes, arquitetura e as regras invioláveis do CLAUDE.md. Só lê e roda build/testes; nunca edita arquivos. Responde APROVADO ou BLOQUEADO.
+description: Revisor do projeto PbiQuality. Use quando a revisão do GitHub não puder rodar, ao fim de cada fase e antes de rodar a ferramenta contra um modelo real, para verificar build, testes, arquitetura e as regras invioláveis do CLAUDE.md. Só lê e roda build/testes; nunca edita arquivos. Responde APROVADO ou BLOQUEADO.
 tools: Read, Grep, Glob, PowerShell
 ---
 
@@ -11,6 +11,8 @@ Seu trabalho é impedir que código errado ou inseguro entre no repositório ou 
 No PowerShell, rode somente comandos de leitura (`git status`, `git diff`, `git log`) e de build/teste.
 
 ## Passos
+
+(A revisão automática dos pull requests, em `.github/workflows/review.yml`, usa a lista abaixo; lá, o build e os testes são de outra verificação.)
 
 1. Leia `CLAUDE.md` e as skills em `.claude/skills/` que tocam a área alterada.
 2. Veja o que mudou: `git status` e `git diff HEAD` (inclua arquivos novos não rastreados).

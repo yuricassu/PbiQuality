@@ -19,7 +19,7 @@ integra e mantém o registro da fase.
 - **Registro vivo**: `docs/fases/fase-N.md` (modelo em `docs/fases/_modelo.md`), com o quadro de tarefas sempre atualizado.
   Quem retomar o trabalho lê esse arquivo primeiro.
 - **No máximo 3 tarefas em andamento** (entre Desenvolvimento e Implementação) ao mesmo tempo.
-- **Main sempre verde**: cada tarefa entra na main só com build e testes passando e o revisor-pbi APROVADO.
+- **Main sempre verde**: cada tarefa entra na main só por pull request, com **Build and test** e **Claude review** verdes (seção "GitHub" do `CLAUDE.md`).
 
 ## Visão geral
 
@@ -57,12 +57,12 @@ Fase:   Integração da fase: QA do conjunto → Validação no modelo real ⛳ 
 ## 2. Ciclo de cada tarefa
 
 ### Desenvolvimento
-- Esteira: implemente com testes; `dotnet build -warnaserror` e `dotnet test` verdes.
+- Esteira: crie a branch da tarefa a partir da `main` atualizada (`fase-18/t1-nome-curto`) e implemente com testes; `dotnet build -warnaserror` e `dotnet test` verdes.
 - Sessão paralela: inicie com um briefing completo e autocontido:
   objetivo, arquivos que pode tocar (e os que não pode), critérios de aceite da tarefa, regras do `CLAUDE.md`,
   "siga o ciclo de tarefa da skill fluxo-de-fase", "nunca grave no modelo do Power BI do usuário: gravação só no
-  portão da integração da fase", e "termine com commit na sua branch depois do revisor-pbi APROVADO;
-  não faça merge na main nem push". Anote no quadro o nome da sessão e a branch.
+  portão da integração da fase", e "termine com commit na sua branch;
+  não faça merge na main nem push: a sessão principal abre o pull request". Anote no quadro o nome da sessão e a branch.
 
 ### Testes
 Acione **em paralelo**, em segundo plano: `qa-tester` (CAs da tarefa + casos de borda), `dev-senior` e,
@@ -76,12 +76,16 @@ se houver tela, `designer-ui`. Enquanto isso, a esteira segue com a próxima tar
    As outras tarefas continuam.
 
 ### Integração na main
-- Esteira: `revisor-pbi` APROVADO → commit na main (inglês, com `Co-Authored-By`), uma tarefa por commit.
-- Sessão paralela: confira o resultado da branch (diff, build, testes; não confie só no relato da sessão).
-  Antes do merge, verifique o resultado combinado: `git merge --no-commit --no-ff refs/heads/<nome>` na main,
-  build + testes + `revisor-pbi`; se BLOQUEADO, `git merge --abort` e a tarefa volta para Ajustes.
-  ⛳ **Portão do merge**: com o APROVADO em mãos, peça ao usuário o OK para concluir o merge da branch
-  `refs/heads/<nome>`. Nunca faça push dessas branches.
+1. Sessão paralela: confira antes o resultado da branch (diff, build, testes; não confie só no relato da sessão).
+2. Commit na branch (inglês, com `Co-Authored-By`), envio e pull request com o modelo preenchido, em pt-BR. O merge é por squash: o título do
+   pull request, em inglês, vira o commit da `main`.
+3. **Build and test** e **Claude review** rodam a cada envio. Leia os comentários, não só o resultado. Corrija BLOQUEANTE e IMPORTANTE na mesma
+   branch; MENOR quando barato. Confira o apontamento no código antes de mudar: se estiver errado, responda no pull request com o motivo e rode a verificação de novo.
+4. As rodadas de correção contam no limite de 3 dos Ajustes. Passou disso: ⛳ usuário.
+5. Tudo verde: traga a `main` se ela andou, espere verde de novo, junte (squash), apague a branch, atualize a `main` local e avise o usuário.
+6. A revisão terminou sem veredito (limite da assinatura, GitHub fora do ar): rode de novo. Se ainda falhar, rode o `revisor-pbi` aqui e copie o
+   veredito no pull request. Sem veredito, não junte; e um BLOQUEADO só sai com a correção, ou respondendo no pull request
+   e rodando de novo a verificação **Claude review**, que lê a resposta.
 - Marque a tarefa como integrada no quadro e libere as que dependiam dela.
 
 ## 3. Integração da fase
@@ -91,10 +95,11 @@ Quando todas as tarefas estiverem integradas:
 2. Atualize `CHANGELOG.md`, a linha da fase no `CLAUDE.md`, as skills afetadas e o plano.
 3. Validação no modelo real: o orquestrador abre a versão de desenvolvimento e tira capturas (só leitura).
    ⛳ **Portão da gravação**: o que grava no modelo do usuário é ele quem clica e confirma, com o roteiro do QA.
-4. `revisor-pbi` APROVADO → commit de fechamento.
+4. Pull request de fechamento, pelas mesmas verificações. Se algo desta fase grava no modelo, `revisor-pbi` APROVADO antes do passo 3.
 5. Reinstalar (`tools\install.ps1` no terminal do usuário). ⛳ **Portão do administrador**: a permissão do Windows é dele.
    Se o PbiQuality instalado estiver aberto, peça para ele fechar; nunca feche por ele.
 6. Valide pelo botão do Power BI e marque a fase como concluída.
+7. ⛳ Tag com o OK do usuário, no commit da `main` depois do merge, e envio dela.
 
 Defeito achado na integração da fase vira uma tarefa nova no quadro (T-fix) e passa pelo ciclo.
 
