@@ -23,7 +23,7 @@
 - Colunas de uma consulta que outra consulta usa ficam bloqueadas, mesmo que a outra não precise delas.
 - A coluna recriada pode mudar de posição na lista de colunas da tabela, e fica sem valores até você usar Atualizar.
 - Um backup com colunas do Power Query não abre na 2.2.0.
-- Visto em cópias de teste (.pbip e .pbix) com dados digitados; ainda não com SQL Server, Excel, pasta nem fluxo de dados reais.
+- Visto em cópias de teste (.pbip e .pbix), com dados inventados, também com Excel, CSV, pasta e SQL Server local; ainda não com fluxo de dados.
 
 ## [2.2.0] - 2026-12-28
 

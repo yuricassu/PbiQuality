@@ -4,7 +4,7 @@
 
 - **Etapa da fase:** Concluída em 29/12/2026; regra 2 nova e quadro aprovados pelo usuário em 29/12/2026
 - **Em andamento agora:** nada. Instalada atualizando da 2.2.0 e validada pelo botão, com uma exclusão e um Desfazer num .pbix de teste
-- **Próximo passo:** ver com fontes reais (SQL, Excel, pasta) e ouvir com o Narrador
+- **Próximo passo:** ouvir com o Narrador; ver um relatório grande e um dataflow quando houver
 
 ## Objetivo
 
@@ -37,7 +37,7 @@ Nada antes dela muda. A etapa aparece no editor do Power Query como qualquer out
 - **Gravar com alterações não aplicadas no editor (`.pbix`, T0):** com o editor aberto ou com a faixa de pendências, vence a edição da pessoa
   quando ela aplica. A etapa da ferramenta some e a coluna volta. Nada da pessoa se perde.
 
-**Não testado:** fontes reais (SQL, Excel, pasta); fluxo de dados.
+**Não testado:** fluxo de dados. (Excel, CSV, pasta e SQL Server local: vistos depois, seção "Validação" no fim.)
 
 ## Regra 2 nova (⛳ do usuário)
 
@@ -119,3 +119,21 @@ Medidas e tabelas; consultas sem `let`; mudar uma etapa existente; restaurar for
 | D4 | T4 | dev-senior e qa-tester | Importante | Projeto que não pôde ser lido contava como sem alterações pendentes | corrigido: bloqueia. Com o caminho desconhecido (arquivo aberto pelo menu do Power BI) vale o aviso da confirmação, como num .pbix |
 | D5 | T4 | dev-senior | Menor | Desfazer não conferia se a etapa saiu | corrigido |
 | D6 | T1 | qa-tester | Menor | Coluna com o mesmo nome da etapa não podia sair | corrigido |
+
+## Validação com Excel, CSV, pasta e SQL Server (29/12/2026, 2.2.1 instalada)
+
+Numa cópia do projeto PBIP do usuário, com as mesmas consultas e visuais. Os dados são inventados: os arquivos originais
+não existem mais. Foram acrescentadas colunas sem uso, uma tabela que combina os CSV de uma pasta e uma de um SQL Server local (LocalDB).
+
+| Passo | Resultado |
+|---|---|
+| Excluir 5 colunas de 4 consultas (Excel e pasta, com `Source.Name`), salvar, atualizar | sem erro, não voltaram; visuais da primeira página iguais |
+| Coluna da consulta CSV que `vendas` mescla | bloqueada, com o motivo |
+| Desfazer, salvar, atualizar | texto das consultas idêntico ao original |
+| Excluir 2 (Excel e pasta), salvar, fechar, reabrir, atualizar, Restaurar do backup | não voltaram antes da hora; texto idêntico depois |
+| Excluir 2 do SQL Server, salvar, atualizar, reabrir, atualizar, Restaurar do backup | não voltaram antes da hora; texto idêntico e valores de volta nas 190 linhas |
+
+- A coluna que volta fica no fim da tabela, como na decisão da fase.
+- O Power BI recalcula sozinho a anotação `PBI_ResultType` das consultas: numa gravação ela apareceu como `Exception` em `valor`,
+  que a ferramenta não tocou, com os dados certos, e voltou a `Table` na atualização seguinte.
+- Não vistos: servidor SQL na rede, dataflow, relatório grande e Narrador.
