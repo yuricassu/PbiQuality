@@ -19,7 +19,7 @@ public sealed record RemoteVersion(string Id, string Report, RemoteVersionInfo I
 }
 
 /// <summary>What goes with a version, besides its files. Never a path of this computer nor a fingerprint.</summary>
-/// <param name="CreatedAt">When it was kept, not when it was sent.</param>
+/// <param name="CreatedAt">When it was kept, not when it was sent. Goes and comes back exactly (format "O"): it tells that a version here and one there are the same.</param>
 public sealed record RemoteVersionInfo(DateTimeOffset CreatedAt, string? Comment, string ToolVersion)
 {
     public int? Score { get; init; }
@@ -44,7 +44,7 @@ public enum RemoteProblem
     Behind,
     /// <summary>It was interrupted and GitHub could not be asked whether the version arrived.</summary>
     OutcomeUnknown,
-    /// <summary>What came is damaged, too large, or has a path that is not accepted.</summary>
+    /// <summary>What came is damaged, too large, or is not a plain file.</summary>
     Refused,
     Unexpected,
 }
@@ -61,10 +61,21 @@ public sealed class RemoteException(RemoteProblem problem, string message, Excep
 /// </summary>
 public interface IRemoteVersions
 {
-    /// <summary>Opens the browser for the user to sign in, when there is no account yet.</summary>
-    /// <param name="account">The one to use; null for the one that is signed in, or a new one.</param>
+    /// <summary>The accounts that signed in for PbiQuality, not those of the git of the user. Does not use the network.</summary>
     /// <exception cref="RemoteException"/>
-    Task<RemoteRepository> ConnectAsync(RepositoryAddress address, string? account, CancellationToken cancellationToken);
+    Task<IReadOnlyList<string>> AccountsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Opens the browser for the user to sign in; the only method that does. The browser may finish by itself with the account it already had, so
+    /// this may return one of <see cref="AccountsAsync"/> again.
+    /// </summary>
+    /// <returns>The account that signed in.</returns>
+    /// <exception cref="RemoteException"/>
+    Task<string> SignInAsync(CancellationToken cancellationToken);
+
+    /// <summary>Checks a repository. Throws <see cref="RemoteProblem.SignInFailed"/>, like the methods below, when the account is not signed in.</summary>
+    /// <exception cref="RemoteException"/>
+    Task<RemoteRepository> ConnectAsync(RemoteTarget target, CancellationToken cancellationToken);
 
     /// <summary>Takes the account of PbiQuality out of Windows; the one that the git of the user has stays. Does not use the network.</summary>
     /// <exception cref="RemoteException"/>
@@ -79,11 +90,16 @@ public interface IRemoteVersions
     /// this one after it. When it was interrupted, asks GitHub whether it arrived before answering.
     /// </summary>
     /// <param name="package">What was shown to the user, to the byte.</param>
-    /// <exception cref="RemoteException"/>
+    /// <returns>The version, when it arrived: also when it was cancelled too late.</returns>
+    /// <exception cref="OperationCanceledException">Cancelled, and it did not arrive.</exception>
+    /// <exception cref="RemoteException"><see cref="RemoteProblem.OutcomeUnknown"/> when it could not be told whether it arrived.</exception>
     Task<RemoteVersion> SendAsync(
         RemoteTarget target, string report, RemoteVersionInfo info, ProjectPackage package, IProgress<double>? progress, CancellationToken cancellationToken);
 
-    /// <summary>The files of a version, as they came: only <see cref="ProjectPackage"/> tells whether they can be trusted.</summary>
+    /// <summary>
+    /// The files of a version. Here only what git tells before reading them is checked: that they are files, not links, how many and how large. The
+    /// paths, and what the files point to, are for <see cref="ProjectPackage"/>.
+    /// </summary>
     /// <exception cref="RemoteException"/>
     Task<IReadOnlyList<PackageFile>> FetchAsync(RemoteTarget target, RemoteVersion version, IProgress<double>? progress, CancellationToken cancellationToken);
 }

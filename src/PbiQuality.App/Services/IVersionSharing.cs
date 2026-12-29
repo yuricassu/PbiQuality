@@ -58,17 +58,30 @@ public interface IVersionSharing
     /// <summary>Why the versions of this file cannot be sent, whatever the version; null when they can. Does not use the network.</summary>
     Task<SendBlockedException?> BlockOfAsync(string file);
 
-    /// <summary>Uses the network, and may open the browser.</summary>
-    Task<RemoteRepository> ConnectAsync(RepositoryAddress address, string? account, CancellationToken cancellationToken);
+    /// <summary>The accounts that signed in for PbiQuality. Does not use the network.</summary>
+    Task<IReadOnlyList<string>> AccountsAsync(CancellationToken cancellationToken);
 
+    /// <summary>Opens the browser, which may finish by itself with the account it already had: then it returns one that was already signed in.</summary>
+    Task<string> SignInAsync(CancellationToken cancellationToken);
+
+    /// <summary>Signs out the accounts that no file uses: for when the user signed in and gave up before <see cref="LinkAsync"/>.</summary>
+    Task SignOutUnusedAsync(CancellationToken cancellationToken);
+
+    /// <summary>Checks the repository. Uses the network.</summary>
+    Task<RemoteRepository> ConnectAsync(RemoteTarget target, CancellationToken cancellationToken);
+
+    /// <summary>Replaces the link of this file, if it had one, and signs out the accounts that no file uses any more.</summary>
     /// <param name="report">A new folder, or one of <see cref="RemoteRepository.Reports"/> that the user said to be of this same report.</param>
     Task<SharingLink> LinkAsync(string file, RemoteRepository repository, string report);
 
     /// <summary>Forgets the repository of this file, and the account when no other file uses it. What was sent stays in GitHub.</summary>
     Task UnlinkAsync(string file, CancellationToken cancellationToken);
 
-    /// <summary>Uses the network.</summary>
-    Task<IReadOnlyList<RemoteVersion>> ListAsync(SharingLink link, CancellationToken cancellationToken);
+    /// <summary>
+    /// The versions of this file in GitHub. Uses the network. Notes in the versions of this computer the ones that are there: a sending whose end was
+    /// not known does not show the same version twice.
+    /// </summary>
+    Task<IReadOnlyList<RemoteVersion>> ListAsync(string file, CancellationToken cancellationToken);
 
     /// <summary>Checks the files of the version and the repository. Uses the network, but sends nothing.</summary>
     /// <exception cref="SendBlockedException"/>
@@ -78,5 +91,5 @@ public interface IVersionSharing
     Task<RemoteVersion> SendAsync(SendPreview preview, IProgress<double>? progress, CancellationToken cancellationToken);
 
     /// <summary>Keeps a version of GitHub on this computer, like any other.</summary>
-    Task<VersionEntry> BringAsync(string file, SharingLink link, RemoteVersion version, IProgress<double>? progress, CancellationToken cancellationToken);
+    Task<VersionEntry> BringAsync(string file, RemoteVersion version, IProgress<double>? progress, CancellationToken cancellationToken);
 }
