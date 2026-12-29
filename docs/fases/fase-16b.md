@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Testes; regra 2 nova e quadro aprovados pelo usuário em 29/12/2026
-- **Em andamento agora:** T6 (revisor-pbi)
-- **Próximo passo:** commit, pacote, instalar e validar pelo botão
+- **Etapa da fase:** Concluída em 29/12/2026; regra 2 nova e quadro aprovados pelo usuário em 29/12/2026
+- **Em andamento agora:** nada. Instalada atualizando da 2.2.0 e validada pelo botão, com uma exclusão e um Desfazer num .pbix de teste
+- **Próximo passo:** ver com fontes reais (SQL, Excel, pasta) e ouvir com o Narrador
 
 ## Objetivo
 
@@ -101,13 +101,13 @@ Medidas e tabelas; consultas sem `let`; mudar uma etapa existente; restaurar for
 
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Commit |
 |---|---|---|---|---|---|---|---|
-| T0 | Regra 2 nova escrita; teste com alterações não aplicadas no editor (se falhar, ⛳ para) | `CLAUDE.md`, `revisor-pbi`, skill `pbi-tom-connection` | ⛳ regra 2 | esteira | — | Testes | |
-| T1 | Pôr e tirar a etapa no texto da consulta, com as conferências | `PowerQuery/QueryStepEditor.cs` e testes | — | esteira | — | Testes | |
-| T2 | Quais colunas da consulta podem sair, com os motivos; nome da consulta em vez do nome no modelo | `Analysis/Usage/RemovalCandidates.cs` e testes | — | esteira | — | Testes | |
-| T3 | Tipos e backup com a etapa, no selo; backup antigo continua servindo | `Core/ColumnRemoval.cs`, `BackupStore`, `BackupReader` | T0 | esteira | — | Testes | |
-| T4 | Gravar e desfazer coluna e etapa juntas; conferir de novo no modelo aberto | `Tom/ColumnWriter.cs`, `ColumnDefinition.cs`, `ColumnReferenceScanner.cs` | T1, T2, T3 | esteira | — | Testes | |
-| T5 | Tela: grupos, confirmação, espera, Restaurar; pendências P1 a P4 da 2.2.0 | `DeleteColumnsPage`, `DeleteColumnsViewModel`, `RestoreViewModel`, `ModelWriteFlow.Columns.cs` | T4 | esteira | — | Testes | |
-| T6 | Integração, documentos e versão 2.2.1 | `CHANGELOG`, `README`, skills, `docs/` | T5 | esteira | — | Testes | |
+| T0 | Regra 2 nova escrita; teste com alterações não aplicadas no editor (se falhar, ⛳ para) | `CLAUDE.md`, `revisor-pbi`, skill `pbi-tom-connection` | ⛳ regra 2 | esteira | — | Integrada | e8f5b99 |
+| T1 | Pôr e tirar a etapa no texto da consulta, com as conferências | `PowerQuery/QueryStepEditor.cs` e testes | — | esteira | — | Integrada | e8f5b99 |
+| T2 | Quais colunas da consulta podem sair, com os motivos; nome da consulta em vez do nome no modelo | `Analysis/Usage/RemovalCandidates.cs` e testes | — | esteira | — | Integrada | e8f5b99 |
+| T3 | Tipos e backup com a etapa, no selo; backup antigo continua servindo | `Core/ColumnRemoval.cs`, `BackupStore`, `BackupReader` | T0 | esteira | — | Integrada | e8f5b99 |
+| T4 | Gravar e desfazer coluna e etapa juntas; conferir de novo no modelo aberto | `Tom/ColumnWriter.cs`, `ColumnDefinition.cs`, `ColumnReferenceScanner.cs` | T1, T2, T3 | esteira | — | Integrada | e8f5b99 |
+| T5 | Tela: grupos, confirmação, espera, Restaurar; pendências P1 a P4 da 2.2.0 | `DeleteColumnsPage`, `DeleteColumnsViewModel`, `RestoreViewModel`, `ModelWriteFlow.Columns.cs` | T4 | esteira | — | Integrada | e8f5b99 |
+| T6 | Integração, documentos e versão 2.2.1 | `CHANGELOG`, `README`, skills, `docs/` | T5 | esteira | — | Integrada | e8f5b99 |
 
 ## Defeitos e ajustes
 
