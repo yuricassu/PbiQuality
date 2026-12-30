@@ -105,6 +105,28 @@ public sealed class GitVersionsTests : GitTestBed
         Assert.Equal("dois", Git("cat-file", "blob", "main:relatorios/Estoque/Vendas.SemanticModel/definition/model.tmdl"));
     }
 
+    /// <summary>With versions already in GitHub, all of them write the same objects in the same folder.</summary>
+    [Fact]
+    public async Task Several_windows_of_one_computer_wait_for_each_other()
+    {
+        await Computer("casa").Versions.SendAsync(Target, "Vendas", Info(1), Small("um"), null, None);
+        await Computer("casa").Versions.SendAsync(Target, "Vendas", Info(2), Small("dois"), null, None);
+
+        await Task.WhenAll(Enumerable.Range(3, 4).Select(minute => minute % 2 == 0
+            ? Computer().Versions.ListAsync(Target, "Vendas", None)
+            : (Task)Computer().Versions.SendAsync(Target, "Vendas", Info(minute), Small($"{minute}"), null, None)));
+
+        Assert.Equal([5, 3, 2, 1], (await Computer().Versions.ListAsync(Target, "Vendas", None)).Select(v => v.Info.CreatedAt.Minute));
+    }
+
+    [Fact]
+    public async Task Waiting_for_another_window_can_be_cancelled()
+    {
+        using var other = await WorkRepository.LockAsync(Path.Combine(Root, "este"), Target.Address, None);
+        using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Computer().Versions.ConnectAsync(Target, cancel.Token));
+    }
+
     [Fact]
     public async Task Who_arrives_second_goes_after_the_first()
     {
@@ -514,6 +536,11 @@ public sealed class GitVersionsTests : GitTestBed
         File.AppendAllText(Work("config"), $"[url \"file:///{evil.Replace('\\', '/')}\"]\n\tinsteadOf = file:///{Remote.Replace('\\', '/')}\n");
         Directory.CreateDirectory(Work("hooks"));
         File.WriteAllText(Work("hooks", "pre-push"), "#!/bin/sh\nexit 1\n");
+        // Another place for the configuration.
+        var common = Directory.CreateDirectory(Path.Combine(Root, "comum")).FullName;
+        foreach (var file in new[] { "HEAD", "config" }) File.Copy(Work(file), Path.Combine(common, file));
+        foreach (var folder in new[] { "objects", "refs" }) Directory.CreateDirectory(Path.Combine(common, folder));
+        File.WriteAllText(Work("commondir"), common.Replace('\\', '/') + "\n");
 
         var sent = await versions.SendAsync(Target, "Vendas", Info(), Small(), null, None);
 
@@ -521,11 +548,33 @@ public sealed class GitVersionsTests : GitTestBed
     }
 
     [Fact]
+    public async Task A_name_that_cannot_be_read_is_of_something_else()
+    {
+        GitWith([.. "commit refs/heads/main\ncommitter a <a@exemplo.com> 1700000000 +0000\ndata 1\nx\nM 100644 inline "u8, 0xE7, .. "\ndata 1\nx\ndone\n"u8], "fast-import", "--quiet", "--done");
+        await Fails(RemoteProblem.NotOurs, () => Computer().Versions.ConnectAsync(Target, None));
+    }
+
+    [Fact]
+    public async Task The_work_repository_of_an_owner_called_new_is_not_a_leftover()
+    {
+        var target = Target with { Address = RepositoryAddress.TryParse("new-york/vendas", out var address) ? address : null! };
+        await Computer().Versions.ConnectAsync(target, None);
+        var folder = Path.Combine(Root, "este", "new-york~vendas.git");
+        Directory.SetLastWriteTimeUtc(folder, DateTime.UtcNow.AddDays(-2));
+        File.WriteAllText(Path.Combine(folder, "o-mesmo"), "");
+        Directory.SetLastWriteTimeUtc(folder, DateTime.UtcNow.AddDays(-2));
+
+        await Computer().Versions.ConnectAsync(target, None);
+
+        Assert.True(File.Exists(Path.Combine(folder, "o-mesmo")));
+    }
+
+    [Fact]
     public async Task What_others_left_unfinished_goes_away_only_when_it_is_old()
     {
         var versions = Computer().Versions;
         await versions.ConnectAsync(Target, None);
-        var (old, now) = (Path.Combine(Root, "este", "new-velho"), Path.Combine(Root, "este", "new-novo"));
+        var (old, now) = (Path.Combine(Root, "este", "~new-velho"), Path.Combine(Root, "este", "~new-novo"));
         foreach (var folder in new[] { old, now }) Directory.CreateDirectory(folder);
         Directory.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-2));
 

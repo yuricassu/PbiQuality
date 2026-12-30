@@ -67,6 +67,7 @@ public sealed partial class GitVersions : IRemoteVersions
         return Work(async () =>
         {
             (target, var pin) = await PinAsync(target, cancellationToken);
+            using var alone = await WorkRepository.LockAsync(_folder, target.Address, cancellationToken);
             var state = await CheckAsync(target, pin, cancellationToken);
             var repository = await OpenAsync(target, pin, state, null, cancellationToken);
             await repository.IsMarkedAsync(state, cancellationToken);
@@ -81,6 +82,7 @@ public sealed partial class GitVersions : IRemoteVersions
         return Work<IReadOnlyList<RemoteVersion>>(async () =>
         {
             (target, var pin) = await PinAsync(target, cancellationToken);
+            using var alone = await WorkRepository.LockAsync(_folder, target.Address, cancellationToken);
             var state = await AskAsync(target, pin, cancellationToken);
             var repository = await OpenAsync(target, pin, state, null, cancellationToken);
             if (!await repository.IsMarkedAsync(state, cancellationToken)) return [];
@@ -104,6 +106,7 @@ public sealed partial class GitVersions : IRemoteVersions
 
             var done = 0.0;
             (target, var pin) = await PinAsync(target, cancellationToken);
+            using var alone = await WorkRepository.LockAsync(_folder, target.Address, cancellationToken);
             var state = await CheckAsync(target, pin, cancellationToken);
             Report(0.1);
             for (var attempt = 0; attempt <= Retries; attempt++)
@@ -142,6 +145,7 @@ public sealed partial class GitVersions : IRemoteVersions
         return Work(async () =>
         {
             (target, var pin) = await PinAsync(target, cancellationToken);
+            using var alone = await WorkRepository.LockAsync(_folder, target.Address, cancellationToken);
             var state = await AskAsync(target, pin, cancellationToken);
             progress?.Report(0.1);
             var repository = await OpenAsync(target, pin, state, part => progress?.Report(0.1 + 0.6 * part), cancellationToken);

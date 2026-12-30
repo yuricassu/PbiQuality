@@ -50,7 +50,7 @@ internal sealed partial class GitRunner : IGitRunner
 
     private const int MaxOutput = 64 << 20;
     private const int MaxSaid = 64 << 10;
-    private static readonly TimeSpan PipesClose = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan PipesClose = TimeSpan.FromSeconds(2);
 
     /// <summary>
     /// The empty "helper" forgets the ones before it. "auto" is off: it would leave a program working after git ends. The last lines give up on a
@@ -259,6 +259,8 @@ internal sealed partial class GitRunner : IGitRunner
         environment["GIT_ALLOW_PROTOCOL"] = _protocol;
         // Even when none is needed: git would look for one in the folders above, and obey the configuration of a repository of the user.
         environment["GIT_DIR"] = command.Repository ?? Nowhere;
+        // Or a file "commondir" planted in it would make git read the configuration of another place.
+        if (command.Repository is not null) environment["GIT_COMMON_DIR"] = command.Repository;
         if (!command.MayOpenBrowser) environment["GCM_INTERACTIVE"] = "never";
         return start;
     }

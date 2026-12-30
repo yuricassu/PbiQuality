@@ -35,8 +35,8 @@ internal sealed class DamagedRepositoryException(RemoteException why) : Exceptio
 }
 
 /// <summary>
-/// The repository of this computer for one of GitHub: only what git keeps, no files of the project. It is never one of the user. Two windows may use it at
-/// the same time: each one gives a name of its own to what it does, and nothing is ever taken away while it is in use.
+/// The repository of this computer for one of GitHub: only what git keeps, no files of the project. It is never one of the user. Only one window uses it at a
+/// time (<see cref="LockAsync"/>): on Windows two gits that write the same object fail, which would look like damage.
 /// </summary>
 internal sealed partial class WorkRepository
 {
@@ -52,11 +52,12 @@ internal sealed partial class WorkRepository
     /// <summary>GitHub does not accept larger ones.</summary>
     public const long MaxFile = 100L << 20;
     public const long MaxVersion = 256L << 20;
-    private const int MaxVersions = 5_000;
+    private const int MaxVersions = 20_000;
     private const int MaxCommit = 32 << 10;
     /// <summary>Of what is always in a commit besides the message.</summary>
     private const int MaxHeader = 2 << 10;
-    private const string Unfinished = "new-";
+    private const string Unfinished = "~new-";
+    private const int SharingViolation = unchecked((int)0x80070020);
     private static readonly TimeSpan Abandoned = TimeSpan.FromHours(24);
 
     private readonly IGitRunner _git;
@@ -64,20 +65,35 @@ internal sealed partial class WorkRepository
 
     private WorkRepository(IGitRunner git, string path) => (_git, _path) = (git, path);
 
+    /// <summary>Waits until no other window uses it. Windows lets it go when the program ends, whatever the reason.</summary>
+    /// <returns>Dispose it when everything is done.</returns>
+    public static async Task<IDisposable> LockAsync(string folder, RepositoryAddress address, CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(folder);
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try { return new FileStream(PathOf(folder, address) + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException ex) when (ex.HResult is SharingViolation) { await Task.Delay(100, cancellationToken); }
+        }
+    }
+
+    /// <summary>"~" is not in the name of an owner: two addresses never give the same folder. GitHub does not tell upper case from lower case.</summary>
+    private static string PathOf(string folder, RepositoryAddress address) => Path.Combine(folder, $"{address.Owner}~{address.Name}.git".ToLowerInvariant());
+
+    /// <summary>Only with the lock.</summary>
     public static async Task<WorkRepository> OpenAsync(IGitRunner git, string folder, RepositoryAddress address, CancellationToken cancellationToken)
     {
         CleanUnfinished(folder, Unfinished + "*");
-        // "~" is not in the name of an owner: two addresses never give the same folder. GitHub does not tell upper case from lower case.
-        var path = Path.Combine(folder, $"{address.Owner}~{address.Name}.git".ToLowerInvariant());
+        var path = PathOf(folder, address);
         if (!File.Exists(Path.Combine(path, "HEAD")))
         {
             var made = await MakeAsync(git, folder, cancellationToken);
             try
             {
-                if (!File.Exists(Path.Combine(path, "HEAD"))) TryDelete(path); // what is left of one that was damaged
+                TryDelete(path); // what is left of one that was damaged
                 Directory.Move(made._path, path);
             }
-            catch (IOException) when (File.Exists(Path.Combine(path, "HEAD"))) { /* another window made it first */ }
             finally { TryDelete(made._path); }
         }
         CleanUnfinished(Path.Combine(path, "objects", "pack"), "tmp_*");
@@ -85,8 +101,8 @@ internal sealed partial class WorkRepository
     }
 
     /// <summary>
-    /// Looks at what is in a repository of GitHub without bringing it: the first files, and only the small ones, to a place that goes away. Whoever wrote the
-    /// address of another repository does not wait for all of it, nor keeps a copy.
+    /// Looks at the names of what is in a repository of GitHub, in a place that goes away, without bringing any file. Whoever wrote the address of another
+    /// repository does not wait for all of it, nor keeps a copy.
     /// </summary>
     /// <exception cref="RemoteException"><see cref="RemoteProblem.NotOurs"/></exception>
     public static async Task PeekAsync(IGitRunner git, string folder, RemoteTarget target, string pin, RemoteState state, CancellationToken cancellationToken)
@@ -95,12 +111,12 @@ internal sealed partial class WorkRepository
         try
         {
             var result = await peek.RunAsync(new GitCommand(
-                "-c", pin, "fetch", "--progress", "--depth=1", "--filter=blob:limit=32k", "--no-tags", "--no-write-fetch-head", target.Address.Url, state.Tip!)
+                "-c", pin, "fetch", "--progress", "--depth=1", "--filter=blob:none", "--no-tags", "--no-write-fetch-head", target.Address.Url, state.Tip!)
             {
                 Said = Limit(null),
             }, cancellationToken);
             if (!result.IsOk) throw GitAnswer.Failure(result, target);
-            await peek.IsMarkedAsync(state, cancellationToken);
+            MarkerOf(await peek.RootAsync(state.Tip!, cancellationToken), state);
         }
         finally { TryDelete(peek._path); }
     }
@@ -110,7 +126,7 @@ internal sealed partial class WorkRepository
         var path = Path.Combine(folder, $"{Unfinished}{Guid.NewGuid():N}");
         try
         {
-            var result = await git.RunAsync(new GitCommand("init", "--bare", "--quiet", "--template=", path), cancellationToken);
+            var result = await git.RunAsync(new GitCommand("init", "--bare", "--quiet", "--template=", "--ref-format=files", "--object-format=sha1", path), cancellationToken);
             return result.IsOk ? new WorkRepository(git, path) : throw GitAnswer.Unexpected();
         }
         catch
@@ -155,7 +171,7 @@ internal sealed partial class WorkRepository
         await NoteAsync(tip);
     }
 
-    /// <summary>So that the next time only what is new comes. Another window may be doing the same: not important.</summary>
+    /// <summary>So that the next time only what is new comes.</summary>
     public Task NoteAsync(string tip) => RunQuietlyAsync(new GitCommand("update-ref", Brought, tip));
 
     /// <summary>Whether a commit already has the marker of PbiQuality.</summary>
@@ -163,18 +179,20 @@ internal sealed partial class WorkRepository
     public async Task<bool> IsMarkedAsync(RemoteState state, CancellationToken cancellationToken)
     {
         if (state.Tip is null) return state.HasMore ? throw NotOurs() : false;
-        var entries = await RootAsync(state.Tip, cancellationToken);
-        if (entries.Find(e => e.Path == Marker) is { } marker)
+        if (MarkerOf(await RootAsync(state.Tip, cancellationToken), state) is not { } marker) return false;
+        return (await ReadAsync([marker.Id], "blob", MaxCommit, null, cancellationToken) is [{ } content] ? FormatOf(content) : null) switch
         {
-            var format = marker.IsFile && await ReadAsync([marker.Id], "blob", MaxCommit, null, cancellationToken) is [{ } content] ? FormatOf(content) : null;
-            return format switch
-            {
-                null => throw NotOurs(),
-                > MarkerFormat => throw new RemoteException(RemoteProblem.NotOurs, "Este repositório foi usado por uma versão mais nova do PbiQuality. Atualize o PbiQuality neste computador."),
-                _ => true,
-            };
-        }
-        return state.HasMore || !entries.All(e => e.IsFile && StartingFile().IsMatch(e.Path)) ? throw NotOurs() : false;
+            null => throw NotOurs(),
+            > MarkerFormat => throw new RemoteException(RemoteProblem.NotOurs, "Este repositório foi usado por uma versão mais nova do PbiQuality. Atualize o PbiQuality neste computador."),
+            _ => true,
+        };
+    }
+
+    /// <returns>Null when there is only what GitHub offers to put in a new repository.</returns>
+    private static Entry? MarkerOf(List<Entry> root, RemoteState state)
+    {
+        if (root.Find(e => e.Path == Marker) is { } marker) return marker.IsFile ? marker : throw NotOurs();
+        return state.HasMore || !root.TrueForAll(e => e.IsFile && StartingFile().IsMatch(e.Path)) ? throw NotOurs() : null;
     }
 
     public async Task<IReadOnlyList<string>> ReportsAsync(string tip, CancellationToken cancellationToken) =>
@@ -185,13 +203,20 @@ internal sealed partial class WorkRepository
             ? (await RootAsync(folder.Id, cancellationToken)).FindAll(e => e.IsFolder)
             : [];
 
-    /// <summary>The versions up to a commit, in the order of git. What is not exactly a version is left out.</summary>
+    /// <summary>All the versions up to a commit, in the order of git: never only some, because one that is missing would look like one that did not arrive.
+    /// What is not exactly a version is left out.</summary>
     public async Task<IReadOnlyList<RemoteVersion>> VersionsAsync(string tip, string report, CancellationToken cancellationToken)
     {
-        var ids = LinesOf(await LocalAsync(new GitCommand("rev-list", $"--max-count={MaxVersions}", tip), cancellationToken));
-        var commits = await ReadAsync(ids, "commit", MaxCommit, null, cancellationToken);
-        return ids.Zip(commits, (id, content) => content is null ? null : VersionMessage.Read(id, content)).OfType<RemoteVersion>()
-            .Where(v => v.Report.Equals(report, StringComparison.OrdinalIgnoreCase)).ToList();
+        var ids = LinesOf(await LocalAsync(new GitCommand("rev-list", $"--max-count={MaxVersions + 1}", tip), cancellationToken));
+        if (ids.Length > MaxVersions) throw GitAnswer.TooLarge();
+        var versions = new List<RemoteVersion>();
+        foreach (var part in ids.Chunk(1_000)) // not all of them in memory at once
+        {
+            var commits = await ReadAsync(part, "commit", MaxCommit, null, cancellationToken);
+            versions.AddRange(part.Zip(commits, (id, content) => content is null ? null : VersionMessage.Read(id, content)).OfType<RemoteVersion>()
+                .Where(v => v.Report.Equals(report, StringComparison.OrdinalIgnoreCase)));
+        }
+        return versions;
     }
 
     /// <summary>Whether a commit is the other one, or comes before it.</summary>
@@ -400,7 +425,7 @@ internal sealed partial class WorkRepository
     {
         var aside = Path.Combine(Path.GetDirectoryName(_path)!, $"{Unfinished}{Guid.NewGuid():N}");
         try { Directory.Move(_path, aside); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; /* in use by another window */ }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; /* something still has it open: the next time */ }
         TryDelete(aside);
     }
 
@@ -411,7 +436,7 @@ internal sealed partial class WorkRepository
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* best effort */ }
     }
 
-    /// <summary>What an interrupted git left: only the old ones, because another window may be writing now.</summary>
+    /// <summary>What an interrupted git left: only the old ones, because another window may be writing now, for another repository.</summary>
     private static void CleanUnfinished(string folder, string names)
     {
         var limit = DateTime.UtcNow - Abandoned;

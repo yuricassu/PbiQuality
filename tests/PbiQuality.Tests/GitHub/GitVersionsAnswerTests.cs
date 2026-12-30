@@ -255,7 +255,7 @@ public sealed class GitVersionsAnswerTests : GitTestBed
     }
 
     [Theory]
-    [InlineData("--filter=blob:limit=32k")]
+    [InlineData("--filter=blob:none")]
     [InlineData("fetch")]
     [InlineData("ls-tree")]
     [InlineData("--batch")]
