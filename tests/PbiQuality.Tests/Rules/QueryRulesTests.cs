@@ -144,6 +144,23 @@ public class QueryRulesTests
     }
 
     [Fact]
+    public void Passwords_that_2_2_2_did_not_look_for_are_not_new_and_the_others_are_still_compared()
+    {
+        var plain = Model(Loaded("a", Secret, "t-1"));
+        var described = Model(new QueryText("a", "1") { IsLoaded = true, LineageTag = "t-1", Description = "api_key=S3gredo" });
+        ReadingComparison With(ModelSnapshot now)
+        {
+            var before = Read(plain);
+            var after = Read(now);
+            return ReadingComparer.Compare(before with { Rules = before.Rules.Select(r => r.Id == "PQ001" ? r with { Revision = 1 } : r).ToList() }, after, new RuleContext(now));
+        }
+        Assert.Empty(With(plain).NotCompared);
+        Assert.Equal("PQ001", Assert.Single(With(Model(Loaded("a", "1", "t-1"))).Resolved).RuleId);
+        Assert.Equal(["PQ001"], With(described).NotCompared);
+        Assert.Contains("na descrição da consulta", Assert.Single(Run(described).Findings, f => f.RuleId == "PQ001").ToString());
+    }
+
+    [Fact]
     public void An_old_parameter_that_is_only_a_text_counts_among_the_parameters()
     {
         var run = Run(Model(new("Pasta", "\"C:\\dados\""), Loaded("d", "File.Contents(Pasta)")));

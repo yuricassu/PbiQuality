@@ -81,11 +81,16 @@ public static class ScoreRules
 
     /// <summary>
     /// A rule of a reading kept by 1.6.1 or before looked at the same things in this model: 1.7.0 changed MOD004 and MOD007 only
-    /// for models that discourage implicit measures.
+    /// for models that discourage implicit measures. The same for 2.2.2 and PQ001, which 2.3.0 looks for in more places.
     /// </summary>
     internal static bool IsSameRule(RuleReading then, RuleReading now, ModelSnapshot model) =>
         then.Revision == now.Revision
-        || now.Id is "MOD004" or "MOD007" && (then.Revision, now.Revision) == (1, 2) && !model.DiscourageImplicitMeasures;
+        || now.Id is "MOD004" or "MOD007" && (then.Revision, now.Revision) == (1, 2) && !model.DiscourageImplicitMeasures
+        || now.Id is "PQ001" && (then.Revision, now.Revision) == (1, 2) && model.Queries?.Any(HasNewSecret) != true;
+
+    /// <summary>A password where 2.2.2 and before did not look for one.</summary>
+    private static bool HasNewSecret(QueryFacts query) => query.Hits.Any(h => h.Kind == QueryHitKind.Secret
+        && (query.IsIncremental || h.Place is SecretPlace.ParameterOptions or SecretPlace.Description or SecretPlace.ChangeDetection));
 
     /// <summary>Category weights; the weights of categories not evaluated are spread over the others.</summary>
     public static readonly IReadOnlyList<(string Category, double Weight)> Weights =

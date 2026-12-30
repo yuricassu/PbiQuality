@@ -278,6 +278,19 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 - **T6, ligação:** `VersionServices.Sharing` em `App.xaml.cs`. Fechar a janela no meio da conexão deixa a conta até o próximo "Desistir".
 - **Não conferido:** Narrador, alto contraste, texto ampliado e outras escalas; apagar e recriar o repositório e enviar de novo.
 
+### O que a T5 entregou (para a T6)
+
+- **Ligação:** `new VersionSharing(new GitVersions(), store, store, new RemoteLinkStore(), new VersionKeyStore())` em `VersionServices.Sharing`.
+- **Senhas:** são procuradas nos bytes que vão, e não no que a versão dizia ao ser guardada. PQ001 (`Revision` 2) passou a olhar também a lista de valores e o
+  valor padrão de um parâmetro, a descrição, os atributos e a detecção de alterações da atualização incremental, e as tabelas cujas partições são todas da política.
+  Isso muda também a página Regras, a nota e o `pbiq`: escrever no CHANGELOG da 2.3.0.
+- **Fonte de dados antiga:** `ModelSnapshot.OldDataSources`, só em memória. Bloqueia o envio e avisa ao guardar com a cópia.
+- **Mesma versão:** pelo número anotado (`Remote.Id`); sem ele, pela data em que foi guardada. Trazer em duas janelas guarda uma só.
+- **Visuais particulares:** não vão, e a confirmação avisa.
+- **Limites:** a senha é procurada só nas consultas e na descrição delas (não em DAX, anotações, descrição de outras tabelas nem no relatório); uma conta em que outra
+  janela acabou de entrar, ainda sem relatório ligado, pode sair quando esta conecta ou desconecta; se a anotação do envio falha (disco cheio), a versão aparece
+  também como "Só no GitHub" até a próxima atualização; o nome de um arquivo danificado dentro da cópia pode deixá-lo fora do envio sem aviso.
+
 ### Critérios de aceite por tarefa
 
 - **T0**: as respostas abaixo escritas aqui. Se a 1 ou a 3 falhar, a fase para.
@@ -321,6 +334,12 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D14 | T2 | revisão da T2 | IMPORTANTE | A resposta "não chegou" podia ser falsa | Corrigido: na dúvida, `OutcomeUnknown` |
 | D15 | T2 | revisão da T2 | IMPORTANTE | Conectar baixava o repositório inteiro antes de recusá-lo | Corrigido: olha os nomes antes |
 | D16 | T2 | revisão da T2 | IMPORTANTE | Duas janelas se atrapalhavam, "Vendas" e "vendas" se substituíam e um repositório de trabalho estragado não se refazia | Corrigido, com teste |
+| D17 | T5 | dev-senior | BLOQUEANTE | A consulta de uma tabela com todas as partições criadas pela atualização incremental não era lida: a senha iria | Corrigido, com teste |
+| D18 | T5 | qa-tester | IMPORTANTE | Senha na lista de valores ou no valor padrão de um parâmetro era enviada | Corrigido, com teste |
+| D19 | T5 | dev-senior, qa-tester | IMPORTANTE | Senha na descrição ou nos atributos de uma consulta era enviada | Corrigido, com teste |
+| D20 | T5 | dev-senior, qa-tester | MENOR | Duas janelas guardavam a mesma versão duas vezes, e outra versão com a mesma data era tomada pela que já estava aqui | Corrigido, com teste |
+| D21 | T5 | dev-senior | MENOR | Fonte de dados antiga não era avisada ao guardar | Corrigido, com teste |
+| D22 | T5 | qa-tester | MENOR | Mensagens que não diziam o que fazer | Corrigido |
 
 ## Validação no modelo real
 

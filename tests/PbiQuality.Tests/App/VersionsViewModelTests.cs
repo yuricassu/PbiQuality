@@ -116,6 +116,17 @@ public class VersionsViewModelTests
     });
 
     [Fact]
+    public Task An_old_data_source_is_told_before_its_files_are_copied() => UiThread.Run(async () =>
+    {
+        var reading = Reading();
+        var vm = Page(new Store(), reading with { Content = reading.Content with { Model = reading.Content.Model with { OldDataSources = 1 } } });
+        await vm.LoadAsync();
+        await vm.StartSavingCommand.ExecuteAsync(null);
+        Assert.False(vm.IncludesCopy);
+        Assert.Contains("fonte de dados antiga", vm.CopyWarning);
+    });
+
+    [Fact]
     public Task Another_page_can_keep_one_before_it_changes_the_model() => UiThread.Run(async () =>
     {
         var store = new Store();

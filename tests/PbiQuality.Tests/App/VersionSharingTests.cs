@@ -38,14 +38,14 @@ public sealed class VersionSharingTests : GitTestBed
             return VersionContent.Of(print, VersionReader.ReadModel(folder, print), new ReportService().ReadAsync(file ?? File, print, None).GetAwaiter().GetResult().Snapshot);
         }
 
-        public async Task<VersionEntry> KeepAsync(int minute = 15, bool withCopy = true, bool isIgnored = false)
+        public async Task<VersionEntry> KeepAsync(int minute = 15, bool withCopy = true)
         {
             var copy = withCopy ? ProjectArchive.Of(File) : null;
             var content = Read();
             return await Store.SaveAsync(new VersionManifest
             {
                 File = File, CreatedAt = new DateTime(2026, 12, 29, 10, minute, 0, DateTimeKind.Local).AddTicks(1234567), Comment = "Antes de refazer margem", ToolVersion = "2.3.0", KeyId = content.KeyId,
-                Score = 88, ScoreVersion = 5, Copy = copy is null ? null : new CopyInfo(copy.Kind, copy.Files.Count, copy.Size, HasSecret: isIgnored),
+                Score = 88, ScoreVersion = 5, Copy = copy is null ? null : new CopyInfo(copy.Kind, copy.Files.Count, copy.Size, HasSecret: false),
             }, content, copy, null, None);
         }
 
@@ -202,6 +202,7 @@ public sealed class VersionSharingTests : GitTestBed
     [Theory]
     [InlineData("\"" + Password + "\" meta [IsParameterQuery=true, Type=\"Text\"]", "SenhaApi")]
     [InlineData("let a = Odbc.DataSource(\"dsn=x;pwd=" + Password + "\") in a", "Consulta")]
+    [InlineData("\"\" meta [IsParameterQuery=true, List={\"\", \"" + Password + "\"}, Type=\"Text\"]", "SenhaApi")]
     [InlineData("let a = 1 /* senha = \"" + Password + "\" */ in a", "Consulta")]
     [InlineData("let a = Web.Contents(\"https://exemplo.com\", [Headers=[Authorization=\"" + Password + "\"]]) in a", "Consulta")]
     public async Task A_password_blocks_even_when_the_version_says_there_is_none(string m, string name)
@@ -231,6 +232,27 @@ public sealed class VersionSharingTests : GitTestBed
         var desk = DeskOf("casa", Project().With("vendas.SemanticModel/definition/tables/Ação.tmdl", text));
         await desk.LinkAsync();
         Assert.Equal(["Ação"], (await Blocked(SendBlock.Secret, desk, await desk.KeepAsync())).Queries);
+    }
+
+    [Fact]
+    public async Task A_password_in_the_description_or_in_a_table_made_only_by_a_policy_blocks_too()
+    {
+        var described = DeskOf("casa", Project().With("vendas.SemanticModel/definition/expressions.tmdl", $"/// usar api_key={Password}\nexpression Consulta = 1\n"));
+        await described.LinkAsync();
+        Assert.Equal(["Consulta"], (await Blocked(SendBlock.Secret, described, await described.KeepAsync())).Queries);
+
+        var table = new Table { Name = "Fatos" };
+        table.Columns.Add(new DataColumn { Name = "Id", DataType = DataType.Int64, SourceColumn = "Id" });
+        table.Partitions.Add(new Partition { Name = "2026", Source = new PolicyRangePartitionSource { Start = new DateTime(2026, 1, 1), End = new DateTime(2027, 1, 1), Granularity = RefreshGranularityType.Year } });
+        table.RefreshPolicy = new BasicRefreshPolicy
+        {
+            IncrementalPeriods = 1, IncrementalGranularity = RefreshGranularityType.Day, RollingWindowPeriods = 1, RollingWindowGranularity = RefreshGranularityType.Year,
+            SourceExpression = $"let a = Odbc.DataSource(\"dsn=x;pwd={Password}\") in a",
+        };
+        var policy = DeskOf("outra", Project().With("vendas.SemanticModel/definition/tables/Fatos.tmdl", TmdlSerializer.SerializeObject(table)));
+        await policy.LinkAsync();
+        Assert.Equal(["Fatos"], (await Blocked(SendBlock.Secret, policy, await policy.KeepAsync())).Queries);
+        Assert.Empty(Commits());
     }
 
     [Fact]
@@ -351,6 +373,89 @@ public sealed class VersionSharingTests : GitTestBed
         var sent = await desk.Sharing.SendAsync(await desk.Sharing.PrepareAsync(desk.File, version, None), null, None);
         Assert.Equal(version.Folder, (await desk.Sharing.BringAsync(desk.File, sent, null, None)).Folder);
         await desk.TheOneAsync();
+    }
+
+    [Fact]
+    public async Task Two_windows_that_bring_the_same_version_keep_one()
+    {
+        var home = DeskOf("casa");
+        await home.LinkAsync();
+        var sent = await home.Sharing.SendAsync(await home.Sharing.PrepareAsync(home.File, await home.KeepAsync(), None), null, None);
+        var work = DeskOf("trabalho");
+        await work.LinkAsync();
+        var other = DeskOf("trabalho", work.File);
+
+        var brought = await Task.WhenAll(work.Sharing.BringAsync(work.File, sent, null, None), other.Sharing.BringAsync(work.File, sent, null, None));
+        Assert.Equal(brought[0].Folder, brought[1].Folder);
+        await work.TheOneAsync();
+        Assert.Single(Directory.EnumerateDirectories(Path.GetDirectoryName(brought[0].Folder)!)); // nothing unfinished
+    }
+
+    [Fact]
+    public async Task Another_version_with_the_same_moment_is_not_taken_for_the_one_that_is_here()
+    {
+        var desk = DeskOf("casa");
+        await desk.LinkAsync();
+        var sent = await desk.Sharing.SendAsync(await desk.Sharing.PrepareAsync(desk.File, await desk.KeepAsync(), None), null, None);
+        Commit("main", Git("log", "-1", "--format=%B", "main"), ("100644", "relatorios/vendas/vendas.SemanticModel/definition/expressions.tmdl", "expression Outra = 1\n"));
+
+        var list = await desk.Sharing.ListAsync(desk.File, None);
+        Assert.Equal(sent.Id, (await desk.TheOneAsync()).Manifest!.Remote!.Id);
+        var brought = await desk.Sharing.BringAsync(desk.File, Assert.Single(list, v => v.Id != sent.Id), null, None);
+        Assert.Equal(2, (await desk.Store.ListAsync(desk.File)).Count);
+        Assert.Contains((await desk.Store.LoadAsync(brought)).Queries!, q => q.Name == "Outra");
+    }
+
+    [Fact]
+    public async Task A_sending_cut_in_the_middle_is_not_known_and_the_list_tells_that_it_arrived()
+    {
+        var desk = DeskOf("casa");
+        await desk.LinkAsync();
+        var preview = await desk.Sharing.PrepareAsync(desk.File, await desk.KeepAsync(), None);
+        var hanging = Hang("post-receive");
+        using var stop = new CancellationTokenSource();
+        desk.Git.Answer = c => stop.IsCancellationRequested && FolderGitHub.Is(c, "ls-remote") ? FolderGitHub.Fails("fatal: unable to access: Could not resolve host: github.com") : null;
+        var sending = desk.Sharing.SendAsync(preview, null, stop.Token);
+        await hanging;
+        stop.Cancel();
+        await Fails(RemoteProblem.OutcomeUnknown, () => sending);
+        desk.Git.Answer = _ => null;
+        Assert.Null((await desk.TheOneAsync()).Manifest!.Remote);
+
+        var sent = Assert.Single(Commits());
+        Assert.Equal(sent, Assert.Single(await desk.Sharing.ListAsync(desk.File, None)).Id);
+        Assert.Equal(sent, (await desk.TheOneAsync()).Manifest!.Remote!.Id);
+    }
+
+    [Fact]
+    public async Task An_old_project_goes_and_comes_back_the_same()
+    {
+        var home = DeskOf("casa", SampleProject.Legacy());
+        await home.LinkAsync();
+        var preview = await home.Sharing.PrepareAsync(home.File, await home.KeepAsync(), None);
+        var sent = await home.Sharing.SendAsync(preview, null, None);
+        foreach (var file in preview.Package.Files)
+            Assert.Equal(Git("hash-object", "--no-filters", OnDisk(file)), Git("rev-parse", $"{sent.Id}:relatorios/vendas/{file.Path}"));
+        var work = DeskOf("trabalho", SampleProject.Legacy());
+        await work.LinkAsync();
+        Assert.Empty(VersionComparer.Compare(await work.Store.LoadAsync(await work.Sharing.BringAsync(work.File, sent, null, None)), work.Read()).Differences);
+
+        string OnDisk(PackageFile file)
+        {
+            var path = Path.Combine(Root, Guid.NewGuid().ToString("N"));
+            File.WriteAllBytes(path, file.Content);
+            return path;
+        }
+    }
+
+    [Fact]
+    public async Task The_folder_that_is_there_gives_the_name_of_the_report()
+    {
+        var desk = DeskOf("casa");
+        await desk.LinkAsync("Vendas");
+        await desk.Sharing.SendAsync(await desk.Sharing.PrepareAsync(desk.File, await desk.KeepAsync(), None), null, None);
+        Assert.Equal("Vendas", (await desk.LinkAsync("VENDAS")).Report);
+        Assert.Equal("Vendas", (await desk.Sharing.LinkOfAsync(desk.File))!.Report);
     }
 
     [Fact]

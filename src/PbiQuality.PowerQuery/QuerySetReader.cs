@@ -38,6 +38,9 @@ public sealed class QueryText(string name, params string?[]? texts)
     /// <summary>Attributes Power BI keeps with a function made by "Combine files": they name the query it came from.</summary>
     public string? Attributes { internal get; init; }
 
+    /// <summary>What the user wrote about it. Only a password is looked for in it.</summary>
+    public string? Description { internal get; init; }
+
     public override string ToString() => $"{Name} (texto da consulta)";
 }
 
@@ -92,8 +95,10 @@ public static partial class QuerySetReader
         var cites = uses.Where(u => u != query.Name).Distinct(StringComparer.Ordinal).ToList();
         var polling = string.IsNullOrWhiteSpace(query.Polling) ? null : MQuery.Parse(query.Polling);
         // Without the step: it is not one of the query that the user sees.
-        if (polling is not null) hits.AddRange(new Scan(polling, names, parameters, []).Hits().Where(h => h.Kind == QueryHitKind.Secret).Select(h => h with { Step = null }));
+        if (polling is not null) hits.AddRange(new Scan(polling, names, parameters, []).Hits().Where(h => h.Kind == QueryHitKind.Secret).Select(_ => new QueryHit(QueryHitKind.Secret, null, SecretPlace.ChangeDetection)));
         if (first?.LiteralValue is { } value && Secrets.IsInParameter(query.Name, value)) hits.Add(new QueryHit(QueryHitKind.Secret, null, SecretPlace.ParameterValue));
+        if (parts.OfType<MQuery>().Any(p => p.IsParameter && Options(p).Any(o => Secrets.IsInParameter(query.Name, o)))) hits.Add(new QueryHit(QueryHitKind.Secret, null, SecretPlace.ParameterOptions));
+        if (new[] { query.Description, query.Attributes }.OfType<string>().Any(t => Secrets.InNote(t, names))) hits.Add(new QueryHit(QueryHitKind.Secret, null, SecretPlace.Description));
         if (query.Attributes is { } attributes)
             uses.AddRange(CombinedFrom().Matches(attributes).Select(m => m.Groups["name"].Value).Where(names.Contains));
 
@@ -119,6 +124,17 @@ public static partial class QuerySetReader
             // What cannot be understood is compared as it is, except for the spaces: the files of a project indent the text.
             Print = print?.Of(string.Join('\n', parts.Select((p, i) => p is null ? Spaces().Replace(query.Texts[i] ?? "", " ").Trim() : p.Code(0, p.Items.Count)))),
         };
+    }
+
+    /// <summary>The texts of the list of a parameter and its default value: they stay there after the value is changed.</summary>
+    private static IEnumerable<string> Options(MQuery parameter)
+    {
+        var field = "";
+        foreach (var item in parameter.Items)
+        {
+            if (item.Role == MRole.Binding) field = item.Value;
+            else if (item.Kind == MTokenKind.Text && field is "List" or "DefaultValue") yield return item.Value;
+        }
     }
 
     [GeneratedRegex(@"\s+")]

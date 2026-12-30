@@ -189,6 +189,37 @@ public class QuerySetReaderTests
     }
 
     [Theory]
+    [InlineData("SenhaApi", "List={\"\", \"S3gredo\"}, DefaultValue=\"\"", true)]
+    [InlineData("SenhaApi", "DefaultValue=\"S3gredo\"", true)]
+    [InlineData("SenhaApi", "List={\"\", \"<senha>\"}", false)]
+    [InlineData("Servidor", "List={\"homologacao\", \"producao\"}", false)]
+    public void What_a_parameter_offers_may_be_a_password_too(string name, string options, bool expected)
+    {
+        var hits = QuerySetReader.Read([new QueryText(name, $"\"\" meta [IsParameterQuery=true, {options}, Type=\"Text\"]")])[0].Hits;
+        Assert.Equal(expected ? [new QueryHit(QueryHitKind.Secret, null, SecretPlace.ParameterOptions)] : [], hits);
+    }
+
+    [Theory]
+    [InlineData("Usa api_key=S3gredo", null, true)]
+    [InlineData(null, "[ Description = \"usar pwd=S3gredo\" ]", true)]
+    [InlineData("Usa api_key=<chave>, a senha: peça para a Ana", null, false)]
+    [InlineData("Usa api_key=ChaveApi", "[ FunctionQueryBinding = \"{\"\"exemplarFormulaName\"\":\"\"a\"\"}\" ]", false)]
+    public void The_description_of_a_query_may_have_a_password(string? description, string? attributes, bool expected)
+    {
+        var hits = QuerySetReader.Read([new QueryText("a", "1") { Description = description, Attributes = attributes }, new QueryText("ChaveApi", "1")])[0].Hits;
+        Assert.Equal(expected ? [new QueryHit(QueryHitKind.Secret, null, SecretPlace.Description)] : [], hits);
+    }
+
+    [Fact]
+    public void What_an_incremental_refresh_asks_has_a_place_of_its_own_and_must_be_readable()
+    {
+        QueryFacts With(string polling) => QuerySetReader.Read([new QueryText("a", "1") { Polling = polling }])[0];
+        Assert.Equal([new QueryHit(QueryHitKind.Secret, null, SecretPlace.ChangeDetection)], With("let a = Odbc.DataSource(\"dsn=x;pwd=S3gredo\") in a").Hits);
+        Assert.Equal((0, true), (With("let a = File.Contents(\"C:\\a\") in a").Hits.Count, With("1").IsReadable));
+        Assert.False(With("let a = (").IsReadable);
+    }
+
+    [Theory]
     [InlineData("Excel.Workbook(File.Contents(\"C:\\Users\\ana\\a.xlsx\"))", true)]
     [InlineData("Folder.Files(\"z:/dados\")", true)]
     [InlineData("File.Contents(\"C:\\dados\\\" & Nome)", true)]

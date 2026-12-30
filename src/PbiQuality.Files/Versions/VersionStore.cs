@@ -80,11 +80,12 @@ public sealed class VersionStore(string? folder = null) : IVersionStore, IVersio
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(package);
         var copy = (manifest.Copy ?? new CopyInfo(CopyKind.Project, 0, 0, HasSecret: false, IsUnchecked: true)) with { Kind = CopyKind.Project, Files = package.Files.Count, Size = package.Size };
-        return KeepAsync(manifest with { Copy = copy }, content, (package.Size, zip => ProjectArchive.Write(package, zip, progress, cancellationToken)), cancellationToken);
+        return KeepAsync(manifest with { Copy = copy }, content, (package.Size, zip => ProjectArchive.Write(package, zip, progress, cancellationToken)), cancellationToken, isOnce: true);
     }
 
     /// <param name="copy">How much it takes, and what writes it.</param>
-    private Task<VersionEntry> KeepAsync(VersionManifest manifest, VersionContent content, (long Size, Action<string> Write)? copy, CancellationToken cancellationToken) =>
+    /// <param name="isOnce">When it is here already, with the same <see cref="VersionManifest.Remote"/>, that one is given back.</param>
+    private Task<VersionEntry> KeepAsync(VersionManifest manifest, VersionContent content, (long Size, Action<string> Write)? copy, CancellationToken cancellationToken, bool isOnce = false) =>
         Task.Run(() =>
         {
             var parent = FolderOf(manifest.File);
@@ -104,8 +105,21 @@ public sealed class VersionStore(string? folder = null) : IVersionStore, IVersio
                 Write(temporary, ManifestName, manifest);
                 cancellationToken.ThrowIfCancellationRequested();
                 var final = Path.Combine(parent, $"{manifest.CreatedAt.ToString(DateFormat, CultureInfo.InvariantCulture)}_{id}");
-                Move(temporary, final);
-                return ReadEntry(new DirectoryInfo(final));
+                if (!isOnce || manifest.Remote is not { } remote) return Finish();
+                // Two windows may be bringing it: the second one finds the first.
+                return FileLock.Run("versions.bring", () =>
+                {
+                    var already = new DirectoryInfo(parent).GetDirectories().Where(d => !d.Name.StartsWith(Unfinished, StringComparison.Ordinal)).Select(ReadEntry).FirstOrDefault(v => v.Manifest?.Remote == remote);
+                    if (already is null) return Finish();
+                    TryDelete(temporary);
+                    return already;
+                });
+
+                VersionEntry Finish()
+                {
+                    Move(temporary, final);
+                    return ReadEntry(new DirectoryInfo(final));
+                }
             }
             catch (Exception ex)
             {
@@ -125,7 +139,7 @@ public sealed class VersionStore(string? folder = null) : IVersionStore, IVersio
             if (version.Manifest.Copy is not { } copy) throw new VersionException(NoCopy);
             if (copy.Kind != CopyKind.Project) throw new VersionException("Só projetos (.pbip) podem ser enviados: o .pbix leva os dados das tabelas.");
             try { return ProjectArchive.Pack(Path.Combine(FolderOf(version), CopyName), refusal, cancellationToken); }
-            catch (Exception ex) when (ex is not VersionException && Explain(ex) is { } why) { throw new VersionException($"{refusal}: {why}", ex); }
+            catch (Exception ex) when (ex is not VersionException && Explain(ex) is { } why) { throw new VersionException($"{refusal}: {why.TrimEnd('.')}. Guarde outra versão.", ex); }
         }, cancellationToken);
     }
 

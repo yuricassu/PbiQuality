@@ -30,19 +30,23 @@ public static class TomQueryReader
                 if (entity.ExpressionSource is { } source) throughEntities.Add(source.Name);
 
             var partitions = table.Partitions.Where(p => p.Source is MPartitionSource).ToList();
-            if (partitions.Count == 0) continue;
+            var policy = table.RefreshPolicy as BasicRefreshPolicy;
+            // The partitions made by the policy have no text of their own: it is all in the policy.
+            if (partitions.Count == 0 && policy is null) continue;
             var texts = partitions.Select(p => ((MPartitionSource)p.Source).Expression).ToList();
-            if (table.RefreshPolicy is BasicRefreshPolicy { SourceExpression: { Length: > 0 } incremental }) texts.Add(incremental);
-            var mode = partitions[0].Mode is ModeType.Default ? model.DefaultMode : partitions[0].Mode;
+            if (policy is { SourceExpression: { Length: > 0 } incremental }) texts.Add(incremental);
+            var first = partitions.FirstOrDefault() ?? table.Partitions.FirstOrDefault();
+            var mode = first is null or { Mode: ModeType.Default } ? model.DefaultMode : first.Mode;
             queries.Add(new QueryText(table.Name, [.. texts])
             {
                 IsLoaded = true,
                 LineageTag = Text(table.LineageTag),
-                Group = Text(partitions[0].QueryGroup?.Folder),
+                Group = Text(first?.QueryGroup?.Folder),
                 Mode = mode.ToString(),
                 IsIncremental = table.RefreshPolicy is not null,
                 Partitions = table.Partitions.Count,
-                Polling = (table.RefreshPolicy as BasicRefreshPolicy)?.PollingExpression,
+                Polling = policy?.PollingExpression,
+                Description = table.Description,
             });
         }
         foreach (var expression in model.Expressions.Where(e => e.Kind == ExpressionKind.M))
@@ -54,6 +58,7 @@ public static class TomQueryReader
                 IsKnownFunction = expression.Annotations.Find("PBI_ResultType")?.Value == "Function",
                 IsUsedByTables = throughEntities.Contains(expression.Name),
                 Attributes = expression.MAttributes,
+                Description = expression.Description,
             });
         }
         return queries;

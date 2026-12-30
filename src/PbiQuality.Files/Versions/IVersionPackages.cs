@@ -12,7 +12,7 @@ public interface IVersionPackages
     /// <exception cref="VersionException"/>
     Task<ProjectPackage> PackAsync(VersionEntry version, CancellationToken cancellationToken);
 
-    /// <summary>Keeps what came from another computer as a version like any other, with the copy of the files.</summary>
+    /// <summary>Keeps what came from another computer as a version like any other, with the copy of the files. Once: when it is here already, gives that one back.</summary>
     /// <param name="manifest">The count and the size of the copy are those of <paramref name="package"/>. Whether it has a password comes from
     /// <see cref="VersionManifest.Copy"/>; without one, it is kept as not checked.</param>
     /// <exception cref="VersionException"/>

@@ -55,6 +55,8 @@ public sealed class VersionSharing(IRemoteVersions remote, IVersionStore store, 
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(repository);
+        // The name of the folder there: it is the same one in other capital letters.
+        report = repository.Reports.FirstOrDefault(r => string.Equals(r, report, StringComparison.OrdinalIgnoreCase)) ?? report;
         await links.SaveAsync(file, new RemoteLink(repository.Target.Address.ToString(), repository.Target.Account, report)).ConfigureAwait(false);
         // It is connected already: an account that could not leave now does it the next time that one is not used any more.
         try { await SignOutUnusedAsync(CancellationToken.None).ConfigureAwait(false); }
@@ -74,7 +76,7 @@ public sealed class VersionSharing(IRemoteVersions remote, IVersionStore store, 
         var there = await remote.ListAsync(link.Target, link.Report, cancellationToken).ConfigureAwait(false);
         var here = await store.ListAsync(file).ConfigureAwait(false);
         foreach (var version in there)
-            if (here.FirstOrDefault(v => IsSame(v, version)) is { } entry) await NoteAsync(entry, link, version).ConfigureAwait(false);
+            if (here.FirstOrDefault(v => IsSame(v, link, version, there)) is { } entry) await NoteAsync(entry, link, version).ConfigureAwait(false);
         return there;
     }
 
@@ -101,7 +103,7 @@ public sealed class VersionSharing(IRemoteVersions remote, IVersionStore store, 
         var print = keys.Get();
         ModelSnapshot model;
         try { model = VersionReader.ReadModel(package.ReadModel(), print); }
-        catch (ProjectModelException ex) { throw new SendBlockedException(SendBlock.UnreadQuery, $"Não conseguimos ler o modelo para procurar senhas: {ex.Message.TrimEnd('.')}. Nada foi enviado."); }
+        catch (ProjectModelException) { throw new SendBlockedException(SendBlock.UnreadQuery, "Não conseguimos ler o modelo desta versão para procurar senhas. Nada foi enviado. Confira se o projeto abre no Power BI Desktop, salve e guarde outra versão."); }
         CheckSecrets(model);
 
         ReportSnapshot? report = null;
@@ -122,8 +124,8 @@ public sealed class VersionSharing(IRemoteVersions remote, IVersionStore store, 
         if (model.Queries is not { } queries) throw new SendBlockedException(SendBlock.UnreadQuery, "Não conseguimos ler as consultas para procurar senhas. Nada foi enviado.");
         if (Names(queries.Where(q => q.Hits.Any(h => h.Kind == QueryHitKind.Secret))) is { Count: > 0 } secrets)
             throw new SendBlockedException(SendBlock.Secret, secrets.Count == 1
-                ? "1 consulta tem senha ou chave escrita. Nada foi enviado. Tire-a no Power Query, salve e guarde outra versão."
-                : $"{secrets.Count} consultas têm senha ou chave escrita. Nada foi enviado. Tire-as no Power Query, salve e guarde outra versão.", secrets);
+                ? "1 consulta tem senha ou chave escrita. Nada foi enviado. Veja onde na página Regras, tire-a, salve e guarde outra versão."
+                : $"{secrets.Count} consultas têm senha ou chave escrita. Nada foi enviado. Veja onde na página Regras, tire-as, salve e guarde outra versão.", secrets);
         if (model.OldDataSources > 0)
             throw new SendBlockedException(SendBlock.OldDataSource,
                 "O modelo tem uma fonte de dados antiga, guardada fora das consultas, e nela o PbiQuality não procura senhas. Nada foi enviado. Refaça essa conexão no Power Query, salve e guarde outra versão.");
@@ -150,7 +152,7 @@ public sealed class VersionSharing(IRemoteVersions remote, IVersionStore store, 
     {
         ArgumentNullException.ThrowIfNull(version);
         var link = await RequiredLinkAsync(file).ConfigureAwait(false);
-        if ((await store.ListAsync(file).ConfigureAwait(false)).FirstOrDefault(v => IsSame(v, version)) is { } already)
+        if ((await store.ListAsync(file).ConfigureAwait(false)).FirstOrDefault(v => IsSame(v, link, version, null)) is { } already)
         {
             // Another window brought it, or it is the one that was sent.
             await NoteAsync(already, link, version).ConfigureAwait(false);
@@ -164,7 +166,7 @@ public sealed class VersionSharing(IRemoteVersions remote, IVersionStore store, 
             var print = keys.Get();
             ModelSnapshot model;
             try { model = VersionReader.ReadModel(package.ReadModel(), print); }
-            catch (ProjectModelException ex) { throw new VersionException($"O modelo desta versão não pôde ser lido, e nada foi guardado: {ex.Message}", ex); }
+            catch (ProjectModelException ex) { throw new VersionException($"O modelo desta versão não pôde ser lido, e nada foi guardado. Abra o projeto no computador de onde ela veio e envie outra. Detalhe: {ex.Message}", ex); }
             cancellationToken.ThrowIfCancellationRequested();
             ReportSnapshot? report = null;
             try { report = package.ReadReport(print)?.Snapshot; }
@@ -195,8 +197,21 @@ public sealed class VersionSharing(IRemoteVersions remote, IVersionStore store, 
     private async Task<SharingLink> RequiredLinkAsync(string file) =>
         await LinkOfAsync(file).ConfigureAwait(false) ?? throw new VersionException("Este relatório não está mais conectado ao GitHub. Conecte de novo.");
 
-    /// <summary>The moment when a version was kept goes with it, and is what tells it from the others: the clocks may be of different places.</summary>
-    private static bool IsSame(VersionEntry here, RemoteVersion there) => here.Manifest is { } manifest && new DateTimeOffset(manifest.CreatedAt) == there.Info.CreatedAt;
+    /// <summary>
+    /// By the number noted here. Without one that is still there, by the moment when the version was kept, which goes with it: anyone who writes in
+    /// the repository can repeat that moment with other files.
+    /// </summary>
+    /// <param name="list">All that is there; null when not known.</param>
+    private static bool IsSame(VersionEntry here, SharingLink link, RemoteVersion there, IReadOnlyList<RemoteVersion>? list)
+    {
+        if (here.Manifest is not { } manifest) return false;
+        if (manifest.Remote is { } noted && noted.Repository == link.Target.Address.ToString())
+        {
+            if (noted.Id == there.Id) return true;
+            if (list is null || list.Any(v => v.Id == noted.Id)) return false;
+        }
+        return new DateTimeOffset(manifest.CreatedAt) == there.Info.CreatedAt;
+    }
 
     private static RemoteCopy CopyOf(SharingLink link, RemoteVersion version) => new(link.Target.Address.ToString(), version.Id);
 

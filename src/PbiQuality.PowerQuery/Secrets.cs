@@ -90,6 +90,9 @@ internal static partial class Secrets
     public static bool InComment(string comment, IReadOnlySet<string> names) =>
         CommentPair().Matches(comment).Select(m => Scheme().Replace(m.Groups["value"].Value, "")).Any(v => IsValue(v) && !names.Contains(v));
 
+    /// <summary>Whether a free text about the query (its description) has a secret.</summary>
+    public static bool InNote(string text, IReadOnlySet<string> names) => LongKey().IsMatch(text) || InComment(text, names);
+
     /// <summary>A size or a page; a long number can be a token.</summary>
     private static bool IsNumber(string value) => value.Trim() is { Length: <= 6 } v && v.All(char.IsAsciiDigit);
 
