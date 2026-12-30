@@ -220,6 +220,25 @@ public class WhatGoesToClaudeTests
     public async Task Any_other_description_goes(string text) =>
         Assert.Equal(text, (string?)Items(await new AssistWindow(Read(M.Model([M.Measure("a", "1") with { Description = text }]))).ReadAllAsync(AssistTools.ReadMeasures), "measures")[0]["description"]);
 
+    /// <summary>
+    /// A limit that the user accepted on 30/12/2026: a measure that only a filter of security uses has no use and is not said to be unused, so it can be told which
+    /// one it is. Saying that it is unused would be false, and someone could delete it. The window says so before the reading is allowed.
+    /// </summary>
+    [Fact]
+    public async Task Which_measure_a_filter_uses_can_be_told_and_the_window_says_so()
+    {
+        var model = M.Model([M.Measure("Acesso", "1"), M.Measure("Solta", "2")]) with
+        { Roles = [new() { Name = MarkedReport.Marks.Role, TablePermissions = [new("vendas", $"[Acesso] = \"{MarkedReport.Marks.Security}\"")] }] };
+        var usage = UsageAnalyzer.Analyze(model, [new("Vendas.pbix", PbiQuality.ReportLayout.ReportFormat.PbixLegacy, DateTime.UnixEpoch, []) { PageCount = 1 }], []);
+        var window = new AssistWindow(new("Vendas.pbix", 1, model, usage, RuleEngine.Run(new RuleContext(model, usage)).Findings, null));
+
+        var (measures, findings) = (await window.ReadAllAsync(AssistTools.ReadMeasures), await window.ReadAllAsync(AssistTools.ReadFindings));
+        Assert.All(Items(measures, "measures"), m => Assert.Null(m["used_by"]));
+        Assert.Equal(["Solta"], Items(findings, "findings").Where(f => (string?)f["rule"] == "USO002").Select(f => (string)f["name"]!));
+        Assert.All(measures.Concat(findings), part => HasNoMark(part.ToJsonString(AssistJson.Options)));
+        Assert.Contains(SharedWithClaude.NeverGoes, line => line.Contains("filtros de segurança") && line.Contains("deduzir"));
+    }
+
     /// <summary>The names of the fields are a closed list: another one needs a line in <see cref="SharedWithClaude"/>, and the screen to say it.</summary>
     [Fact]
     public async Task The_fields_of_the_answers_are_the_ones_that_were_decided()

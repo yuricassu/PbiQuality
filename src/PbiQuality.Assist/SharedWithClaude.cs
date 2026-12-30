@@ -22,7 +22,7 @@ public static class SharedWithClaude
     [
         "Os dados das tabelas, os números calculados e a mensagem de erro do Power BI, que pode citar dados",
         "O texto das consultas do Power Query e as senhas",
-        "Os filtros de segurança: só que a tabela tem um",
+        "Os filtros de segurança: só que a tabela tem um. Mesmo assim, o Claude pode deduzir quais medidas e colunas eles usam, porque elas não aparecem como não usadas",
         "O DAX das tabelas calculadas, que pode ter dados digitados",
         "Os valores dos filtros e das segmentações, e os motivos dos achados ignorados",
         "O caminho do arquivo, o servidor, o nome do computador e o do usuário",
