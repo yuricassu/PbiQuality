@@ -37,7 +37,7 @@ public partial class ArchitectureTests
     /// <summary>A package may use the network by itself: a new one is added here on purpose, never by accident.</summary>
     private static readonly Dictionary<string, string[]> Packages = new()
     {
-        ["Tom"] = ["Microsoft.AnalysisServices.NetCore.retail.amd64", "System.Management"],
+        ["Tom"] = ["Microsoft.AnalysisServices.NetCore.retail.amd64", "Microsoft.Identity.Client", "System.Management"],
         ["App"] = ["CommunityToolkit.Mvvm", "WPF-UI"],
     };
 

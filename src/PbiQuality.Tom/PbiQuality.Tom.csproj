@@ -9,6 +9,9 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AnalysisServices.NetCore.retail.amd64" Version="19.84.1" />
+    <!-- Not used by our code: TOM asks for 4.56.0, which has two security advisories. 4.60.4 is the first without them, and the last
+         that brings the same files: 4.61 drops Windows Forms, which TOM refers to. Take it out when TOM asks for a newer one. -->
+    <PackageReference Include="Microsoft.Identity.Client" Version="4.60.4" />
     <PackageReference Include="System.Management" Version="8.0.0" />
   </ItemGroup>
 
