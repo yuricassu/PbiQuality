@@ -78,6 +78,9 @@ internal static class PackageRules
         };
     }
 
+    /// <summary>A visual kept in the report, which is code: it stays out.</summary>
+    public static bool IsOwnVisual(string path) => PlaceOf(path) is { Part: PackagePart.Report } place && IsIn(place.Relative, "CustomVisuals/");
+
     /// <summary>Why this is not a whole project that can be read and opened safely; null when it is.</summary>
     public static string? Problem(IReadOnlyList<PackageFile> files) =>
         SizeProblem(files.Select(f => f.Content.LongLength)) ?? PathProblem(files.Select(f => f.Path)) ?? ProjectProblem(files);

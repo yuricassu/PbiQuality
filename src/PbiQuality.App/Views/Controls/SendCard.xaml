@@ -72,6 +72,10 @@
                             <ui:SymbolIcon Symbol="Warning16" FontSize="16" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
                             <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Text="{Binding PlacesText}" />
                         </DockPanel>
+                        <DockPanel Margin="0,0,0,8" Visibility="{Binding VisualsText, Converter={StaticResource EmptyToCollapsed}}">
+                            <ui:SymbolIcon Symbol="Warning16" FontSize="16" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                            <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Text="{Binding VisualsText}" />
+                        </DockPanel>
                         <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Text="{Binding GoesText}" />
                         <ItemsControl ItemsSource="{Binding Extras}" Focusable="False" Margin="0,4,0,0">
                             <ItemsControl.ItemTemplate>

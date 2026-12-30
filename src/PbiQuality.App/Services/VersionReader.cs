@@ -85,7 +85,13 @@ public sealed class VersionReader(ReportService reports, VersionKeyStore keys) :
 
     private static ModelSnapshot ReadProject(string file, Fingerprint print, CancellationToken cancellationToken)
     {
-        var (tmdl, bim) = ProjectFiles.ReadModel(ProjectFiles.Locate(file), cancellationToken);
+        return ReadModel(ProjectFiles.ReadModel(ProjectFiles.Locate(file), cancellationToken), print);
+    }
+
+    /// <exception cref="ProjectModelException"/>
+    internal static ModelSnapshot ReadModel((IReadOnlyList<(string Path, string Text)> Tmdl, string? Bim) text, Fingerprint print)
+    {
+        var (tmdl, bim) = text;
         return bim is not null ? ProjectModelReader.FromBim(bim, print) : ProjectModelReader.FromTmdl(tmdl.Select(f => new ProjectDocument(f.Path, f.Text)), print);
     }
 

@@ -139,7 +139,7 @@ public static class ProjectArchive
             catch (NotSupportedException ex) { throw new InvalidDataException("longer than it says", ex); } // the array does not grow
             if (target.Position != content.Length || ~crc != entry.Crc32) throw new InvalidDataException("wrong length or checksum");
             return new PackageFile(entry.FullName, content);
-        }).ToList(), refusal);
+        }).ToList(), refusal, zip.Entries.Any(e => PackageRules.IsOwnVisual(e.FullName)));
     }
 
     /// <summary>All or nothing: what was made here goes away when it fails, and only that.</summary>

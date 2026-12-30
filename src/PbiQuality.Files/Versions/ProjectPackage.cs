@@ -24,6 +24,9 @@ public sealed class ProjectPackage
     public IReadOnlyList<PackageFile> Files { get; }
     public long Size => Files.Sum(f => (long)f.Content.Length);
 
+    /// <summary>The report has visuals of its own, from the organization or from a file, which do not go: without them it opens with those visuals missing.</summary>
+    public bool LeavesOutVisuals { get; internal init; }
+
     /// <summary>
     /// Checks what came from another computer: names, sizes, that it is one whole project, and that what it points to is in it. Nothing is written, and
     /// no path in it is followed.
@@ -37,9 +40,9 @@ public sealed class ProjectPackage
 
     /// <param name="refusal">Before the reason (pt-BR, without the final ":").</param>
     /// <exception cref="VersionException"/>
-    internal static ProjectPackage Checked(IReadOnlyList<PackageFile> files, string refusal) =>
+    internal static ProjectPackage Checked(IReadOnlyList<PackageFile> files, string refusal, bool leavesOutVisuals = false) =>
         PackageRules.Problem(files) is { } problem ? throw new VersionException($"{refusal}: {problem}")
-            : new ProjectPackage(files.OrderBy(f => f.Path.Replace('/', '\0'), StringComparer.OrdinalIgnoreCase).ToList()); // folder by folder, as Windows lists them
+            : new ProjectPackage(files.OrderBy(f => f.Path.Replace('/', '\0'), StringComparer.OrdinalIgnoreCase).ToList()) { LeavesOutVisuals = leavesOutVisuals }; // folder by folder, as Windows lists them
 
     /// <summary>The same that <see cref="ProjectFiles.ReadModel"/> gives for these files in a folder.</summary>
     /// <exception cref="VersionException"/>

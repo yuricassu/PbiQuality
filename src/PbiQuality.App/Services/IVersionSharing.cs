@@ -19,6 +19,8 @@ public sealed record SendPreview(SharingLink Link, VersionEntry Version, Project
 
     /// <summary>Queries that show a server or a folder.</summary>
     public int QueriesWithPlaces { get; init; }
+
+    /// <summary>Filters with something chosen, in the report or in its bookmarks; true also when that could not be told.</summary>
     public bool HasFilterValues { get; init; }
 }
 

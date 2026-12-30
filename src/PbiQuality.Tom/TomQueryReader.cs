@@ -42,6 +42,7 @@ public static class TomQueryReader
                 Mode = mode.ToString(),
                 IsIncremental = table.RefreshPolicy is not null,
                 Partitions = table.Partitions.Count,
+                Polling = (table.RefreshPolicy as BasicRefreshPolicy)?.PollingExpression,
             });
         }
         foreach (var expression in model.Expressions.Where(e => e.Kind == ExpressionKind.M))

@@ -35,6 +35,11 @@ public sealed record ModelSnapshot
     /// </summary>
     [JsonIgnore] public IReadOnlyList<QueryFacts>? Queries { get; init; }
 
+    /// <summary>
+    /// How many data sources the model keeps outside of the queries, as older models do: they may have a password, which is not looked for. Only in memory.
+    /// </summary>
+    [JsonIgnore] public int OldDataSources { get; init; }
+
     [JsonIgnore] public IEnumerable<MeasureSnapshot> AllMeasures => Tables.SelectMany(t => t.Measures);
     [JsonIgnore] public IEnumerable<ColumnSnapshot> AllColumns => Tables.SelectMany(t => t.Columns);
 

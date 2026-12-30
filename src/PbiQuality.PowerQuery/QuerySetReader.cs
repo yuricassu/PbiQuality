@@ -27,6 +27,9 @@ public sealed class QueryText(string name, params string?[]? texts)
     /// <summary>Partitions of the table, even with the same text.</summary>
     public int Partitions { get; init; } = 1;
 
+    /// <summary>What an incremental refresh asks to know if there is something new. Only a password is looked for in it.</summary>
+    public string? Polling { internal get; init; }
+
     public bool IsUsedByTables { get; init; }
 
     /// <summary>Power BI says that the result is a function.</summary>
@@ -87,6 +90,9 @@ public static partial class QuerySetReader
             uses.AddRange(scan.References().Where(names.Contains));
         }
         var cites = uses.Where(u => u != query.Name).Distinct(StringComparer.Ordinal).ToList();
+        var polling = string.IsNullOrWhiteSpace(query.Polling) ? null : MQuery.Parse(query.Polling);
+        // Without the step: it is not one of the query that the user sees.
+        if (polling is not null) hits.AddRange(new Scan(polling, names, parameters, []).Hits().Where(h => h.Kind == QueryHitKind.Secret).Select(h => h with { Step = null }));
         if (first?.LiteralValue is { } value && Secrets.IsInParameter(query.Name, value)) hits.Add(new QueryHit(QueryHitKind.Secret, null, SecretPlace.ParameterValue));
         if (query.Attributes is { } attributes)
             uses.AddRange(CombinedFrom().Matches(attributes).Select(m => m.Groups["name"].Value).Where(names.Contains));
@@ -96,7 +102,7 @@ public static partial class QuerySetReader
             LineageTag = query.LineageTag,
             Group = query.Group,
             Mode = query.Mode,
-            IsReadable = parts.All(p => p is not null),
+            IsReadable = parts.All(p => p is not null) && (polling is not null || string.IsNullOrWhiteSpace(query.Polling)),
             IsIncremental = query.IsIncremental,
             Partitions = query.Partitions,
             End = first is null ? QueryEnd.Unknown : QueryStepEditor.EndOf(first),

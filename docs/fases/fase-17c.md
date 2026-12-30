@@ -3,7 +3,7 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento. Quadro aprovado pelo usuário em 29/12/2026
-- **Em andamento agora:** nada; T5 liberada
+- **Em andamento agora:** T5, em testes
 - **Próximo passo:** T5, na branch `fase-17c/t5-ligar`. Ler antes as três seções "O que a T… entregou"
 
 Os dois textos de "Regras aprovadas" foram aprovados pelo usuário em 29/12/2026 e estão no `CLAUDE.md`.
@@ -117,7 +117,7 @@ Confirmação do envio:
 > Vão o modelo, o texto das consultas, as páginas e o seu comentário. Os dados carregados não vão, mas estes vão:
 > 2 tabelas digitadas em "Inserir dados", os valores escolhidos em filtros e 3 regras de segurança (podem ter e-mails).
 > ⚠ 3 consultas mostram servidor ou pasta.
-> Procuramos as formas mais comuns de senha. Não achar não garante que não haja.
+> Procuramos nas consultas as formas mais comuns de senha. Não achar não garante que não haja.
 > Quem tem acesso ao repositório vê tudo isto, e o PbiQuality não apaga o que já foi enviado. Confira se a sua empresa permite.
 >
 > [Enviar para ana/vendas] [Cancelar]
@@ -196,7 +196,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T2 | Motor do git: achar, rodar, conferir, listar, enviar, trazer | `src/PbiQuality.GitHub/`, `tests/…/GitHub/` | T1 | sessão | t2-git / `claude/fase-17c-t2-git-307535` | Integrada | #8 |
 | T3 | Pacote seguro: lista permitida, caminhos, origem e vínculo com o repositório | `src/PbiQuality.Files/`, `tests/…/Files/` | T1 | sessão | t3-pacote / `claude/fase-17c-t3-pacote-ba307b` | Integrada | #6 |
 | T4 | Tela, com serviço falso | `VersionsPage.xaml`, `VersionsViewModel.cs`, `VersionRow.cs`, ViewModel novo do GitHub e testes deles | T1 | sessão | t4-tela / `claude/fase-17c-t4-tela-46511a` | Integrada | #7 |
-| T5 | Ligar as partes: enviar e trazer, com a procura de senhas | `App/Services/VersionSharing.cs`, `VersionReader.cs`, `Core` e `Tom` (fonte de dados antiga) | T2, T3 | esteira | — | Pendente | |
+| T5 | Ligar as partes: enviar e trazer, com a procura de senhas | `App/Services/VersionSharing.cs`, `VersionReader.cs`, `Core` e `Tom` (fonte de dados antiga) | T2, T3 | esteira | `fase-17c/t5-ligar` | Testes | |
 | T6 | Configurações, remoção, textos, documentos, versão 2.3.0 e validação | `MainViewModel`, `SettingsPage.xaml`, `Installing/`, `HtmlReportWriter.cs`, documentos | T4, T5 | esteira | — | Pendente | |
 
 ### O que as sessões paralelas precisam saber
