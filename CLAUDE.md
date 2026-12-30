@@ -36,8 +36,10 @@ dotnet run --project src/PbiQuality.Cli -- comparar ANTES DEPOIS   # o que mudou
 | `PbiQuality.Html` | Relatório HTML | Core, Analysis |
 | `PbiQuality.Files` | Arquivos sem tela: abrir relatórios, achar e ler um projeto PBIP, dados guardados por modelo (ignorados, lista de relatórios) | Core, ReportLayout |
 | `PbiQuality.GitHub` | Enviar e trazer versões de um repositório do GitHub, com o git instalado | Core, Files |
-| `PbiQuality.Cli` | `pbiq.exe`, o comando sem janela: lê um projeto PBIP com o Power BI fechado, mostra a nota, grava só o HTML pedido e devolve um código de saída; `comparar` mostra o que mudou entre dois projetos, sem gravar nada | todos, menos App e GitHub |
-| `PbiQuality.App` | Executável aberto pelo Power BI: janela WPF (MVVM; serviços em `Services/`, telas em `Views/`, instalação em `Installing/`) | todos |
+| `PbiQuality.Mcp` | `pbiq-mcp.exe`, que o Claude inicia: só repassa cada pedido à janela, por um pipe local. Não abre modelo, programa nem arquivo | Core |
+| `PbiQuality.Assist` | O que a janela responde ao Claude: o pipe, as respostas, os limites e a conferência das propostas. Não enxerga quem grava | Core, Dax, Analysis |
+| `PbiQuality.Cli` | `pbiq.exe`, o comando sem janela: lê um projeto PBIP com o Power BI fechado, mostra a nota, grava só o HTML pedido e devolve um código de saída; `comparar` mostra o que mudou entre dois projetos, sem gravar nada | todos, menos App, GitHub, Mcp e Assist |
+| `PbiQuality.App` | Executável aberto pelo Power BI: janela WPF (MVVM; serviços em `Services/`, telas em `Views/`, instalação em `Installing/`) | todos, menos Cli e Mcp |
 
 - A análise trabalha sobre o **retrato** (`Core`), nunca sobre objetos TOM. Assim tudo é testável sem Power BI aberto.
 - **O texto das consultas do Power Query não sai da leitura**: só o `Tom` e o `PowerQuery` o veem. O resto recebe `QueryFacts`, sem valor, servidor, caminho nem tamanho da senha, e que não é gravado no retrato salvo. Para comparar versões, vai também uma impressão (HMAC, com chave deste computador) de cada etapa.
@@ -45,7 +47,7 @@ dotnet run --project src/PbiQuality.Cli -- comparar ANTES DEPOIS   # o que mudou
   **Segunda exceção (2.3.0), aprovada pelo usuário em 29/12/2026:** os arquivos do projeto enviados ao GitHub, depois da confirmação, contêm o texto das consultas. Nenhuma tela, HTML ou comando o mostra.
 - **Só o `PbiQuality.GitHub` inicia o git**: caminho completo, ambiente e configuração limpos, só https. Ele grava só na pasta de trabalho dele (`%LOCALAPPDATA%\PbiQuality\github`), e é o git que abre o navegador para a entrada. O que vem do GitHub não é confiável: é conferido antes de qualquer leitura.
 - O registro do Windows e o passo de administrador ficam só em `Installing/WindowsSteps.cs`. O `PbiQuality.exe` nunca pede para rodar como administrador, e a instalação recusa seguir se for aberta assim.
-- Só `PbiQuality.Tom` referencia TOM (e os testes, para montar modelos em memória e testar o mapeamento). Só `PbiQuality.App` abre janelas ou o navegador, só ele e o `PbiQuality.Cli` fazem E/S de console, e só esses dois, o `PbiQuality.Files` e o `PbiQuality.GitHub` fazem E/S de arquivos, exceto a descoberta local do Desktop no `PbiQuality.Tom` (consulta de processos, leitura de `msmdsrv.port.txt` e do título da janela, sempre somente leitura).
+- Só `PbiQuality.Tom` referencia TOM (e os testes, para montar modelos em memória e testar o mapeamento). Só `PbiQuality.App` abre janelas ou o navegador, só ele, o `PbiQuality.Cli` e o `PbiQuality.Mcp` fazem E/S de console, e só a App, o `Cli`, o `PbiQuality.Files` e o `PbiQuality.GitHub` fazem E/S de arquivos, exceto a descoberta local do Desktop no `PbiQuality.Tom` (consulta de processos, leitura de `msmdsrv.port.txt` e do título da janela, sempre somente leitura).
 
 ## Regras invioláveis
 

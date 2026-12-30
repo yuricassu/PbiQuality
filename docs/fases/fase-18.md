@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento. Quadro e textos das regras aprovados pelo usuário em 30/12/2026
-- **Em andamento agora:** T1 (pull request)
-- **Próximo passo:** T1 juntada; depois, T2
+- **Em andamento agora:** T2
+- **Próximo passo:** T2 juntada; depois, T3, T4 e T5 em sessões paralelas
 
 ## Objetivo
 
@@ -39,7 +39,7 @@ Em páginas oficiais, salvo quando dito. O que foi experimentado está em "T0, r
 |---|---|
 | Servidor da Microsoft | [Só operações de modelo](https://github.com/microsoft/powerbi-modeling-mcp); não edita páginas. Pode coletar dados de uso |
 | Páginas e visuais | [Só PBIP](https://learn.microsoft.com/en-us/power-bi/developer/projects/projects-external-editing), Desktop de agosto de 2026 em diante. Aplicar a mudança descarta o que não foi salvo. O PBIR já é o formato padrão. Há também uma [ponte local do Desktop](https://learn.microsoft.com/en-us/power-bi/developer/agentic/power-bi-desktop-bridge-overview) que recarrega arquivos e captura páginas: útil só na 3.2.0 |
-| Biblioteca do MCP para C# | [`ModelContextProtocol.Core` 2.5.0](https://www.nuget.org/packages/ModelContextProtocol.Core), Apache-2.0. No .NET 10 traz 2 pacotes; no .NET 8, só pela versão de compatibilidade, com 10 |
+| Biblioteca do MCP para C# | [`ModelContextProtocol.Core` 2.5.0](https://www.nuget.org/packages/ModelContextProtocol.Core), Apache-2.0. No .NET 10 traz 4 pacotes, contando os indiretos (visto na T2); no .NET 8, só pela versão de compatibilidade, com 10 |
 | .NET 8 | [Fora de suporte desde 10/11/2026](https://dotnet.microsoft.com/platform/support/policy/dotnet-core). O .NET 10 vai até novembro de 2028. O `PbiQuality.exe` leva o .NET dentro, então hoje ele é distribuído sem correções de segurança |
 | Instalar no Claude | Extensão [`.mcpb`](https://claude.com/docs/connectors/building/mcpb), com um clique, ou arquivo de configuração. Não confirmado: se a extensão pode apontar para um programa já instalado, e se o plano gratuito aceita |
 | Várias cópias | O aplicativo do Claude pode abrir [mais de uma cópia do servidor](https://code.claude.com/docs/en/desktop) ao mesmo tempo |
@@ -96,10 +96,10 @@ Ferramentas oferecidas ao Claude (lista fechada, travada por teste; nome em ingl
 |---|---|
 | `list_reports` | Janelas em que a pessoa deixou o Claude ler |
 | `read_model` | Resumo: tabelas, colunas, relacionamentos, medidas, relatórios lidos e não lidos |
-| `read_measures` | DAX, formato, pasta, descrição, erro, quem usa e em que páginas |
+| `read_measures` | DAX, formato, pasta, descrição, se tem erro (sem a mensagem), quem usa e em que páginas |
 | `read_findings` | Nota e achados das regras, com o motivo e como corrigir |
 | `propose_changes` | Cria propostas. Nada é gravado |
-| `read_proposals` | Situação das propostas: esperando, gravada, recusada, vencida |
+| `read_proposals` | Situação das propostas: esperando, gravada, recusada, vencida, desfeita |
 
 ### O que o Claude recebe
 
@@ -120,12 +120,14 @@ Ferramentas oferecidas ao Claude (lista fechada, travada por teste; nome em ingl
 | Programa separado `pbiq-mcp.exe`, em vez do `pbiq` ou do `PbiQuality.exe` | O `pbiq` conhece o TOM e não é instalado; o `PbiQuality.exe` aberto pelo Claude impediria atualizar e remover | dev-senior |
 | Pipe local, só do usuário do Windows, criado só depois de a pessoa ligar | Sem ligar, não há por onde ler | dev-senior |
 | Ligar vale para aquela janela e acaba ao fechá-la | O arquivo de outro cliente não é lido por engano. O designer-ui preferia guardar por relatório; pode vir depois, se incomodar | dev-senior |
-| Migrar para o .NET 10 antes, num pull request próprio | É preciso mesmo sem esta fase, e a biblioteca do MCP passa a trazer 2 pacotes em vez de 10 | dev-senior, conferido |
+| Migrar para o .NET 10 antes, num pull request próprio | É preciso mesmo sem esta fase, e a biblioteca do MCP passa a trazer 4 pacotes em vez de 10 | dev-senior, conferido |
 | Aprovar é gravar: não existe "aprovada, ainda não gravada" | A pessoa acharia que o modelo já mudou | designer-ui |
 | DAX e medida nova, uma por vez; descrição, formato e pasta em grupo, só as marcadas | É o que evita aprovar sem ler. Nada vem marcado, e não há "Aprovar tudo" | todos |
 | Números antes e depois na tela, para DAX alterado; nunca ao Claude | Compilar não prova que o valor está certo | analytics-engineer |
 | Conferir o DAX por consulta, nunca por uma gravação desfeita | A gravação desfeita mexe no modelo antes da aprovação | dev-senior |
 | Tipos novos para medida nova e DAX novo; `ModelProperty` e a trava da mesma fórmula não mudam | O resto da regra 2 continua valendo do mesmo jeito | dev-senior |
+| Reler o modelo não vence uma proposta: ela vence só se o que ela muda já não está como antes | Toda gravação relê o modelo; senão, gravar a primeira de dez venceria as outras nove | dev-senior, na T2 |
+| Um DAX só pode citar medidas que já estão no modelo | A conferência é de uma mudança por vez; a que depende de outra proposta vem depois de a primeira ser gravada | dev-senior, na T2 |
 | O motivo dado pelo Claude vem por último, como texto não conferido | Os fatos da ferramenta vêm antes do argumento | designer-ui, analytics-engineer |
 | Não mostrar "a nota sobe" | Incentiva descrição vazia de sentido, escrita só pela nota | analytics-engineer |
 
@@ -188,7 +190,7 @@ Confirmação de DAX, com o foco em Cancelar:
 | Conectado | Claude conectado. Última leitura às 10:42. |
 | Janela fechada (dito pelo Claude) | O PbiQuality está fechado, ou o Claude não está ligado a nenhum relatório. Abra-o pelo Power BI e ligue em Configurações. |
 | Sem propostas | Nenhuma proposta esperando. Peça no aplicativo do Claude, por exemplo: "Escreva a descrição das medidas da tabela Vendas". |
-| Vencida | O modelo mudou depois desta proposta. Peça outra ao Claude ou recuse. |
+| Vencida | O que esta proposta muda já não está como antes. Peça outra ao Claude ou recuse. |
 | Refeita com a tela aberta | O Claude mandou outra versão desta proposta. [Ver a nova] |
 | Gravada em parte | 6 de 8 textos gravados. 2 ficaram na lista, com o motivo. [Desfazer] |
 | Falhou | Nada foi gravado. O modelo continua como estava. A proposta segue na lista. |
@@ -208,7 +210,7 @@ Textos que hoje citam o GitHub como única exceção e precisam mudar: `README.m
 | CA6 | DAX alterado mostra números antes e depois, ou diz por que não calculou; nenhum número vai ao Claude | teste e projeto de teste | pendente |
 | CA7 | Medidas dependentes e páginas afetadas são as mesmas de Não usados | teste | pendente |
 | CA8 | DAX e medida nova só um por vez, também pelo teclado; nada nasce marcado; o gravado é idêntico ao que estava na tela, mesmo se o Claude refizer a proposta | teste | pendente |
-| CA9 | Modelo mudou depois da proposta: nada é gravado, e a tela explica. Com dois Desktops, só grava no modelo de onde foi lida | teste e projeto de teste | pendente |
+| CA9 | O que a proposta muda foi alterado depois dela: nada é gravado, e a tela explica. Com dois Desktops, só grava no modelo de onde foi lida | teste e projeto de teste | pendente |
 | CA10 | Recusar não muda modelo, backups nem pastas. Falha no backup ou em um item do grupo: nada é gravado | teste | pendente |
 | CA11 | Desfazer e Restaurar devolvem a definição anterior exata. A medida criada só é excluída se ninguém a mudou e nada a usa; senão, bloqueia e diz onde | teste e projeto de teste, salvando e reabrindo | pendente |
 | CA12 | A 2.3.0 recusa o backup novo; um backup alterado à mão aparece, mas não restaura | teste | pendente |
@@ -235,12 +237,12 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Pull request |
 |---|---|---|---|---|---|---|---|
 | T0 | Provas que podem encerrar a fase; regras novas no papel | este arquivo, `CLAUDE.md`, `revisor-pbi.md`; protótipo descartável fora do repositório | ⛳ quadro | esteira | `fase-18/plano` | Integrada | [#13](https://github.com/yuricassu/PbiQuality/pull/13) |
-| T1 | Migrar para o .NET 10 | `global.json`, todos os `.csproj`, `ArchitectureTests` se preciso, a linha da versão em `CLAUDE.md` depois da T0 | ⛳ quadro | sessão | `fase-18/t1-net10` | Pull request | |
-| T2 | Contratos e projetos vazios | `Core/Proposals/`, `PbiQuality.sln`, `src/PbiQuality.Mcp/` e `src/PbiQuality.Assist/` (só os tipos), interfaces em `App/Services`, `ArchitectureTests` | T0, T1 | esteira | `fase-18/t2-contratos` | Pendente | |
+| T1 | Migrar para o .NET 10 | `global.json`, todos os `.csproj`, `ArchitectureTests` se preciso, a linha da versão em `CLAUDE.md` depois da T0 | ⛳ quadro | sessão | `fase-18/t1-net10` | Integrada | [#14](https://github.com/yuricassu/PbiQuality/pull/14) |
+| T2 | Contratos e projetos vazios | `Core/Proposals/`, `Dax/DaxFragment.cs`, `Tom/MeasureComparison.cs`, `PbiQuality.sln`, `src/PbiQuality.Mcp/` e `src/PbiQuality.Assist/` (só os tipos), interfaces em `App/Services`, `ArchitectureTests` | T0, T1 | esteira | `fase-18/t2-contratos` | Pull request | |
 | T3 | A ponte `pbiq-mcp.exe` | `src/PbiQuality.Mcp/`, `tests/…/Mcp/` | T2 | sessão | `fase-18/t3-ponte` | Pendente | |
 | T4 | O que o Claude lê e propõe: pipe, respostas, limites, conferência sem o motor | `src/PbiQuality.Assist/`, `tests/…/Assist/` | T2 | sessão | `fase-18/t4-respostas` | Pendente | |
-| T5 | Gravar, backup com selo, Desfazer e Restaurar | `Tom/MeasureWriter.cs`, `ColumnReferenceScanner.cs`, `ModelWriteFlow*.cs`, `BackupStore.cs`, `BackupReader.cs`, `RestorePlanner.cs` e testes | T2 | sessão | `fase-18/t5-gravar` | Pendente | |
-| T6 | Conferir o DAX no motor e calcular os números, sem gravar | `Tom/DaxChecker.cs`, `Tom/MeasureValues.cs` e testes | T2 | esteira | `fase-18/t6-motor` | Pendente | |
+| T5 | Gravar, backup com selo, Desfazer e Restaurar | `Tom/MeasureWriter.cs`, `ColumnReferenceScanner.cs`, `ModelWriteFlow*.cs`, `App/Services/MeasureService.cs`, `BackupStore.cs`, `BackupReader.cs`, `RestorePlanner.cs` e testes | T2 | sessão | `fase-18/t5-gravar` | Pendente | |
+| T6 | Conferir o DAX no motor e calcular os números, sem gravar | `Tom/DaxQuery.cs` (o único que manda DAX ao motor), `Tom/DaxChecker.cs`, `Tom/MeasureValues.cs` e testes | T2 | esteira | `fase-18/t6-motor` | Pendente | |
 | T7 | Telas, com serviço falso | `ProposalsPage.xaml`, `ClaudeCard.xaml`, `PropertyComparison.xaml` (extraído de `VersionsPage.xaml`), ViewModels novos e testes | T2 | sessão | `fase-18/t7-telas` | Pendente | |
 | T8 | Ligar as partes | `App.xaml.cs`, `MainViewModel`, `ModelViewModel`, `EditSession`, `RestoreViewModel`, `MainWindow.xaml`, `PageProvider` | T4 a T7 | esteira: arquivos de uso comum | `fase-18/t8-ligar` | Pendente | |
 | T9 | Instalador, extensão do Claude, textos, documentos, 3.0.0 e validação | `Installing/`, `package.ps1`, `SettingsPage.xaml`, `README.md`, `CHANGELOG.md`, skills | T3, T8 | esteira: arquivos de uso comum | `fase-18/t9-fechar` | Pendente | |
@@ -259,12 +261,22 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
   6. O mesmo pedido no servidor da Microsoft, para comparar.
 - **T1**: build e testes verdes; nota, HTML e `pbiq` iguais aos de antes nos projetos de teste; o TOM conecta e grava numa cópia de teste.
 - **T2**: o teste de arquitetura falha com violação plantada: pipe fora de `Mcp` e `Assist`, `SaveChanges` ou `ExecuteReader` fora da lista, `Assist` vendo `Tom` ou `App`.
-- **T3**: o que ficou da prova 1; saída limpa (só o protocolo); janela fechada, pipe caído e versão diferente dão erro claro; termina com o Claude.
-- **T4**: CA3, CA7, CA13; respostas em partes de até 40 mil caracteres; a lista "Pode ir / Não vai" num lugar só, usada também pela tela.
-- **T5**: CA10, CA11, CA12. É a de maior risco: se crescer, separar Desfazer e Restaurar.
-- **T6**: CA5 e CA6 no motor; `EVALUATE`, `DEFINE` e parêntese aberto recusados antes da consulta; as dependentes são redefinidas na mesma consulta; tempo limite; uma consulta por vez; em DirectQuery, só com um clique; nenhum caminho devolve número à T4.
+  Nenhuma das tarefas seguintes muda os arquivos dela, fora a pasta da própria tarefa: se um contrato não servir, a sessão para e avisa a principal.
+- **T3**: o que ficou da prova 1; saída limpa (só o protocolo); janela fechada, pipe caído e versão diferente dão erro claro; termina com o Claude. `list_reports` pergunta a todas as janelas,
+  pula a que não responde no tempo limite e junta as respostas em `ReportList`; se nenhuma serviu e alguma respondeu com erro, devolve esse erro.
+  Um pedido grande demais para o pipe vira "mande menos mudanças por vez". O pipe do cliente é só deste computador (`"."`) e só do usuário (`CurrentUserOnly`).
+- **T4**: CA3, CA7, CA13; respostas em partes de até 40 mil caracteres, e uma medida maior que isso também é partida; a lista "Pode ir / Não vai" num lugar só, usada também pela tela. Além disso:
+  - As marcas do CA3 passam por **todas** as regras. O `Detail` da DAX008 e o `ErrorMessage` da medida têm a mensagem do motor: vai só "tem erro".
+  - Uma exceção nunca vira resposta: um conferidor falso que lança uma marca não a deixa sair. `NotChecked` não vira proposta.
+  - O DAX passa por `DaxFragment` antes do motor. Se cita uma medida ainda proposta, a resposta diz isso.
+  - O cálculo de impacto e avisos é uma função pública sobre `ReportFacts`, para a T8 refazer numa releitura.
+- **T5**: CA10, CA11, CA12. É a de maior risco: se crescer, separar Desfazer e Restaurar. O formato da medida nova passa por `MeasureFormats.Resolve`,
+  como os outros. Nenhum método do `Tom` se chama `Restore`, `Update` ou `Drop`: a trava os toma pelos do TOM.
+- **T6**: CA5 e CA6 no motor; `EVALUATE`, `DEFINE` e parêntese aberto recusados antes da consulta, por `DaxFragment`; o `DaxQuery` ainda põe o DAX entre parênteses, com quebra de
+  linha antes do último, e desconta isso da linha do erro (testar no motor com `1 VAR y = 2`, `1 FUNCTION f = () => 2`, `1 MPARAMETER 'p' = "x"` e `1EVALUATE Vendas`); erro do motor nunca sai como exceção; as dependentes são redefinidas na mesma consulta; tempo limite; uma consulta por vez; em DirectQuery, só com um clique; nenhum caminho devolve número à T4.
 - **T7**: CA8, CA14, CA15; cada estado com captura no claro e no escuro.
-- **T8**: CA1, CA2, CA9.
+- **T8**: CA1, CA2, CA9. O DAX é conferido de novo logo antes de gravar: duas propostas boas sozinhas podem ser circulares juntas. Gravar uma não vence as outras.
+  O grupo de textos é recusado inteiro se um item muda números. `ReportFacts` é publicado pronto, e `Add` e `List` rodam na thread da tela.
 - **T9**: instalar por cima da 2.3.0 e abrir pelo botão (ficou da T1); CA16 e todos os critérios no conjunto.
 
 ## Decisões do usuário
@@ -278,6 +290,14 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 
 | Id | Tarefa | Origem | Gravidade | Descrição | Situação |
 |---|---|---|---|---|---|
+| D1 | T2 | dev-senior | BLOQUEANTE | Pelo contrato, gravar uma proposta venceria todas as outras | corrigido |
+| D2 | T2 | dev-senior | BLOQUEANTE | O formato de `list_reports` não estava definido, e a T3 e a T4 o inventariam cada uma | corrigido (`ListedReport`, `ReportList`) |
+| D3 | T2 | dev-senior | IMPORTANTE | Com a versão no nome do pipe, uma janela de outra versão pareceria fechada | corrigido |
+| D4 | T2 | dev-senior | IMPORTANTE | A mensagem do motor chega ao `Assist` pela DAX008 e pela medida | avisado no tipo; teste na T4 |
+| D5 | T2 | dev-senior | IMPORTANTE | As travas não pegavam o cliente da biblioteca do MCP, um pipe para outro computador, nem `Update` e `SendXmlaRequest` | corrigido, com violação plantada |
+| D6 | T2 | dev-senior | IMPORTANTE | Medida nova aceitava uma pasta que a tela recusa; Desfazer não dizia o quê; faltava "desfeita" | corrigido |
+| D7 | T2 | dev-senior, reteste | IMPORTANTE | Um DAX ainda saía da fórmula com `VAR`, `FUNCTION` ou `MPARAMETER` a mais | corrigido em parte (`FUNCTION`, `MPARAMETER`, número colado); `VAR` pelos parênteses, na T6 |
+| D8 | T2 | dev-senior, reteste | IMPORTANTE | Um pipe criado com `new(...)`, sem o tipo, escapava da trava | corrigido, com violação plantada |
 
 ## Validação no modelo real
 
