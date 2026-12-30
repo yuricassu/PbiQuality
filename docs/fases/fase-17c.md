@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento. Quadro aprovado pelo usuário em 29/12/2026
-- **Em andamento agora:** T2 (pull request)
-- **Próximo passo:** com a T2 na `main`, T5, que lê as três seções "O que a T… entregou"
+- **Em andamento agora:** nada; T5 liberada
+- **Próximo passo:** T5, na branch `fase-17c/t5-ligar`. Ler antes as três seções "O que a T… entregou"
 
 Os dois textos de "Regras aprovadas" foram aprovados pelo usuário em 29/12/2026 e estão no `CLAUDE.md`.
 
@@ -193,7 +193,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 |---|---|---|---|---|---|---|---|
 | T0 | Prova com um repositório de teste e ⛳ regras novas | este arquivo, `CLAUDE.md`, `revisor-pbi.md` | — | esteira | `fase-17c/plano` | Integrada | #4 |
 | T1 | Contratos e projeto novo | `PbiQuality.sln`, `src/PbiQuality.GitHub/` (tipos públicos), `App/Services/IVersionSharing.cs`, teste de arquitetura | T0 | esteira | `fase-17c/t1-contratos` | Integrada | #5 |
-| T2 | Motor do git: achar, rodar, conferir, listar, enviar, trazer | `src/PbiQuality.GitHub/`, `tests/…/GitHub/` | T1 | sessão | t2-git / `claude/fase-17c-t2-git-307535` | Integração (pull request) | #8 |
+| T2 | Motor do git: achar, rodar, conferir, listar, enviar, trazer | `src/PbiQuality.GitHub/`, `tests/…/GitHub/` | T1 | sessão | t2-git / `claude/fase-17c-t2-git-307535` | Integrada | #8 |
 | T3 | Pacote seguro: lista permitida, caminhos, origem e vínculo com o repositório | `src/PbiQuality.Files/`, `tests/…/Files/` | T1 | sessão | t3-pacote / `claude/fase-17c-t3-pacote-ba307b` | Integrada | #6 |
 | T4 | Tela, com serviço falso | `VersionsPage.xaml`, `VersionsViewModel.cs`, `VersionRow.cs`, ViewModel novo do GitHub e testes deles | T1 | sessão | t4-tela / `claude/fase-17c-t4-tela-46511a` | Integrada | #7 |
 | T5 | Ligar as partes: enviar e trazer, com a procura de senhas | `App/Services/VersionSharing.cs`, `VersionReader.cs`, `Core` e `Tom` (fonte de dados antiga) | T2, T3 | esteira | — | Pendente | |
@@ -228,7 +228,24 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 - **T6, remoção:** `SignOutAsync` para cada conta antes de apagar a pasta.
 - **T6, fechar a janela:** durante um envio, isso não encerra o git; é preciso cancelar antes de sair.
 - **Visto no GitHub de verdade em 29/12/2026, sem conta:** repositório público, privado e inexistente respondem como na T0.
-- **Falta ver no GitHub de verdade:** entrar e desistir pelo navegador, espiar antes de baixar (`--filter=blob:none`), enviar, trazer e desligar a rede no meio.
+- **Visto no GitHub de verdade em 30/12/2026, com conta** (repositório de teste, dados inventados), pelo código da T2:
+
+  | O que foi feito | Resultado |
+  |---|---|
+  | Entrar pelo navegador | Terminou sozinho em 2 s, com a conta que já estava aberta nele |
+  | Desistir da entrada depois de 0,9 s | Nenhum programa nem conta sobrou, nem 15 s depois |
+  | Enviar e trazer em outra pasta de trabalho | Arquivos, comentário, nota e data iguais |
+  | Enviar a mesma versão de novo | Não repete: devolve a que já está lá |
+  | Dois envios ao mesmo tempo | As duas versões ficaram |
+  | Cancelar com o andamento em 30% e em 45% | "Cancelado"; a versão não chegou |
+  | Cancelar com o andamento em 89% | `OutcomeUnknown` em 14 s; a versão não chegou |
+  | Rede cortada no meio (por um proxy local) | `OutcomeUnknown`; a versão não chegou |
+  | Público, inexistente e outra conta | `Public`, `NoAccess` e `SignInFailed` |
+  | Sair da conta | A do PbiQuality saiu; a do git do usuário ficou |
+
+  O envio também passou por um proxy simples, sem senha. O repositório ainda tinha o marcador de rascunho da T0 e foi recusado com `NotOurs`; o arquivo foi
+  trocado pelo formato final, então o primeiro envio a um repositório vazio de verdade ainda não foi visto.
+- **Falta ver:** o primeiro envio a um repositório vazio e proxy de empresa.
 - **Limites:** git 2.45 ou mais novo, e só o 2.56.1 foi usado; o download para em 1 GiB; um repositório alheio com um `pbiquality.json` inválido só é
   recusado depois de baixado, e a cópia fica na pasta de trabalho.
 
