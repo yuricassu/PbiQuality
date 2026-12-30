@@ -11,37 +11,42 @@ namespace PbiQuality.Tests.App;
 
 public class VersionsViewModelTests
 {
-    private const string File = @"C:\r\vendas.pbip";
-    private static readonly DateTime Saved = new(2026, 12, 28, 9, 0, 0);
+    internal const string File = @"C:\r\vendas.pbip";
+    internal static readonly DateTime Saved = new(2026, 12, 28, 9, 0, 0);
 
-    private static ModelSnapshot Model(string dax = "1", params QueryFacts[] queries) => new()
+    internal static ModelSnapshot Model(string dax = "1", params QueryFacts[] queries) => new()
     {
         DatabaseName = "m", DatabaseId = "1", Queries = queries,
         Tables = [new TableSnapshot { Name = "Vendas", LineageTag = "t", Measures = [new MeasureSnapshot { Table = "Vendas", Name = "Total", Expression = dax, LineageTag = "a" }] }],
     };
 
-    private static CopySource Copy(CopyKind kind = CopyKind.Project) => new(kind, [new CopyFile(File, "vendas.pbip", 2048, Saved)]);
+    internal static CopySource Copy(CopyKind kind = CopyKind.Project) => new(kind, [new CopyFile(File, "vendas.pbip", 2048, Saved)]);
 
-    private static VersionReading Reading(ModelSnapshot? model = null, CopyKind kind = CopyKind.Project, bool hasCopy = true, int? unsaved = 0) =>
+    internal static VersionReading Reading(ModelSnapshot? model = null, CopyKind kind = CopyKind.Project, bool hasCopy = true, int? unsaved = 0) =>
         new(new VersionContent("k", model ?? Model(), [], new ReportSnapshot { Format = ReportFormat.PbipPbir }), hasCopy ? Copy(kind) : null)
         {
             IsProject = kind == CopyKind.Project, SavedAt = Saved, UnsavedChanges = unsaved, CopyProblem = hasCopy ? null : "As pastas estão em discos diferentes.",
         };
 
-    private sealed class Reader(Func<Task<VersionReading>> read) : IVersionReader
+    internal sealed class Reader(Func<Task<VersionReading>> read) : IVersionReader
     {
         public int Reads { get; private set; }
         public Task<VersionReading> ReadAsync(PowerBiInstance instance, string file, CancellationToken cancellationToken) { Reads++; return read(); }
     }
 
-    private sealed class Store : IVersionStore
+    internal sealed class Store : IVersionStore
     {
         public Dictionary<VersionEntry, VersionContent> Kept { get; } = [];
         public CopySource? LastCopy { get; private set; }
         public Func<CancellationToken, Task>? BeforeSave { get; set; }
         public string? ExportedTo { get; private set; }
         public string Folder => "x";
-        public Task<IReadOnlyList<VersionEntry>> ListAsync(string file) => Task.FromResult<IReadOnlyList<VersionEntry>>(Kept.Keys.Reverse().ToList());
+        public Func<Task>? BeforeList { get; set; }
+        public async Task<IReadOnlyList<VersionEntry>> ListAsync(string file)
+        {
+            if (BeforeList is not null) await BeforeList();
+            return Kept.Keys.Reverse().ToList();
+        }
 
         public async Task<VersionEntry> SaveAsync(VersionManifest manifest, VersionContent content, CopySource? copy, IProgress<double>? progress, CancellationToken cancellationToken)
         {
@@ -58,18 +63,25 @@ public class VersionsViewModelTests
         }
 
         public Task<VersionContent> LoadAsync(VersionEntry version) => Task.FromResult(Kept[version]);
+        public void Replace(VersionEntry old, VersionEntry changed)
+        {
+            var all = Kept.Select(k => (Key: k.Key == old ? changed : k.Key, k.Value)).ToList();
+            Kept.Clear();
+            foreach (var (key, value) in all) Kept.Add(key, value);
+        }
+
         public Task DeleteAsync(VersionEntry version) { Kept.Remove(version); return Task.CompletedTask; }
         public Task<string> ExportAsync(VersionEntry version, string folder, string? project, IProgress<double>? progress, CancellationToken cancellationToken) =>
             Task.FromResult(System.IO.Path.Combine(ExportedTo = folder, "vendas.pbip"));
     }
 
-    private sealed class Confirm(bool answer) : IConfirmationService
+    internal sealed class Confirm(bool answer) : IConfirmationService
     {
         public string? Asked { get; private set; }
         public Task<bool> ConfirmAsync(string title, string message, string primary, string cancel) { Asked = message; return Task.FromResult(answer); }
     }
 
-    private static VersionManifest Manifest(DateTime at, string? comment = null, int? score = 80, int scoreVersion = 5) => new()
+    internal static VersionManifest Manifest(DateTime at, string? comment = null, int? score = 80, int scoreVersion = 5) => new()
     {
         File = File, CreatedAt = at, Comment = comment, ToolVersion = "2.1.0", KeyId = "k", Score = score, ScoreVersion = scoreVersion, Copy = new CopyInfo(CopyKind.Project, 3, 2048, false),
     };
@@ -100,7 +112,7 @@ public class VersionsViewModelTests
         Assert.False(vm.IsSaving);
         Assert.Equal(("antes da limpeza", "Versão guardada"), (vm.Selected!.Comment, vm.StatusTitle));
         Assert.NotNull(store.LastCopy);
-        Assert.Null(vm.Selected.Entry.Manifest!.Score); // the rules did not run: no score of another moment
+        Assert.Null(vm.Selected.Entry!.Manifest!.Score); // the rules did not run: no score of another moment
     });
 
     [Fact]

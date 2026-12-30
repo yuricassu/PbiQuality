@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento. Quadro aprovado pelo usuário em 29/12/2026
-- **Em andamento agora:** T1 (pull request)
-- **Próximo passo:** com a T1 na `main`, abrir as três sessões paralelas (T2, T3 e T4)
+- **Em andamento agora:** T4 (pull request); T2, em sessão paralela
+- **Próximo passo:** conferir a T2 e abrir o pull request dela; com a T2 na `main`, T5
 
 Os dois textos de "Regras aprovadas" foram aprovados pelo usuário em 29/12/2026 e estão no `CLAUDE.md`.
 
@@ -192,10 +192,10 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Pull request |
 |---|---|---|---|---|---|---|---|
 | T0 | Prova com um repositório de teste e ⛳ regras novas | este arquivo, `CLAUDE.md`, `revisor-pbi.md` | — | esteira | `fase-17c/plano` | Integrada | #4 |
-| T1 | Contratos e projeto novo | `PbiQuality.sln`, `src/PbiQuality.GitHub/` (tipos públicos), `App/Services/IVersionSharing.cs`, teste de arquitetura | T0 | esteira | `fase-17c/t1-contratos` | Ajustes (rodada 1/3) | |
-| T2 | Motor do git: achar, rodar, conferir, listar, enviar, trazer | `src/PbiQuality.GitHub/`, `tests/…/GitHub/` | T1 | sessão | `fase-17c/t2-git` | Pendente | |
-| T3 | Pacote seguro: lista permitida, caminhos, origem e vínculo com o repositório | `src/PbiQuality.Files/`, `tests/…/Files/` | T1 | sessão | `fase-17c/t3-pacote` | Pendente | |
-| T4 | Tela, com serviço falso | `VersionsPage.xaml`, `VersionsViewModel.cs`, `VersionRow.cs`, ViewModel novo do GitHub e testes deles | T1 | sessão | `fase-17c/t4-tela` | Pendente | |
+| T1 | Contratos e projeto novo | `PbiQuality.sln`, `src/PbiQuality.GitHub/` (tipos públicos), `App/Services/IVersionSharing.cs`, teste de arquitetura | T0 | esteira | `fase-17c/t1-contratos` | Integrada | #5 |
+| T2 | Motor do git: achar, rodar, conferir, listar, enviar, trazer | `src/PbiQuality.GitHub/`, `tests/…/GitHub/` | T1 | sessão | t2-git / `claude/fase-17c-t2-git-307535` | Desenvolvimento | |
+| T3 | Pacote seguro: lista permitida, caminhos, origem e vínculo com o repositório | `src/PbiQuality.Files/`, `tests/…/Files/` | T1 | sessão | t3-pacote / `claude/fase-17c-t3-pacote-ba307b` | Integrada | #6 |
+| T4 | Tela, com serviço falso | `VersionsPage.xaml`, `VersionsViewModel.cs`, `VersionRow.cs`, ViewModel novo do GitHub e testes deles | T1 | sessão | t4-tela / `claude/fase-17c-t4-tela-46511a` | Integração (pull request) | #7 |
 | T5 | Ligar as partes: enviar e trazer, com a procura de senhas | `App/Services/VersionSharing.cs`, `VersionReader.cs`, `Core` e `Tom` (fonte de dados antiga) | T2, T3 | esteira | — | Pendente | |
 | T6 | Configurações, remoção, textos, documentos, versão 2.3.0 e validação | `MainViewModel`, `SettingsPage.xaml`, `Installing/`, `HtmlReportWriter.cs`, documentos | T4, T5 | esteira | — | Pendente | |
 
@@ -212,6 +212,35 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 - **T4** recebe o serviço por `IVersionSharing? Sharing { get; init; }` em `VersionServices`, porque `App.xaml.cs` é da T6. Sem ele, a página fica como hoje.
   O exemplo do campo é "dono/nome": "github.com" na App reprova o teste de arquitetura.
 - **T5** também mexe em `Core` e `Tom`: o retrato não diz se há fonte de dados antiga. Grava `Remote` mesmo quando o envio foi cancelado tarde demais.
+
+### O que a T3 entregou (para a T5 e a T6)
+
+- **Lista mais estreita que a do plano:** em `definition/**`, só `.tmdl` no modelo e `.json` no relatório; em `StaticResources/**`, só temas (`.json`), imagens
+  e `.pbiviz`. Limites: 20 mil arquivos, 100 MB por arquivo, 250 MB no total e 30 níveis de pasta.
+- **Recusados na ida e na volta:** projeto sem `definition.pbism` ou `definition.pbir`, dois projetos juntos, e o mesmo modelo ou relatório em dois formatos.
+- **Fica de fora:** `CustomVisuals/`, `mobileState.json` e `semanticModelDiagramLayout.json`. Um relatório com visual particular pode voltar sem ele:
+  a T5 avisa na confirmação.
+- **T5, senhas:** procurar no resultado de `ReadModel`; no relatório, em `package.Files`, porque `ReadReport` pula os `.json` que não conhece.
+- **T5, guardar o que veio:** preencher `Manifest.Copy.HasSecret`; sem `Copy`, a versão fica como "não conferida". `ReadReport` não tem a data (`SavedAt`).
+- **T5, anotar o envio:** `NoteRemoteAsync` falha se a versão foi excluída, está danificada ou é de um PbiQuality mais novo. O envio que deu certo não pode
+  parecer falho por isso.
+- **T5, desconectar:** `RemoveAsync` antes de `IsAccountUsedAsync`, que responde "sim" na dúvida.
+- **T6, remoção:** incluir `remote-links` e `github` em `DataFolders` (`Installer.cs`); sem isso, o CA13 falha.
+- **Não conferido:** projeto real com imagem, tema e visual particular; disco cheio ao guardar o que veio; `IsInsideGit` em unidade de rede ou `subst`.
+
+### O que a T4 entregou (para a T5 e a T6)
+
+- **T5, envio não confirmado:** a tela só o guarda na memória. `PrepareAsync` ou `SendAsync` confere se a versão já está no GitHub; senão, ela pode ir duas vezes.
+- **T5, `ListAsync`:** devolve a lista completa ou falha. Uma versão enviada que não está na lista volta a poder ser enviada, então uma lista cortada
+  liberaria reenvios. Por isso o envio aceita uma versão que já tem um `Remote` antigo.
+- **T5, `SendAsync`:** só `SendBlockedException` e `RemoteException` diferente de `OutcomeUnknown` significam "nada foi enviado"; o cancelamento comum também
+  aparece assim. Na dúvida, `OutcomeUnknown`; se chegou, devolver a versão, mesmo cancelado.
+- **T5, contas e vínculo:** `LinkAsync` não tem cancelamento, então não usa a rede. `SignOutUnusedAsync` só tira contas que nenhum arquivo usa.
+- **T5, textos:** a mensagem vem da exceção, com a próxima ação: `.pbix` (salvar como projeto), projeto já no git (usar o próprio git e `pbiq comparar`) e fonte
+  de dados antiga.
+- **T5, pasta do relatório:** até 60 letras, sem começar por "." ou "-", sem terminar em "." e sem nome reservado. Conferir com as regras da T2 e da T3.
+- **T6, ligação:** `VersionServices.Sharing` em `App.xaml.cs`. Fechar a janela no meio da conexão deixa a conta até o próximo "Desistir".
+- **Não conferido:** Narrador, alto contraste, texto ampliado e outras escalas; apagar e recriar o repositório e enviar de novo.
 
 ### Critérios de aceite por tarefa
 
@@ -245,6 +274,13 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D3 | T1 | dev-senior | IMPORTANTE | Envio de resultado incerto mostraria a mesma versão duas vezes; cancelar no fim era ambíguo | Corrigido no contrato |
 | D4 | T1 | dev-senior | IMPORTANTE | O teste de arquitetura deixava passar pacote novo, leitura da chave, `--force` dentro de um texto, git por outro programa e outros endereços | Corrigido, com um caso para cada |
 | D5 | T5 | dev-senior | IMPORTANTE | O retrato do modelo não diz se há fonte de dados antiga | `Core` e `Tom` entram na área da T5 |
+| D6 | T3 | revisão da T3 | BLOQUEANTE | Um `.pbip` ou `.pbix` escondido em `StaticResources` passava sem conferência, e "Salvar uma cópia" podia indicá-lo para abrir | Corrigido, com teste |
+| D7 | T3 | revisão da T3 | IMPORTANTE | `ReadReport` deixava escapar erros em inglês com JSON estranho | Corrigido, com teste |
+| D8 | T3 | revisão da T3 | MENOR | Dois testes de `IsInsideGit` falham se a pasta temporária estiver num repositório git | Aceito: não é o caso no GitHub nem no uso normal |
+| D9 | T4 | dev-senior | IMPORTANTE | Um envio de resultado incerto podia aparecer como "enviada", e uma conta podia sobrar no Windows | Corrigido, com teste |
+| D10 | T4 | qa-tester | IMPORTANTE | Uma versão apagada do repositório não podia ser enviada de novo | Corrigido, com teste |
+| D11 | T4 | designer-ui | IMPORTANTE | A quantidade de arquivos parecia um número decimal, e o aviso "não apaga o que já foi enviado" ficava cortado | Corrigido, visto nas capturas |
+| D12 | T2 | sessão T2 | IMPORTANTE | A lista de versões é cortada em 5.000 commits sem avisar, e a tela conta com a lista inteira | Em correção na T2 |
 
 ## Validação no modelo real
 

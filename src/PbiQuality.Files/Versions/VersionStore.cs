@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using PbiQuality.Core.Model;
 using PbiQuality.ReportLayout;
 
@@ -39,7 +40,7 @@ public interface IVersionStore
 /// <summary>
 /// One folder per file and, in it, one per version. A version is written aside and renamed at the end: it is whole or it is not there.
 /// </summary>
-public sealed class VersionStore(string? folder = null) : IVersionStore
+public sealed class VersionStore(string? folder = null) : IVersionStore, IVersionPackages
 {
     private const string ManifestName = "manifest.json";
     private const string ModelName = "model.json";
@@ -49,6 +50,8 @@ public sealed class VersionStore(string? folder = null) : IVersionStore
     private const string Unfinished = ".tmp-";
     private const string DateFormat = "yyyy-MM-dd_HHmmss";
     private const int MaxNameLength = 60;
+    private const string Damaged = "Os arquivos desta versão estão incompletos ou danificados.";
+    private const string NoCopy = "Esta versão foi guardada sem a cópia dos arquivos.";
     private const int DiskFull = unchecked((int)0x80070070);
     private static readonly TimeSpan Abandoned = TimeSpan.FromHours(24);
 
@@ -68,7 +71,21 @@ public sealed class VersionStore(string? folder = null) : IVersionStore
     {
         ArgumentNullException.ThrowIfNull(manifest);
         ArgumentNullException.ThrowIfNull(content);
-        return Task.Run(() =>
+        return KeepAsync(manifest, content, copy is null ? null : (copy.Size, zip => ProjectArchive.Write(copy, zip, progress, cancellationToken)), cancellationToken);
+    }
+
+    public Task<VersionEntry> SavePackageAsync(VersionManifest manifest, VersionContent content, ProjectPackage package, IProgress<double>? progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(package);
+        var copy = (manifest.Copy ?? new CopyInfo(CopyKind.Project, 0, 0, HasSecret: false, IsUnchecked: true)) with { Kind = CopyKind.Project, Files = package.Files.Count, Size = package.Size };
+        return KeepAsync(manifest with { Copy = copy }, content, (package.Size, zip => ProjectArchive.Write(package, zip, progress, cancellationToken)), cancellationToken);
+    }
+
+    /// <param name="copy">How much it takes, and what writes it.</param>
+    private Task<VersionEntry> KeepAsync(VersionManifest manifest, VersionContent content, (long Size, Action<string> Write)? copy, CancellationToken cancellationToken) =>
+        Task.Run(() =>
         {
             var parent = FolderOf(manifest.File);
             var id = Guid.NewGuid().ToString("N")[..8];
@@ -76,10 +93,10 @@ public sealed class VersionStore(string? folder = null) : IVersionStore
             try
             {
                 Directory.CreateDirectory(temporary);
-                if (copy is not null)
+                if (copy is { } files)
                 {
-                    CheckSpace(parent, copy.Size);
-                    ProjectArchive.Write(copy, Path.Combine(temporary, CopyName), progress, cancellationToken);
+                    CheckSpace(parent, files.Size);
+                    files.Write(Path.Combine(temporary, CopyName));
                 }
                 Write(temporary, ModelName, content.Model);
                 if (content.Queries is not null) Write(temporary, QueriesName, content.Queries);
@@ -97,6 +114,53 @@ public sealed class VersionStore(string? folder = null) : IVersionStore
                 throw;
             }
         }, CancellationToken.None); // cancelled inside, so that the unfinished folder is always deleted
+
+    public Task<ProjectPackage> PackAsync(VersionEntry version, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        return Task.Run(() =>
+        {
+            const string refusal = "Esta versão não pode ser enviada";
+            if (version.Manifest is null) throw new VersionException(version.Problem ?? "Esta versão não pôde ser lida.");
+            if (version.Manifest.Copy is not { } copy) throw new VersionException(NoCopy);
+            if (copy.Kind != CopyKind.Project) throw new VersionException("Só projetos (.pbip) podem ser enviados: o .pbix leva os dados das tabelas.");
+            try { return ProjectArchive.Pack(Path.Combine(FolderOf(version), CopyName), refusal, cancellationToken); }
+            catch (Exception ex) when (ex is not VersionException && Explain(ex) is { } why) { throw new VersionException($"{refusal}: {why}", ex); }
+        }, cancellationToken);
+    }
+
+    public Task NoteRemoteAsync(VersionEntry version, RemoteCopy remote)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        ArgumentNullException.ThrowIfNull(remote);
+        return Task.Run(() =>
+        {
+            var folder = FolderOf(version);
+            try
+            {
+                WithManifest(folder, () =>
+                {
+                    if (!Directory.Exists(folder)) throw new VersionException("Esta versão não está mais neste computador.");
+                    // As it is on disk now, not in the list.
+                    var current = ReadEntry(new DirectoryInfo(folder));
+                    if (current.Problem is { } problem) throw new VersionException(problem);
+                    if (current.Manifest!.Remote == remote) return false;
+                    // Only this part changes: a later PbiQuality may have written, in the same format, something that this one does not know.
+                    var path = Path.Combine(folder, ManifestName);
+                    string text;
+                    try
+                    {
+                        var manifest = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+                        manifest[nameof(VersionManifest.Remote)] = JsonSerializer.SerializeToNode(remote, JsonFiles.Options);
+                        text = manifest.ToJsonString(JsonFiles.Options);
+                    }
+                    catch (ArgumentException ex) { throw new VersionException(Damaged, ex); } // a repeated key, changed by hand
+                    JsonFiles.ReplaceTextDurably(path, text);
+                    return true;
+                });
+            }
+            catch (Exception ex) when (ex is not VersionException && Explain(ex) is { } why) { throw new VersionException($"Não foi possível anotar na versão onde ela está no GitHub: {why}", ex); }
+        });
     }
 
     public Task<VersionContent> LoadAsync(VersionEntry version)
@@ -120,9 +184,7 @@ public sealed class VersionStore(string? folder = null) : IVersionStore
         ArgumentNullException.ThrowIfNull(version);
         return Task.Run(() =>
         {
-            // Only what this class made: two levels under its own folder.
-            var folder = Path.GetFullPath(version.Folder);
-            if (!Path.GetFullPath(Folder).Equals(Path.GetDirectoryName(Path.GetDirectoryName(folder)), StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Not a version of this store.", nameof(version));
+            var folder = FolderOf(version);
             if (version.IsNewer) throw new VersionException("Esta versão foi guardada por um PbiQuality mais novo. Atualize-o para excluí-la.");
             try
             {
@@ -142,7 +204,7 @@ public sealed class VersionStore(string? folder = null) : IVersionStore
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         return Task.Run(() =>
         {
-            if (version.Manifest?.Copy is null) throw new VersionException("Esta versão foi guardada sem a cópia dos arquivos.");
+            if (version.Manifest?.Copy is null) throw new VersionException(NoCopy);
             var target = Path.GetFullPath(folder);
             if (ProjectArchive.IsInside(target, Folder)) throw new VersionException("Escolha outra pasta: esta é a das versões guardadas.");
             if (project is not null && ProjectFolders(project).Any(f => ProjectArchive.IsInside(target, f))) throw new VersionException("Escolha outra pasta: esta é do projeto aberto.");
@@ -151,8 +213,10 @@ public sealed class VersionStore(string? folder = null) : IVersionStore
                 if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any()) throw new VersionException("Escolha uma pasta vazia: nada do que já está lá pode ser substituído.");
                 CheckSpace(target, version.Manifest.Copy.Size);
                 ProjectArchive.Extract(Path.Combine(version.Folder, CopyName), target, progress, cancellationToken);
-                return Directory.EnumerateFiles(target, "*", SearchOption.AllDirectories)
-                    .Where(f => f.EndsWith(".pbip", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".pbix", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.OrdinalIgnoreCase).FirstOrDefault() ?? target;
+                // Never one that is among the files of the report: it is not this project.
+                bool IsToOpen(string path) => version.Manifest.Copy.Kind == CopyKind.Pbix ? path.EndsWith(".pbix", StringComparison.OrdinalIgnoreCase)
+                    : PackageRules.PlaceOf(Path.GetRelativePath(target, path).Replace('\\', '/'))?.Part == PackagePart.Project;
+                return Directory.EnumerateFiles(target, "*", SearchOption.AllDirectories).Where(IsToOpen).Order(StringComparer.OrdinalIgnoreCase).FirstOrDefault() ?? target;
             }
             catch (Exception ex)
             {
@@ -181,7 +245,7 @@ public sealed class VersionStore(string? folder = null) : IVersionStore
         try
         {
             size = folder.EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);
-            var text = File.ReadAllText(Path.Combine(folder.FullName, ManifestName));
+            var text = ReadManifest(folder.FullName);
             using (var document = JsonDocument.Parse(text))
                 if (document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty(nameof(VersionManifest.Format), out var format)
                     && format.ValueKind == JsonValueKind.Number && format.GetDouble() > VersionManifest.CurrentFormat)
@@ -191,13 +255,33 @@ public sealed class VersionStore(string? folder = null) : IVersionStore
                 return new VersionEntry(folder.FullName, manifest.Copy is null || File.Exists(Path.Combine(folder.FullName, CopyName)) ? manifest : manifest with { Copy = null }, null, size) { CreatedAt = manifest.CreatedAt };
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { /* said below */ }
-        return new VersionEntry(folder.FullName, null, "Os arquivos desta versão estão incompletos ou danificados.", size) { CreatedAt = date };
+        return new VersionEntry(folder.FullName, null, Damaged, size) { CreatedAt = date };
     }
+
+    /// <summary>A manifest may be replaced (<see cref="NoteRemoteAsync"/>): in that instant, it could not be opened and would look damaged.</summary>
+    private static string ReadManifest(string folder)
+    {
+        string Read() => File.ReadAllText(Path.Combine(folder, ManifestName));
+        try { return WithManifest(folder, Read); }
+        catch (BusyModelFileException) { return Read(); }
+    }
+
+    private static T WithManifest<T>(string folder, Func<T> action) => FileLock.Run("versions." + HashOf(folder), action);
+
+    /// <summary>Only what this class made: two levels under its own folder.</summary>
+    private string FolderOf(VersionEntry version)
+    {
+        var folder = Path.GetFullPath(version.Folder);
+        return Path.GetFullPath(Folder).Equals(Path.GetDirectoryName(Path.GetDirectoryName(folder)), StringComparison.OrdinalIgnoreCase) ? folder
+            : throw new ArgumentException("Not a version of this store.", nameof(version));
+    }
+
+    private static string HashOf(string path) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ModelIdentity.Normalize(path))))[..16];
 
     private string FolderOf(string file)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ModelIdentity.Normalize(file))))[..16];
+        var hash = HashOf(file);
         var name = Path.GetFileNameWithoutExtension(file);
         return Path.Combine(Folder, $"{JsonFiles.SafeFileName(name.Length > MaxNameLength ? name[..MaxNameLength] : name)}_{hash}");
     }
@@ -244,6 +328,7 @@ public sealed class VersionStore(string? folder = null) : IVersionStore
     private static string? Explain(Exception ex) => ex switch
     {
         VersionException or FilesChangedException => ex.Message,
+        BusyModelFileException => ex.Message + ".",
         IOException { HResult: DiskFull or unchecked((int)0x80070027) } => "não há espaço livre suficiente neste disco.",
         _ => ReportService.Explain(ex),
     };
