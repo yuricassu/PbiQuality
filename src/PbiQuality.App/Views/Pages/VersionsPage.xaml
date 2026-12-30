@@ -134,7 +134,7 @@
             <ui:SymbolIcon Symbol="BranchCompare24" FontSize="40" HorizontalAlignment="Center" Margin="0,0,0,12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
             <ui:TextBlock FontTypography="BodyStrong" HorizontalAlignment="Center" Text="Nenhuma versão guardada" />
             <ui:TextBlock FontTypography="Body" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0"
-                          Text="Guarde uma antes de uma mudança grande. Depois, compare com o relatório atual para ver o que mudou no modelo, nas consultas e nas páginas." />
+                          Text="{Binding EmptyNote}" />
         </StackPanel>
 
         <!-- Form: keep a version -->

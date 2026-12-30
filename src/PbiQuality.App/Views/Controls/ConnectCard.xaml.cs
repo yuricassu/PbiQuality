@@ -21,9 +21,10 @@ public partial class ConnectCard : UserControl
     };
 
     /// <summary>The chosen one, or the first.</summary>
-    private UIElement FirstFolder()
+    private UIElement? FirstFolder()
     {
-        var item = ((ConnectViewModel)FolderList.DataContext).Folders.FirstOrDefault(f => f.IsChosen) ?? FolderList.Items[0];
+        if (FolderList.DataContext is not ConnectViewModel { HasFolders: true } card) return null;
+        var item = card.Folders.FirstOrDefault(f => f.IsChosen) ?? FolderList.Items[0];
         FolderList.UpdateLayout();
         return FolderList.ItemContainerGenerator.ContainerFromItem(item) is ContentPresenter { } row && VisualTreeHelper.GetChildrenCount(row) > 0
             && VisualTreeHelper.GetChild(row, 0) is RadioButton choice ? choice : FinishButton;

@@ -264,6 +264,7 @@ public class SharingViewModelTests
         rig.GitHub.Before[nameof(IVersionSharing.AccountsAsync)] = FakeSharing.Fails(RemoteProblem.GitMissing, "Falta o Git for Windows.");
         await rig.Sharing.StartCommand.ExecuteAsync(null);
         Assert.False(rig.Sharing.Connection!.ShowsForm);
+        Assert.Equal(SharingFocus.Remedy, rig.Focus[^1]); // not on "Desistir"
         Assert.Equal(("Git não encontrado", "Falta o Git for Windows.", "Verificar de novo"), (rig.Page.StatusTitle, rig.Page.StatusMessage, rig.Page.StatusAction!.Text));
         await rig.Sharing.Connection.NextCommand.ExecuteAsync(null); // Enter
         Assert.DoesNotContain(nameof(IVersionSharing.SignInAsync), rig.GitHub.Calls);
@@ -352,7 +353,7 @@ public class SharingViewModelTests
             rig.Page.CancelWorkCommand.Execute(null);
         });
         Assert.Equal(("Entrada cancelada.", null), (rig.Page.StatusTitle, card.Account));
-        Assert.True(card.HasSignedIn); // it may have arrived in the last moment: giving up signs out
+        Assert.True(rig.Sharing.HasUnusedAccount); // it may have arrived in the last moment: giving up signs out
 
         await card.SignInCommand.ExecuteAsync(null);
         await rig.Cancel(nameof(IVersionSharing.ConnectAsync), card.NextCommand);
@@ -453,7 +454,7 @@ public class SharingViewModelTests
         Assert.True(rig.Page is { IsCardOpen: true, ShowList: false });
         Assert.Equal(SharingFocus.DoNotSend, rig.Focus[^1]);
         Assert.DoesNotContain(nameof(IVersionSharing.SendAsync), rig.GitHub.Calls);
-        Assert.Equal(("29/12/2026 09:00, dia 1", "ana/vendas (não é público, conferido agora)", "ana-lima", "3, 6 KB", "Enviar para ana/vendas"),
+        Assert.Equal(("29/12/2026 09:00, dia 1", "ana/vendas (não é público, conferido agora)", "ana-lima", "3 arquivos · 6 KB", "Enviar para ana/vendas"),
             (shown.Version, shown.Repository, shown.Account, shown.FilesText, shown.SendText));
         Assert.Equal(3, shown.Files.Count);
         Assert.Equal("Vão o modelo, o texto das consultas, as páginas, a nota e o seu comentário. Os dados carregados não vão, mas estes vão:", shown.GoesText);
@@ -476,7 +477,7 @@ public class SharingViewModelTests
         Assert.Equal("Vão o modelo, o texto das consultas e as páginas. Os dados carregados não vão.", shown.GoesText);
         Assert.Empty(shown.Extras);
         Assert.Null(shown.PlacesText);
-        Assert.Equal("1, 2 KB", shown.FilesText);
+        Assert.Equal("1 arquivo · 2 KB", shown.FilesText);
     }
 
     [Fact]
@@ -601,7 +602,14 @@ public class SharingViewModelTests
         Assert.False(rig.Sharing.HasCard);
 
         var many = new SendBlockedException(SendBlock.UnreadQuery, "Nada foi enviado.", [.. Enumerable.Range(1, 11).Select(n => $"C{n}")]);
-        Assert.EndsWith("C8 e mais 3.", SharingText.MessageOf(many));
+        Assert.EndsWith("C8 e mais 3. Confira essas consultas no Power Query, salve e guarde outra versão.", SharingText.MessageOf(many));
+
+        foreach (var block in new[] { SendBlock.UnreadQuery, SendBlock.OldDataSource, SendBlock.NoCopy })
+        {
+            rig.GitHub.Before[nameof(IVersionSharing.PrepareAsync)] = _ => Task.FromException(new SendBlockedException(block, Text));
+            await rig.Sharing.PrepareCommand.ExecuteAsync(null);
+            Assert.Equal("Guardar outra versão", rig.Page.StatusAction!.Text);
+        }
     });
 
     [Fact]
@@ -688,7 +696,176 @@ public class SharingViewModelTests
         Assert.Equal(SharingFocus.Bring, rig.Focus[^1]);
     });
 
+    // ---- What was sent and what is there now ----
+
+    /// <summary>The repository was deleted and made again, or the folder is another one.</summary>
+    [Fact]
+    public Task A_version_that_is_not_there_any_more_can_be_sent_again() => UiThread.Run(async () =>
+    {
+        var rig = await Open();
+        await rig.Sharing.PrepareCommand.ExecuteAsync(null);
+        await rig.Sharing.SendCommand.ExecuteAsync(null);
+        Assert.Equal("Nota 80 · enviada", rig.Page.Selected!.Summary);
+        rig.GitHub.There.Clear();
+        await rig.Sharing.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal("Nota 80 · com cópia", rig.Page.Selected!.Summary);
+        Assert.StartsWith("Esta versão não está mais em ana/vendas.", rig.Sharing.SendNote);
+        Assert.True(rig.Sharing.PrepareCommand.CanExecute(null));
+        await rig.Page.DeleteCommand.ExecuteAsync(null);
+        Assert.DoesNotContain("GitHub", rig.Confirm.Asked);
+    });
+
+    /// <summary>It went to another repository before: that does not say anything about this sending.</summary>
+    [Fact]
+    public Task An_uncertain_result_is_not_hidden_by_an_older_sending() => UiThread.Run(async () =>
+    {
+        var rig = new Rig(versions: 0);
+        rig.Store.Add(Manifest(Saved) with { Remote = new RemoteCopy("ana/antigo", "x") }, Reading().Content);
+        await rig.Open();
+        Assert.StartsWith("Esta versão foi enviada para ana/antigo, e não para ana/vendas.", rig.Sharing.SendNote);
+        rig.GitHub.Before[nameof(IVersionSharing.SendAsync)] = FakeSharing.Fails(RemoteProblem.OutcomeUnknown);
+        await rig.Sharing.PrepareCommand.ExecuteAsync(null);
+        await rig.Sharing.SendCommand.ExecuteAsync(null);
+        Assert.Equal("Nota 80 · envio não confirmado", rig.Page.Selected!.Summary);
+        Assert.False(rig.Sharing.PrepareCommand.CanExecute(null));
+    });
+
+    /// <summary>Not being able to read the link is not being disconnected.</summary>
+    [Theory]
+    [InlineData(nameof(IVersionSharing.LinkOfAsync))]
+    [InlineData(nameof(IVersionSharing.BlockOfAsync))]
+    public Task A_link_that_cannot_be_read_now_forgets_nothing(string method) => UiThread.Run(async () =>
+    {
+        var rig = await Open();
+        rig.GitHub.Before[nameof(IVersionSharing.SendAsync)] = FakeSharing.Fails(RemoteProblem.OutcomeUnknown);
+        await rig.Sharing.PrepareCommand.ExecuteAsync(null);
+        rig.GitHub.Before[method] = _ => Task.FromException(new System.IO.IOException("em uso"));
+        await rig.Sharing.SendCommand.ExecuteAsync(null);
+        Assert.True(rig.Sharing.IsLinked);
+        Assert.True(rig.Page.Selected!.IsUncertain);
+        Assert.True(rig.Page.StatusAction!.Command.CanExecute(null));
+        rig.GitHub.Before.Clear();
+        await rig.Page.OpenAsync();
+        Assert.True(rig.Page.Selected!.IsUncertain);
+    });
+
+    [Fact]
+    public Task What_was_brought_stays_in_one_line() => UiThread.Run(async () =>
+    {
+        var rig = await Open(versions: 0);
+        rig.GitHub.There.Add(FakeSharing.Remote("r1", Saved, "linha 1\r\nlinha 2\u202E" + new string('x', 400)));
+        await rig.Sharing.RefreshCommand.ExecuteAsync(null);
+        await rig.Sharing.BringCommand.ExecuteAsync(null);
+        Assert.True(rig.Page.Selected!.IsReadable);
+        Assert.StartsWith("linha 1 linha 2xxx", rig.Page.Selected.Comment);
+        Assert.Equal(VersionsViewModel.MaxComment + 1, rig.Page.Selected.Comment.Length);
+
+        var entry = new VersionEntry("v", Manifest(Saved, "a\nb"), null, 1) { CreatedAt = Saved };
+        var shown = new SendConfirmation(new SendPreview(FakeSharing.LinkTo(report: "ven\u202Edas"), entry, FakeSharing.Package(1)));
+        Assert.Equal(("vendas", "28/12/2026 09:00, a b"), (shown.Folder, shown.Version));
+        Assert.Equal("Enviar a versão 28/12/2026 09:00, a b, 1 arquivo · 2 KB, para ana/vendas (não é público, conferido agora), com a conta ana-lima?", shown.Summary);
+    });
+
+    /// <summary>Between the answer of the service and the list on screen, the old button must not work.</summary>
+    [Fact]
+    public Task Nothing_else_starts_until_the_list_is_read_again() => UiThread.Run(async () =>
+    {
+        var rig = await Open();
+        await rig.Sharing.PrepareCommand.ExecuteAsync(null);
+        var (isReading, goOn) = (new TaskCompletionSource(), new TaskCompletionSource());
+        rig.Store.BeforeList = () => { isReading.TrySetResult(); return goOn.Task; };
+        var sending = rig.Sharing.SendCommand.ExecuteAsync(null);
+        await isReading.Task;
+        Assert.NotNull(rig.GitHub.Sent);
+        Assert.True(rig.Page.IsWorking && rig.Sharing.IsConfirming);
+        Assert.False(rig.Sharing.PrepareCommand.CanExecute(null) || rig.Sharing.StartCommand.CanExecute(null));
+        goOn.SetResult();
+        await sending;
+        Assert.False(rig.Page.IsWorking || rig.Sharing.IsConfirming || rig.Sharing.PrepareCommand.CanExecute(null));
+        Assert.Single(rig.GitHub.Calls, nameof(IVersionSharing.SendAsync));
+    });
+
+    [Fact]
+    public Task What_was_being_confirmed_is_not_there_after_leaving_the_page() => UiThread.Run(async () =>
+    {
+        var rig = await Open();
+        await rig.Sharing.PrepareCommand.ExecuteAsync(null);
+        await rig.Page.OpenAsync(); // "conferido agora" would not be true any more
+        Assert.False(rig.Sharing.HasCard);
+        Assert.True(rig.Sharing.PrepareCommand.CanExecute(null));
+    });
+
+    [Fact]
+    public Task On_another_computer_the_empty_page_says_where_the_versions_are() => UiThread.Run(async () =>
+    {
+        var rig = await Open(versions: 0);
+        Assert.Contains("clique em Atualizar lista", rig.Page.EmptyNote);
+        await rig.Sharing.RefreshCommand.ExecuteAsync(null);
+        Assert.StartsWith("Guarde uma antes", rig.Page.EmptyNote);
+        Assert.StartsWith("Guarde uma antes", (await Open(linked: false, versions: 0)).Page.EmptyNote);
+    });
+
     // ---- Disconnecting and changes in the middle ----
+
+    [Theory]
+    [InlineData(RemoteProblem.Unexpected, "Sair da conta")]
+    [InlineData(RemoteProblem.GitMissing, "Verificar de novo")] // what its message says to click
+    public Task Disconnected_by_half_says_so_and_the_button_signs_out(RemoteProblem problem, string next) => UiThread.Run(async () =>
+    {
+        var rig = await Open();
+        rig.GitHub.Before[nameof(IVersionSharing.UnlinkAsync)] = _ =>
+        {
+            rig.GitHub.Link = null;
+            return Task.FromException(new RemoteException(problem, Text));
+        };
+        await rig.Sharing.DisconnectCommand.ExecuteAsync(null);
+        Assert.False(rig.Sharing.IsLinked);
+        Assert.Equal(("Desconectado. A conta pode ter ficado neste computador.", Text, next), (rig.Page.StatusTitle, rig.Page.StatusMessage, rig.Page.StatusAction!.Text));
+        await ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)rig.Page.StatusAction.Command).ExecuteAsync(null);
+        Assert.Empty(rig.GitHub.Accounts);
+        Assert.Equal(("Você saiu da conta", SharingFocus.Start), (rig.Page.StatusTitle, rig.Focus[^1]));
+    });
+
+    /// <summary>The window was closed in the middle of connecting: nobody uses the account that stayed.</summary>
+    [Fact]
+    public Task Giving_up_also_signs_out_what_stayed_from_before() => UiThread.Run(async () =>
+    {
+        var rig = await Open(linked: false);
+        rig.GitHub.Accounts.Add("ana-lima");
+        await rig.Sharing.StartCommand.ExecuteAsync(null);
+        await rig.Sharing.GiveUpCommand.ExecuteAsync(null);
+        Assert.Empty(rig.GitHub.Accounts);
+    });
+
+    [Fact]
+    public Task Another_file_while_signing_out_still_signs_out() => UiThread.Run(async () =>
+    {
+        var rig = await Open(linked: false);
+        await rig.Sharing.StartCommand.ExecuteAsync(null);
+        await rig.Sharing.Connection!.SignInCommand.ExecuteAsync(null);
+        await rig.During(nameof(IVersionSharing.SignOutUnusedAsync), rig.Sharing.GiveUpCommand, () =>
+        {
+            rig.GitHub.Before.Clear(); // the second time it ends
+            rig.Page.Stop();
+        });
+        Assert.Equal(2, rig.GitHub.Calls.Count(c => c == nameof(IVersionSharing.SignOutUnusedAsync)));
+        Assert.Empty(rig.GitHub.Accounts);
+    });
+
+    /// <summary>The accounts were found right when the file changed: the browser does not open for a page that is gone.</summary>
+    [Fact]
+    public Task After_another_file_the_browser_does_not_open() => UiThread.Run(async () =>
+    {
+        var rig = await Open();
+        rig.GitHub.Before[nameof(IVersionSharing.AccountsAsync)] = async _ =>
+        {
+            await Task.Yield();
+            rig.Page.Stop();
+        };
+        await rig.Sharing.ChangeAccountCommand.ExecuteAsync(null);
+        Assert.DoesNotContain(nameof(IVersionSharing.SignInAsync), rig.GitHub.Calls);
+        Assert.False(rig.Page.IsWorking);
+    });
 
     [Fact]
     public Task Disconnecting_asks_first_and_forgets_the_list() => UiThread.Run(async () =>

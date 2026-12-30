@@ -9,9 +9,11 @@ namespace PbiQuality.App.ViewModels;
 public sealed class VersionRow
 {
     private const int MaxAuthor = 60;
+    private readonly bool _isGone;
 
     /// <param name="isUncertain">It was being sent and nobody knows whether it arrived.</param>
-    public VersionRow(VersionEntry entry, bool isUncertain = false) => (Entry, IsUncertain) = (entry, isUncertain && entry.Manifest?.Remote is null);
+    /// <param name="isGone">It was sent, but it is not there any more.</param>
+    public VersionRow(VersionEntry entry, bool isUncertain = false, bool isGone = false) => (Entry, IsUncertain, _isGone) = (entry, isUncertain, isGone);
 
     public VersionRow(RemoteVersion remote) => Remote = remote;
 
@@ -27,7 +29,8 @@ public sealed class VersionRow
     public string Comment => Entry?.IsNewer == true ? "De um PbiQuality mais novo" : Entry?.Problem is not null ? "Não pôde ser lida" : WrittenComment ?? "Sem comentário";
     /// <summary>False only for a version without one.</summary>
     public bool HasComment => Entry?.Problem is not null || WrittenComment is not null;
-    private string? WrittenComment => Remote is null ? Manifest?.Comment : OneLine(Remote.Info.Comment, VersionsViewModel.MaxComment);
+    /// <summary>Also one that is here may have come from GitHub, written by anyone.</summary>
+    private string? WrittenComment => OneLine(Remote is null ? Manifest?.Comment : Remote.Info.Comment, VersionsViewModel.MaxComment);
 
     /// <summary>It is on this computer and can be compared.</summary>
     public bool IsReadable => Entry is { Problem: null };
@@ -38,7 +41,8 @@ public sealed class VersionRow
     // ---- GitHub ----
 
     public bool IsOnlyRemote => Remote is not null;
-    public bool IsSent => Manifest?.Remote is not null;
+    /// <summary>To the repository of now or to one of before.</summary>
+    public bool IsSent => Manifest?.Remote is not null && !_isGone;
     public bool IsUncertain { get; }
 
     /// <summary>Whoever can write in the repository can write any name.</summary>
@@ -54,14 +58,14 @@ public sealed class VersionRow
     {
         if (IsOnlyRemote) return isSpoken ? [ScoreText ?? "Sem nota", "só no GitHub", $"enviada por {Author}"] : ["Só no GitHub", Author];
         if (!IsReadable) return [FileSize(Entry!.Size)];
-        return [ScoreText ?? "Sem nota", IsSent ? isSpoken ? "enviada ao GitHub" : "enviada" : IsUncertain ? isSpoken ? "envio ao GitHub não confirmado" : "envio não confirmado" : HasCopy ? "com cópia" : "sem cópia"];
+        return [ScoreText ?? "Sem nota", IsUncertain ? isSpoken ? "envio ao GitHub não confirmado" : "envio não confirmado" : IsSent ? isSpoken ? "enviada ao GitHub" : "enviada" : HasCopy ? "com cópia" : "sem cópia"];
     }
 
     public string ContentText => Manifest is null ? "" : string.Join(" · ",
         TableItem.Plural(Manifest.Tables, "tabela", "tabelas"), TableItem.Plural(Manifest.Measures, "medida", "medidas"),
         Manifest.HasPages ? TableItem.Plural(Manifest.Pages, "página", "páginas") : "páginas não lidas");
     public string ScoreLine => ScoreText ?? "Sem nota: o que foi guardado era diferente do que a ferramenta tinha lido. Para ter a nota, salve no Power BI e use Ler de novo antes de guardar.";
-    public string SourceText => Manifest is null ? "" : (Manifest.SavedAt is { } saved ? $"Relatório salvo no Power BI em {Date(saved)}. " : "") + $"Guardada pelo PbiQuality {Manifest.ToolVersion}.";
+    public string SourceText => Manifest is null ? "" : (Manifest.SavedAt is { } saved ? $"Relatório salvo no Power BI em {Date(saved)}. " : "") + $"Guardada pelo PbiQuality {OneLine(Manifest.ToolVersion, MaxAuthor)}.";
 
     public bool HasCopy => Manifest?.Copy is not null;
     public string CopyText => Manifest?.Copy is not { } copy ? "Esta versão foi guardada sem a cópia dos arquivos: dá para comparar, mas não para abrir no Power BI."

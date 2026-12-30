@@ -28,9 +28,6 @@ public sealed partial class ConnectViewModel(IVersionSharing sharing, SharingVie
 
     public string Title => current is null ? "Usar com o GitHub" : "Trocar de conta ou de repositório";
 
-    /// <summary>Signed in from this card: signed out if the user gives up.</summary>
-    public bool HasSignedIn { get; private set; }
-
     /// <summary>Git was found; without it there is nothing to fill in.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsForm))]
@@ -66,7 +63,7 @@ public sealed partial class ConnectViewModel(IVersionSharing sharing, SharingVie
         IsReady = outcome.IsDone;
         if (!IsReady)
         {
-            owner.Focus(SharingFocus.Next);
+            owner.Focus(SharingFocus.Remedy);
             return;
         }
         Show(accounts, accounts.FirstOrDefault(a => IsSame(a, current?.Target.Account)) ?? accounts.FirstOrDefault());
@@ -88,10 +85,12 @@ public sealed partial class ConnectViewModel(IVersionSharing sharing, SharingVie
     private async Task SignInAsync()
     {
         if (page.IsWorking) return;
-        var (before, account, hadSignedIn) = (Account, "", HasSignedIn);
-        HasSignedIn = true; // from here on: cancelled in the last moment, it may have signed in
-        var outcome = await owner.RunAsync("Continue no navegador, na página de entrada do GitHub.", async token => account = await sharing.SignInAsync(token));
-        if (outcome.Error is not null) HasSignedIn = hadSignedIn;
+        var (before, account) = (Account, "");
+        var outcome = await owner.RunAsync("Continue no navegador, na página de entrada do GitHub.", async token =>
+        {
+            owner.HasUnusedAccount = true; // from here on: cancelled or failed in the last moment, it may have signed in
+            account = await sharing.SignInAsync(token);
+        });
         owner.Report(outcome, "Não foi possível entrar", "Entrada cancelada.", SignInAsync);
         if (outcome.IsDone)
         {
@@ -197,16 +196,9 @@ public sealed partial class ConnectViewModel(IVersionSharing sharing, SharingVie
             owner.Focus(SharingFocus.Folder);
             return;
         }
-        var outcome = await owner.RunAsync("Conectando…", async _ =>
-        {
-            await sharing.LinkAsync(file, repository, name);
-            HasSignedIn = false; // the account is in use now
-        });
-        if (outcome.IsDone) await owner.FinishConnectingAsync();
-        else
-        {
-            owner.Report(outcome, "Não foi possível conectar", "Cancelado. Nada mudou.", FinishAsync);
-            owner.Focus(SharingFocus.Folder);
-        }
+        var outcome = await owner.ConnectAsync(repository, name);
+        if (outcome.IsDone) return;
+        owner.Report(outcome, "Não foi possível conectar", "Cancelado. Nada mudou.", FinishAsync);
+        owner.Focus(SharingFocus.Folder);
     }
 }

@@ -59,6 +59,7 @@ public sealed partial class VersionsViewModel : ObservableObject
         {
             if (e.PropertyName == nameof(SharingViewModel.HasCard)) OnCardChanged();
             if (e.PropertyName == nameof(SharingViewModel.IsLinked)) OnPropertyChanged(nameof(Subtitle));
+            if (e.PropertyName is nameof(SharingViewModel.IsLinked) or nameof(SharingViewModel.ListedAt)) OnPropertyChanged(nameof(EmptyNote));
         };
     }
 
@@ -97,6 +98,9 @@ public sealed partial class VersionsViewModel : ObservableObject
     public bool IsCardOpen => IsSaving || Sharing?.HasCard == true;
     public bool ShowEmpty => HasFile && IsListed && !HasVersions && !IsCardOpen && Comparison is null;
     public bool ShowList => HasVersions && !IsCardOpen && Comparison is null;
+    /// <summary>On another computer, the versions may be only on GitHub.</summary>
+    public string EmptyNote => Sharing is { IsLinked: true, ListedAt: null } ? "Se este relatório já tem versões no GitHub, clique em Atualizar lista para trazer uma. Ou guarde a primeira deste computador."
+        : "Guarde uma antes de uma mudança grande. Depois, compare com o relatório atual para ver o que mudou no modelo, nas consultas e nas páginas.";
     public bool ShowDetail => Selected is not null && !IsCardOpen;
     public string TotalText
     {
@@ -179,8 +183,8 @@ public sealed partial class VersionsViewModel : ObservableObject
     /// <summary>Another file took the place of this one.</summary>
     public void Stop()
     {
+        Sharing?.Stop(); // first: what goes on inside Cancel must already know
         _work?.Cancel();
-        Sharing?.Stop();
     }
 
     /// <returns>False when it failed or was cancelled; the page already says so.</returns>
@@ -193,7 +197,8 @@ public sealed partial class VersionsViewModel : ObservableObject
     }
 
     /// <summary>Never throws, and says nothing about how it ended: that is for the caller.</summary>
-    internal async Task<WorkOutcome> TryWorkAsync(string text, Func<CancellationToken, Task> work)
+    /// <param name="then">Runs however it ended, before anything else can start. Must not throw.</param>
+    internal async Task<WorkOutcome> TryWorkAsync(string text, Func<CancellationToken, Task> work, Func<WorkOutcome, Task>? then = null)
     {
         if (IsWorking) return new WorkOutcome(IsBusy: true);
         using var cancel = new CancellationTokenSource();
@@ -202,11 +207,13 @@ public sealed partial class VersionsViewModel : ObservableObject
         (Progress, WorkText) = (null, text);
         try
         {
-            await work(cancel.Token);
-            return new WorkOutcome();
+            var outcome = new WorkOutcome();
+            try { await work(cancel.Token); }
+            catch (OperationCanceledException) when (cancel.IsCancellationRequested) { outcome = new WorkOutcome(WasCancelled: true); }
+            catch (Exception ex) { outcome = new WorkOutcome(Error: ex); }
+            if (then is not null) await then(outcome);
+            return outcome;
         }
-        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { return new WorkOutcome(WasCancelled: true); }
-        catch (Exception ex) { return new WorkOutcome(Error: ex); }
         finally
         {
             _work = null;
@@ -477,7 +484,7 @@ public sealed partial class VersionsViewModel : ObservableObject
         var row = Selected!;
         var what = row.HasCopy ? "O retrato e a cópia dos arquivos desta versão serão apagados deste computador." : "O retrato desta versão será apagado deste computador.";
         if (row.IsSent) what += $" A que está no GitHub, em {row.Entry!.Manifest!.Remote!.Repository}, continua lá.";
-        else if (row.IsUncertain) what += " Se o envio terminou, a que está no GitHub continua lá.";
+        if (row.IsUncertain) what += " Se o envio terminou, a que está no GitHub continua lá.";
         if (!await _services.Confirm.ConfirmAsync("Excluir esta versão?", $"{row.Name}\n\n{what} O relatório aberto não muda. Não dá para desfazer.", "Excluir versão", "Cancelar") || IsWorking) return;
         var index = Versions.TakeWhile(v => v != row).Count();
         if (!await WorkAsync("Excluindo…", "A versão não foi excluída", "Cancelado.", _ => _services.Store.DeleteAsync(row.Entry!))) return;

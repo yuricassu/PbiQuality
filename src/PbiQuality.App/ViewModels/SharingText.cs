@@ -11,6 +11,7 @@ internal static class SharingText
 {
     public const string OutcomeUnknown = "Não sabemos se o envio terminou. Atualize a lista para conferir.";
     private const int MaxQueries = 8;
+    private const int MaxName = 60;
 
     /// <summary>Null for a problem without a name of its own.</summary>
     public static string? TitleOf(RemoteProblem problem) => problem switch
@@ -43,8 +44,9 @@ internal static class SharingText
     public static string MessageOf(SendBlockedException blocked)
     {
         if (blocked.Queries.Count == 0) return blocked.Message;
-        var names = string.Join(", ", blocked.Queries.Take(MaxQueries));
-        var more = blocked.Queries.Count - MaxQueries;
-        return $"{blocked.Message} {(blocked.Queries.Count == 1 ? "Consulta" : "Consultas")}: {names}{(more > 0 ? $" e mais {more}" : "")}.";
+        var names = string.Join(", ", blocked.Queries.Take(MaxQueries).Select(q => VersionRow.OneLine(q, MaxName)));
+        var (more, isOne) = (blocked.Queries.Count - MaxQueries, blocked.Queries.Count == 1);
+        return $"{blocked.Message} {(isOne ? "Consulta" : "Consultas")}: {names}{(more > 0 ? $" e mais {more}" : "")}."
+            + (blocked.Block == SendBlock.UnreadQuery ? $" Confira {(isOne ? "essa consulta" : "essas consultas")} no Power Query, salve e guarde outra versão." : "");
     }
 }

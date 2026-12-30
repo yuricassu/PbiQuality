@@ -34,7 +34,7 @@ public partial class VersionsPage : Page
             _versions.ReturnedToList -= FocusList;
             if (_versions.Sharing is { } old) old.FocusRequested -= FocusSharing;
         }
-        _versions = versions;
+        (_versions, _focusWanted) = (versions, null);
         if (_versions is null) return;
         _versions.SavingStarted += FocusComment;
         _versions.ComparisonShown += FocusComparison;
@@ -75,6 +75,7 @@ public partial class VersionsPage : Page
         var element = target switch
         {
             SharingFocus.CancelWork => CancelButton,
+            SharingFocus.Remedy => StatusButton,
             SharingFocus.Send => SendButton,
             SharingFocus.Bring => BringButton,
             _ => SharingBar.For(target) ?? ConnectCard.For(target) ?? SendCard.For(target),

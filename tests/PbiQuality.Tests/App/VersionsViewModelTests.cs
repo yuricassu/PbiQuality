@@ -41,7 +41,12 @@ public class VersionsViewModelTests
         public Func<CancellationToken, Task>? BeforeSave { get; set; }
         public string? ExportedTo { get; private set; }
         public string Folder => "x";
-        public Task<IReadOnlyList<VersionEntry>> ListAsync(string file) => Task.FromResult<IReadOnlyList<VersionEntry>>(Kept.Keys.Reverse().ToList());
+        public Func<Task>? BeforeList { get; set; }
+        public async Task<IReadOnlyList<VersionEntry>> ListAsync(string file)
+        {
+            if (BeforeList is not null) await BeforeList();
+            return Kept.Keys.Reverse().ToList();
+        }
 
         public async Task<VersionEntry> SaveAsync(VersionManifest manifest, VersionContent content, CopySource? copy, IProgress<double>? progress, CancellationToken cancellationToken)
         {

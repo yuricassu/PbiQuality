@@ -87,7 +87,7 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <ui:TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="Escolha uma pasta só se for deste mesmo relatório: as versões de lá e as daqui aparecem numa lista só." />
+                                <ui:TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="Só escolha uma pasta que já seja deste relatório: as versões de lá e as daqui aparecem na mesma lista." />
                             </StackPanel>
                             <StackPanel Visibility="{Binding UsesNewFolder, Converter={StaticResource BoolToVisibility}}">
                                 <Label Margin="0,12,0,4" Padding="0" Target="{Binding ElementName=FolderBox}" Content="Nome da pasta nova" />

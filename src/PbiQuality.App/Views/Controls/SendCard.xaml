@@ -40,10 +40,10 @@
                     <ui:TextBlock Style="{StaticResource FactName}" Text="Versão" />
                     <ui:TextBlock Style="{StaticResource Fact}" Text="{Binding Version}" ToolTip="{Binding Version}" />
                     <ui:TextBlock Grid.Row="1" Style="{StaticResource FactName}" Text="Repositório" />
-                    <ui:TextBlock Grid.Row="1" Style="{StaticResource Fact}" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Repository}" />
+                    <ui:TextBlock Grid.Row="1" Style="{StaticResource Fact}" FontTypography="BodyStrong" TextWrapping="Wrap" Text="{Binding Repository}" />
                     <ui:TextBlock Grid.Row="2" Style="{StaticResource FactName}" Text="Conta" />
-                    <ui:TextBlock Grid.Row="2" Style="{StaticResource Fact}" Text="{Binding Account}" ToolTip="{Binding Account}" />
-                    <ui:TextBlock Grid.Row="3" Style="{StaticResource FactName}" Text="Arquivos" />
+                    <ui:TextBlock Grid.Row="2" Style="{StaticResource Fact}" FontTypography="BodyStrong" Text="{Binding Account}" ToolTip="{Binding Account}" />
+                    <ui:TextBlock Grid.Row="3" Style="{StaticResource FactName}" Text="O que vai" />
                     <ui:TextBlock Grid.Row="3" Style="{StaticResource Fact}">
                         <Run Text="{Binding FilesText, Mode=OneWay}" /><Run Text=", na pasta " /><Run Text="{Binding Folder, Mode=OneWay}" />
                     </ui:TextBlock>
@@ -55,8 +55,9 @@
                     <TextBlock MaxWidth="480" TextTrimming="CharacterEllipsis" Text="{Binding SendText}" />
                 </ui:Button>
                 <ui:Button x:Name="DoNotSendButton" Margin="8,0,0,0" Content="Cancelar" IsCancel="True" Command="{Binding DataContext.DoNotSendCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                           AutomationProperties.Name="Cancelar, não enviar" />
+                           AutomationProperties.Name="Cancelar, não enviar" AutomationProperties.HelpText="{Binding Summary}" />
             </StackPanel>
+            <ui:TextBlock DockPanel.Dock="Bottom" FontTypography="Body" TextWrapping="Wrap" Margin="0,12,0,0" Text="{Binding ForeverText}" />
             <Grid Margin="0,12,0,0" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="3*" />
@@ -83,7 +84,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,8,0,0" Text="{Binding PasswordText}" />
-                        <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,8,0,0" Text="{Binding ForeverText}" />
+                        <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,8,0,0" Text="{Binding WhoText}" />
                     </StackPanel>
                 </ScrollViewer>
                 <ui:ListView x:Name="FileList" Grid.Column="2" ItemsSource="{Binding Files}" SelectionMode="Single" IsSynchronizedWithCurrentItem="False" AutomationProperties.Name="Arquivos que vão"

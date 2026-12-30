@@ -20,10 +20,13 @@ public sealed class SendConfirmation(SendPreview preview)
     public string Account => Preview.Link.Target.Account;
 
     /// <summary>In the repository: the reports of others may be beside it.</summary>
-    public string Folder => Preview.Link.Report;
-    public string FilesText => $"{Preview.Package.Files.Count}, {VersionRow.FileSize(Preview.Package.Size)}";
+    public string Folder => VersionRow.OneLine(Preview.Link.Report, ConnectViewModel.MaxFolder) ?? "";
+    public string FilesText => $"{TableItem.Plural(Preview.Package.Files.Count, "arquivo", "arquivos")} · {VersionRow.FileSize(Preview.Package.Size)}";
     public IReadOnlyList<SentFile> Files { get; } = [.. preview.Package.Files.Select(f => new SentFile(f.Path, VersionRow.FileSize(f.Content.LongLength)))];
     public string SendText => $"Enviar para {Address}";
+
+    /// <summary>To a screen reader, which starts on the button that does not send.</summary>
+    public string Summary => $"Enviar a versão {Version}, {FilesText}, para {Repository}, com a conta {Account}?";
 
     public string GoesText => $"Vão {ChangeText.Join(new[]
         {
@@ -39,5 +42,6 @@ public sealed class SendConfirmation(SendPreview preview)
 
     public string? PlacesText => Preview.QueriesWithPlaces > 0 ? $"{TableItem.Plural(Preview.QueriesWithPlaces, "consulta mostra", "consultas mostram")} servidor ou pasta." : null;
     public string PasswordText => "Procuramos as formas mais comuns de senha. Não achar não garante que não haja.";
-    public string ForeverText => "Quem tem acesso ao repositório vê tudo isto, e o PbiQuality não apaga o que já foi enviado. Confira se a sua empresa permite.";
+    public string WhoText => "Quem tem acesso ao repositório vê tudo isto.";
+    public string ForeverText => "O PbiQuality não apaga o que já foi enviado. Confira se a sua empresa permite.";
 }

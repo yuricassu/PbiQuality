@@ -31,6 +31,8 @@ public enum SharingFocus
     Version,
     /// <summary>What stops the work that just started.</summary>
     CancelWork,
+    /// <summary>The button under the message, which does what it says.</summary>
+    Remedy,
 }
 
 /// <summary>What is known without the network.</summary>
@@ -51,6 +53,7 @@ public sealed partial class SharingViewModel : ObservableObject
     private IReadOnlyList<RemoteVersion>? _listed;
     private SharingFocus _opener;
     private bool _isStopped;
+    private bool _isRunning;
 
     public SharingViewModel(IVersionSharing sharing, IConfirmationService confirm, VersionsViewModel page, string file)
     {
@@ -111,8 +114,15 @@ public sealed partial class SharingViewModel : ObservableObject
 
     internal void Show(SharingState state)
     {
-        if (state.Problem is { } problem) _page.Say(InfoBarSeverity.Warning, "Não foi possível abrir a ligação com o GitHub", VersionsViewModel.Explain(problem));
+        if (state.Problem is { } problem)
+        {
+            // Not knowing is not being disconnected: what was known stays, also that a sending was not confirmed.
+            _page.Say(InfoBarSeverity.Warning, "Não foi possível abrir a ligação com o GitHub", VersionsViewModel.Explain(problem));
+            return;
+        }
         Block = state.Block;
+        if (Block is null) ShowsBlock = false;
+        else Confirmation = null;
         if (state.Link == Link) return;
         // Connected, disconnected or changed, here or in Configurações: what was listed or shown was of another place.
         if (state.Link?.Target.Address != Link?.Target.Address || state.Link?.Report != Link?.Report) _uncertain.Clear();
@@ -123,34 +133,38 @@ public sealed partial class SharingViewModel : ObservableObject
     /// <summary>The same version, here and there, is one row.</summary>
     internal IReadOnlyList<VersionRow> Merge(IReadOnlyList<VersionEntry> here)
     {
-        var rows = here.Select(e => new VersionRow(e, _uncertain.Contains(e.Folder))).ToList();
+        var rows = here.Select(e => new VersionRow(e, _uncertain.Contains(e.Folder) && !IsHere(e.Manifest?.Remote), IsGone(e.Manifest?.Remote))).ToList();
         if (_listed is null) return rows;
         var known = here.Select(e => e.Manifest?.Remote?.Id).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var onlyThere = _listed.Where(r => known.Add(r.Id)).Select(r => new VersionRow(r)).ToList();
         return onlyThere.Count == 0 ? rows : [.. rows.Concat(onlyThere).OrderByDescending(r => r.CreatedAt)];
     }
 
-    /// <summary>The page was opened again: what was checked before is not "agora".</summary>
-    internal void OnOpened() => IsJustChecked = false;
+    /// <summary>The page was opened again: what was checked before is not "agora", neither in the line nor in what is being confirmed.</summary>
+    internal void OnOpened() => (IsJustChecked, Confirmation) = (false, null);
 
     // ---- Work and what is said about it ----
 
-    /// <summary>Another file took the place of this one: what was signed in for nothing is signed out.</summary>
+    /// <summary>Another file took the place of this one: nothing else starts, and what was signed in for nothing is signed out.</summary>
     internal void Stop()
     {
         _isStopped = true;
-        if (!_page.IsWorking) _ = LeaveAccountAsync();
+        if (!_isRunning) _ = LeaveAccountAsync();
     }
 
-    internal async Task<WorkOutcome> RunAsync(string text, Func<CancellationToken, Task> work)
+    /// <param name="then">However it ended, and before anything else can start: what changed is read again here.</param>
+    internal async Task<WorkOutcome> RunAsync(string text, Func<CancellationToken, Task> work, Func<WorkOutcome, Task>? then = null)
     {
-        IsJustChecked = false;
+        if (_isStopped) return new WorkOutcome(WasCancelled: true);
+        if (_page.IsWorking) return new WorkOutcome(IsBusy: true);
+        (IsJustChecked, _isRunning) = (false, true);
         var outcome = await _page.TryWorkAsync(text, token =>
         {
             Focus(SharingFocus.CancelWork); // the button that was clicked cannot keep it: everything else waits
             return work(token);
-        });
-        if (_isStopped && !outcome.IsBusy) await LeaveAccountAsync();
+        }, then);
+        _isRunning = false;
+        if (_isStopped) await LeaveAccountAsync();
         return outcome;
     }
 
@@ -165,7 +179,7 @@ public sealed partial class SharingViewModel : ObservableObject
             case null: break;
             case SendBlockedException blocked:
                 _page.Say(InfoBarSeverity.Warning, SharingText.TitleOf(blocked.Block), SharingText.MessageOf(blocked),
-                    blocked.Block is SendBlock.NoCopy or SendBlock.Secret ? new StatusAction("Guardar outra versão", _page.StartSavingCommand) : null);
+                    blocked.Block is not (SendBlock.Pbix or SendBlock.InsideGit) ? new StatusAction("Guardar outra versão", _page.StartSavingCommand) : null);
                 break;
             case RemoteException remote:
                 var isDoubt = remote.Problem is RemoteProblem.VisibilityUnknown or RemoteProblem.Behind or RemoteProblem.OutcomeUnknown or RemoteProblem.Public;
@@ -183,8 +197,8 @@ public sealed partial class SharingViewModel : ObservableObject
     private StatusAction? NextOf(RemoteProblem problem, Func<Task> retry) => problem switch
     {
         RemoteProblem.GitMissing or RemoteProblem.GitTooOld => Again("Verificar de novo", retry),
-        RemoteProblem.Behind or RemoteProblem.OutcomeUnknown or RemoteProblem.Refused => new StatusAction("Atualizar lista", RefreshCommand),
         _ when Connection is not null => null,
+        RemoteProblem.Behind or RemoteProblem.OutcomeUnknown or RemoteProblem.Refused => new StatusAction("Atualizar lista", RefreshCommand),
         RemoteProblem.SignInFailed => Again("Entrar de novo", () => OpenAsync(signsIn: true)),
         RemoteProblem.NoAccess => new StatusAction("Trocar de conta", ChangeAccountCommand),
         RemoteProblem.Public or RemoteProblem.NotOurs => new StatusAction("Usar outro repositório", ChangeRepositoryCommand),
@@ -203,6 +217,9 @@ public sealed partial class SharingViewModel : ObservableObject
     private bool _showsBlock;
 
     public bool IsConnecting => Connection is not null;
+
+    /// <summary>An account signed in from the card, and no file uses it yet: it leaves if the user gives up or opens another file.</summary>
+    internal bool HasUnusedAccount { get; set; }
 
     /// <summary>One of the cards has the place of the list.</summary>
     public bool HasCard => IsConnecting || IsConfirming || ShowsBlock;
@@ -245,14 +262,23 @@ public sealed partial class SharingViewModel : ObservableObject
         return Connection.StartAsync(signsIn);
     }
 
-    /// <summary>The card connected: it gives its place back to the list.</summary>
-    internal async Task FinishConnectingAsync()
+    /// <summary>The last step of the card: when it connected, the list has its place back.</summary>
+    internal async Task<WorkOutcome> ConnectAsync(RemoteRepository repository, string folder)
     {
-        Connection = null;
-        await _page.LoadAsync();
+        var outcome = await RunAsync("Conectando…", async _ =>
+        {
+            await _sharing.LinkAsync(_file, repository, folder);
+            HasUnusedAccount = false;
+        }, async ended =>
+        {
+            await _page.LoadAsync();
+            if (ended.IsDone) Connection = null;
+        });
+        if (!outcome.IsDone) return outcome;
         IsJustChecked = true;
-        _page.Say(InfoBarSeverity.Success, $"Conectado a {Repository}", "Nada foi enviado ainda. Atualize a lista para ver o que já está lá.");
+        _page.Say(InfoBarSeverity.Success, $"Conectado a {Repository}", "Nada foi enviado ainda. Atualize a lista para ver o que já está lá, ou escolha uma versão e use Enviar para o GitHub, no fim dos detalhes.");
         Focus(SharingFocus.Refresh);
+        return outcome;
     }
 
     [RelayCommand]
@@ -261,20 +287,33 @@ public sealed partial class SharingViewModel : ObservableObject
         if (Connection is not { } card || _page.IsWorking) return;
         Connection = null;
         _page.Say(InfoBarSeverity.Informational, null);
-        if (card.HasSignedIn) await SignOutAsync();
+        // Not connected, an account may also be left from a window that was closed in the middle.
+        if (HasUnusedAccount || !IsLinked && card.Accounts.Count > 0) await SignOutAsync();
         Focus(_opener);
     }
 
-    private async Task SignOutAsync()
+    private async Task<bool> SignOutAsync()
     {
-        var outcome = await RunAsync("Saindo da conta…", _sharing.SignOutUnusedAsync);
-        if (!outcome.IsDone) Report(outcome, "Não foi possível sair da conta", "A conta em que você entrou continua neste computador.", SignOutAsync);
+        var outcome = await RunAsync("Saindo da conta…", async token =>
+        {
+            await _sharing.SignOutUnusedAsync(token);
+            HasUnusedAccount = false;
+        });
+        if (!outcome.IsDone) Report(outcome, "Não foi possível sair da conta", "A conta em que você entrou continua neste computador.", SignOutAgainAsync);
+        return outcome.IsDone;
+    }
+
+    private async Task SignOutAgainAsync()
+    {
+        if (await SignOutAsync()) _page.Say(InfoBarSeverity.Success, "Você saiu da conta");
+        Focus(IsLinked ? SharingFocus.Options : SharingFocus.Start);
     }
 
     private async Task LeaveAccountAsync()
     {
-        if (Connection is not { HasSignedIn: true }) return;
         Connection = null;
+        if (!HasUnusedAccount) return;
+        HasUnusedAccount = false;
         try { await _sharing.SignOutUnusedAsync(CancellationToken.None); }
         catch (Exception) { /* nobody is looking at this page any more, and the next one that gives up tries again */ }
     }
@@ -282,17 +321,23 @@ public sealed partial class SharingViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanUseLink))]
     private async Task DisconnectAsync()
     {
-        var (repository, account) = (Repository, Link!.Target.Account);
+        if (Link is not { Target.Account: var account }) return;
+        var repository = Repository;
         if (!await _confirm.ConfirmAsync("Desconectar do GitHub?", $"As versões deste computador ficam aqui, e as que já foram enviadas continuam em {repository}.\n\n"
                 + $"Se nenhum outro relatório usa a conta {account}, o PbiQuality também sai dela.", "Desconectar", "Cancelar") || !IsFree)
         {
             Focus(SharingFocus.Options);
             return;
         }
-        var outcome = await RunAsync("Desconectando…", token => _sharing.UnlinkAsync(_file, token));
-        await _page.LoadAsync(); // what is true now, however it ended
-        Report(outcome, "Não foi possível desconectar", IsLinked ? "Cancelado. O relatório continua conectado." : "Desconectado. A conta pode ter ficado neste computador.", DisconnectAsync);
+        var outcome = await RunAsync("Desconectando…", token => _sharing.UnlinkAsync(_file, token), async ended =>
+        {
+            if (ended.IsDone) Show(new SharingState(null, Block));
+            await _page.LoadAsync(); // what is true now, however it ended
+        });
         if (outcome.IsDone) _page.Say(InfoBarSeverity.Success, "Desconectado do GitHub", $"O que já foi enviado continua em {repository}.");
+        else if (IsLinked) Report(outcome, "Não foi possível desconectar", "Cancelado. O relatório continua conectado.", DisconnectAsync);
+        else _page.Say(InfoBarSeverity.Warning, "Desconectado. A conta pode ter ficado neste computador.",
+            outcome.Error is { } error ? VersionsViewModel.Explain(error) : null, Again(outcome.Error is RemoteException { Problem: RemoteProblem.GitMissing or RemoteProblem.GitTooOld } ? "Verificar de novo" : "Sair da conta", SignOutAgainAsync));
         Focus(IsLinked ? SharingFocus.Options : SharingFocus.Start);
     }
 
@@ -302,12 +347,15 @@ public sealed partial class SharingViewModel : ObservableObject
     private async Task RefreshAsync()
     {
         IReadOnlyList<RemoteVersion> listed = [];
-        var outcome = await RunAsync("Atualizando a lista…", async token => listed = await _sharing.ListAsync(_file, token));
-        if (outcome.IsDone)
+        var outcome = await RunAsync("Atualizando a lista…", async token => listed = await _sharing.ListAsync(_file, token), async ended =>
         {
+            if (!ended.IsDone) return;
             (_listed, ListedAt) = (listed, DateTime.Now);
             _uncertain.Clear(); // the versions of this computer that are there were noted
             await _page.LoadAsync();
+        });
+        if (outcome.IsDone)
+        {
             _page.Say(InfoBarSeverity.Success, "Lista atualizada", listed.Count == 0 ? $"Ainda não há versões deste relatório em {Repository}." : $"{TableItem.Plural(listed.Count, "versão", "versões")} em {Repository}.");
         }
         Report(outcome, "A lista não foi atualizada", "Cancelado. A lista ficou como estava.", RefreshAsync);
@@ -322,7 +370,12 @@ public sealed partial class SharingViewModel : ObservableObject
     private SendConfirmation? _confirmation;
     public bool IsConfirming => Confirmation is not null;
 
-    private bool IsHere(RemoteCopy? copy) => copy is not null && copy.Repository.Equals(Repository, StringComparison.OrdinalIgnoreCase);
+    /// <summary>It was sent to the repository of now.</summary>
+    private bool WasSentHere(RemoteCopy? copy) => copy is not null && copy.Repository.Equals(Repository, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Sent there, but the list that was read does not have it: the repository was made again, or the folder is another one.</summary>
+    private bool IsGone(RemoteCopy? copy) => WasSentHere(copy) && _listed is not null && !_listed.Any(r => r.Id.Equals(copy!.Id, StringComparison.OrdinalIgnoreCase));
+    private bool IsHere(RemoteCopy? copy) => WasSentHere(copy) && !IsGone(copy);
 
     public bool ShowSend => IsLinked && _page.Selected?.IsReadable == true;
     public bool CanSendSelected => ShowSend && Block is null && _page.Selected is { HasCopy: true, IsUncertain: false } row && !IsHere(row.Entry!.Manifest!.Remote);
@@ -332,6 +385,8 @@ public sealed partial class SharingViewModel : ObservableObject
         { Entry.Manifest.Remote: { } remote } when IsHere(remote) => $"Esta versão está em {Repository}.",
         _ when Block is not null => Block.Message,
         { HasCopy: false } => "Esta versão foi guardada sem os arquivos e não pode ser enviada. Guarde outra com a cópia.",
+        { Entry.Manifest.Remote: { } gone } when IsGone(gone) => $"Esta versão não está mais em {Repository}. Antes de enviar, você vê tudo o que vai e confirma.",
+        { Entry.Manifest.Remote.Repository: var other } => $"Esta versão foi enviada para {VersionRow.OneLine(other, VersionsViewModel.MaxComment)}, e não para {Repository}. Antes de enviar, você vê tudo o que vai e confirma.",
         _ => "Antes de enviar, você vê tudo o que vai e confirma.",
     };
 
@@ -377,28 +432,29 @@ public sealed partial class SharingViewModel : ObservableObject
     private async Task SendAsync()
     {
         if (Confirmation is not { } confirmation || _page.IsWorking) return;
-        var (sent, wasTooLate) = ((RemoteVersion?)null, false);
+        var (sent, wasTooLate, isUncertain) = ((RemoteVersion?)null, false, false);
+        var version = confirmation.Preview.Version;
         var outcome = await RunAsync($"Enviando para {confirmation.Address}…", async token =>
         {
             sent = await _sharing.SendAsync(confirmation.Preview, _page.Watch(), token);
             wasTooLate = token.IsCancellationRequested;
+        }, async ended =>
+        {
+            // Only these are sure that nothing arrived.
+            isUncertain = ended.Error is not (null or SendBlockedException or RemoteException { Problem: not RemoteProblem.OutcomeUnknown });
+            if (isUncertain) _uncertain.Add(version.Folder);
+            if (sent is not null && _listed is not null) _listed = [sent, .. _listed];
+            await _page.LoadAsync();
+            // Whatever happened, another try starts from a new check of the files and of the repository.
+            Confirmation = null;
         });
-        // Whatever happened, another try starts from a new check of the files and of the repository.
-        Confirmation = null;
-        var version = confirmation.Preview.Version;
         if (sent is not null)
         {
-            _listed = _listed is null ? null : [sent, .. _listed];
-            await _page.LoadAsync();
             IsJustChecked = true;
             _page.Say(InfoBarSeverity.Success, "Versão enviada", (wasTooLate ? "Ela já tinha chegado quando você cancelou. " : "") + $"{confirmation.Version} está em {confirmation.Address}.");
             Focus(SharingFocus.Version);
             return;
         }
-        // Only these are sure that nothing arrived.
-        var isUncertain = outcome.Error is not (null or SendBlockedException or RemoteException { Problem: not RemoteProblem.OutcomeUnknown });
-        if (isUncertain) _uncertain.Add(version.Folder);
-        await _page.LoadAsync();
         if (isUncertain) _page.Say(InfoBarSeverity.Warning, SharingText.TitleOf(RemoteProblem.OutcomeUnknown), SharingText.OutcomeUnknown, new StatusAction("Atualizar lista", RefreshCommand));
         else Report(outcome, "A versão não foi enviada", "Envio cancelado. Nada foi enviado.", () => PrepareAsync(new VersionRow(version)));
         Focus(isUncertain ? SharingFocus.Refresh : SharingFocus.Send);
@@ -415,10 +471,10 @@ public sealed partial class SharingViewModel : ObservableObject
     {
         if (!Select(row) || !CanBring()) return;
         VersionEntry? brought = null;
-        var outcome = await RunAsync("Trazendo a versão…", async token => brought = await _sharing.BringAsync(_file, row.Remote!, _page.Watch(), token));
+        var outcome = await RunAsync("Trazendo a versão…", async token => brought = await _sharing.BringAsync(_file, row.Remote!, _page.Watch(), token),
+            ended => ended.IsDone ? _page.LoadAsync(brought!.Folder) : Task.CompletedTask);
         if (outcome.IsDone)
         {
-            await _page.LoadAsync(brought!.Folder);
             _page.Say(InfoBarSeverity.Success, "Versão trazida para este computador", "Agora dá para comparar, salvar uma cópia e excluir, como as outras.");
             Focus(SharingFocus.Version);
             return;
