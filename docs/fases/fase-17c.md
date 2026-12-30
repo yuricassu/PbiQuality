@@ -4,7 +4,7 @@
 
 - **Etapa da fase:** Tarefas em andamento. Quadro aprovado pelo usuário em 29/12/2026
 - **Em andamento agora:** T6, em testes
-- **Próximo passo:** T6. Ler antes as quatro seções "O que a T… entregou"
+- **Próximo passo:** juntar a T6 e fazer a validação da fase com o usuário
 
 Os dois textos de "Regras aprovadas" foram aprovados pelo usuário em 29/12/2026 e estão no `CLAUDE.md`.
 

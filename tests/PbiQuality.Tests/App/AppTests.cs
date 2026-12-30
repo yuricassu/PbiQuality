@@ -148,12 +148,12 @@ public class MainViewModelTests
     {
         var store = new VersionsViewModelTests.Store();
         var sharing = new FakeSharing(store) { Link = linked ? FakeSharing.LinkTo() : null };
-        var services = new VersionServices(new VersionsViewModelTests.Reader(() => throw new InvalidOperationException()), store, new VersionsViewModelTests.Confirm(true), () => null) { Sharing = sharing };
+        var services = new VersionServices(new VersionsViewModelTests.Reader(() => Task.FromResult(VersionsViewModelTests.Reading())), store, new VersionsViewModelTests.Confirm(true), () => null) { Sharing = sharing };
         var vm = new MainViewModel(new FakeModels(_ => Task.FromResult(Empty), Desktop), new NoStore(), _ => { }, new NoReport(), new NoFiles(), versions: services);
         vm.VersionsPageRequested += then => then();
         await vm.StartAsync(null);
         await vm.Versions!.LoadAsync();
-        vm.Versions.StartSavingCommand.Execute(null);
+        await vm.Versions.StartSavingCommand.ExecuteAsync(null);
         Assert.True(vm.Versions.IsSaving);
 
         vm.ChangeSharingCommand.Execute(null);
