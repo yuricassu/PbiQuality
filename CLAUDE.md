@@ -6,10 +6,10 @@ e um relatório HTML com pontos bons, ruins e melhorias.
 
 ## Stack
 
-- C# / .NET 8 (`global.json` fixa o SDK 8.0.x). Windows x64.
-- Interface: WPF (`net8.0-windows`) com WPF-UI (Fluent) e CommunityToolkit.Mvvm, só no projeto `PbiQuality.App`.
+- C# / .NET 10 (`global.json` fixa o SDK 10.0.x, a partir do 10.0.405). Windows x64.
+- Interface: WPF (`net10.0-windows`) com WPF-UI (Fluent) e CommunityToolkit.Mvvm, só no projeto `PbiQuality.App`.
 - Conexão com o modelo: TOM (`Microsoft.AnalysisServices.NetCore.retail.amd64`), só no projeto `PbiQuality.Tom`.
-- Testes: xUnit em `tests/PbiQuality.Tests` (`net8.0-windows`; cobre também ViewModels e serviços da App, com serviços falsos).
+- Testes: xUnit em `tests/PbiQuality.Tests` (`net10.0-windows`; cobre também ViewModels e serviços da App, com serviços falsos).
 
 ## Comandos
 

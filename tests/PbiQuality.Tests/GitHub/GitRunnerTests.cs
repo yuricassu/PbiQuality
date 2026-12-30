@@ -248,7 +248,7 @@ public sealed class GitRunnerTests : IDisposable
     [Fact]
     public async Task A_reader_that_fails_ends_git_and_is_the_error_that_is_seen()
     {
-        var command = new GitCommand("-c", "alias.muito=!yes", "muito") { Output = async (stream, token) => { await stream.ReadAsync(new byte[10], token); throw new InvalidDataException("x"); } };
+        var command = new GitCommand("-c", "alias.muito=!yes", "muito") { Output = async (stream, token) => { await stream.ReadExactlyAsync(new byte[10], token); throw new InvalidDataException("x"); } };
         await Assert.ThrowsAsync<InvalidDataException>(() => _git.RunAsync(command, default));
     }
 

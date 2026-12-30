@@ -212,7 +212,7 @@ dotnet test
 dotnet run --project src/PbiQuality.App                    # procura o Power BI Desktop aberto
 dotnet run --project src/PbiQuality.App -- localhost:PORTA   # como o Power BI chama
 dotnet run --project src/PbiQuality.Cli -- PASTA_DO_PROJETO  # o comando sem janela
-.\tools\package.ps1                                        # gera o pacote em artifacts\pacote (precisa do .NET 8 SDK)
+.\tools\package.ps1                                        # gera o pacote em artifacts\pacote (precisa do .NET 10 SDK)
 .\tools\install.ps1                                        # gera o pacote e abre o instalador
 ```
 
