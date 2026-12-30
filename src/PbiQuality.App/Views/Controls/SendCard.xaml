@@ -44,7 +44,7 @@
                     <ui:TextBlock Grid.Row="2" Style="{StaticResource FactName}" Text="Conta" />
                     <ui:TextBlock Grid.Row="2" Style="{StaticResource Fact}" FontTypography="BodyStrong" Text="{Binding Account}" ToolTip="{Binding Account}" />
                     <ui:TextBlock Grid.Row="3" Style="{StaticResource FactName}" Text="O que vai" />
-                    <ui:TextBlock Grid.Row="3" Style="{StaticResource Fact}">
+                    <ui:TextBlock Grid.Row="3" Style="{StaticResource Fact}" ToolTip="{Binding Folder}">
                         <Run Text="{Binding FilesText, Mode=OneWay}" /><Run Text=", na pasta " /><Run Text="{Binding Folder, Mode=OneWay}" />
                     </ui:TextBlock>
                 </Grid>

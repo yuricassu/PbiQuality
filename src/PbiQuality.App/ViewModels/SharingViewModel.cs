@@ -158,12 +158,16 @@ public sealed partial class SharingViewModel : ObservableObject
         if (_isStopped) return new WorkOutcome(WasCancelled: true);
         if (_page.IsWorking) return new WorkOutcome(IsBusy: true);
         (IsJustChecked, _isRunning) = (false, true);
-        var outcome = await _page.TryWorkAsync(text, token =>
+        WorkOutcome outcome;
+        try
         {
-            Focus(SharingFocus.CancelWork); // the button that was clicked cannot keep it: everything else waits
-            return work(token);
-        }, then);
-        _isRunning = false;
+            outcome = await _page.TryWorkAsync(text, token =>
+            {
+                Focus(SharingFocus.CancelWork); // the button that was clicked cannot keep it: everything else waits
+                return work(token);
+            }, then);
+        }
+        finally { _isRunning = false; }
         if (_isStopped) await LeaveAccountAsync();
         return outcome;
     }
@@ -197,7 +201,7 @@ public sealed partial class SharingViewModel : ObservableObject
     private StatusAction? NextOf(RemoteProblem problem, Func<Task> retry) => problem switch
     {
         RemoteProblem.GitMissing or RemoteProblem.GitTooOld => Again("Verificar de novo", retry),
-        _ when Connection is not null => null,
+        _ when Connection is { } card => card.IsReady ? null : Again("Tentar de novo", retry),
         RemoteProblem.Behind or RemoteProblem.OutcomeUnknown or RemoteProblem.Refused => new StatusAction("Atualizar lista", RefreshCommand),
         RemoteProblem.SignInFailed => Again("Entrar de novo", () => OpenAsync(signsIn: true)),
         RemoteProblem.NoAccess => new StatusAction("Trocar de conta", ChangeAccountCommand),
@@ -265,18 +269,20 @@ public sealed partial class SharingViewModel : ObservableObject
     /// <summary>The last step of the card: when it connected, the list has its place back.</summary>
     internal async Task<WorkOutcome> ConnectAsync(RemoteRepository repository, string folder)
     {
+        SharingLink? link = null;
         var outcome = await RunAsync("Conectando…", async _ =>
         {
-            await _sharing.LinkAsync(_file, repository, folder);
+            link = await _sharing.LinkAsync(_file, repository, folder);
             HasUnusedAccount = false;
         }, async ended =>
         {
+            if (ended.IsDone) Show(new SharingState(link, Block)); // known, even if it cannot be read now
             await _page.LoadAsync();
             if (ended.IsDone) Connection = null;
         });
         if (!outcome.IsDone) return outcome;
         IsJustChecked = true;
-        _page.Say(InfoBarSeverity.Success, $"Conectado a {Repository}", "Nada foi enviado ainda. Atualize a lista para ver o que já está lá, ou escolha uma versão e use Enviar para o GitHub, no fim dos detalhes.");
+        _page.Say(InfoBarSeverity.Success, $"Conectado a {Repository}", "Nenhuma versão foi enviada agora. Atualize a lista para ver o que já está lá, ou escolha uma versão e use Enviar para o GitHub, no fim dos detalhes.");
         Focus(SharingFocus.Refresh);
         return outcome;
     }
@@ -385,7 +391,7 @@ public sealed partial class SharingViewModel : ObservableObject
         { Entry.Manifest.Remote: { } remote } when IsHere(remote) => $"Esta versão está em {Repository}.",
         _ when Block is not null => Block.Message,
         { HasCopy: false } => "Esta versão foi guardada sem os arquivos e não pode ser enviada. Guarde outra com a cópia.",
-        { Entry.Manifest.Remote: { } gone } when IsGone(gone) => $"Esta versão não está mais em {Repository}. Antes de enviar, você vê tudo o que vai e confirma.",
+        { Entry.Manifest.Remote: { } gone } when IsGone(gone) => $"Esta versão não está na lista deste relatório em {Repository}. Antes de enviar, você vê tudo o que vai e confirma.",
         { Entry.Manifest.Remote.Repository: var other } => $"Esta versão foi enviada para {VersionRow.OneLine(other, VersionsViewModel.MaxComment)}, e não para {Repository}. Antes de enviar, você vê tudo o que vai e confirma.",
         _ => "Antes de enviar, você vê tudo o que vai e confirma.",
     };

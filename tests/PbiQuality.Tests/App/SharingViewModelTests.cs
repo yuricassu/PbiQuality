@@ -274,6 +274,18 @@ public class SharingViewModelTests
         Assert.True(rig.Sharing.Connection.ShowsForm);
     });
 
+    [Fact]
+    public Task When_git_fails_for_another_reason_the_card_can_also_try_again() => UiThread.Run(async () =>
+    {
+        var rig = await Open(linked: false);
+        rig.GitHub.Before[nameof(IVersionSharing.AccountsAsync)] = FakeSharing.Fails(RemoteProblem.Unexpected);
+        await rig.Sharing.StartCommand.ExecuteAsync(null);
+        Assert.Equal(("Não foi possível usar o Git", "Tentar de novo", SharingFocus.Remedy), (rig.Page.StatusTitle, rig.Page.StatusAction!.Text, rig.Focus[^1]));
+        rig.GitHub.Before.Clear();
+        rig.Page.StatusAction.Command.Execute(null);
+        Assert.True(rig.Sharing.Connection!.ShowsForm);
+    });
+
     /// <summary>A .pbix, and a project that is already in git.</summary>
     [Fact]
     public Task A_file_that_cannot_be_sent_does_not_open_the_form() => UiThread.Run(async () =>
@@ -709,7 +721,7 @@ public class SharingViewModelTests
         rig.GitHub.There.Clear();
         await rig.Sharing.RefreshCommand.ExecuteAsync(null);
         Assert.Equal("Nota 80 · com cópia", rig.Page.Selected!.Summary);
-        Assert.StartsWith("Esta versão não está mais em ana/vendas.", rig.Sharing.SendNote);
+        Assert.StartsWith("Esta versão não está na lista deste relatório em ana/vendas.", rig.Sharing.SendNote);
         Assert.True(rig.Sharing.PrepareCommand.CanExecute(null));
         await rig.Page.DeleteCommand.ExecuteAsync(null);
         Assert.DoesNotContain("GitHub", rig.Confirm.Asked);
@@ -747,6 +759,18 @@ public class SharingViewModelTests
         rig.GitHub.Before.Clear();
         await rig.Page.OpenAsync();
         Assert.True(rig.Page.Selected!.IsUncertain);
+    });
+
+    [Fact]
+    public Task Connecting_says_the_new_repository_even_if_it_cannot_be_read_back() => UiThread.Run(async () =>
+    {
+        var rig = await Open();
+        await rig.Sharing.ChangeRepositoryCommand.ExecuteAsync(null);
+        rig.Sharing.Connection!.Address = "ana/novo";
+        await rig.Sharing.Connection.NextCommand.ExecuteAsync(null);
+        rig.GitHub.Before[nameof(IVersionSharing.LinkOfAsync)] = _ => Task.FromException(new System.IO.IOException("em uso"));
+        await rig.Sharing.Connection.FinishCommand.ExecuteAsync(null);
+        Assert.Equal(("ana/novo", "Conectado a ana/novo", false), (rig.Sharing.Repository, rig.Page.StatusTitle, rig.Sharing.HasCard));
     });
 
     [Fact]

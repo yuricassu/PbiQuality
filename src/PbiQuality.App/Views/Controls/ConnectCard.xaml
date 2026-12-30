@@ -20,18 +20,12 @@
         </ui:Card>
 
         <ui:Card Padding="20,16" Visibility="{Binding IsConnecting, Converter={StaticResource BoolToVisibility}}">
-            <DockPanel DataContext="{Binding Connection}">
-                <!-- Always in sight: only what is above scrolls. After the fields in the order of the keyboard. -->
-                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,16,0,0" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1">
-                    <ui:Button x:Name="NextButton" Appearance="Primary" Margin="0,0,8,0" Content="{Binding NextText}" Command="{Binding NextCommand}"
-                               Visibility="{Binding ShowsForm, Converter={StaticResource BoolToVisibility}}" />
-                    <ui:Button x:Name="FinishButton" Appearance="Primary" Margin="0,0,8,0" Content="Conectar" Command="{Binding FinishCommand}"
-                               Visibility="{Binding IsChoosingFolder, Converter={StaticResource BoolToVisibility}}" />
-                    <ui:Button Margin="0,0,8,0" Content="Voltar" Command="{Binding BackCommand}" AutomationProperties.Name="Voltar para o endereço e a conta"
-                               Visibility="{Binding IsChoosingFolder, Converter={StaticResource BoolToVisibility}}" />
-                    <ui:Button x:Name="GiveUpButton" Content="Desistir" Command="{Binding DataContext.GiveUpCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
-                </StackPanel>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" KeyboardNavigation.TabNavigation="Local" TabIndex="0">
+            <Grid DataContext="{Binding Connection}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="0,0,16,0">
                         <ui:TextBlock FontTypography="Subtitle" Text="{Binding Title}" />
                         <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,8,0,0" Text="Envie versões para um repositório seu. Nada sai sem a sua confirmação." />
@@ -100,7 +94,17 @@
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
-            </DockPanel>
+                <!-- Always in sight: only what is above scrolls -->
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,16,0,0">
+                    <ui:Button x:Name="NextButton" Appearance="Primary" Margin="0,0,8,0" Content="{Binding NextText}" Command="{Binding NextCommand}"
+                               Visibility="{Binding ShowsForm, Converter={StaticResource BoolToVisibility}}" />
+                    <ui:Button x:Name="FinishButton" Appearance="Primary" Margin="0,0,8,0" Content="Conectar" Command="{Binding FinishCommand}"
+                               Visibility="{Binding IsChoosingFolder, Converter={StaticResource BoolToVisibility}}" />
+                    <ui:Button Margin="0,0,8,0" Content="Voltar" Command="{Binding BackCommand}" AutomationProperties.Name="Voltar para o endereço e a conta"
+                               Visibility="{Binding IsChoosingFolder, Converter={StaticResource BoolToVisibility}}" />
+                    <ui:Button x:Name="GiveUpButton" Content="Desistir" Command="{Binding DataContext.GiveUpCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                </StackPanel>
+            </Grid>
         </ui:Card>
     </Grid>
 </UserControl>
