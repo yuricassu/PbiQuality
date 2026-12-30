@@ -41,7 +41,11 @@ public sealed record VersionManifest
 
 /// <param name="Repository">"dono/nome".</param>
 /// <param name="Id">Of the commit.</param>
-public sealed record RemoteCopy(string Repository, string Id);
+public sealed record RemoteCopy(string Repository, string Id)
+{
+    /// <summary>GitHub does not tell capital letters apart in an address.</summary>
+    internal bool IsSame(RemoteCopy? other) => other is not null && Id == other.Id && string.Equals(Repository, other.Repository, StringComparison.OrdinalIgnoreCase);
+}
 
 public enum CopyKind
 {

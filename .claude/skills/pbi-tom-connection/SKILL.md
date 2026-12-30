@@ -57,7 +57,7 @@ var model = db.Model;
 - `PbiQuality.Tom.TomSnapshotMapper.Map(Model)`: conversão pura TOM → `PbiQuality.Core.Model.ModelSnapshot`.
   Toda propriedade nova do retrato entra aqui e ganha teste em `tests/PbiQuality.Tests/Tom/`.
 - Erros de conexão viram `ModelConnectionException` com mensagem para o usuário.
-- `PbiQuality.Tom.TomQueryReader.Read(Model)`: as consultas do Power Query (partições M, `RefreshPolicy.SourceExpression` e `Model.Expressions`) →
+- `PbiQuality.Tom.TomQueryReader.Read(Model)`: as consultas do Power Query (partições M, `RefreshPolicy.SourceExpression`, `PollingExpression` só para procurar senha, e `Model.Expressions`) →
   `ModelSnapshot.Queries` (`QueryFacts`), ou null se falhar. O texto M entra em `QueryText` e não sai: `QuerySetReader` (projeto `PbiQuality.PowerQuery`)
   devolve só fatos. Erro daqui nunca leva o texto nem a mensagem da biblioteca. `Queries` tem `[JsonIgnore]`: não vai para o retrato salvo.
   `MAttributes` com `FunctionQueryBinding` liga a função de "Combinar arquivos" à consulta de exemplo.

@@ -142,6 +142,19 @@ public abstract class GitTestBed : IDisposable
         return ex;
     }
 
+    /// <summary>A program of the repository "in GitHub" that tells that it started and does not end.</summary>
+    protected Task Hang(string hook)
+    {
+        var started = Path.Combine(Root, "comecou");
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(Remote, "hooks")).FullName, hook),
+            $"#!/bin/sh\n: > '{started.Replace('\\', '/')}'\nwhile :; do sleep 1; done\n");
+        return Task.Run(async () =>
+        {
+            for (var i = 0; i < 600 && !File.Exists(started); i++) await Task.Delay(50);
+            Assert.True(File.Exists(started), "the sending did not start");
+        });
+    }
+
     /// <summary>What was sent, in the order it arrived.</summary>
     protected IReadOnlyList<string> Commits() =>
         Git("for-each-ref", "refs/heads/main").Length == 0 ? [] : Git("rev-list", "--reverse", "main").Split('\n', StringSplitOptions.RemoveEmptyEntries);

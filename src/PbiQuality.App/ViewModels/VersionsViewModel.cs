@@ -287,13 +287,14 @@ public sealed partial class VersionsViewModel : ObservableObject
         var (secrets, unknown) = Secrets(reading.Content.Model);
         CopyWarning = reading.Copy is null ? null
             : secrets > 0 ? $"{TableItem.Plural(secrets, "consulta tem", "consultas têm")} senha ou chave escrita. A cópia leva esse texto para uma pasta deste computador; sem a cópia, ele não é guardado."
+            : reading.Content.Model.OldDataSources > 0 ? "O modelo tem uma fonte de dados antiga, guardada fora das consultas, onde o PbiQuality não procura senhas: a cópia pode levar uma."
             : unknown > 0 ? $"{TableItem.Plural(unknown, "consulta não pôde ser verificada", "consultas não puderam ser verificadas")}: a cópia pode levar uma senha escrita nela{(unknown == 1 ? "" : "s")}."
             : null;
         IncludesCopy = reading.Copy is not null && !isPbix && CopyWarning is null;
     }
 
     private static (int Secrets, int Unknown) Secrets(ModelSnapshot model) => model.Queries is not { } queries ? (0, 1)
-        : (queries.Count(q => q.Hits.Any(h => h.Kind == QueryHitKind.Secret)), queries.Count(q => !q.IsReadable));
+        : (queries.Count(q => q.Hits.Any(h => h.Kind == QueryHitKind.Secret)), queries.Count(q => !q.IsReadable) + model.OldDataSources);
 
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private async Task SaveAsync()

@@ -204,19 +204,6 @@ public sealed class GitVersionsAnswerTests : GitTestBed
 
     // ---------- interrupted ----------
 
-    /// <summary>A program of the repository "in GitHub" that tells that it started and does not end.</summary>
-    private Task Hang(string hook)
-    {
-        var started = Path.Combine(Root, "comecou");
-        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(Remote, "hooks")).FullName, hook),
-            $"#!/bin/sh\n: > '{started.Replace('\\', '/')}'\nwhile :; do sleep 1; done\n");
-        return Task.Run(async () =>
-        {
-            for (var i = 0; i < 600 && !File.Exists(started); i++) await Task.Delay(50);
-            Assert.True(File.Exists(started), "the sending did not start");
-        });
-    }
-
     /// <summary>GitHub has all of it and is still working: nobody can say that it will not arrive.</summary>
     [Fact]
     public async Task Cancelled_after_everything_went_and_before_it_is_there_the_end_is_not_known()

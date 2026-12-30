@@ -36,6 +36,12 @@ public enum SecretPlace
     Field,
     ParameterValue,
     Comment,
+    /// <summary>What a parameter offers to choose from, or its default value.</summary>
+    ParameterOptions,
+    /// <summary>The description, or the attributes Power BI keeps with the query.</summary>
+    Description,
+    /// <summary>What an incremental refresh asks to know if there is something new.</summary>
+    ChangeDetection,
 }
 
 /// <summary>What a query gives as its result.</summary>

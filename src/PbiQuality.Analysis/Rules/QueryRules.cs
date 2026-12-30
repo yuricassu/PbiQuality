@@ -48,7 +48,8 @@ public sealed class SecretInQuery() : QueryRule(QueryHitKind.Secret)
         "Nenhuma senha ou chave encontrada nas consultas",
         "Quem recebe o arquivo, ou vê o repositório do projeto, consegue ler a senha. A ferramenta procura as formas mais comuns: não encontrar outra não garante que não haja.",
         "Troque a senha no sistema de origem: ela continua nas cópias do arquivo e no histórico do git, mesmo depois de apagada. Depois, tire-a da consulta e use as credenciais em Arquivo › Opções e configurações › Configurações da fonte de dados.",
-        Population: RulePopulation.Queries, ReadsQueries: true);
+        Population: RulePopulation.Queries, ReadsQueries: true,
+        Revision: 2); // 1: up to 2.2.2, not in the options and description of a query, in less of a comment, nor in all of an incremental refresh
 
     protected override string Say(QueryHit hit) => string.Join(" ", new[]
     {
@@ -58,6 +59,9 @@ public sealed class SecretInQuery() : QueryRule(QueryHitKind.Secret)
             SecretPlace.Address => "num endereço",
             SecretPlace.ParameterValue => "no valor do parâmetro",
             SecretPlace.Comment => "num comentário",
+            SecretPlace.ParameterOptions => "na lista de valores ou no valor padrão do parâmetro",
+            SecretPlace.Description => "na descrição da tabela ou da consulta",
+            SecretPlace.ChangeDetection => "na detecção de alterações da atualização incremental",
             _ => "num campo com valor fixo",
         },
         At(hit.Step),

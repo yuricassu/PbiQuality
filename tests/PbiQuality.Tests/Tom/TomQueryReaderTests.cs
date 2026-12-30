@@ -73,6 +73,23 @@ public class TomQueryReaderTests
         Assert.Null(System.Text.Json.JsonSerializer.Deserialize<ModelSnapshot>(json)!.Queries);
     }
 
+    [Theory]
+    [InlineData("let a = Odbc.DataSource(\"dsn=x;pwd=S3gredo\") in a", null, SecretPlace.ConnectionText, true)]
+    [InlineData("let a = 1 in a", "let a = Odbc.DataSource(\"dsn=x;pwd=S3gredo\") in a", SecretPlace.ChangeDetection, true)]
+    [InlineData(null, null, null, false)]
+    public void A_table_whose_partitions_were_all_made_by_the_policy_is_read(string? source, string? polling, SecretPlace? place, bool readable)
+    {
+        var model = new Database("x") { CompatibilityLevel = 1606, Model = new Model() }.Model;
+        var table = new Table { Name = "Fatos", Description = "Vendas por dia" };
+        table.Partitions.Add(new Partition { Name = "2026", Source = new PolicyRangePartitionSource { Start = new DateTime(2026, 1, 1), End = new DateTime(2027, 1, 1), Granularity = RefreshGranularityType.Year } });
+        table.RefreshPolicy = new BasicRefreshPolicy { SourceExpression = source, PollingExpression = polling };
+        model.Tables.Add(table);
+
+        var query = Assert.Single(TomQueryReader.Read(model)!);
+        Assert.Equal((readable, true, "Import"), (query.IsReadable, query.IsIncremental, query.Mode));
+        Assert.Equal(place, query.Hits.SingleOrDefault()?.Place);
+    }
+
     [Fact]
     public void Only_tables_with_a_query_and_the_query_of_the_incremental_refresh()
     {

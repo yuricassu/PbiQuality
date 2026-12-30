@@ -71,7 +71,7 @@ public sealed class VersionRow
     public string CopyText => Manifest?.Copy is not { } copy ? "Esta versão foi guardada sem a cópia dos arquivos: dá para comparar, mas não para abrir no Power BI."
         : (copy.Kind == CopyKind.Pbix ? "Arquivo .pbix inteiro, com os dados das tabelas" : $"{TableItem.Plural(copy.Files, "arquivo", "arquivos")} do projeto, sem os dados das tabelas")
             + $" · {FileSize(copy.Size)}." + (copy.HasSecret ? " Tem senha ou chave escrita em consulta: cuidado ao enviar para alguém."
-                : copy.IsUnchecked ? " Pode ter senha escrita em consulta: cuidado ao enviar para alguém." : "");
+                : copy.IsUnchecked ? " Pode ter senha escrita: cuidado ao enviar para alguém." : "");
     public string SizeText => Entry is null ? "" : $"Ocupa {FileSize(Entry.Size)} neste computador.";
 
     /// <summary>In the list of versions to compare with, and to a screen reader.</summary>

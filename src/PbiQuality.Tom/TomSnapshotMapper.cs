@@ -27,6 +27,7 @@ public static class TomSnapshotMapper
             Tables = tables,
             Relationships = model.Relationships.OfType<SingleColumnRelationship>().Select(MapRelationship).ToList(),
             Roles = model.Roles.Select(MapRole).ToList(),
+            OldDataSources = model.DataSources.Count,
         };
     }
 

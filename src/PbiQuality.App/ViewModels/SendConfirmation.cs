@@ -41,7 +41,8 @@ public sealed class SendConfirmation(SendPreview preview)
     }.OfType<string>()];
 
     public string? PlacesText => Preview.QueriesWithPlaces > 0 ? $"{TableItem.Plural(Preview.QueriesWithPlaces, "consulta mostra", "consultas mostram")} servidor ou pasta." : null;
-    public string PasswordText => "Procuramos as formas mais comuns de senha. Não achar não garante que não haja.";
+    public string? VisualsText => Preview.Package.LeavesOutVisuals ? "Os visuais particulares deste relatório não vão. Em outro computador, ele pode abrir sem eles." : null;
+    public string PasswordText => "Procuramos nas consultas as formas mais comuns de senha. Não achar não garante que não haja.";
     public string WhoText => "Quem tem acesso ao repositório vê tudo isto.";
     public string ForeverText => "O PbiQuality não apaga o que já foi enviado. Confira se a sua empresa permite.";
 }

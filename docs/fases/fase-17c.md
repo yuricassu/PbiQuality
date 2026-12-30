@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento. Quadro aprovado pelo usuário em 29/12/2026
-- **Em andamento agora:** T2 (pull request)
-- **Próximo passo:** com a T2 na `main`, T5, que lê as três seções "O que a T… entregou"
+- **Em andamento agora:** T5, no pull request
+- **Próximo passo:** T6. Ler antes as quatro seções "O que a T… entregou"
 
 Os dois textos de "Regras aprovadas" foram aprovados pelo usuário em 29/12/2026 e estão no `CLAUDE.md`.
 
@@ -117,7 +117,7 @@ Confirmação do envio:
 > Vão o modelo, o texto das consultas, as páginas e o seu comentário. Os dados carregados não vão, mas estes vão:
 > 2 tabelas digitadas em "Inserir dados", os valores escolhidos em filtros e 3 regras de segurança (podem ter e-mails).
 > ⚠ 3 consultas mostram servidor ou pasta.
-> Procuramos as formas mais comuns de senha. Não achar não garante que não haja.
+> Procuramos nas consultas as formas mais comuns de senha. Não achar não garante que não haja.
 > Quem tem acesso ao repositório vê tudo isto, e o PbiQuality não apaga o que já foi enviado. Confira se a sua empresa permite.
 >
 > [Enviar para ana/vendas] [Cancelar]
@@ -193,10 +193,10 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 |---|---|---|---|---|---|---|---|
 | T0 | Prova com um repositório de teste e ⛳ regras novas | este arquivo, `CLAUDE.md`, `revisor-pbi.md` | — | esteira | `fase-17c/plano` | Integrada | #4 |
 | T1 | Contratos e projeto novo | `PbiQuality.sln`, `src/PbiQuality.GitHub/` (tipos públicos), `App/Services/IVersionSharing.cs`, teste de arquitetura | T0 | esteira | `fase-17c/t1-contratos` | Integrada | #5 |
-| T2 | Motor do git: achar, rodar, conferir, listar, enviar, trazer | `src/PbiQuality.GitHub/`, `tests/…/GitHub/` | T1 | sessão | t2-git / `claude/fase-17c-t2-git-307535` | Integração (pull request) | #8 |
+| T2 | Motor do git: achar, rodar, conferir, listar, enviar, trazer | `src/PbiQuality.GitHub/`, `tests/…/GitHub/` | T1 | sessão | t2-git / `claude/fase-17c-t2-git-307535` | Integrada | #8 |
 | T3 | Pacote seguro: lista permitida, caminhos, origem e vínculo com o repositório | `src/PbiQuality.Files/`, `tests/…/Files/` | T1 | sessão | t3-pacote / `claude/fase-17c-t3-pacote-ba307b` | Integrada | #6 |
 | T4 | Tela, com serviço falso | `VersionsPage.xaml`, `VersionsViewModel.cs`, `VersionRow.cs`, ViewModel novo do GitHub e testes deles | T1 | sessão | t4-tela / `claude/fase-17c-t4-tela-46511a` | Integrada | #7 |
-| T5 | Ligar as partes: enviar e trazer, com a procura de senhas | `App/Services/VersionSharing.cs`, `VersionReader.cs`, `Core` e `Tom` (fonte de dados antiga) | T2, T3 | esteira | — | Pendente | |
+| T5 | Ligar as partes: enviar e trazer, com a procura de senhas | `App/Services/VersionSharing.cs`, `VersionReader.cs`, `Core` e `Tom` (fonte de dados antiga) | T2, T3 | esteira | `fase-17c/t5-ligar` | Pull request | |
 | T6 | Configurações, remoção, textos, documentos, versão 2.3.0 e validação | `MainViewModel`, `SettingsPage.xaml`, `Installing/`, `HtmlReportWriter.cs`, documentos | T4, T5 | esteira | — | Pendente | |
 
 ### O que as sessões paralelas precisam saber
@@ -228,7 +228,24 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 - **T6, remoção:** `SignOutAsync` para cada conta antes de apagar a pasta.
 - **T6, fechar a janela:** durante um envio, isso não encerra o git; é preciso cancelar antes de sair.
 - **Visto no GitHub de verdade em 29/12/2026, sem conta:** repositório público, privado e inexistente respondem como na T0.
-- **Falta ver no GitHub de verdade:** entrar e desistir pelo navegador, espiar antes de baixar (`--filter=blob:none`), enviar, trazer e desligar a rede no meio.
+- **Visto no GitHub de verdade em 30/12/2026, com conta** (repositório de teste, dados inventados), pelo código da T2:
+
+  | O que foi feito | Resultado |
+  |---|---|
+  | Entrar pelo navegador | Terminou sozinho em 2 s, com a conta que já estava aberta nele |
+  | Desistir da entrada depois de 0,9 s | Nenhum programa nem conta sobrou, nem 15 s depois |
+  | Enviar e trazer em outra pasta de trabalho | Arquivos, comentário, nota e data iguais |
+  | Enviar a mesma versão de novo | Não repete: devolve a que já está lá |
+  | Dois envios ao mesmo tempo | As duas versões ficaram |
+  | Cancelar com o andamento em 30% e em 45% | "Cancelado"; a versão não chegou |
+  | Cancelar com o andamento em 89% | `OutcomeUnknown` em 14 s; a versão não chegou |
+  | Rede cortada no meio (por um proxy local) | `OutcomeUnknown`; a versão não chegou |
+  | Público, inexistente e outra conta | `Public`, `NoAccess` e `SignInFailed` |
+  | Sair da conta | A do PbiQuality saiu; a do git do usuário ficou |
+
+  O envio também passou por um proxy simples, sem senha. O repositório ainda tinha o marcador de rascunho da T0 e foi recusado com `NotOurs`; o arquivo foi
+  trocado pelo formato final, então o primeiro envio a um repositório vazio de verdade ainda não foi visto.
+- **Falta ver:** o primeiro envio a um repositório vazio e proxy de empresa.
 - **Limites:** git 2.45 ou mais novo, e só o 2.56.1 foi usado; o download para em 1 GiB; um repositório alheio com um `pbiquality.json` inválido só é
   recusado depois de baixado, e a cópia fica na pasta de trabalho.
 
@@ -260,6 +277,23 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 - **T5, pasta do relatório:** até 60 letras, sem começar por "." ou "-", sem terminar em "." e sem nome reservado. Conferir com as regras da T2 e da T3.
 - **T6, ligação:** `VersionServices.Sharing` em `App.xaml.cs`. Fechar a janela no meio da conexão deixa a conta até o próximo "Desistir".
 - **Não conferido:** Narrador, alto contraste, texto ampliado e outras escalas; apagar e recriar o repositório e enviar de novo.
+
+### O que a T5 entregou (para a T6)
+
+- **Ligação:** `new VersionSharing(new GitVersions(), store, store, new RemoteLinkStore(), new VersionKeyStore())` em `VersionServices.Sharing`.
+- **Senhas:** são procuradas nos bytes que vão, e não no que a versão dizia ao ser guardada. PQ001 (`Revision` 2) passou a olhar também a lista de valores e o
+  valor padrão de um parâmetro, a descrição, os atributos e a detecção de alterações da atualização incremental, e as tabelas cujas partições são todas da política.
+  Isso muda também a página Regras, a nota e o `pbiq`: escrever no CHANGELOG da 2.3.0.
+- **Fonte de dados antiga:** `ModelSnapshot.OldDataSources`, só em memória. Bloqueia o envio e avisa ao guardar com a cópia.
+- **Mesma versão:** pelo número anotado (`Remote.Id`); sem ele, pela data em que foi guardada. Trazer em duas janelas guarda uma só.
+- **Visuais particulares:** não vão, e a confirmação avisa.
+- **Limites:** a senha é procurada só nas consultas e na descrição delas (não em DAX, anotações, descrição de outras tabelas nem no relatório); uma conta em que outra
+  janela acabou de entrar, ainda sem relatório ligado, pode sair quando esta conecta ou desconecta; se a anotação do envio falha (disco cheio), a versão aparece
+  também como "Só no GitHub" até a próxima atualização; o nome de um arquivo danificado dentro da cópia pode deixá-lo fora do envio sem aviso.
+- **Limites raros:** `senha: valor` num comentário não é achado; um parâmetro com "senha" no nome bloqueia mesmo com uma lista de textos comuns (renomear
+  resolve); num repositório adulterado, duas versões com a mesma data podem ser tomadas pela mesma ao enviar para outro repositório.
+- **CHANGELOG:** na primeira leitura com a 2.3.0, tabelas só com partições da política entram também nas outras regras do Power Query e podem trazer avisos
+  "Novos"; versões guardadas na 2.2.2 e na 2.3.0 com o mesmo conteúdo podem ter notas diferentes.
 
 ### Critérios de aceite por tarefa
 
@@ -304,6 +338,14 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D14 | T2 | revisão da T2 | IMPORTANTE | A resposta "não chegou" podia ser falsa | Corrigido: na dúvida, `OutcomeUnknown` |
 | D15 | T2 | revisão da T2 | IMPORTANTE | Conectar baixava o repositório inteiro antes de recusá-lo | Corrigido: olha os nomes antes |
 | D16 | T2 | revisão da T2 | IMPORTANTE | Duas janelas se atrapalhavam, "Vendas" e "vendas" se substituíam e um repositório de trabalho estragado não se refazia | Corrigido, com teste |
+| D17 | T5 | dev-senior | BLOQUEANTE | A consulta de uma tabela com todas as partições criadas pela atualização incremental não era lida: a senha iria | Corrigido, com teste |
+| D18 | T5 | qa-tester | IMPORTANTE | Senha na lista de valores ou no valor padrão de um parâmetro era enviada | Corrigido, com teste |
+| D19 | T5 | dev-senior, qa-tester | IMPORTANTE | Senha na descrição ou nos atributos de uma consulta era enviada | Corrigido, com teste |
+| D20 | T5 | dev-senior, qa-tester | MENOR | Duas janelas guardavam a mesma versão duas vezes, e outra versão com a mesma data era tomada pela que já estava aqui | Corrigido, com teste |
+| D21 | T5 | dev-senior | MENOR | Fonte de dados antiga não era avisada ao guardar | Corrigido, com teste |
+| D22 | T5 | qa-tester | MENOR | Mensagens que não diziam o que fazer | Corrigido |
+| D23 | T5 | dev-senior | MENOR | "SIG=Sistema" numa descrição era tomado por senha, e "Ana/Vendas" por outro repositório | Corrigido, com teste |
+| D24 | T5 | qa-tester | MENOR | Senha num endereço ou num cabeçalho dentro de um comentário passava | Corrigido, com teste |
 
 ## Validação no modelo real
 
