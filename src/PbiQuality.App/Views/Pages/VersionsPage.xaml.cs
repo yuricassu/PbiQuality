@@ -78,6 +78,8 @@ public partial class VersionsPage : Page
             SharingFocus.Remedy => StatusButton,
             SharingFocus.Send => SendButton,
             SharingFocus.Bring => BringButton,
+            SharingFocus.WhatIsOpen => CommentBox.IsVisible ? CommentBox : BackButton.IsVisible ? BackButton
+                : new[] { SharingFocus.Address, SharingFocus.Folder, SharingFocus.CloseBlock }.Select(ConnectCard.For).FirstOrDefault(e => e is { IsVisible: true }),
             _ => SharingBar.For(target) ?? ConnectCard.For(target) ?? SendCard.For(target),
         };
         // Gone with what was done, such as the button of a version that is not there any more.

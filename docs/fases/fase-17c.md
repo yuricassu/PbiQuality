@@ -3,7 +3,7 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento. Quadro aprovado pelo usuário em 29/12/2026
-- **Em andamento agora:** T6, em testes
+- **Em andamento agora:** T6, no pull request
 - **Próximo passo:** juntar a T6 e fazer a validação da fase com o usuário
 
 Os dois textos de "Regras aprovadas" foram aprovados pelo usuário em 29/12/2026 e estão no `CLAUDE.md`.
@@ -164,7 +164,7 @@ completo, ambiente limpo e só https; são bloqueantes `--force`, `git archive`,
 
 | Id | Critério | Como verificar | Resultado |
 |---|---|---|---|
-| CA1 | Sem conectar, nenhum git é iniciado. Conectado, só depois de um clique, e só `github.com` | teste | pendente |
+| CA1 | Sem conectar, nenhum git é iniciado. Conectado, só depois de um clique, e só `github.com` | teste e tela | passou na T6: nenhum processo git até o clique. O clique em conectar já o inicia, para listar as contas; o tráfego de rede não foi observado |
 | CA2 | Repositório público, ou que não pôde ser conferido, bloqueia; também se virou público depois de conectado | teste e repositório de teste | pendente |
 | CA3 | Senha em consulta, parâmetro, comentário ou fonte antiga bloqueia, mesmo ignorada; consulta não lida e `.pbix` também | teste | pendente |
 | CA4 | Só vai o que está na lista permitida, e os bytes no GitHub são os mostrados | teste | pendente |
@@ -176,7 +176,7 @@ completo, ambiente limpo e só https; são bloqueantes `--force`, `git archive`,
 | CA10 | Repositório adulterado (caminho para fora, link, nome reservado, tamanho absurdo, referência a `\\servidor`) é recusado sem acessar nada fora dele | teste | pendente |
 | CA11 | Em 960x640: estados distintos sem cor nem ícone; conta, repositório, quantidade e botões da confirmação à vista sem rolar | captura | pendente |
 | CA12 | Tudo pelo teclado; Enter ao abrir a confirmação não envia; o foco volta ao botão de origem | qa-tester, designer-ui | pendente |
-| CA13 | Remover o programa com "Apagar também os meus dados" leva a pasta `github` e a credencial do PbiQuality no Windows; a do git do usuário fica | teste | pendente |
+| CA13 | Remover o programa com "Apagar também os meus dados" leva a pasta `github` e a credencial do PbiQuality no Windows; a do git do usuário fica | teste | passou na T6 com serviços falsos e pastas temporárias; falta remover de verdade |
 
 ## Riscos
 
@@ -197,7 +197,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T3 | Pacote seguro: lista permitida, caminhos, origem e vínculo com o repositório | `src/PbiQuality.Files/`, `tests/…/Files/` | T1 | sessão | t3-pacote / `claude/fase-17c-t3-pacote-ba307b` | Integrada | #6 |
 | T4 | Tela, com serviço falso | `VersionsPage.xaml`, `VersionsViewModel.cs`, `VersionRow.cs`, ViewModel novo do GitHub e testes deles | T1 | sessão | t4-tela / `claude/fase-17c-t4-tela-46511a` | Integrada | #7 |
 | T5 | Ligar as partes: enviar e trazer, com a procura de senhas | `App/Services/VersionSharing.cs`, `VersionReader.cs`, `Core` e `Tom` (fonte de dados antiga) | T2, T3 | esteira | `fase-17c/t5-ligar` | Integrada | #9 |
-| T6 | Configurações, remoção, textos, documentos, versão 2.3.0 e validação | `MainViewModel`, `SettingsPage.xaml`, `Installing/`, `HtmlReportWriter.cs`, documentos | T4, T5 | esteira | `fase-17c/t6-fechar` | Testes | |
+| T6 | Configurações, remoção, textos, documentos, versão 2.3.0 e validação | `MainViewModel`, `SettingsPage.xaml`, `Installing/`, `HtmlReportWriter.cs`, documentos | T4, T5 | esteira | `fase-17c/t6-fechar` | Pull request | |
 
 ### O que as sessões paralelas precisam saber
 
@@ -346,6 +346,12 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D22 | T5 | qa-tester | MENOR | Mensagens que não diziam o que fazer | Corrigido |
 | D23 | T5 | dev-senior | MENOR | "SIG=Sistema" numa descrição era tomado por senha, e "Ana/Vendas" por outro repositório | Corrigido, com teste |
 | D24 | T5 | qa-tester | MENOR | Senha num endereço ou num cabeçalho dentro de um comentário passava | Corrigido, com teste |
+| D25 | T6 | dev-senior | IMPORTANTE | Configurações dizia "Desligado" e deixava conectar antes de ler a ligação, ou depois de trocar de arquivo | Corrigido; o ViewModel tem teste, a página não |
+| D26 | T6 | dev-senior, designer-ui | IMPORTANTE | Com algo aberto em Versões, o botão de Configurações não fazia nada, sem aviso | Corrigido, com teste |
+| D27 | T6 | designer-ui | IMPORTANTE | Com a ligação ilegível, o botão apagava o motivo | Corrigido, com teste |
+| D28 | T6 | dev-senior | MENOR | Na remoção, uma conta que não saía segurava as outras, e um erro imprevisto parava tudo | Corrigido, com teste |
+| D29 | T6 | qa-tester | MENOR | O foco se perdia no caso do D26, e a mensagem de ligação danificada não dizia o que fazer | Corrigido, com teste do pedido de foco |
+| D30 | T6 | qa-tester | MENOR | Quem só abriu o cartão de conectar vê "conta e ligações do GitHub" na remoção, mesmo sem ter entrado | Aceito: o texto diz "se você entrou" |
 
 ## Validação no modelo real
 

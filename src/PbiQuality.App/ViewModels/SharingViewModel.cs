@@ -33,6 +33,8 @@ public enum SharingFocus
     CancelWork,
     /// <summary>The button under the message, which does what it says.</summary>
     Remedy,
+    /// <summary>The form, comparison or card that has the place of the list.</summary>
+    WhatIsOpen,
 }
 
 /// <summary>What is known without the network.</summary>
@@ -266,8 +268,11 @@ public sealed partial class SharingViewModel : ObservableObject
         if (!IsRead || IsUnknown) return; // the page says why
         System.Windows.Input.ICommand command = IsLinked ? DisconnectCommand : StartCommand;
         if (command.CanExecute(null)) command.Execute(null);
-        else if (!_page.IsWorking && (IsLinked || !HasCard)) // work shows by itself, and the card to connect is what was asked for
-            _page.Say(InfoBarSeverity.Informational, "Termine ou feche o que está aberto nesta página", "Depois, volte a conectar ou desconectar o GitHub.");
+        else if (!_page.IsWorking) // work shows by itself
+        {
+            if (IsLinked || !HasCard) _page.Say(InfoBarSeverity.Informational, "Termine ou feche o que está aberto nesta página", "Depois, volte a conectar ou desconectar o GitHub.");
+            Focus(SharingFocus.WhatIsOpen);
+        }
     }
 
     [RelayCommand]

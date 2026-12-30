@@ -156,8 +156,11 @@ public class MainViewModelTests
         await vm.Versions.StartSavingCommand.ExecuteAsync(null);
         Assert.True(vm.Versions.IsSaving);
 
+        var focus = new List<SharingFocus>();
+        vm.Versions.Sharing!.FocusRequested += focus.Add;
         vm.ChangeSharingCommand.Execute(null);
         Assert.True(vm.Versions.IsSaving);
+        Assert.Equal([SharingFocus.WhatIsOpen], focus);
         Assert.StartsWith("Termine ou feche", vm.Versions.StatusTitle);
         Assert.Empty(sharing.Calls.Except(FakeSharing.WithoutClick));
     });

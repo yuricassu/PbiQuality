@@ -40,7 +40,7 @@ public sealed class RemoteLinkStore(string? folder = null) : IRemoteLinkStore
     private readonly ModelFileStore<RemoteLinkFile> _files = new(
         folder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PbiQuality", FolderName),
         FolderName, RemoteLinkFile.CurrentVersion, f => IsValid(f.Link),
-        "o repositório guardado para este arquivo está danificado", "o repositório deste arquivo foi gravado por uma versão mais nova do PbiQuality");
+        "o repositório guardado para este arquivo está danificado. Clique em Usar com o GitHub e conecte de novo", "o repositório deste arquivo foi gravado por uma versão mais nova do PbiQuality");
 
     public Task<RemoteLink?> LoadAsync(string modelPath) => Task.Run(() => _files.Load(modelPath)?.Link);
 
