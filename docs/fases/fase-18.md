@@ -4,7 +4,7 @@
 
 - **Etapa da fase:** Tarefas em andamento. Quadro e textos das regras aprovados pelo usuário em 30/12/2026
 - **Em andamento agora:** T0 e T1
-- **Próximo passo:** respostas da T0, que podem encerrar a fase
+- **Próximo passo:** terminar a T0 (1, 2, 4 e 6 dependem do usuário) e instalar o SDK 10 para a T1
 
 ## Objetivo
 
@@ -33,7 +33,7 @@ Limite que a tela e o README dizem: se o servidor da Microsoft também estiver l
 
 ## O que foi conferido (30/12/2026)
 
-Em páginas oficiais, salvo quando dito. Nada foi experimentado ainda.
+Em páginas oficiais, salvo quando dito. O que foi experimentado está em "T0, resultado até agora".
 
 | Assunto | Fato |
 |---|---|
@@ -54,6 +54,29 @@ Conferido no código:
 - `SaveChanges` aparece num lugar só (`ModelWriter`), e `ExecuteReader` também (`StorageReader`). Dá para travar os dois por teste.
 - `ModelBackup` ignora campos que não conhece. O que faz a versão antiga recusar um backup novo é um `WriteKind` novo.
 - O instalador não atualiza nem remove com o `PbiQuality.exe` aberto. Se o Claude mantivesse esse programa aberto, travaria os dois.
+
+### T0, resultado até agora (30/12/2026)
+
+Protótipo descartável fora do repositório, Desktop 2.161.851, cópias de projetos de teste com dados inventados.
+
+| Prova | Situação | Resposta |
+|---|---|---|
+| 1. Claude, ponte e janela | em parte | Fora do Claude: a ponte fala com a janela pelo pipe, três cópias ao mesmo tempo, erro claro com a janela fechada, e termina quando a entrada fecha. **Falta dentro do aplicativo do Claude e do Claude Code** |
+| 2. Criar, trocar e excluir medida | em parte | `.pbix`: medida criada e com o DAX trocado continua depois de salvar e reabrir, com o mesmo `LineageTag`. Falta salvar e reabrir depois de excluir, e o ciclo no `.pbip` (gravou; falta salvar) |
+| 3. Conferir e calcular sem gravar | passou em `.pbix` e `.pbip` | Tabela abaixo. Falta DirectQuery, e ver na tela se o Desktop marca o arquivo como alterado (a versão e a data do modelo não mudam) |
+| 4. Extensão do Claude | falta | Duas de teste prontas: com o programa dentro, e apontando para fora (`${HOME}`). A documentação não diz se a segunda é aceita |
+| 5. Tamanho | estimado | Ponte sem a biblioteca do MCP, no .NET 8: 33,5 MB, ou 10,4 MB com corte. Medir de novo com a biblioteca e o .NET 10 |
+| 6. Servidor da Microsoft | falta | |
+
+| DAX, por `ExecuteReader` com `DEFINE MEASURE` | O que aconteceu |
+|---|---|
+| Conferir com `EVALUATE FILTER(ROW("v", [x]), FALSE())` | 1 a 46 ms. Acha sintaxe, coluna e função inexistentes e referência circular, com linha e coluna. **Não executa a medida**: a pesada e a que falha ao calcular passam |
+| Erro ao calcular | Só aparece quando se pede o valor, e **traz o dado**: "Não é possível converter o valor '…'". Confirma: a mensagem do motor nunca vai ao Claude |
+| Parêntese aberto | O motor aponta para o fim da consulta montada, não para o DAX, e repete a consulta inteira na mensagem. Conferir parênteses pelos tokens antes |
+| DAX com `EVALUATE` no fim | **Passa e devolve outra tabela.** Recusar pelos tokens é obrigatório, não só recomendado |
+| `</Statement>` no DAX | Escapado, vira erro de sintaxe comum. Sem escapar, um simples `<` já quebra o comando |
+| Conta pesada | Para no limite pedido (5 s levou até 6 s), e a consulta seguinte responde normalmente |
+| Medida que depende da trocada | **Continua com o valor antigo.** Só enxerga o novo se for redefinida na mesma consulta. Para mostrar o efeito nas dependentes, a T6 redefine a cadeia inteira |
 
 ## Como funciona
 
@@ -239,7 +262,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 - **T3**: saída limpa (só o protocolo); janela fechada, pipe caído e versão diferente dão erro claro; termina com o Claude.
 - **T4**: CA3, CA7, CA13; respostas em partes de até 40 mil caracteres; a lista "Pode ir / Não vai" num lugar só, usada também pela tela.
 - **T5**: CA10, CA11, CA12. É a de maior risco: se crescer, separar Desfazer e Restaurar.
-- **T6**: CA5 e CA6 no motor; tempo limite; uma consulta por vez; em DirectQuery, só com um clique; nenhum caminho devolve número à T4.
+- **T6**: CA5 e CA6 no motor; `EVALUATE`, `DEFINE` e parêntese aberto recusados antes da consulta; as dependentes são redefinidas na mesma consulta; tempo limite; uma consulta por vez; em DirectQuery, só com um clique; nenhum caminho devolve número à T4.
 - **T7**: CA8, CA14, CA15; cada estado com captura no claro e no escuro.
 - **T8**: CA1, CA2, CA9.
 - **T9**: CA16 e todos os critérios no conjunto.
