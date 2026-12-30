@@ -27,6 +27,13 @@ internal sealed record RemoteState(string? Tip, bool HasMore)
     }
 }
 
+/// <summary>The work repository is damaged and was put aside: done again, the same thing may work.</summary>
+/// <param name="why">What to say when it does not.</param>
+internal sealed class DamagedRepositoryException(RemoteException why) : Exception
+{
+    public RemoteException Why { get; } = why;
+}
+
 /// <summary>
 /// The repository of this computer for one of GitHub: only what git keeps, no files of the project. It is never one of the user. Two windows may use it at
 /// the same time: each one gives a name of its own to what it does, and nothing is ever taken away while it is in use.
@@ -47,6 +54,9 @@ internal sealed partial class WorkRepository
     public const long MaxVersion = 256L << 20;
     private const int MaxVersions = 5_000;
     private const int MaxCommit = 32 << 10;
+    /// <summary>Of what is always in a commit besides the message.</summary>
+    private const int MaxHeader = 2 << 10;
+    private const string Unfinished = "new-";
     private static readonly TimeSpan Abandoned = TimeSpan.FromHours(24);
 
     private readonly IGitRunner _git;
@@ -56,22 +66,65 @@ internal sealed partial class WorkRepository
 
     public static async Task<WorkRepository> OpenAsync(IGitRunner git, string folder, RepositoryAddress address, CancellationToken cancellationToken)
     {
+        CleanUnfinished(folder, Unfinished + "*");
         // "~" is not in the name of an owner: two addresses never give the same folder. GitHub does not tell upper case from lower case.
         var path = Path.Combine(folder, $"{address.Owner}~{address.Name}.git".ToLowerInvariant());
         if (!File.Exists(Path.Combine(path, "HEAD")))
         {
-            var unfinished = Path.Combine(folder, $"new-{Guid.NewGuid():N}");
+            var made = await MakeAsync(git, folder, cancellationToken);
             try
             {
-                Check(await git.RunAsync(new GitCommand("init", "--bare", "--quiet", "--template=", unfinished), cancellationToken));
-                Directory.Move(unfinished, path);
+                if (!File.Exists(Path.Combine(path, "HEAD"))) TryDelete(path); // what is left of one that was damaged
+                Directory.Move(made._path, path);
             }
-            catch (IOException ex) when (ex is not RemoteException && File.Exists(Path.Combine(path, "HEAD"))) { /* another window made it first */ }
-            finally { TryDelete(unfinished); }
+            catch (IOException) when (File.Exists(Path.Combine(path, "HEAD"))) { /* another window made it first */ }
+            finally { TryDelete(made._path); }
         }
-        CleanUnfinished(path);
+        CleanUnfinished(Path.Combine(path, "objects", "pack"), "tmp_*");
         return new WorkRepository(git, path);
     }
+
+    /// <summary>
+    /// Looks at what is in a repository of GitHub without bringing it: the first files, and only the small ones, to a place that goes away. Whoever wrote the
+    /// address of another repository does not wait for all of it, nor keeps a copy.
+    /// </summary>
+    /// <exception cref="RemoteException"><see cref="RemoteProblem.NotOurs"/></exception>
+    public static async Task PeekAsync(IGitRunner git, string folder, RemoteTarget target, string pin, RemoteState state, CancellationToken cancellationToken)
+    {
+        var peek = await MakeAsync(git, folder, cancellationToken);
+        try
+        {
+            var result = await peek.RunAsync(new GitCommand(
+                "-c", pin, "fetch", "--progress", "--depth=1", "--filter=blob:limit=32k", "--no-tags", "--no-write-fetch-head", target.Address.Url, state.Tip!)
+            {
+                Said = Limit(null),
+            }, cancellationToken);
+            if (!result.IsOk) throw GitAnswer.Failure(result, target);
+            await peek.IsMarkedAsync(state, cancellationToken);
+        }
+        finally { TryDelete(peek._path); }
+    }
+
+    private static async Task<WorkRepository> MakeAsync(IGitRunner git, string folder, CancellationToken cancellationToken)
+    {
+        var path = Path.Combine(folder, $"{Unfinished}{Guid.NewGuid():N}");
+        try
+        {
+            var result = await git.RunAsync(new GitCommand("init", "--bare", "--quiet", "--template=", path), cancellationToken);
+            return result.IsOk ? new WorkRepository(git, path) : throw GitAnswer.Unexpected();
+        }
+        catch
+        {
+            TryDelete(path);
+            throw;
+        }
+    }
+
+    /// <summary>Whether something of this repository was already brought: then it was seen to be of PbiQuality, or empty.</summary>
+    public async Task<bool> IsKnownAsync(CancellationToken cancellationToken) => await BroughtAsync(cancellationToken) is not null;
+
+    private async Task<string?> BroughtAsync(CancellationToken cancellationToken) =>
+        (await RunAsync(new GitCommand("rev-parse", "--quiet", "--verify", Brought), cancellationToken)).Text.Trim() is { Length: > 0 } id ? id : null;
 
     /// <summary>A whole identifier, and nothing that git could take for an option.</summary>
     public static bool IsId(string text) => IdPattern().IsMatch(text);
@@ -85,18 +138,19 @@ internal sealed partial class WorkRepository
     /// <param name="pin">The account, as an option of git.</param>
     public async Task BringAsync(RemoteTarget target, string pin, string tip, Action<double>? progress, CancellationToken cancellationToken)
     {
-        var brought = await RunAsync(new GitCommand("rev-parse", "--quiet", "--verify", Brought), cancellationToken);
-        if (brought.Text.Trim() == tip) return;
-
-        var result = await RunAsync(new GitCommand("-c", pin, "fetch", "--progress", "--no-tags", "--no-write-fetch-head", target.Address.Url, tip)
+        if (await BroughtAsync(cancellationToken) == tip) return;
+        try
         {
-            Said = Percent(Receiving(), progress),
-        }, cancellationToken);
-        if (!result.IsOk)
+            var result = await RunAsync(new GitCommand("-c", pin, "fetch", "--progress", "--no-tags", "--no-write-fetch-head", target.Address.Url, tip)
+            {
+                Said = Limit(Percent(Receiving(), progress)),
+            }, cancellationToken);
+            if (!result.IsOk) throw GitAnswer.Failure(result, target) is { Problem: not RemoteProblem.Unexpected } failure ? failure : Damaged(GitAnswer.Unexpected());
+        }
+        catch (RemoteException ex) when (ex.Problem == RemoteProblem.Refused)
         {
-            var failure = GitAnswer.Failure(result, target);
-            if (failure.Problem == RemoteProblem.Unexpected) Discard();
-            throw failure;
+            Discard(); // what had come until the limit
+            throw;
         }
         await NoteAsync(tip);
     }
@@ -109,7 +163,7 @@ internal sealed partial class WorkRepository
     public async Task<bool> IsMarkedAsync(RemoteState state, CancellationToken cancellationToken)
     {
         if (state.Tip is null) return state.HasMore ? throw NotOurs() : false;
-        var entries = await TreeAsync(state.Tip, cancellationToken);
+        var entries = await RootAsync(state.Tip, cancellationToken);
         if (entries.Find(e => e.Path == Marker) is { } marker)
         {
             var format = marker.IsFile && await ReadAsync([marker.Id], "blob", MaxCommit, null, cancellationToken) is [{ } content] ? FormatOf(content) : null;
@@ -123,23 +177,38 @@ internal sealed partial class WorkRepository
         return state.HasMore || !entries.All(e => e.IsFile && StartingFile().IsMatch(e.Path)) ? throw NotOurs() : false;
     }
 
-    public async Task<IReadOnlyList<string>> ReportsAsync(string tip, CancellationToken cancellationToken)
-    {
-        if ((await TreeAsync(tip, cancellationToken)).Find(e => e.Path == Reports && e.IsFolder) is not { } folder) return [];
-        return (await TreeAsync(folder.Id, cancellationToken)).Where(e => e.IsFolder && IsReport(e.Path)).Select(e => e.Path).ToList();
-    }
+    public async Task<IReadOnlyList<string>> ReportsAsync(string tip, CancellationToken cancellationToken) =>
+        (await ReportFoldersAsync(tip, cancellationToken)).Where(e => IsReport(e.Path)).Select(e => e.Path).ToList();
+
+    private async Task<List<Entry>> ReportFoldersAsync(string commit, CancellationToken cancellationToken) =>
+        (await RootAsync(commit, cancellationToken)).Find(e => e.Path == Reports && e.IsFolder) is { } folder
+            ? (await RootAsync(folder.Id, cancellationToken)).FindAll(e => e.IsFolder)
+            : [];
 
     /// <summary>The versions up to a commit, in the order of git. What is not exactly a version is left out.</summary>
     public async Task<IReadOnlyList<RemoteVersion>> VersionsAsync(string tip, string report, CancellationToken cancellationToken)
     {
         var ids = LinesOf(await LocalAsync(new GitCommand("rev-list", $"--max-count={MaxVersions}", tip), cancellationToken));
         var commits = await ReadAsync(ids, "commit", MaxCommit, null, cancellationToken);
-        return ids.Zip(commits, (id, content) => content is null ? null : VersionMessage.Read(id, content)).OfType<RemoteVersion>().Where(v => v.Report == report).ToList();
+        return ids.Zip(commits, (id, content) => content is null ? null : VersionMessage.Read(id, content)).OfType<RemoteVersion>()
+            .Where(v => v.Report.Equals(report, StringComparison.OrdinalIgnoreCase)).ToList();
     }
 
     /// <summary>Whether a commit is the other one, or comes before it.</summary>
-    public async Task<bool> HasAsync(string tip, string commit, CancellationToken cancellationToken) =>
-        (await RunAsync(new GitCommand("merge-base", "--is-ancestor", commit, tip), cancellationToken)).IsOk;
+    public async Task<bool> HasAsync(string tip, string commit, CancellationToken cancellationToken)
+    {
+        // A commit that never came makes "merge-base" fail as if it were damaged.
+        if (!(await RunAsync(new GitCommand("cat-file", "-e", commit), cancellationToken)).IsOk) return false;
+        return (await RunAsync(new GitCommand("merge-base", "--is-ancestor", commit, tip), cancellationToken)).ExitCode switch
+        {
+            0 => true,
+            1 => false,
+            _ => throw Damaged(GitAnswer.Unexpected()),
+        };
+    }
+
+    /// <summary>Whether the comment fits in what is read back: a version that goes and is never seen again would be lost.</summary>
+    public static bool Fits(string report, RemoteVersionInfo info) => Encoding.UTF8.GetByteCount(VersionMessage.Write(report, info)) <= MaxCommit - MaxHeader;
 
     /// <summary>Makes the commit of a version after another one, changing only the folder of its report.</summary>
     /// <param name="parent">Null for the first of the repository.</param>
@@ -153,7 +222,7 @@ internal sealed partial class WorkRepository
             var result = await RunAsync(new GitCommand("fast-import", "--quiet", "--done", "--date-format=raw") { Input = WriteAsync }, cancellationToken);
             var id = result.Text.Trim();
             if (result.IsOk && IsId(id)) return id;
-            throw new RemoteException(RemoteProblem.Unexpected, "O Git não conseguiu preparar os arquivos desta versão. Nada foi enviado.");
+            throw Damaged(new RemoteException(RemoteProblem.Unexpected, "O Git não conseguiu preparar os arquivos desta versão. Nada foi enviado."));
         }
         finally
         {
@@ -205,15 +274,14 @@ internal sealed partial class WorkRepository
     /// <summary>The files of a version. Nothing is read before knowing that all of them are plain files, how many and how large.</summary>
     public async Task<IReadOnlyList<PackageFile>> FilesAsync(RemoteVersion version, Action<double>? progress, CancellationToken cancellationToken)
     {
-        var tree = await RunAsync(new GitCommand("ls-tree", "-r", "-z", "-l", $"{version.Id}:{Reports}/{version.Report}"), cancellationToken);
-        if (!tree.IsOk) throw GitAnswer.Damaged();
-        var entries = EntriesOf(tree.Output);
+        if ((await ReportFoldersAsync(version.Id, cancellationToken)).Find(e => e.Path == version.Report) is not { } folder) throw GitAnswer.Damaged();
+        var entries = EntriesOf((await LocalAsync(new GitCommand("ls-tree", "-r", "-z", "-l", folder.Id), cancellationToken)).Output, isStrict: true);
         if (entries.Count == 0 || !entries.TrueForAll(e => e.IsFile)) throw GitAnswer.Damaged();
         var total = entries.Sum(e => e.Size);
         if (entries.Count > MaxFiles || total > MaxVersion || entries.Exists(e => e.Size > MaxFile)) throw GitAnswer.TooLarge();
 
         var contents = await ReadAsync([.. entries.Select(e => e.Id)], "blob", MaxFile, read => progress?.Invoke((double)read / Math.Max(1, total)), cancellationToken);
-        return entries.Zip(contents, (entry, content) => content?.Length == entry.Size ? new PackageFile(entry.Path, content) : throw GitAnswer.Damaged()).ToList();
+        return entries.Zip(contents, (entry, content) => content?.Length == entry.Size ? new PackageFile(entry.Path, content) : throw Damaged(GitAnswer.Damaged())).ToList();
     }
 
     private sealed record Entry(string Mode, string Type, string Id, long Size, string Path)
@@ -223,20 +291,25 @@ internal sealed partial class WorkRepository
         public bool IsFolder => Type == "tree";
     }
 
-    private async Task<List<Entry>> TreeAsync(string id, CancellationToken cancellationToken) =>
-        EntriesOf((await LocalAsync(new GitCommand("ls-tree", "-z", "-l", id), cancellationToken)).Output);
+    /// <summary>What is directly in a folder, without the sizes.</summary>
+    private async Task<List<Entry>> RootAsync(string id, CancellationToken cancellationToken) =>
+        EntriesOf((await LocalAsync(new GitCommand("ls-tree", "-z", id), cancellationToken)).Output, isStrict: false);
 
-    /// <param name="output">"MODE TYPE ID SIZE", a tab, the path and a zero, for each one.</param>
-    private static List<Entry> EntriesOf(byte[] output)
+    /// <param name="output">"MODE TYPE ID", the size when asked for, a tab, the path and a zero, for each one.</param>
+    /// <param name="isStrict">Refuses a name that cannot be read; else it comes with marks in the place of the letters.</param>
+    private List<Entry> EntriesOf(byte[] output, bool isStrict)
     {
         var entries = new List<Entry>();
         try
         {
-            foreach (var line in new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(output).Split('\0', StringSplitOptions.RemoveEmptyEntries))
+            foreach (var line in new UTF8Encoding(false, throwOnInvalidBytes: isStrict).GetString(output).Split('\0', StringSplitOptions.RemoveEmptyEntries))
             {
                 var tab = line.IndexOf('\t');
-                if (tab < 0 || line[..tab].Split(' ', StringSplitOptions.RemoveEmptyEntries) is not [var mode, var type, var id, var size]) throw GitAnswer.Damaged();
-                entries.Add(new Entry(mode, type, id, long.TryParse(size, NumberStyles.None, CultureInfo.InvariantCulture, out var bytes) ? bytes : 0, line[(tab + 1)..]));
+                if (tab < 0 || line[..tab].Split(' ', StringSplitOptions.RemoveEmptyEntries) is not [var mode, var type, var id, .. var rest]) throw Damaged(GitAnswer.Damaged());
+                // "BAD" is of a file that is damaged here; "-", of what has no size.
+                var size = 0L;
+                if (rest is [not "-"] && !long.TryParse(rest[0], NumberStyles.None, CultureInfo.InvariantCulture, out size)) throw Damaged(GitAnswer.Damaged());
+                entries.Add(new Entry(mode, type, id, size, line[(tab + 1)..]));
             }
         }
         catch (DecoderFallbackException) { throw GitAnswer.Damaged(); }
@@ -249,12 +322,16 @@ internal sealed partial class WorkRepository
     {
         var contents = new List<byte[]?>(ids.Count);
         if (ids.Count == 0) return contents;
-        await LocalAsync(new GitCommand("cat-file", "--batch", "--buffer")
+        try
         {
-            Input = async (stream, token) => await stream.WriteAsync(Encoding.ASCII.GetBytes(string.Join('\n', ids) + "\n"), token),
-            Output = ReadAllAsync,
-        }, cancellationToken);
-        return contents.Count == ids.Count ? contents : throw GitAnswer.Damaged();
+            await LocalAsync(new GitCommand("cat-file", "--batch", "--buffer")
+            {
+                Input = async (stream, token) => await stream.WriteAsync(Encoding.ASCII.GetBytes(string.Join('\n', ids) + "\n"), token),
+                Output = ReadAllAsync,
+            }, cancellationToken);
+        }
+        catch (InvalidDataException) { throw Damaged(GitAnswer.Damaged()); }
+        return contents.Count == ids.Count ? contents : throw Damaged(GitAnswer.Damaged());
 
         async Task ReadAllAsync(Stream git, CancellationToken token)
         {
@@ -263,7 +340,7 @@ internal sealed partial class WorkRepository
             while (await HeaderAsync(stream, token) is { } header)
             {
                 if (header.Split(' ') is not [_, var found, var length] || found != type || !long.TryParse(length, NumberStyles.None, CultureInfo.InvariantCulture, out var size))
-                    throw GitAnswer.Damaged();
+                    throw new InvalidDataException();
                 contents.Add(size <= max ? await BytesAsync(stream, size, token) : await SkipAsync(stream, size, token));
                 await SkipAsync(stream, 1, token);
                 progress?.Invoke(read += size);
@@ -278,7 +355,7 @@ internal sealed partial class WorkRepository
         while (await stream.ReadAsync(one, cancellationToken) == 1)
         {
             if (one[0] == '\n') return header.ToString();
-            if (header.Append((char)one[0]).Length > 200) throw GitAnswer.Damaged();
+            if (header.Append((char)one[0]).Length > 200) throw new InvalidDataException();
         }
         return null;
     }
@@ -287,7 +364,7 @@ internal sealed partial class WorkRepository
     {
         var content = new byte[size];
         try { await stream.ReadExactlyAsync(content, cancellationToken); }
-        catch (EndOfStreamException) { throw GitAnswer.Damaged(); }
+        catch (EndOfStreamException) { throw new InvalidDataException(); }
         return content;
     }
 
@@ -295,21 +372,22 @@ internal sealed partial class WorkRepository
     {
         var buffer = new byte[(int)Math.Min(size, 1 << 16)];
         for (int read; size > 0; size -= read)
-            if ((read = await stream.ReadAsync(buffer.AsMemory(0, (int)Math.Min(size, buffer.Length)), cancellationToken)) == 0) throw GitAnswer.Damaged();
+            if ((read = await stream.ReadAsync(buffer.AsMemory(0, (int)Math.Min(size, buffer.Length)), cancellationToken)) == 0) throw new InvalidDataException();
         return null;
     }
 
     private Task<GitResult> RunAsync(GitCommand command, CancellationToken cancellationToken) => _git.RunAsync(command with { Repository = _path }, cancellationToken);
 
-    /// <summary>For what only fails when the work repository is damaged: it is put aside, and the next time everything comes again from GitHub.</summary>
-    private async Task<GitResult> LocalAsync(GitCommand command, CancellationToken cancellationToken)
-    {
-        var result = await RunAsync(command, cancellationToken);
-        if (!result.IsOk) Discard();
-        return Check(result);
-    }
+    /// <summary>For what only fails when the work repository is damaged.</summary>
+    private async Task<GitResult> LocalAsync(GitCommand command, CancellationToken cancellationToken) =>
+        await RunAsync(command, cancellationToken) is { IsOk: true } result ? result : throw Damaged(GitAnswer.Unexpected());
 
-    private static GitResult Check(GitResult result) => result.IsOk ? result : throw GitAnswer.Unexpected();
+    /// <summary>Puts the work repository aside: the next time everything comes again from GitHub.</summary>
+    private DamagedRepositoryException Damaged(RemoteException why)
+    {
+        Discard();
+        return new DamagedRepositoryException(why);
+    }
 
     /// <summary>For cleaning up: also when cancelled, and nobody needs to know that it failed.</summary>
     private async Task RunQuietlyAsync(GitCommand command)
@@ -320,7 +398,7 @@ internal sealed partial class WorkRepository
 
     private void Discard()
     {
-        var aside = Path.Combine(Path.GetDirectoryName(_path)!, $"new-{Guid.NewGuid():N}");
+        var aside = Path.Combine(Path.GetDirectoryName(_path)!, $"{Unfinished}{Guid.NewGuid():N}");
         try { Directory.Move(_path, aside); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; /* in use by another window */ }
         TryDelete(aside);
@@ -334,12 +412,16 @@ internal sealed partial class WorkRepository
     }
 
     /// <summary>What an interrupted git left: only the old ones, because another window may be writing now.</summary>
-    private static void CleanUnfinished(string path)
+    private static void CleanUnfinished(string folder, string names)
     {
         var limit = DateTime.UtcNow - Abandoned;
         try
         {
-            foreach (var file in new DirectoryInfo(Path.Combine(path, "objects", "pack")).EnumerateFiles("tmp_*").Where(f => f.LastWriteTimeUtc < limit)) TryDeleteFile(file.FullName);
+            foreach (var old in new DirectoryInfo(folder).EnumerateFileSystemInfos(names).Where(f => f.LastWriteTimeUtc < limit).ToList())
+            {
+                if (old is DirectoryInfo) TryDelete(old.FullName);
+                else TryDeleteFile(old.FullName);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* best effort */ }
     }
@@ -385,6 +467,13 @@ internal sealed partial class WorkRepository
     private static Action<string>? Percent(Regex pattern, Action<double>? progress) => progress is null ? null : text =>
     {
         if (pattern.Matches(text) is { Count: > 0 } found) progress(int.Parse(found[^1].Groups[1].Value, CultureInfo.InvariantCulture) / 100.0);
+    };
+
+    /// <summary>GitHub does not say before how much will come: stops when it is 1 GiB, which no reports without data get to.</summary>
+    private static Action<string> Limit(Action<string>? then) => text =>
+    {
+        if (text.Contains(" GiB | ", StringComparison.Ordinal)) throw GitAnswer.TooLarge();
+        then?.Invoke(text);
     };
 
     [GeneratedRegex(@"\A[0-9a-f]{40}\z")]

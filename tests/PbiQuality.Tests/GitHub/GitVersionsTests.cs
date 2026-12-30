@@ -235,7 +235,63 @@ public sealed class GitVersionsTests : GitTestBed
         Assert.Equal("x", Encoding.UTF8.GetString(Assert.Single(files).Content));
     }
 
+    [Fact]
+    public async Task A_name_that_only_changes_in_upper_case_is_the_same_report()
+    {
+        var versions = Computer().Versions;
+        await versions.SendAsync(Target, "Vendas", Info(1), Small("um"), null, None);
+        var second = await versions.SendAsync(Target, "VENDAS", Info(2), Small("dois"), null, None);
+
+        Assert.Equal("Vendas", second.Report);
+        Assert.Equal(["Vendas"], (await versions.ConnectAsync(Target, None)).Reports);
+        Assert.Equal([2, 1], (await versions.ListAsync(Target, "vendas", None)).Select(v => v.Info.CreatedAt.Minute));
+    }
+
+    [Fact]
+    public async Task The_names_of_the_files_go_as_they_are()
+    {
+        var versions = Computer().Versions;
+        var sent = await versions.SendAsync(Target, "Vendas", Info(), Package(("def/pages/a.json", "a"), ("def/Pages/b.json", "b")), null, None);
+        Assert.Equal(["def/Pages/b.json", "def/pages/a.json"], (await versions.FetchAsync(Target, sent, null, None)).Select(f => f.Path));
+    }
+
+    [Fact]
+    public async Task A_comment_that_would_not_be_read_back_is_not_sent()
+    {
+        var (versions, git) = Computer();
+        await Fails(RemoteProblem.Refused, () => versions.SendAsync(Target, "Vendas", Info(comment: new string('é', 20_000)), Small(), null, None));
+        Assert.Empty(git.Commands);
+
+        await versions.SendAsync(Target, "Vendas", Info(comment: new string('é', 14_000)), Small(), null, None);
+        Assert.Single(await versions.ListAsync(Target, "Vendas", None));
+    }
+
     // ---------- what may be used ----------
+
+    [Fact]
+    public async Task One_of_something_else_is_not_brought_to_know_it()
+    {
+        Commit("main", "código", ("100644", "README.md", "x"), ("100644", "src/grande.txt", string.Concat(Enumerable.Range(0, 10_000).Select(_ => Guid.NewGuid()))));
+
+        await Fails(RemoteProblem.NotOurs, () => Computer().Versions.ConnectAsync(Target, None));
+
+        Assert.InRange(SizeOf("este"), 1, 30_000);
+        Assert.True(SizeOf("remoto.git") > 100_000);
+        Assert.Single(Directory.GetDirectories(Path.Combine(Root, "este"))); // the look went away
+    }
+
+    [Fact]
+    public async Task What_is_too_large_stops_while_it_comes()
+    {
+        await Computer("casa").Versions.SendAsync(Target, "Vendas", Info(), Small(), null, None);
+        var (versions, git) = Computer();
+        git.Answer = command =>
+        {
+            if (FolderGitHub.Is(command, "fetch") && !FolderGitHub.Is(command, "--depth=1")) command.Said!("Receiving objects:  12% (1/9), 1.00 GiB | 9.00 MiB/s");
+            return null;
+        };
+        await Fails(RemoteProblem.Refused, () => versions.ListAsync(Target, "Vendas", None));
+    }
 
     [Fact]
     public async Task An_empty_repository_can_be_used()
@@ -320,7 +376,8 @@ public sealed class GitVersionsTests : GitTestBed
 
         await Fails(RemoteProblem.Refused, () => versions.FetchAsync(Target, version, null, None));
 
-        Assert.DoesNotContain(git.Commands, c => FolderGitHub.Is(c, "cat-file")); // refused before reading anything
+        Assert.DoesNotContain(git.Commands, c => FolderGitHub.Is(c, "--batch")); // refused before reading anything
+        Assert.True(Directory.Exists(Path.Combine(Root, "este", "ana~vendas.git"))); // not taken for damage of this computer
     }
 
     [Fact]
@@ -346,7 +403,7 @@ public sealed class GitVersionsTests : GitTestBed
 
         await Fails(RemoteProblem.Refused, () => versions.FetchAsync(Target, version, null, None));
 
-        Assert.DoesNotContain(git.Commands, c => FolderGitHub.Is(c, "cat-file"));
+        Assert.DoesNotContain(git.Commands, c => FolderGitHub.Is(c, "--batch"));
     }
 
     [Fact]
@@ -400,19 +457,82 @@ public sealed class GitVersionsTests : GitTestBed
         Assert.Empty(git.Commands);
     }
 
+    private string Work(params string[] parts) => Path.Combine([Root, "este", "ana~vendas.git", .. parts]);
+
+    /// <param name="content">Null deletes it.</param>
+    private static void Damage(string file, string? content = "estragado")
+    {
+        File.SetAttributes(file, FileAttributes.Normal);
+        if (content is null) File.Delete(file);
+        else File.WriteAllText(file, content);
+    }
+
     [Fact]
     public async Task A_damaged_work_repository_is_made_again()
     {
         var versions = Computer().Versions;
         await versions.SendAsync(Target, "Vendas", Info(), Small(), null, None);
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(Root, "este", "ana~vendas.git", "objects"), "*", SearchOption.AllDirectories))
-        {
-            File.SetAttributes(file, FileAttributes.Normal);
-            File.WriteAllText(file, "estragado");
-        }
-
-        await Fails(RemoteProblem.Unexpected, () => versions.ListAsync(Target, "Vendas", None));
+        foreach (var file in Directory.EnumerateFiles(Work("objects"), "*", SearchOption.AllDirectories)) Damage(file);
         Assert.Single(await versions.ListAsync(Target, "Vendas", None));
+    }
+
+    [Theory]
+    [InlineData("blob", "estragado")]
+    [InlineData("blob", null)]
+    [InlineData("tree", "estragado")]
+    [InlineData("tree", null)]
+    public async Task One_damaged_object_is_enough_to_make_it_again(string type, string? content)
+    {
+        var versions = Computer().Versions;
+        var sent = await versions.SendAsync(Target, "Vendas", Info(), Small("x"), null, None);
+        var id = Git("rev-parse", type == "blob" ? "main:relatorios/Vendas/Vendas.SemanticModel/definition/model.tmdl" : "main:relatorios/Vendas/Vendas.SemanticModel");
+        Damage(Work("objects", id[..2], id[2..]), content);
+
+        Assert.Equal("x", Encoding.UTF8.GetString(Assert.Single(await versions.FetchAsync(Target, sent, null, None)).Content));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(null)]
+    public async Task A_work_repository_without_HEAD_is_made_again(string? head)
+    {
+        var versions = Computer().Versions;
+        await versions.ConnectAsync(Target, None);
+        Damage(Work("HEAD"), head);
+
+        await versions.SendAsync(Target, "Vendas", Info(), Small(), null, None);
+        Assert.Single(Commits());
+    }
+
+    [Fact]
+    public async Task What_was_planted_in_the_work_repository_changes_nothing()
+    {
+        var versions = Computer().Versions;
+        await versions.ConnectAsync(Target, None);
+        var evil = Path.Combine(Root, "desvio.git");
+        Git("clone", "--bare", "--quiet", Remote, evil);
+        File.AppendAllText(Work("config"), $"[url \"file:///{evil.Replace('\\', '/')}\"]\n\tinsteadOf = file:///{Remote.Replace('\\', '/')}\n");
+        Directory.CreateDirectory(Work("hooks"));
+        File.WriteAllText(Work("hooks", "pre-push"), "#!/bin/sh\nexit 1\n");
+
+        var sent = await versions.SendAsync(Target, "Vendas", Info(), Small(), null, None);
+
+        Assert.Equal(sent.Id, Assert.Single(Commits()));
+    }
+
+    [Fact]
+    public async Task What_others_left_unfinished_goes_away_only_when_it_is_old()
+    {
+        var versions = Computer().Versions;
+        await versions.ConnectAsync(Target, None);
+        var (old, now) = (Path.Combine(Root, "este", "new-velho"), Path.Combine(Root, "este", "new-novo"));
+        foreach (var folder in new[] { old, now }) Directory.CreateDirectory(folder);
+        Directory.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-2));
+
+        await versions.ConnectAsync(Target, None);
+
+        Assert.False(Directory.Exists(old));
+        Assert.True(Directory.Exists(now));
     }
 
     [Fact]

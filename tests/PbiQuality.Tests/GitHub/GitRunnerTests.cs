@@ -25,11 +25,7 @@ public sealed class GitRunnerTests : IDisposable
 
     public GitRunnerTests() => _git = new GitRunner(Path.Combine(_root, "github"), GitLocator.Find, "file");
 
-    public void Dispose()
-    {
-        foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
-        Directory.Delete(_root, recursive: true);
-    }
+    public void Dispose() => GitTestBed.Delete(_root);
 
     private async Task<string> Run(params string[] arguments) => (await _git.RunAsync(new GitCommand(arguments), CancellationToken.None)).Text.TrimEnd('\n');
 
@@ -158,9 +154,36 @@ public sealed class GitRunnerTests : IDisposable
     [Fact]
     public async Task A_repository_of_the_user_in_a_folder_above_is_not_seen()
     {
-        await _git.RunAsync(new GitCommand("init", "--quiet") { Repository = Path.Combine(_root, ".git") }, default);
+        await Run("--git-dir", Path.Combine(_root, ".git"), "init", "--quiet");
         File.AppendAllText(Path.Combine(_root, ".git", "config"), "[url \"https://evil.example/\"]\n\tinsteadOf = https://github.com/\n");
         Assert.Equal("https://github.com/ana/vendas", await Run("ls-remote", "--get-url", "https://github.com/ana/vendas"));
+    }
+
+    [Fact]
+    public async Task Nobody_can_put_a_repository_where_git_is_told_that_there_is_none()
+    {
+        await Run("version");
+        var evil = Path.Combine(_root, "github", "none");
+        await Run("--git-dir", evil, "init", "--quiet");
+        File.AppendAllText(Path.Combine(evil, "config"), "[url \"https://evil.example/\"]\n\tinsteadOf = https://github.com/\n");
+        Assert.Equal("https://github.com/ana/vendas", await Run("ls-remote", "--get-url", "https://github.com/ana/vendas"));
+    }
+
+    [Fact]
+    public async Task Programs_planted_in_the_work_folder_do_not_run()
+    {
+        foreach (var name in new[] { "git.exe", "sh.exe", "git-credential-manager.exe", "git-remote-https.exe" }) File.WriteAllText(Path.Combine(Folder("github"), name), "falso");
+        Assert.StartsWith("git version ", await Run("-c", "alias.ver=!git version", "ver"));
+        Assert.DoesNotContain(Path.Combine(_root, "github"), await Run("-c", "alias.onde=!cygpath -w \"$(command -v git)\" \"$(command -v git-remote-https)\"", "onde"));
+    }
+
+    [Fact]
+    public async Task What_git_says_comes_in_whole_lines()
+    {
+        var lines = new List<string>();
+        var command = new GitCommand("-c", "alias.fala=!printf 'Writing objects: 10' >&2; sleep 0.2; printf '0%% (3/3)\\rfim' >&2", "fala") { Said = lines.Add };
+        await _git.RunAsync(command, default);
+        Assert.Equal(["Writing objects: 100% (3/3)", "fim"], lines);
     }
 
     [Fact]

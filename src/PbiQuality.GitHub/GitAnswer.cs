@@ -8,12 +8,12 @@ internal static partial class GitAnswer
     /// <summary>Git was asked for an account and had none. For a query made without one, the only answer that says "not everyone can see it".</summary>
     public static bool AsksForAccount(GitResult result) => !result.IsOk && result.Said.Contains("could not read Username", StringComparison.Ordinal);
 
-    public static bool IsOffline(GitResult result) => !result.IsOk && Offline().IsMatch(result.Said);
+    public static bool IsOffline(GitResult result) => !result.IsOk && Offline().IsMatch(Words(result));
 
     /// <summary>Of a command that asked GitHub something with the account and failed.</summary>
     public static RemoteException Failure(GitResult result, RemoteTarget target) =>
-        SignedOut().IsMatch(result.Said) ? NotSignedIn(target.Account)
-        : Denied().IsMatch(result.Said) ? NoAccess(target)
+        SignedOut().IsMatch(Words(result)) ? NotSignedIn(target.Account)
+        : Denied().IsMatch(Words(result)) ? NoAccess(target)
         : IsOffline(result) ? Unreachable()
         : Unexpected();
 
@@ -41,12 +41,18 @@ internal static partial class GitAnswer
 
     public static RemoteException Unexpected() => new(RemoteProblem.Unexpected, "O Git respondeu algo que o PbiQuality não esperava. Tente de novo.");
 
+    /// <summary>Without the names of repositories and folders, which come in quotes and may have any of the words looked for.</summary>
+    private static string Words(GitResult result) => Quoted().Replace(result.Said, "''");
+
+    [GeneratedRegex(@"'[^'\n]*'")]
+    private static partial Regex Quoted();
+
     [GeneratedRegex(@"could not read (Username|Password)|Authentication failed|user interactivity has been disabled", RegexOptions.IgnoreCase)]
     private static partial Regex SignedOut();
 
-    [GeneratedRegex(@"Repository not found|repository '[^']*' not found|returned error: 403|Permission to \S+ denied|Write access to repository not granted", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"Repository not found|repository '' not found|returned error: 403|Permission to \S+ denied|Write access to repository not granted", RegexOptions.IgnoreCase)]
     private static partial Regex Denied();
 
-    [GeneratedRegex(@"Could not resolve|Failed to connect|Couldn't connect|Could not connect|timed out|too slow|Connection was|connection reset|Recv failure|Send failure|Empty reply|hung up unexpectedly|early EOF|RPC failed|schannel|SSL|returned error: (407|429|5\d\d)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"Could not resolve|Failed to connect|Couldn't connect|Could not connect|timed out|too slow|Connection was|connection reset|Recv failure|Send failure|Empty reply|hung up unexpectedly|early EOF|RPC failed|schannel:|SSL certificate|SSL_ERROR|SSL connect|SSL peer|returned error: (407|429|5\d\d)", RegexOptions.IgnoreCase)]
     private static partial Regex Offline();
 }

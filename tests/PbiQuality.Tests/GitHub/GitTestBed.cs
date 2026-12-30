@@ -53,18 +53,44 @@ public abstract class GitTestBed : IDisposable
 
     protected string Remote => Path.Combine(Root, "remoto.git");
 
-    protected GitTestBed() => Git("init", "--bare", "--quiet", "--initial-branch=main", Remote);
-
-    public void Dispose()
+    protected GitTestBed()
     {
-        foreach (var file in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
-        // An antivirus may still be looking at what git wrote.
+        Git("init", "--quiet", "--initial-branch=main");
+        Git("config", "uploadpack.allowFilter", "true"); // like GitHub
+    }
+
+    public void Dispose() => Delete(Root);
+
+    internal static void Delete(string folder)
+    {
+        // What git started, or an antivirus, may still be there for a moment.
         for (var attempt = 1; ; attempt++)
         {
-            try { Directory.Delete(Root, recursive: true); return; }
-            catch (Exception ex) when (attempt < 20 && ex is IOException or UnauthorizedAccessException) { Thread.Sleep(100); }
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
+                Directory.Delete(folder, recursive: true);
+                return;
+            }
+            catch (Exception ex) when (attempt < 50 && ex is IOException or UnauthorizedAccessException) { Thread.Sleep(100); }
         }
     }
+
+    /// <summary>Git runs in the folder of the computer, and Windows does not rename the folder where a program is running.</summary>
+    protected async Task NothingRuns(string name = "este")
+    {
+        Assert.Empty(GitProcesses.Of(Root));
+        var folder = Path.Combine(Root, name);
+        for (var attempt = 1; ; attempt++)
+        {
+            try { Directory.Move(folder, folder + "-parado"); break; }
+            catch (IOException) when (attempt < 10) { await Task.Delay(100); } // an antivirus; a git would stay
+        }
+        Directory.Move(folder + "-parado", folder);
+    }
+
+    /// <summary>What a computer keeps, in bytes.</summary>
+    protected long SizeOf(string name) => new DirectoryInfo(Path.Combine(Root, name)).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);
 
     /// <summary>One computer, or one window: the folder says which.</summary>
     private protected (GitVersions Versions, FolderGitHub Git) Computer(string name = "este")
@@ -79,9 +105,9 @@ public abstract class GitTestBed : IDisposable
     protected string GitWith(byte[]? input, params string[] arguments)
     {
         var git = new GitRunner(Path.Combine(Root, "apoio"), GitLocator.Find, "file");
-        var result = git.RunAsync(new GitCommand(arguments)
+        // By the option, and not as a work repository, which gets a configuration of its own.
+        var result = git.RunAsync(new GitCommand(["--git-dir", Remote, .. arguments])
         {
-            Repository = arguments[0] == "init" ? null : Remote,
             Input = input is null ? null : async (stream, token) => await stream.WriteAsync(input, token),
         }, None).GetAwaiter().GetResult();
         Assert.True(result.IsOk, result.Said);

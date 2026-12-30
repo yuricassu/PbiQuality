@@ -18,7 +18,7 @@ internal sealed record GitCommand(params string[] Arguments)
     /// <summary>Reads what git writes, up to the end; null to have it in <see cref="GitResult.Output"/>.</summary>
     public Func<Stream, CancellationToken, Task>? Output { get; init; }
 
-    /// <summary>Gets each piece of what git says while it works.</summary>
+    /// <summary>Gets each line of what git says while it works; one of progress takes the place of the one before.</summary>
     public Action<string>? Said { get; init; }
 
     /// <summary>Only to sign in: everything else fails instead of opening a window.</summary>
@@ -81,6 +81,21 @@ internal sealed partial class GitRunner : IGitRunner
 
         """;
 
+    /// <summary>
+    /// Of a work repository. It obeys no hook: the folder of them is inside a file, where nobody can put one. The names of the files go as they are, even
+    /// two that Windows would take for the same.
+    /// </summary>
+    private const string RepositoryConfiguration = """
+        [core]
+        	repositoryformatversion = 0
+        	bare = true
+        	filemode = false
+        	symlinks = false
+        	ignorecase = false
+        	hooksPath = "{0}"
+
+        """;
+
     private readonly string _folder;
     private readonly Func<string?> _find;
     private readonly string _protocol;
@@ -94,10 +109,15 @@ internal sealed partial class GitRunner : IGitRunner
 
     private string ConfigurationFile => Path.Combine(_folder, "gitconfig");
 
+    /// <summary>Inside a file: there is nothing there, and nobody can put anything there.</summary>
+    private string Nowhere => Path.Combine(ConfigurationFile, "none");
+
     public async Task<GitResult> RunAsync(GitCommand command, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        WriteConfiguration();
+        // Before every run: whoever changed them does not change what git does.
+        Write(ConfigurationFile, Configuration);
+        if (command.Repository is { } repository) Write(Path.Combine(repository, "config"), RepositoryConfiguration.Replace("{0}", Nowhere.Replace('\\', '/')));
         if (_git is null)
         {
             var git = _find() ?? throw GitAnswer.Missing();
@@ -178,14 +198,26 @@ internal sealed partial class GitRunner : IGitRunner
 
         async Task ListenAsync()
         {
+            // Up to the end also when cancelled: what git says last tells how far a sending got.
             var buffer = new char[4096];
-            for (int read; (read = await process.StandardError.ReadAsync(buffer, cancellationToken)) > 0;)
+            var line = new StringBuilder();
+            for (int read; (read = await process.StandardError.ReadAsync(buffer, CancellationToken.None)) > 0;)
             {
-                var text = new string(buffer, 0, read);
-                command.Said?.Invoke(text);
-                said.Append(text);
+                said.Append(buffer, 0, read);
                 if (said.Length > MaxSaid) said.Remove(0, said.Length - MaxSaid);
+                if (command.Said is null) continue;
+                for (var i = 0; i < read; i++)
+                {
+                    var c = buffer[i];
+                    if (c is not ('\r' or '\n')) line.Append(c);
+                    if (line.Length > 0 && (c is '\r' or '\n' || line.Length > MaxSaid))
+                    {
+                        command.Said(line.ToString());
+                        line.Clear();
+                    }
+                }
             }
+            if (line.Length > 0) command.Said?.Invoke(line.ToString());
         }
 
         async Task WriteAsync()
@@ -226,7 +258,7 @@ internal sealed partial class GitRunner : IGitRunner
         environment["GIT_TERMINAL_PROMPT"] = "0";
         environment["GIT_ALLOW_PROTOCOL"] = _protocol;
         // Even when none is needed: git would look for one in the folders above, and obey the configuration of a repository of the user.
-        environment["GIT_DIR"] = command.Repository ?? Path.Combine(_folder, "none");
+        environment["GIT_DIR"] = command.Repository ?? Nowhere;
         if (!command.MayOpenBrowser) environment["GCM_INTERACTIVE"] = "never";
         return start;
     }
@@ -236,17 +268,16 @@ internal sealed partial class GitRunner : IGitRunner
         name.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase) || name.StartsWith("GCM_", StringComparison.OrdinalIgnoreCase)
         || name.Equals("SSH_ASKPASS", StringComparison.OrdinalIgnoreCase) || name.Equals("XDG_CONFIG_HOME", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Before every run: whoever changed it does not change what git does.</summary>
-    private void WriteConfiguration()
+    private static void Write(string file, string text)
     {
         if (IsWritten()) return;
-        Directory.CreateDirectory(_folder);
-        try { JsonFiles.ReplaceTextDurably(ConfigurationFile, Configuration); }
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        try { JsonFiles.ReplaceTextDurably(file, text); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && IsWritten()) { /* another window wrote the same */ }
 
         bool IsWritten()
         {
-            try { return File.ReadAllText(ConfigurationFile) == Configuration; }
+            try { return File.ReadAllText(file) == text; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
         }
     }

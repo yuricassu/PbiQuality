@@ -20,7 +20,7 @@ public sealed partial class GitVersions : IRemoteVersions
     {
         _folder = Path.GetFullPath(folder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PbiQuality", "github"));
         _git = new GitRunner(_folder);
-        // GitHub may still be keeping what it got when the sending was interrupted: asks more than once before saying that it did not arrive.
+        // GitHub may still be keeping what it got when the sending was interrupted: asks more than once before saying that it is not known.
         _waits = [TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4)];
     }
 
@@ -100,6 +100,7 @@ public sealed partial class GitVersions : IRemoteVersions
         {
             if (package.Files.Count > WorkRepository.MaxFiles || package.Size > WorkRepository.MaxVersion || package.Files.Any(f => f.Content.Length > WorkRepository.MaxFile))
                 throw new RemoteException(RemoteProblem.Refused, "Esta versão é grande demais para o GitHub. Nada foi enviado.");
+            if (!WorkRepository.Fits(report, info)) throw new RemoteException(RemoteProblem.Refused, "O comentário desta versão é grande demais. Nada foi enviado.");
 
             var done = 0.0;
             (target, var pin) = await PinAsync(target, cancellationToken);
@@ -109,6 +110,9 @@ public sealed partial class GitVersions : IRemoteVersions
             {
                 var repository = await OpenAsync(target, pin, state, null, cancellationToken);
                 var isMarked = await repository.IsMarkedAsync(state, cancellationToken);
+                // On Windows "Vendas" and "vendas" are the same folder: the name that is there stays.
+                var reports = state.Tip is null ? [] : await repository.ReportsAsync(state.Tip, cancellationToken);
+                if (!reports.Contains(report)) report = reports.FirstOrDefault(r => r.Equals(report, StringComparison.OrdinalIgnoreCase)) ?? report;
                 // One that was interrupted may have arrived after all: the same version does not go twice.
                 if (isMarked && (await repository.VersionsAsync(state.Tip!, report, cancellationToken)).FirstOrDefault(v => v.Info.CreatedAt == info.CreatedAt) is { } sent) return sent;
 
@@ -157,10 +161,11 @@ public sealed partial class GitVersions : IRemoteVersions
         WorkRepository repository, RemoteTarget target, string pin, RemoteState before, string commit, Action<double> progress, CancellationToken cancellationToken)
     {
         Exception failure;
-        cancellationToken.ThrowIfCancellationRequested(); // nothing went yet
+        var given = 0.0; // how much of the version git gave to GitHub
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            var result = await repository.PushAsync(target, pin, commit, progress, cancellationToken);
+            var result = await repository.PushAsync(target, pin, commit, part => progress(given = Math.Max(given, part)), cancellationToken);
             if (result.IsOk) return true;
             if (Rejected().Match(result.Text) is { Success: true } answer)
             {
@@ -173,18 +178,17 @@ public sealed partial class GitVersions : IRemoteVersions
         catch (OperationCanceledException ex) { failure = ex; }
         catch (Exception ex) when (ex is IOException and not RemoteException) { failure = GitAnswer.Unexpected(); }
 
-        // It ended without an answer. What GitHub already had is kept even so: only asking tells.
-        return await HasArrivedAsync(repository, target, pin, before, commit) switch
-        {
-            true => true,
-            false => throw failure,
-            null => throw new RemoteException(RemoteProblem.OutcomeUnknown, "Não sabemos se o envio terminou. Atualize a lista para conferir."),
-        };
+        // It ended without an answer. GitHub does nothing with a part, but once everything went it goes on by itself: only asking tells, and only a
+        // "yes" is sure, because it may still be working.
+        if (given < 1) throw failure;
+        return await HasArrivedAsync(repository, target, pin, before, commit)
+            ? true
+            : throw new RemoteException(RemoteProblem.OutcomeUnknown, "Não sabemos se o envio terminou. Atualize a lista para conferir.");
     }
 
     /// <summary>Not cancelled by the user, who is waiting for this answer, but by a time limit.</summary>
-    /// <returns>Null when GitHub could not be asked.</returns>
-    private async Task<bool?> HasArrivedAsync(WorkRepository repository, RemoteTarget target, string pin, RemoteState before, string commit)
+    /// <returns>False when it is not there yet, or GitHub could not be asked.</returns>
+    private async Task<bool> HasArrivedAsync(WorkRepository repository, RemoteTarget target, string pin, RemoteState before, string commit)
     {
         using var limit = new CancellationTokenSource(CheckLimit);
         try
@@ -200,13 +204,15 @@ public sealed partial class GitVersions : IRemoteVersions
             }
             return false;
         }
-        catch (Exception ex) when (ex is OperationCanceledException or IOException or UnauthorizedAccessException) { return null; }
+        catch (Exception ex) when (ex is OperationCanceledException or IOException or UnauthorizedAccessException or DamagedRepositoryException) { return false; }
     }
 
     private async Task<WorkRepository> OpenAsync(RemoteTarget target, string pin, RemoteState state, Action<double>? progress, CancellationToken cancellationToken)
     {
         var repository = await WorkRepository.OpenAsync(_git, _folder, target.Address, cancellationToken);
-        if (state.Tip is not null) await repository.BringAsync(target, pin, state.Tip, progress, cancellationToken);
+        if (state.Tip is null) return repository;
+        if (!await repository.IsKnownAsync(cancellationToken)) await WorkRepository.PeekAsync(_git, _folder, target, pin, state, cancellationToken);
+        await repository.BringAsync(target, pin, state.Tip, progress, cancellationToken);
         return repository;
     }
 
@@ -249,7 +255,12 @@ public sealed partial class GitVersions : IRemoteVersions
     /// <summary>Away from the thread of the window. What the disk refuses is told like the rest, without the path that is in the message of Windows.</summary>
     private static Task<T> Work<T>(Func<Task<T>> work) => Task.Run(async () =>
     {
-        try { return await work(); }
+        try
+        {
+            try { return await work(); }
+            catch (DamagedRepositoryException) { return await work(); } // the first one put it aside
+        }
+        catch (DamagedRepositoryException ex) { throw ex.Why; }
         catch (Exception ex) when (ex is IOException and not RemoteException or UnauthorizedAccessException)
         {
             throw new RemoteException(RemoteProblem.Unexpected, "Não foi possível usar a pasta do PbiQuality neste computador. Confira se o disco está cheio e tente de novo.");

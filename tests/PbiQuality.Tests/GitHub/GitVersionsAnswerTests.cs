@@ -56,6 +56,19 @@ public sealed class GitVersionsAnswerTests : GitTestBed
         Assert.DoesNotContain(git.Commands, c => FolderGitHub.Is(c, "push"));
     }
 
+    /// <summary>Git writes the address, and the folder of the user, in what it says.</summary>
+    [Theory]
+    [InlineData("fatal: 'C:/Users/Russlan/schannel/too slow' não serve", RemoteProblem.Unexpected)]
+    [InlineData("error: C:/Users/Russlan/crossland: bad object", RemoteProblem.Unexpected)]
+    [InlineData("fatal: unable to access 'https://github.com/ana/vendas/': schannel: next InitializeSecurityContext failed", RemoteProblem.Offline)]
+    [InlineData("fatal: unable to access 'https://github.com/ana/vendas/': SSL certificate problem: unable to get local issuer certificate", RemoteProblem.Offline)]
+    public async Task A_name_does_not_change_what_was_answered(string said, RemoteProblem problem)
+    {
+        var (versions, git) = Computer();
+        git.Answer = command => FolderGitHub.Is(command, "ls-remote") && !FolderGitHub.IsAnonymous(command) ? FolderGitHub.Fails(said) : null;
+        await Fails(problem, () => versions.ConnectAsync(Target, None));
+    }
+
     [Fact]
     public async Task One_that_became_public_at_the_last_moment_gets_nothing()
     {
@@ -204,8 +217,9 @@ public sealed class GitVersionsAnswerTests : GitTestBed
         });
     }
 
+    /// <summary>GitHub has all of it and is still working: nobody can say that it will not arrive.</summary>
     [Fact]
-    public async Task Cancelled_before_it_arrived_nothing_is_there()
+    public async Task Cancelled_after_everything_went_and_before_it_is_there_the_end_is_not_known()
     {
         var hanging = Hang("pre-receive");
         var (versions, _) = Computer();
@@ -215,9 +229,53 @@ public sealed class GitVersionsAnswerTests : GitTestBed
         await hanging;
         cancel.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sending);
+        await Fails(RemoteProblem.OutcomeUnknown, () => sending);
         Assert.Empty(Commits());
-        Assert.Empty(GitProcesses.Of(Root));
+        await NothingRuns();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Writing objects:  99% (299/300)")]
+    public async Task Cancelled_before_everything_went_it_did_not_arrive(string? said)
+    {
+        var (versions, git) = Computer();
+        using var cancel = new CancellationTokenSource();
+        git.Answer = command =>
+        {
+            if (!FolderGitHub.Is(command, "push")) return null;
+            if (said is not null) command.Said!(said);
+            cancel.Cancel();
+            throw new OperationCanceledException(cancel.Token);
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => versions.SendAsync(Target, "Vendas", Info(), Small(), null, cancel.Token));
+
+        Assert.True(FolderGitHub.Is(git.Commands.Last(), "push")); // no need to ask
+    }
+
+    [Theory]
+    [InlineData("--filter=blob:limit=32k")]
+    [InlineData("fetch")]
+    [InlineData("ls-tree")]
+    [InlineData("--batch")]
+    public async Task Cancelled_while_it_comes_nothing_runs_and_the_next_one_works(string during)
+    {
+        await Computer("casa").Versions.SendAsync(Target, "Vendas", Info(), Small(), null, None);
+        var (versions, git) = Computer();
+        using var cancel = new CancellationTokenSource();
+        git.Before = command =>
+        {
+            if (FolderGitHub.Is(command, during)) cancel.CancelAfter(TimeSpan.FromMilliseconds(15));
+            return Task.CompletedTask;
+        };
+
+        try { await versions.ListAsync(Target, "Vendas", cancel.Token); }
+        catch (OperationCanceledException) { /* or it was faster */ }
+
+        await NothingRuns();
+        git.Before = _ => Task.CompletedTask;
+        Assert.Single(await versions.ListAsync(Target, "Vendas", None));
     }
 
     [Fact]
@@ -232,7 +290,7 @@ public sealed class GitVersionsAnswerTests : GitTestBed
         cancel.Cancel();
 
         Assert.Equal((await sending).Id, Assert.Single(Commits()));
-        Assert.Empty(GitProcesses.Of(Root));
+        await NothingRuns();
     }
 
     [Fact]
@@ -280,9 +338,10 @@ public sealed class GitVersionsAnswerTests : GitTestBed
     }
 
     [Theory]
-    [InlineData(true, null)] // the network fell after it arrived
-    [InlineData(false, RemoteProblem.Offline)]
-    public async Task A_sending_that_lost_the_network_is_checked(bool arrived, RemoteProblem? problem)
+    [InlineData(true, 100, null)] // the network fell after it arrived
+    [InlineData(false, 100, RemoteProblem.OutcomeUnknown)]
+    [InlineData(false, 40, RemoteProblem.Offline)]
+    public async Task A_sending_that_lost_the_network_is_checked(bool arrived, int percent, RemoteProblem? problem)
     {
         var (versions, git) = Computer();
         var commit = "";
@@ -290,6 +349,7 @@ public sealed class GitVersionsAnswerTests : GitTestBed
         {
             if (!FolderGitHub.Is(command, "push")) return null;
             commit = command.Arguments[^1].Split(':')[0];
+            command.Said!($"Writing objects: {percent,3}% (9/9)");
             if (arrived) GitWith(null, "fetch", "--quiet", $"file:///{command.Repository!.Replace('\\', '/')}", $"{commit}:refs/heads/main");
             return FolderGitHub.Fails("error: RPC failed; curl 56 Recv failure: Connection was reset\nfatal: the remote end hung up unexpectedly", 1);
         };
