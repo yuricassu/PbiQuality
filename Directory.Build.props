@@ -10,4 +10,12 @@
     <Company>PbiQuality</Company>
     <Product>PbiQuality</Product>
   </PropertyGroup>
+
+  <!-- From .NET 10 on, NuGet also audits what the packages bring. TOM brings Microsoft.Identity.Client 4.56.0, which signs in to
+       cloud services: the tool only connects to the local Power BI Desktop, with the Windows account, and never signs in.
+       GHSA-x674-v45j-fwxw is only about Android; GHSA-m5vv-6r4h-3vj9 is about signing in. Any other advisory still breaks the build. -->
+  <ItemGroup>
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-x674-v45j-fwxw" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-m5vv-6r4h-3vj9" />
+  </ItemGroup>
 </Project>
