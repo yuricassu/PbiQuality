@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.3.0] - não publicada
+## [2.3.0] - 2026-12-30
 
 ### Adicionado
 - **Versões no GitHub**, para projetos `.pbip`: envia uma versão guardada para um repositório seu e a traz em outro computador, onde dá para comparar, salvar uma

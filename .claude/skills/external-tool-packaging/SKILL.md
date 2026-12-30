@@ -64,6 +64,9 @@ Regras que não podem se perder:
 - O programa não apaga a si mesmo aberto: um `cmd` do Windows espera ele fechar e apaga a pasta `app`.
 - Um botão que aponta para outra pasta pode ser de outra conta: avisar antes de trocar e nunca apagar ao remover.
 - Compilação do projeto (com a `PbiQuality.dll` ao lado) não oferece instalar.
+- **Instale pelo terminal do usuário** (`run_in_terminal`), não pelas ferramentas da sessão: o que o aplicativo do Claude abre grava parte de `%LOCALAPPDATA%` e do registro
+  numa cópia particular. Na 2.3.0, "Aplicativos instalados" ficou na versão antiga até repetir pelo terminal. Pelo mesmo motivo, o que a versão de desenvolvimento guarda
+  num teste não aparece no programa aberto pelo botão. Confira o resultado também pelo terminal.
 
 Rode o instalador pelo terminal do usuário ou pelo Explorador, não num processo isolado: pastas criadas em `%LOCALAPPDATA%` e registros
 gravados em HKCU por um app empacotado podem ficar visíveis só para ele.
