@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Tarefas em andamento. Quadro aprovado pelo usuário em 29/12/2026
-- **Em andamento agora:** T6, no pull request
-- **Próximo passo:** juntar a T6 e fazer a validação da fase com o usuário
+- **Etapa da fase:** Validação com o usuário. Todas as tarefas integradas. Quadro aprovado pelo usuário em 29/12/2026
+- **Em andamento agora:** validação: o caminho completo no GitHub real passou em 30/12/2026
+- **Próximo passo:** ⛳ instalar a 2.3.0, ver pelo botão e ouvir com o Narrador; depois, ⛳ tag
 
 Os dois textos de "Regras aprovadas" foram aprovados pelo usuário em 29/12/2026 e estão no `CLAUDE.md`.
 
@@ -165,18 +165,18 @@ completo, ambiente limpo e só https; são bloqueantes `--force`, `git archive`,
 | Id | Critério | Como verificar | Resultado |
 |---|---|---|---|
 | CA1 | Sem conectar, nenhum git é iniciado. Conectado, só depois de um clique, e só `github.com` | teste e tela | passou na T6: nenhum processo git até o clique. O clique em conectar já o inicia, para listar as contas; o tráfego de rede não foi observado |
-| CA2 | Repositório público, ou que não pôde ser conferido, bloqueia; também se virou público depois de conectado | teste e repositório de teste | pendente |
-| CA3 | Senha em consulta, parâmetro, comentário ou fonte antiga bloqueia, mesmo ignorada; consulta não lida e `.pbix` também | teste | pendente |
-| CA4 | Só vai o que está na lista permitida, e os bytes no GitHub são os mostrados | teste | pendente |
-| CA5 | Nenhuma chave de acesso, impressão ou caminho deste computador aparece no repositório, em arquivo, tela ou mensagem de erro | teste com texto marcado | pendente |
-| CA6 | Projeto dentro de um git: envio não oferecido e a pasta `.git` igual, byte a byte | teste | pendente |
-| CA7 | Enviar num computador, trazer em outro e comparar: "Nada mudou", com as consultas; a cópia abre no Desktop | teste com duas pastas de dados e projeto de teste | pendente |
-| CA8 | Dois envios ao mesmo tempo: nada é sobrescrito e os dois ficam | teste | pendente |
-| CA9 | Cancelar ou perder a rede não deixa versão pela metade nem processo aberto, e a tela diz se foi enviada | teste | pendente |
-| CA10 | Repositório adulterado (caminho para fora, link, nome reservado, tamanho absurdo, referência a `\\servidor`) é recusado sem acessar nada fora dele | teste | pendente |
-| CA11 | Em 960x640: estados distintos sem cor nem ícone; conta, repositório, quantidade e botões da confirmação à vista sem rolar | captura | pendente |
-| CA12 | Tudo pelo teclado; Enter ao abrir a confirmação não envia; o foco volta ao botão de origem | qa-tester, designer-ui | pendente |
-| CA13 | Remover o programa com "Apagar também os meus dados" leva a pasta `github` e a credencial do PbiQuality no Windows; a do git do usuário fica | teste | passou na T6 com serviços falsos e pastas temporárias; falta remover de verdade |
+| CA2 | Repositório público, ou que não pôde ser conferido, bloqueia; também se virou público depois de conectado | teste e repositório de teste | passou em teste (público, não conferido e que virou público antes ou depois da confirmação); o repositório privado foi conferido no GitHub real |
+| CA3 | Senha em consulta, parâmetro, comentário ou fonte antiga bloqueia, mesmo ignorada; consulta não lida e `.pbix` também | teste | passou: teste para cada caso |
+| CA4 | Só vai o que está na lista permitida, e os bytes no GitHub são os mostrados | teste | passou: teste, e no GitHub real os 43 arquivos têm os mesmos bytes do projeto |
+| CA5 | Nenhuma chave de acesso, impressão ou caminho deste computador aparece no repositório, em arquivo, tela ou mensagem de erro | teste com texto marcado | passou: teste com a pasta, o usuário e a chave marcados; o texto do envio real só tem nota, comentário, data e versão |
+| CA6 | Projeto dentro de um git: envio não oferecido e a pasta `.git` igual, byte a byte | teste | passou: teste |
+| CA7 | Enviar num computador, trazer em outro e comparar: "Nada mudou", com as consultas; a cópia abre no Desktop | teste com duas pastas de dados e projeto de teste | passou no GitHub real em 30/12/2026: trazida para o mesmo projeto e para uma cópia dele em outra pasta, "Nada mudou" nas duas, com as consultas; a cópia abriu no Desktop. Outro computador, com outra chave das impressões, só em teste |
+| CA8 | Dois envios ao mesmo tempo: nada é sobrescrito e os dois ficam | teste | passou: teste com repositório local |
+| CA9 | Cancelar ou perder a rede não deixa versão pela metade nem processo aberto, e a tela diz se foi enviada | teste | passou: teste, também com git encerrado no meio |
+| CA10 | Repositório adulterado (caminho para fora, link, nome reservado, tamanho absurdo, referência a `\\servidor`) é recusado sem acessar nada fora dele | teste | passou: teste |
+| CA11 | Em 960x640: estados distintos sem cor nem ícone; conta, repositório, quantidade e botões da confirmação à vista sem rolar | captura | passou nas capturas da T4, depois do D11; Configurações vista em 960x640 na T6 |
+| CA12 | Tudo pelo teclado; Enter ao abrir a confirmação não envia; o foco volta ao botão de origem | qa-tester, designer-ui | passou em parte: na tela, a confirmação abre com o foco em Cancelar e o foco volta à versão ou ao botão de origem; falta ouvir com o Narrador |
+| CA13 | Remover o programa com "Apagar também os meus dados" leva a pasta `github` e a credencial do PbiQuality no Windows; a do git do usuário fica | teste | passou em teste, com serviços falsos e pastas temporárias. Ao desconectar de verdade, a conta do PbiQuality saiu e a do git ficou; falta remover o programa de verdade |
 
 ## Riscos
 
@@ -197,7 +197,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T3 | Pacote seguro: lista permitida, caminhos, origem e vínculo com o repositório | `src/PbiQuality.Files/`, `tests/…/Files/` | T1 | sessão | t3-pacote / `claude/fase-17c-t3-pacote-ba307b` | Integrada | #6 |
 | T4 | Tela, com serviço falso | `VersionsPage.xaml`, `VersionsViewModel.cs`, `VersionRow.cs`, ViewModel novo do GitHub e testes deles | T1 | sessão | t4-tela / `claude/fase-17c-t4-tela-46511a` | Integrada | #7 |
 | T5 | Ligar as partes: enviar e trazer, com a procura de senhas | `App/Services/VersionSharing.cs`, `VersionReader.cs`, `Core` e `Tom` (fonte de dados antiga) | T2, T3 | esteira | `fase-17c/t5-ligar` | Integrada | #9 |
-| T6 | Configurações, remoção, textos, documentos, versão 2.3.0 e validação | `MainViewModel`, `SettingsPage.xaml`, `Installing/`, `HtmlReportWriter.cs`, documentos | T4, T5 | esteira | `fase-17c/t6-fechar` | Pull request | |
+| T6 | Configurações, remoção, textos, documentos, versão 2.3.0 e validação | `MainViewModel`, `SettingsPage.xaml`, `Installing/`, `HtmlReportWriter.cs`, documentos | T4, T5 | esteira | `fase-17c/t6-fechar` | Integrada | #10 |
 
 ### O que as sessões paralelas precisam saber
 
@@ -355,4 +355,18 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 
 ## Validação no modelo real
 
-Ainda não.
+30/12/2026, versão de desenvolvimento, projeto de teste (43 arquivos, 54,9 MB, com uma imagem de 57 MB) e o repositório privado de teste, tudo pela tela:
+
+| Passo | Resultado |
+|---|---|
+| Entrar | O navegador já tinha a entrada e autorizou sozinho; a tela avisou para conferir a conta |
+| Conferir o repositório e conectar com uma pasta nova | "Não é público", e a pergunta de qual relatório é, com as pastas que já havia |
+| Guardar e enviar | Confirmação com conta, repositório, 43 arquivos e avisos, foco em Cancelar; 15 s |
+| Conferir no GitHub | 43 arquivos iguais, byte a byte; `cache.abf`, configurações locais e o desenho do diagrama ficaram de fora |
+| Excluir a daqui e trazer de volta | 5 s; comparada com o relatório atual, "Nada mudou" |
+| Salvar uma cópia e abrir no Desktop | 43 arquivos iguais; abriu com as 2 páginas, o fundo, as tabelas e as medidas, sem dados |
+| Conectar a cópia à mesma pasta, trazer e comparar | "Nada mudou" |
+| Desconectar a cópia, depois o original | A conta ficou enquanto outro relatório a usava, e saiu no fim; a do git do usuário ficou e funciona |
+
+Nenhum defeito novo. Não conferido: versão instalada, pelo botão; remoção de verdade; Narrador e alto contraste; outro computador de verdade; proxy de empresa; a tela com um repositório público ou totalmente vazio.
+
