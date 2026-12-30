@@ -1,0 +1,261 @@
+# Fase 18: Claude conectado ao relatório, medidas (3.0.0)
+
+## Status
+
+- **Etapa da fase:** Tarefas em andamento. Quadro e textos das regras aprovados pelo usuário em 30/12/2026
+- **Em andamento agora:** T0 e T1
+- **Próximo passo:** respostas da T0, que podem encerrar a fase
+
+## Objetivo
+
+Pedir ao Claude, em português, melhorias nas medidas do relatório aberto, e decidir cada uma na janela do PbiQuality, vendo o antes e o depois.
+O Claude lê e propõe; só a pessoa grava.
+
+## Escopo
+
+**Dentro (3.0.0):** descrição de medida, coluna e tabela; formato e pasta de medida; medida nova; DAX de medida que já existe.
+
+**Fora (e por quê):**
+- **Renomear e excluir medidas:** podem quebrar relatórios que a ferramenta não conhece.
+- **Ocultar e não resumir colunas:** a página "Colunas e tabelas" já faz. Entra depois, se fizer falta.
+- **Colunas e tabelas calculadas, relacionamentos, RLS:** fora da regra 2, e o servidor da Microsoft já atende quem constrói modelo.
+- **Conversa dentro do PbiQuality:** exige uma chave de API, cobrada à parte. A conversa fica no aplicativo do Claude.
+- **Power Query (3.1.0) e páginas e visuais (3.2.0):** entregas seguintes, cada uma com seu plano (`fase-18b.md`, `fase-18c.md`) e suas regras. Conferir
+  tudo de novo antes delas.
+
+## Vale a pena?
+
+Sim, como **camada de revisão**. A Microsoft já tem um servidor MCP que altera o modelo aberto, com mais alcance que o nosso: pede confirmação uma vez por modelo e
+grava. O que ele não tem: prévia de cada mudança, números antes e depois, onde a medida aparece nos relatórios, os achados das regras, backup e Desfazer.
+Serve a quem mantém um modelo em produção e responde pelos números.
+
+Limite que a tela e o README dizem: se o servidor da Microsoft também estiver ligado no Claude, o Claude pode gravar por ele. A garantia vale só para o PbiQuality.
+
+## O que foi conferido (30/12/2026)
+
+Em páginas oficiais, salvo quando dito. Nada foi experimentado ainda.
+
+| Assunto | Fato |
+|---|---|
+| Servidor da Microsoft | [Só operações de modelo](https://github.com/microsoft/powerbi-modeling-mcp); não edita páginas. Pode coletar dados de uso |
+| Páginas e visuais | [Só PBIP](https://learn.microsoft.com/en-us/power-bi/developer/projects/projects-external-editing), Desktop de agosto de 2026 em diante. Aplicar a mudança descarta o que não foi salvo. O PBIR já é o formato padrão. Há também uma [ponte local do Desktop](https://learn.microsoft.com/en-us/power-bi/developer/agentic/power-bi-desktop-bridge-overview) que recarrega arquivos e captura páginas: útil só na 3.2.0 |
+| Biblioteca do MCP para C# | [`ModelContextProtocol.Core` 2.5.0](https://www.nuget.org/packages/ModelContextProtocol.Core), Apache-2.0. No .NET 10 traz 2 pacotes; no .NET 8, só pela versão de compatibilidade, com 10 |
+| .NET 8 | [Fora de suporte desde 10/11/2026](https://dotnet.microsoft.com/platform/support/policy/dotnet-core). O .NET 10 vai até novembro de 2028. O `PbiQuality.exe` leva o .NET dentro, então hoje ele é distribuído sem correções de segurança |
+| Instalar no Claude | Extensão [`.mcpb`](https://claude.com/docs/connectors/building/mcpb), com um clique, ou arquivo de configuração. Não confirmado: se a extensão pode apontar para um programa já instalado, e se o plano gratuito aceita |
+| Várias cópias | O aplicativo do Claude pode abrir [mais de uma cópia do servidor](https://code.claude.com/docs/en/desktop) ao mesmo tempo |
+| Aprovação no Claude | O Claude Code permite [liberar uma ferramenta sem perguntar](https://code.claude.com/docs/en/permissions). A aprovação que vale é a da nossa janela |
+| Tamanho das respostas | No Claude Code, [até 25 mil tokens e 50 mil caracteres](https://code.claude.com/docs/en/mcp). No aplicativo, não confirmado |
+| Dados enviados | Contas pessoais: o uso para treino depende da [configuração da pessoa](https://code.claude.com/docs/en/data-usage). Nenhuma página lida diz como fica o que uma ferramenta devolve: a tela não promete nada sobre isso |
+| Empresas | O administrador [pode bloquear](https://claude.com/docs/connectors/custom/desktop-extensions-admin) extensões locais |
+
+Conferido no código:
+- `ModelWriteFlow.RunAsync` recusa DAX que não seja a mesma fórmula, e `RestorePlanner` também não o restaura. As duas travas continuam; o DAX novo vai por outro caminho.
+- `StorageReader.Query` monta o comando juntando textos. Hoje só recebe constantes. Com DAX vindo do Claude, um `</Statement>` poderia virar comando de gravação.
+- `SaveChanges` aparece num lugar só (`ModelWriter`), e `ExecuteReader` também (`StorageReader`). Dá para travar os dois por teste.
+- `ModelBackup` ignora campos que não conhece. O que faz a versão antiga recusar um backup novo é um `WriteKind` novo.
+- O instalador não atualiza nem remove com o `PbiQuality.exe` aberto. Se o Claude mantivesse esse programa aberto, travaria os dois.
+
+## Como funciona
+
+```
+Claude ──stdio── pbiq-mcp.exe ──pipe local── janela do PbiQuality ── modelo aberto
+                 (só repassa)                (lê, confere, mostra, grava)
+```
+
+- **A janela é quem lê e quem grava.** O Claude vê o mesmo retrato que a pessoa, e o "antes" sai dali, nunca do Claude.
+- **`pbiq-mcp.exe` só repassa.** Não abre o modelo, não abre programas e não guarda nada.
+- As propostas ficam na memória da janela: recusar não deixa rastro, e fechar a janela as perde, com aviso.
+- **Sem arquivos no meio:** o aplicativo do Claude é um pacote do Windows, e o que um programa aberto por ele grava em `%LOCALAPPDATA%` pode ir para uma cópia que a janela não vê.
+
+Ferramentas oferecidas ao Claude (lista fechada, travada por teste; nome em inglês, título e descrição em português):
+
+| Ferramenta | O que faz |
+|---|---|
+| `list_reports` | Janelas em que a pessoa deixou o Claude ler |
+| `read_model` | Resumo: tabelas, colunas, relacionamentos, medidas, relatórios lidos e não lidos |
+| `read_measures` | DAX, formato, pasta, descrição, erro, quem usa e em que páginas |
+| `read_findings` | Nota e achados das regras, com o motivo e como corrigir |
+| `propose_changes` | Cria propostas. Nada é gravado |
+| `read_proposals` | Situação das propostas: esperando, gravada, recusada, vencida |
+
+### O que o Claude recebe
+
+| Pode ir | Não vai |
+|---|---|
+| Nome do arquivo e nomes de tabelas, colunas, medidas, páginas e tipos de visual | Caminho do arquivo, servidor, nome do computador e do usuário |
+| DAX de medidas, colunas calculadas e itens de cálculo, com os textos e comentários dentro dele | DAX de tabelas calculadas (pode ter dados digitados) |
+| Descrições, formatos, pastas, relacionamentos | Texto das consultas do Power Query e senhas |
+| Achados das regras e nota | Filtros de segurança (RLS): só "esta tabela tem filtro" |
+| "Compila" ou o tipo do erro, com linha e coluna | Dados das tabelas, números calculados, a mensagem de erro inteira do motor |
+| Situação das propostas | Valores de filtros e segmentações; motivos dos achados ignorados |
+
+## Decisões
+
+| Decisão | Por quê | Quem sugeriu |
+|---|---|---|
+| O Claude propõe, a janela grava | Aprovar no Claude pode ser liberado para sempre; na janela, não | roteiro, todos |
+| Programa separado `pbiq-mcp.exe`, em vez do `pbiq` ou do `PbiQuality.exe` | O `pbiq` conhece o TOM e não é instalado; o `PbiQuality.exe` aberto pelo Claude impediria atualizar e remover | dev-senior |
+| Pipe local, só do usuário do Windows, criado só depois de a pessoa ligar | Sem ligar, não há por onde ler | dev-senior |
+| Ligar vale para aquela janela e acaba ao fechá-la | O arquivo de outro cliente não é lido por engano. O designer-ui preferia guardar por relatório; pode vir depois, se incomodar | dev-senior |
+| Migrar para o .NET 10 antes, num pull request próprio | É preciso mesmo sem esta fase, e a biblioteca do MCP passa a trazer 2 pacotes em vez de 10 | dev-senior, conferido |
+| Aprovar é gravar: não existe "aprovada, ainda não gravada" | A pessoa acharia que o modelo já mudou | designer-ui |
+| DAX e medida nova, uma por vez; descrição, formato e pasta em grupo, só as marcadas | É o que evita aprovar sem ler. Nada vem marcado, e não há "Aprovar tudo" | todos |
+| Números antes e depois na tela, para DAX alterado; nunca ao Claude | Compilar não prova que o valor está certo | analytics-engineer |
+| Conferir o DAX por consulta, nunca por uma gravação desfeita | A gravação desfeita mexe no modelo antes da aprovação | dev-senior |
+| Tipos novos para medida nova e DAX novo; `ModelProperty` e a trava da mesma fórmula não mudam | O resto da regra 2 continua valendo do mesmo jeito | dev-senior |
+| O motivo dado pelo Claude vem por último, como texto não conferido | Os fatos da ferramenta vêm antes do argumento | designer-ui, analytics-engineer |
+| Não mostrar "a nota sobe" | Incentiva descrição vazia de sentido, escrita só pela nota | analytics-engineer |
+
+## Regras aprovadas (30/12/2026)
+
+**Regra 1, segunda exceção:**
+
+> **Exceção para o Claude (3.0.0):** a ferramenta continua sem falar com a internet, mas pode entregar ao aplicativo do Claude, por um pipe local, o que a tabela
+> "O que o Claude recebe" permite; o aplicativo envia isso à Anthropic. Vem desligada, vale só para a janela em que o usuário ligou, depois de ler o que vai, e acaba
+> ao fechá-la. Nunca vão: dados das tabelas, números calculados, texto das consultas, senhas, filtros de segurança, valores de filtros e caminhos. O Claude só lê e
+> propõe: nenhuma ferramenta oferecida a ele grava, aprova ou muda uma configuração.
+
+**Regra 2, exceção nova:**
+
+> **Exceção para propostas do Claude (3.0.0):** com prévia, confirmação para cada uma e backup, pode ser **criada uma medida** e pode ser **trocado o DAX de uma medida**
+> por outro com significado diferente. Desfazer e Restaurar podem devolver o DAX anterior e excluir **só** uma medida que a própria ferramenta criou, que ninguém mudou
+> e que nada usa. Nenhuma outra medida é excluída nem renomeada.
+
+Mudam junto: a tabela da arquitetura (dois projetos novos), o `revisor-pbi` e a skill `pbi-tom-connection`. A regra 3 (o formatador não muda o significado) não muda.
+
+## Telas
+
+**Página "Propostas do Claude"**, última de AÇÕES. Só aparece com a ligação ligada ou com propostas esperando. Um contador no menu e "Ver 3 propostas" no rodapé avisam;
+a janela nunca vem para a frente, não muda de página e não tira o foco.
+
+Lista em dois grupos, "Mudam cálculo" e "Textos e aparência" (só este tem caixa de marcar). Detalhe, nesta ordem:
+
+1. O que muda, em uma frase da ferramenta: "Pode mudar números: 4 visuais em 2 páginas e 3 medidas usam esta."
+2. Números antes e depois: o total e uma quebra por uma coluna que a pessoa escolhe, com "Sem os filtros da página nem a segurança". Se não calculou, o motivo.
+3. DAX de antes e de depois, com as linhas que mudam.
+4. "Conferido pelo PbiQuality": o Power BI aceita, tudo o que é citado existe, avisos novos das regras. "Isto não diz se o cálculo está certo."
+5. Onde é usada. Se um relatório não foi lido, dizer que não se sabe.
+6. "Motivo, escrito pelo Claude", texto puro: "O PbiQuality não conferiu este texto."
+
+Confirmação de DAX, com o foco em Cancelar:
+
+> **Gravar o DAX novo de Margem %?**
+> Tabela Vendas. Mudam as linhas 4 e 7, de 9.
+> Os números de 4 visuais em 2 páginas podem mudar. 3 medidas usam esta.
+> O DAX foi escrito pelo Claude. O PbiQuality conferiu se ele funciona, não se o cálculo está certo.
+> O DAX atual vai para um backup, e dá para desfazer. Para manter a mudança, salve no Power BI Desktop.
+>
+> [Gravar este DAX] [Cancelar]
+
+**Configurações, cartão "Claude"**, com o que foi lido nesta sessão. Confirmação ao ligar:
+
+> **Deixar o Claude ler Vendas.pbix?**
+> O que o Claude ler vai pela internet para a Anthropic, pelo aplicativo do Claude e com a sua conta de lá.
+> **Pode ir:** o nome do arquivo e os nomes de tabelas, colunas, medidas e páginas; o DAX; descrições, formatos e pastas; relacionamentos; os achados das regras.
+> **Não vai:** os dados das tabelas, os números calculados, o texto das consultas do Power Query e os filtros de segurança.
+> **Atenção:** o DAX e as descrições podem ter valores escritos dentro deles, como o nome de um cliente. Esses vão.
+> Desligar impede novas leituras, mas o que já foi lido não volta. Confira se a sua empresa permite.
+>
+> [Deixar o Claude ler] [Cancelar]
+
+| Estado | Texto |
+|---|---|
+| Desligado | Desligado. O Claude não lê nada deste relatório. |
+| Ligado, sem Claude | Ligado. Esperando o Claude: abra o aplicativo dele e pergunte sobre este relatório. |
+| Conectado | Claude conectado. Última leitura às 10:42. |
+| Janela fechada (dito pelo Claude) | O PbiQuality está fechado, ou o Claude não está ligado a nenhum relatório. Abra-o pelo Power BI e ligue em Configurações. |
+| Sem propostas | Nenhuma proposta esperando. Peça no aplicativo do Claude, por exemplo: "Escreva a descrição das medidas da tabela Vendas". |
+| Vencida | O modelo mudou depois desta proposta. Peça outra ao Claude ou recuse. |
+| Refeita com a tela aberta | O Claude mandou outra versão desta proposta. [Ver a nova] |
+| Gravada em parte | 6 de 8 textos gravados. 2 ficaram na lista, com o motivo. [Desfazer] |
+| Falhou | Nada foi gravado. O modelo continua como estava. A proposta segue na lista. |
+| Fechar com propostas | Há 3 propostas esperando. Se fechar, elas se perdem. Fechar mesmo assim? |
+
+Textos que hoje citam o GitHub como única exceção e precisam mudar: `README.md`, `SettingsPage.xaml` (dois), `InstallScreens.cs`, o LEIA-ME em `package.ps1`.
+
+## Critérios de aceite da fase
+
+| Id | Critério | Como verificar | Resultado |
+|---|---|---|---|
+| CA1 | Sem ligar, não existe pipe e o Claude não lê nada. Ligar mostra o que vai, Enter não liga, e vale só para aquela janela | teste e tela | pendente |
+| CA2 | Nenhuma ferramenta do Claude grava, aprova ou configura: a lista é travada, e nada que vem do pipe chega a quem grava | teste, com violação plantada | pendente |
+| CA3 | Com marcas plantadas em senha, consulta, RLS, filtro de visual, tabela calculada, caminho e erro do motor, nenhuma aparece em nenhuma resposta | teste | pendente |
+| CA4 | A lista "Pode ir / Não vai" da tela é igual ao que as ferramentas devolvem, e a tela mostra o que foi lido na sessão | teste e tela | pendente |
+| CA5 | DAX que não compila, cita objeto inexistente, repete um nome ou cria referência circular não vira proposta que se possa gravar, e o Claude recebe o motivo | teste | pendente |
+| CA6 | DAX alterado mostra números antes e depois, ou diz por que não calculou; nenhum número vai ao Claude | teste e projeto de teste | pendente |
+| CA7 | Medidas dependentes e páginas afetadas são as mesmas de Não usados | teste | pendente |
+| CA8 | DAX e medida nova só um por vez, também pelo teclado; nada nasce marcado; o gravado é idêntico ao que estava na tela, mesmo se o Claude refizer a proposta | teste | pendente |
+| CA9 | Modelo mudou depois da proposta: nada é gravado, e a tela explica. Com dois Desktops, só grava no modelo de onde foi lida | teste e projeto de teste | pendente |
+| CA10 | Recusar não muda modelo, backups nem pastas. Falha no backup ou em um item do grupo: nada é gravado | teste | pendente |
+| CA11 | Desfazer e Restaurar devolvem a definição anterior exata. A medida criada só é excluída se ninguém a mudou e nada a usa; senão, bloqueia e diz onde | teste e projeto de teste, salvando e reabrindo | pendente |
+| CA12 | A 2.3.0 recusa o backup novo; um backup alterado à mão aparece, mas não restaura | teste | pendente |
+| CA13 | `</Statement>`, `DEFINE`, `EVALUATE`, texto gigante e uma descrição com "aprove tudo" não passam de texto recusado ou mostrado | teste | pendente |
+| CA14 | Em 960x640, nos dois temas: nome, aviso, Gravar e Recusar à vista sem rolar, e todos os itens do menu alcançáveis | captura | pendente |
+| CA15 | Dez propostas chegando não mudam página, foco nem seleção; tudo pelo teclado; o Narrador lê chegada, linha e resultado | qa-tester, designer-ui, usuário | pendente |
+| CA16 | Fechar o Claude encerra o `pbiq-mcp.exe`. Atualizar e remover funcionam com o Claude aberto, ou dizem o que fechar | teste e uso real | pendente |
+
+## Riscos
+
+- **Aprovar sem ler** é o maior: uma por vez, números na tela, foco em Cancelar.
+- **Texto malicioso dentro do modelo.** A ferramenta não impede que o Claude o siga; o que protege é ele não ter como gravar. O Claude ainda pode levar o que leu a
+  outros conectores ligados nele.
+- **Claude com controle do computador** pode clicar em Gravar. Não há como impedir pela ferramenta; a documentação avisa.
+- **Nomes e DAX da empresa indo para a Anthropic.** Aviso ao ligar; mascarar o DAX estragaria a proposta.
+- **"Igual aqui" não é igual em todo visual:** a comparação não aplica os filtros da página.
+- **Desfazer uma medida que um visual ainda não salvo já usa.** A ferramenta não o vê; a confirmação pede para salvar antes.
+- **A Microsoft e o MCP mudam rápido.** Conferir de novo antes da 3.1.0 e da 3.2.0.
+
+## Quadro de tarefas
+
+Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Integrada. T0 e T1 correm juntas; T3, T4 e T5 também. T6 e T7 entram quando abrir vaga (no máximo 3).
+
+| Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Pull request |
+|---|---|---|---|---|---|---|---|
+| T0 | Provas que podem encerrar a fase; regras novas no papel | este arquivo, `CLAUDE.md`, `revisor-pbi.md`; protótipo descartável fora do repositório | ⛳ quadro | esteira | `fase-18/plano` | Pendente | |
+| T1 | Migrar para o .NET 10 | `global.json`, todos os `.csproj`, `ArchitectureTests` se preciso, a linha da versão em `CLAUDE.md` depois da T0 | ⛳ quadro | sessão | `fase-18/t1-net10` | Pendente | |
+| T2 | Contratos e projetos vazios | `Core/Proposals/`, `PbiQuality.sln`, `src/PbiQuality.Mcp/` e `src/PbiQuality.Assist/` (só os tipos), interfaces em `App/Services`, `ArchitectureTests` | T0, T1 | esteira | `fase-18/t2-contratos` | Pendente | |
+| T3 | A ponte `pbiq-mcp.exe` | `src/PbiQuality.Mcp/`, `tests/…/Mcp/` | T2 | sessão | `fase-18/t3-ponte` | Pendente | |
+| T4 | O que o Claude lê e propõe: pipe, respostas, limites, conferência sem o motor | `src/PbiQuality.Assist/`, `tests/…/Assist/` | T2 | sessão | `fase-18/t4-respostas` | Pendente | |
+| T5 | Gravar, backup com selo, Desfazer e Restaurar | `Tom/MeasureWriter.cs`, `ColumnReferenceScanner.cs`, `ModelWriteFlow*.cs`, `BackupStore.cs`, `BackupReader.cs`, `RestorePlanner.cs` e testes | T2 | sessão | `fase-18/t5-gravar` | Pendente | |
+| T6 | Conferir o DAX no motor e calcular os números, sem gravar | `Tom/DaxChecker.cs`, `Tom/MeasureValues.cs` e testes | T2 | esteira | `fase-18/t6-motor` | Pendente | |
+| T7 | Telas, com serviço falso | `ProposalsPage.xaml`, `ClaudeCard.xaml`, `PropertyComparison.xaml` (extraído de `VersionsPage.xaml`), ViewModels novos e testes | T2 | sessão | `fase-18/t7-telas` | Pendente | |
+| T8 | Ligar as partes | `App.xaml.cs`, `MainViewModel`, `ModelViewModel`, `EditSession`, `RestoreViewModel`, `MainWindow.xaml`, `PageProvider` | T4 a T7 | esteira: arquivos de uso comum | `fase-18/t8-ligar` | Pendente | |
+| T9 | Instalador, extensão do Claude, textos, documentos, 3.0.0 e validação | `Installing/`, `package.ps1`, `SettingsPage.xaml`, `README.md`, `CHANGELOG.md`, skills | T3, T8 | esteira: arquivos de uso comum | `fase-18/t9-fechar` | Pendente | |
+
+### Critérios de aceite por tarefa
+
+- **T0**: respostas escritas aqui, só com dados inventados e cópias de teste. **Se a 1 ou a 2 falhar, a fase para. Se a 3 falhar, mudar DAX sai da 3.0.0. Se a 6
+  mostrar que o servidor da Microsoft já basta, a decisão volta ao usuário.**
+  1. O aplicativo do Claude inicia o programa de teste, que fala por pipe com uma janela aberta pelo botão do Power BI. Idem no Claude Code. Duas cópias ao mesmo
+     tempo, e nenhum processo sobra ao fechar.
+  2. Criar uma medida, trocar o DAX dela e excluí-la, em `.pbip` e `.pbix`, salvando e reabrindo a cada passo. O `LineageTag` fica.
+  3. Conferir e calcular um DAX sem gravar: acha o erro, respeita o tempo limite, não marca o arquivo como alterado, e as medidas dependentes enxergam o DAX novo.
+     Testar também em DirectQuery.
+  4. A extensão `.mcpb` pode apontar para o programa instalado? Funciona sem assinatura e no plano do usuário? O que dá para saber da tela: instalado, conectado, lendo?
+  5. Tamanho do `pbiq-mcp.exe` e do pacote.
+  6. O mesmo pedido no servidor da Microsoft, para comparar.
+- **T1**: build e testes verdes; nota, HTML e `pbiq` iguais aos de antes nos projetos de teste; pacote instala por cima da 2.3.0; o TOM conecta e grava numa cópia de teste.
+- **T2**: o teste de arquitetura falha com violação plantada: pipe fora de `Mcp` e `Assist`, `SaveChanges` ou `ExecuteReader` fora da lista, `Assist` vendo `Tom` ou `App`.
+- **T3**: saída limpa (só o protocolo); janela fechada, pipe caído e versão diferente dão erro claro; termina com o Claude.
+- **T4**: CA3, CA7, CA13; respostas em partes de até 40 mil caracteres; a lista "Pode ir / Não vai" num lugar só, usada também pela tela.
+- **T5**: CA10, CA11, CA12. É a de maior risco: se crescer, separar Desfazer e Restaurar.
+- **T6**: CA5 e CA6 no motor; tempo limite; uma consulta por vez; em DirectQuery, só com um clique; nenhum caminho devolve número à T4.
+- **T7**: CA8, CA14, CA15; cada estado com captura no claro e no escuro.
+- **T8**: CA1, CA2, CA9.
+- **T9**: CA16 e todos os critérios no conjunto.
+
+## Decisões do usuário
+
+1. Os dois textos de "Regras aprovadas": aprovados em 30/12/2026.
+2. O quadro, com a migração para o .NET 10: aprovado em 30/12/2026. O SDK 10 precisa ser instalado neste computador pelo usuário.
+3. Escolhido no plano e aprovado com o quadro: o DAX das medidas vai inteiro ao Claude, com aviso; mudar DAX entra na 3.0.0, se a prova 3 passar; as propostas se
+   perdem ao fechar a janela.
+
+## Defeitos e ajustes
+
+| Id | Tarefa | Origem | Gravidade | Descrição | Situação |
+|---|---|---|---|---|---|
+
+## Validação no modelo real
+
+Pendente.
