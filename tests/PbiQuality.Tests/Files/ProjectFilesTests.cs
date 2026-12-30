@@ -129,4 +129,53 @@ public sealed class ProjectFilesTests : IDisposable
         using var held = new FileStream(At("Base.SemanticModel", "definition", "model.tmdl"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         Assert.Contains("outro programa está usando", Assert.Throws<ProjectFileException>(() => ProjectFiles.ReadModel(ProjectFiles.Locate(_root))).Message);
     }
+
+    /// <summary>The temporary folder itself is in no repository.</summary>
+    [Fact]
+    public void A_project_in_a_git_repository_is_seen()
+    {
+        Project(@"a\b\Vendas", "Base");
+        Write(@"a\b\Vendas.pbip", """{ "artifacts": [ { "report": { "path": "Vendas.Report" } } ] }""");
+        Write(@"a\b\Vendas.Report\definition.pbir", """{ "datasetReference": { "byPath": { "path": "../../../Base.SemanticModel" } } }""");
+        var file = At("a", "b", "Vendas.pbip");
+        Assert.False(ProjectFiles.IsInsideGit(file));
+
+        foreach (var place in new[] { @"a\b", "a", "", @"a\b\Vendas.Report", "Base.SemanticModel" })
+        {
+            // A folder in a clone, and a file in a worktree or in a submodule.
+            var git = At(place, ".git");
+            Directory.CreateDirectory(git);
+            Assert.True(ProjectFiles.IsInsideGit(file));
+            Directory.Delete(git);
+            File.WriteAllText(git, "gitdir: x");
+            Assert.True(ProjectFiles.IsInsideGit(file));
+            File.Delete(git);
+        }
+
+        Directory.CreateDirectory(At("a", "c", ".git"));
+        Write(@"a\b\.gitignore");
+        Assert.False(ProjectFiles.IsInsideGit(file)); // beside it is not above it
+    }
+
+    [Fact]
+    public void Without_its_folders_only_where_the_file_is_counts()
+    {
+        Write(@"repo\.git\HEAD");
+        Assert.True(ProjectFiles.IsInsideGit(At("repo", "sub", "a.pbix")));
+        Assert.True(ProjectFiles.IsInsideGit(At("repo", "sumiu.pbip")));
+        Assert.False(ProjectFiles.IsInsideGit(At("a.pbix")));
+        Assert.False(ProjectFiles.IsInsideGit(@"Z:\nao existe\a.pbip"));
+    }
+
+    [Fact]
+    public void A_link_to_a_folder_in_a_repository_is_followed()
+    {
+        Project(@"repo\Vendas", "Base");
+        Directory.CreateDirectory(At("repo", ".git"));
+        // A junction, unlike a symbolic link, needs no permission.
+        using (var make = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{At("atalho")}\" \"{At("repo")}\"") { CreateNoWindow = true, RedirectStandardOutput = true })!)
+            make.WaitForExit();
+        try { Assert.True(ProjectFiles.IsInsideGit(At("atalho", "Vendas.pbix"))); }
+        finally { Directory.Delete(At("atalho")); }
+    }
 }

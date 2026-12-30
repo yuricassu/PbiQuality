@@ -103,6 +103,45 @@ public static class ProjectArchive
         if (!source.Files.All(f => f.IsSame())) throw new FilesChangedException();
     }
 
+    /// <param name="progress">From 0 to 1.</param>
+    internal static void Write(ProjectPackage package, string zipPath, IProgress<double>? progress, CancellationToken cancellationToken)
+    {
+        var (total, done) = (Math.Max(1, package.Size), 0L);
+        using var stream = new FileStream(zipPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var file in package.Files)
+            {
+                using var target = zip.CreateEntry(file.Path, CompressionLevel.Optimal).Open();
+                using var source = new MemoryStream(file.Content, writable: false);
+                Copy(source, target, bytes => progress?.Report(Math.Min(1, (double)(done += bytes.Length) / total)), cancellationToken);
+            }
+        }
+        stream.Flush(flushToDisk: true);
+    }
+
+    /// <summary>The files of a copy that may leave this computer, in memory. Nothing larger than what may go is read.</summary>
+    /// <param name="refusal">See <see cref="ProjectPackage.Checked"/>.</param>
+    /// <exception cref="VersionException">They are not a project that may go.</exception>
+    /// <exception cref="InvalidDataException">The copy is damaged.</exception>
+    internal static ProjectPackage Pack(string zipPath, string refusal, CancellationToken cancellationToken)
+    {
+        using var zip = ZipFile.OpenRead(zipPath);
+        var entries = zip.Entries.Where(e => PackageRules.IsAllowed(e.FullName)).ToList();
+        if (PackageRules.SizeProblem(entries.Select(e => e.Length)) is { } problem) throw new VersionException($"{refusal}: {problem}");
+        return ProjectPackage.Checked(entries.Select(entry =>
+        {
+            var content = new byte[entry.Length];
+            var crc = uint.MaxValue;
+            using var source = entry.Open();
+            using var target = new MemoryStream(content);
+            try { Copy(source, target, bytes => crc = Crc(crc, bytes), cancellationToken); }
+            catch (NotSupportedException ex) { throw new InvalidDataException("longer than it says", ex); } // the array does not grow
+            if (target.Position != content.Length || ~crc != entry.Crc32) throw new InvalidDataException("wrong length or checksum");
+            return new PackageFile(entry.FullName, content);
+        }).ToList(), refusal);
+    }
+
     /// <summary>All or nothing: what was made here goes away when it fails, and only that.</summary>
     internal static void Extract(string zipPath, string folder, IProgress<double>? progress, CancellationToken cancellationToken)
     {
@@ -148,12 +187,18 @@ public static class ProjectArchive
             var crc = uint.MaxValue;
             Copy(source, file, bytes =>
             {
-                foreach (var b in bytes) crc = CrcTable[(byte)(crc ^ b)] ^ (crc >> 8);
+                crc = Crc(crc, bytes);
                 progress?.Report(Math.Min(1, (double)(done += bytes.Length) / Math.Max(1, total)));
             }, cancellationToken);
             // ZipArchive does not check it, and a damaged .pbix would go out as if it were good.
             if (~crc != entry.Crc32) throw new InvalidDataException("wrong checksum");
         }
+    }
+
+    private static uint Crc(uint crc, ReadOnlySpan<byte> bytes)
+    {
+        foreach (var b in bytes) crc = CrcTable[(byte)(crc ^ b)] ^ (crc >> 8);
+        return crc;
     }
 
     private static readonly uint[] CrcTable = Enumerable.Range(0, 256).Select(n =>
