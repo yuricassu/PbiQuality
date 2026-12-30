@@ -1,0 +1,124 @@
+using System.Collections.Concurrent;
+using System.IO;
+using System.Text;
+using PbiQuality.Files.Versions;
+using PbiQuality.GitHub;
+
+namespace PbiQuality.Tests.GitHub;
+
+/// <summary>The installed git with a repository in a folder in the place of GitHub, and made up answers for the accounts and for who has none.</summary>
+internal sealed class FolderGitHub(string folder, string remote) : IGitRunner
+{
+    public static readonly GitResult AsksForAccount = Fails("fatal: could not read Username for 'https://github.com': terminal prompts disabled");
+
+    private readonly GitRunner _git = new(folder, GitLocator.Find, "file");
+
+    public List<string> Accounts { get; } = ["ana-lima"];
+    public ConcurrentQueue<GitCommand> Commands { get; } = [];
+
+    /// <summary>An answer instead of the one of git; null to let git answer.</summary>
+    public Func<GitCommand, GitResult?> Answer { get; set; } = _ => null;
+
+    /// <summary>Runs before a command goes to git.</summary>
+    public Func<GitCommand, Task> Before { get; set; } = _ => Task.CompletedTask;
+
+    public static GitResult Fails(string said, int code = 128) => new(code, [], said);
+    public static bool IsAnonymous(GitCommand command) => command.Arguments.Contains("credential.helper=");
+    public static bool Is(GitCommand command, string name) => command.Arguments.Contains(name);
+
+    public async Task<GitResult> RunAsync(GitCommand command, CancellationToken cancellationToken)
+    {
+        Commands.Enqueue(command);
+        await Before(command);
+        if (Answer(command) is { } answer) return answer;
+        if (Is(command, "credential-manager")) return Account(command.Arguments);
+        if (IsAnonymous(command)) return AsksForAccount;
+        var url = $"file:///{remote.Replace('\\', '/')}";
+        return await _git.RunAsync(command with { Arguments = [.. command.Arguments.Select(a => a.StartsWith("https://", StringComparison.Ordinal) ? url : a)] }, cancellationToken);
+    }
+
+    private GitResult Account(string[] arguments)
+    {
+        if (arguments[2] == "logout") Accounts.Remove(arguments[3]);
+        return new GitResult(0, [], arguments[2] == "list" ? string.Concat(Accounts.Select(a => a + "\r\n")) : "");
+    }
+}
+
+/// <summary>Folders that go away at the end, one of them the repository "in GitHub".</summary>
+public abstract class GitTestBed : IDisposable
+{
+    protected string Root { get; } = Directory.CreateTempSubdirectory("pbiq-github-").FullName;
+    private protected static readonly RemoteTarget Target = new(RepositoryAddress.TryParse("ana/vendas", out var address) ? address : throw new InvalidOperationException(), "ana-lima");
+    protected static readonly CancellationToken None = CancellationToken.None;
+
+    protected string Remote => Path.Combine(Root, "remoto.git");
+
+    protected GitTestBed() => Git("init", "--bare", "--quiet", "--initial-branch=main", Remote);
+
+    public void Dispose()
+    {
+        foreach (var file in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
+        // An antivirus may still be looking at what git wrote.
+        for (var attempt = 1; ; attempt++)
+        {
+            try { Directory.Delete(Root, recursive: true); return; }
+            catch (Exception ex) when (attempt < 20 && ex is IOException or UnauthorizedAccessException) { Thread.Sleep(100); }
+        }
+    }
+
+    /// <summary>One computer, or one window: the folder says which.</summary>
+    private protected (GitVersions Versions, FolderGitHub Git) Computer(string name = "este")
+    {
+        var git = new FolderGitHub(Path.Combine(Root, name), Remote);
+        return (new GitVersions(Path.Combine(Root, name), git, [TimeSpan.Zero, TimeSpan.FromMilliseconds(100)]), git);
+    }
+
+    /// <summary>Runs git in the repository "in GitHub".</summary>
+    protected string Git(params string[] arguments) => GitWith(null, arguments);
+
+    protected string GitWith(byte[]? input, params string[] arguments)
+    {
+        var git = new GitRunner(Path.Combine(Root, "apoio"), GitLocator.Find, "file");
+        var result = git.RunAsync(new GitCommand(arguments)
+        {
+            Repository = arguments[0] == "init" ? null : Remote,
+            Input = input is null ? null : async (stream, token) => await stream.WriteAsync(input, token),
+        }, None).GetAwaiter().GetResult();
+        Assert.True(result.IsOk, result.Said);
+        return result.Text.TrimEnd('\n');
+    }
+
+    /// <summary>Puts files in the repository "in GitHub" without PbiQuality.</summary>
+    /// <param name="files">Each one: mode, path and content.</param>
+    protected string Commit(string branch, string message, params (string Mode, string Path, string Content)[] files)
+    {
+        var text = new StringBuilder($"commit refs/heads/{branch}\nmark :1\ncommitter outra <outra@exemplo.com> 1700000000 +0000\ndata {Encoding.UTF8.GetByteCount(message)}\n{message}\n");
+        if (Git("for-each-ref", $"refs/heads/{branch}").Length > 0) text.Append($"from refs/heads/{branch}^0\n");
+        foreach (var (mode, path, content) in files)
+            text.Append(mode == "160000" ? $"M 160000 {content} {path}\n" : $"M {mode} inline {path}\ndata {Encoding.UTF8.GetByteCount(content)}\n{content}\n");
+        return GitWith(Encoding.UTF8.GetBytes(text + "get-mark :1\ndone\n"), "fast-import", "--quiet", "--done");
+    }
+
+    protected static ProjectPackage Package(params (string Path, string Content)[] files) =>
+        new(files.Select(f => new PackageFile(f.Path, Encoding.UTF8.GetBytes(f.Content))).ToList());
+
+    protected static ProjectPackage Small(string content = "model Model") => Package(("Vendas.SemanticModel/definition/model.tmdl", content));
+
+    protected static RemoteVersionInfo Info(int minute = 15, string? comment = "Antes de refazer margem") =>
+        new(new DateTimeOffset(2026, 12, 29, 10, minute, 0, 123, TimeSpan.FromHours(-3)).AddTicks(4567), comment, "2.3.0") { Score = 88, ScoreVersion = 5 };
+
+    private protected static async Task<RemoteException> Fails(RemoteProblem problem, Func<Task> work)
+    {
+        var ex = await Assert.ThrowsAsync<RemoteException>(work);
+        Assert.Equal(problem, ex.Problem);
+        Assert.EndsWith(".", ex.Message);
+        Assert.Null(ex.InnerException);
+        return ex;
+    }
+
+    /// <summary>What was sent, in the order it arrived.</summary>
+    protected IReadOnlyList<string> Commits() =>
+        Git("for-each-ref", "refs/heads/main").Length == 0 ? [] : Git("rev-list", "--reverse", "main").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+    protected sealed class Progress(Action<double> report) : IProgress<double> { public void Report(double value) => report(value); }
+}
