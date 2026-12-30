@@ -12,23 +12,14 @@ public sealed class VersionKeyStore(string? folder = null, string file = "versio
         folder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PbiQuality", "keys"), file);
 
     /// <summary>The key, made the first time. A damaged one gives place to another: what it made is no longer compared, and the tool says so.</summary>
-    public Fingerprint Get()
+    public Fingerprint Get() => FileLock.Run(file, () =>
     {
-        using var mutex = new Mutex(false, "PbiQuality." + file);
-        var owned = false;
-        try
-        {
-            try { owned = mutex.WaitOne(TimeSpan.FromSeconds(5)); }
-            catch (AbandonedMutexException) { owned = true; }
-            if (!owned) throw new BusyModelFileException();
-            if (Read() is { } key) return new Fingerprint(key);
-            key = Fingerprint.NewKey();
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            JsonFiles.ReplaceTextDurably(_path, Convert.ToBase64String(key));
-            return new Fingerprint(key);
-        }
-        finally { if (owned) mutex.ReleaseMutex(); }
-    }
+        if (Read() is { } key) return new Fingerprint(key);
+        key = Fingerprint.NewKey();
+        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+        JsonFiles.ReplaceTextDurably(_path, Convert.ToBase64String(key));
+        return new Fingerprint(key);
+    });
 
     private byte[]? Read()
     {
