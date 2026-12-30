@@ -19,8 +19,10 @@ public partial class ArchitectureTests
         ["Html"] = ["Core", "Analysis"],
         ["Files"] = ["Core", "ReportLayout"],
         ["GitHub"] = ["Core", "Files"],
+        ["Mcp"] = ["Core"],
+        ["Assist"] = ["Core", "Dax", "Analysis"],
         ["Cli"] = ["Core", "PowerQuery", "Dax", "ReportLayout", "Tom", "Analysis", "Html", "Files"],
-        ["App"] = ["Core", "PowerQuery", "Dax", "ReportLayout", "Tom", "Analysis", "Html", "Files", "GitHub"],
+        ["App"] = ["Core", "PowerQuery", "Dax", "ReportLayout", "Tom", "Analysis", "Html", "Files", "GitHub", "Assist"],
     };
 
     /// <summary>They open a folder, a file, the Narrator, or are of the installer; none uses the network.</summary>
@@ -39,10 +41,23 @@ public partial class ArchitectureTests
     {
         ["Tom"] = ["Microsoft.AnalysisServices.NetCore.retail.amd64", "Microsoft.Identity.Client", "System.Management"],
         ["App"] = ["CommunityToolkit.Mvvm", "WPF-UI"],
+        ["Mcp"] = ["ModelContextProtocol.Core"],
     };
 
     /// <summary>Names of XAML, the example of a rule, and GitHub, which has a check of its own.</summary>
     private static readonly string[] KnownAddresses = ["http://schemas.", "https://api.exemplo.com", "https://github.com/"];
+
+    /// <summary>Who may write to a model, or send the engine a command: any command may be one that writes, without SaveChanges.</summary>
+    private static readonly Dictionary<string, string[]> ReachTheModel = new()
+    {
+        ["SaveChanges"] = ["PbiQuality.Tom/ModelWriter.cs"],
+        ["ExecuteReader"] = ["PbiQuality.Tom/StorageReader.cs", "PbiQuality.Tom/DaxQuery.cs"], // the second one, for any DAX: it escapes the text and sets the time limit
+        ["Measures.Add"] = ["PbiQuality.Tom/MeasureWriter.cs"],
+        ["Measures.Remove"] = ["PbiQuality.Tom/MeasureWriter.cs"],
+    };
+
+    /// <summary>The two ends of the pipe with Claude. They open no file and see nothing that writes to a model.</summary>
+    private static bool TalksToClaude(string file) => file.StartsWith("PbiQuality.Mcp/", StringComparison.Ordinal) || file.StartsWith("PbiQuality.Assist/", StringComparison.Ordinal);
 
     private static string Sources([CallerFilePath] string here = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "src"));
 
@@ -63,6 +78,20 @@ public partial class ArchitectureTests
         if (StartsPrograms().IsMatch(text) && !StartPrograms.Contains(file)) yield return $"{file}: starts a program";
         if (!isGitHub && StartsGit().IsMatch(text)) yield return $"{file}: git";
         if (isGitHub && ForbiddenGit().Match(text) is { Success: true } argument) yield return $"{file}: {argument.Value}";
+        if (!TalksToClaude(file) && Pipes().Match(text) is { Success: true } pipe) yield return $"{file}: {pipe.Value}";
+        if (Pipes().IsMatch(text) && (OtherComputer().IsMatch(text) || OpensPipe().IsMatch(text) && !text.Contains("PipeOptions.CurrentUserOnly", StringComparison.Ordinal)))
+            yield return $"{file}: a pipe for another computer or user";
+        if (TalksToClaude(file) && UsesFiles().Match(text) is { Success: true } use) yield return $"{file}: {use.Value}";
+        if (file.StartsWith("PbiQuality.Tom/", StringComparison.Ordinal))
+        {
+            foreach (Match command in ModelCommands().Matches(text))
+                if (!ReachTheModel.GetValueOrDefault(command.Groups[1].Value, []).Contains(file)) yield return $"{file}: {command.Value}";
+        }
+        else
+        {
+            if (ModelLibrary().Match(text) is { Success: true } library) yield return $"{file}: {library.Value}";
+            if (!file.StartsWith("PbiQuality.App/Services/", StringComparison.Ordinal) && Writers().Match(text) is { Success: true } writer) yield return $"{file}: {writer.Value}";
+        }
     }
 
     [Fact]
@@ -80,6 +109,17 @@ public partial class ArchitectureTests
         }
 
         static string NameOf(string path) => Path.GetFileNameWithoutExtension(path.Replace('\\', '/')).Replace("PbiQuality.", "");
+    }
+
+    [Theory]
+    [InlineData("Mcp", "Core")]
+    [InlineData("Assist", "Core Dax ReportLayout Analysis")]
+    public void What_talks_to_Claude_cannot_see_what_writes_to_a_model(string project, string all)
+    {
+        var seen = new HashSet<string>();
+        void See(string name) { foreach (var other in Allowed[name]) if (seen.Add(other)) See(other); }
+        See(project);
+        Assert.Equal(all.Split(' ').Order(), seen.Order());
     }
 
     [Fact]
@@ -114,15 +154,52 @@ public partial class ArchitectureTests
     [InlineData("PbiQuality.App/Views/X.xaml", "<Image Source=\"https://cdn.exemplo.com/a.png\" />")]
     [InlineData("PbiQuality.GitHub/X.cs", "const string Site = \"https://gitlab.com/\";")]
     [InlineData("PbiQuality.GitHub/X.cs", "const string Site = \"https://github.com.evil.example/\";")]
+    [InlineData("PbiQuality.App/X.cs", "using System.IO.Pipes;")]
+    [InlineData("PbiQuality.GitHub/X.cs", "new NamedPipeClientStream(name);")]
+    [InlineData("PbiQuality.Assist/X.cs", "File.WriteAllText(path, dax);")]
+    [InlineData("PbiQuality.Mcp/X.cs", "using var log = new StreamWriter(path);")]
+    [InlineData("PbiQuality.Mcp/X.cs", "Process.Start(\"PbiQuality.exe\");")]
+    [InlineData("PbiQuality.Mcp/X.cs", "new HttpClientTransport(options);")]
+    [InlineData("PbiQuality.Mcp/X.cs", "new StdioClientTransport(options);")]
+    [InlineData("PbiQuality.Mcp/X.cs", "using ModelContextProtocol.Client;")]
+    [InlineData("PbiQuality.Mcp/X.cs", "new StreamableHttpServerTransport();")]
+    [InlineData("PbiQuality.Mcp/X.cs", "var text = File.ReadAllText(path);")]
+    [InlineData("PbiQuality.Mcp/X.cs", "new NamedPipeClientStream(\"servidor\", name, PipeDirection.InOut, PipeOptions.CurrentUserOnly);")]
+    [InlineData("PbiQuality.Mcp/X.cs", "new NamedPipeClientStream(\".\", name, PipeDirection.InOut);")]
+    [InlineData("PbiQuality.Assist/X.cs", "new NamedPipeServerStream(name);")]
+    [InlineData("PbiQuality.Mcp/X.cs", "using NamedPipeClientStream pipe = new(\"servidor\", name, PipeDirection.InOut, PipeOptions.CurrentUserOnly);")]
+    [InlineData("PbiQuality.Assist/X.cs", "NamedPipeServerStreamAcl.Create(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly, 0, 0, security);")]
+    [InlineData("PbiQuality.Tom/ModelWriter.cs", "server.SendXmlaRequest(type, reader);")]
+    [InlineData("PbiQuality.Tom/ModelWriter.cs", "database.Update(UpdateOptions.ExpandFull);")]
+    [InlineData("PbiQuality.Tom/ModelWriter.cs", "database.Drop();")]
+    [InlineData("PbiQuality.Tom/ColumnWriter.cs", "model.SaveChanges();")]
+    [InlineData("PbiQuality.Tom/ModelWriter.cs", "server.ExecuteReader(text, out var errors);")]
+    [InlineData("PbiQuality.Tom/StorageReader.cs", "server.Execute(command);")]
+    [InlineData("PbiQuality.Tom/ModelWriter.cs", "table.Measures.Remove(measure);")]
+    [InlineData("PbiQuality.Tom/ModelWriter.cs", "model.RequestRefresh(RefreshType.Full);")]
+    [InlineData("PbiQuality.Assist/X.cs", "using Microsoft.AnalysisServices.Tabular;")]
+    [InlineData("PbiQuality.App/X.cs", "using Microsoft.AnalysisServices.Tabular;")]
+    [InlineData("PbiQuality.App/ViewModels/X.cs", "ModelWriter.Apply(server, id, changes);")]
+    [InlineData("PbiQuality.Cli/X.cs", "MeasureWriter.Create(server, id, measure);")]
     public void A_violation_is_found(string file, string text) => Assert.NotEmpty(Problems(file, text));
 
     [Theory]
     [InlineData("PbiQuality.GitHub/GitRunner.cs", "var start = new ProcessStartInfo(git);")]
     [InlineData("PbiQuality.GitHub/WorkRepository.cs", "Run(\"push\", \"--porcelain\", url, $\"{id}:refs/heads/main\");")]
     [InlineData("PbiQuality.App/X.cs", "relative.Equals(\".git\"); // a git repository of the user")]
+    [InlineData("PbiQuality.Mcp/X.cs", "new NamedPipeClientStream(\".\", name, PipeDirection.InOut, PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous);")]
+    [InlineData("PbiQuality.Mcp/X.cs", "Directory.GetFiles(pipes);")]
+    [InlineData("PbiQuality.Mcp/X.cs", "using ModelContextProtocol.Server; new StdioServerTransport(options);")]
+    [InlineData("PbiQuality.Assist/X.cs", "new NamedPipeServerStream(name, PipeDirection.InOut, 4, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly);")]
+    [InlineData("PbiQuality.Tom/DaxQuery.cs", "server.ExecuteReader(text, out var errors, properties, true);")]
+    [InlineData("PbiQuality.Assist/X.cs", "using System.IO.Pipes;")]
+    [InlineData("PbiQuality.Tom/ModelWriter.cs", "model.SaveChanges();")]
+    [InlineData("PbiQuality.Tom/ColumnWriter.cs", "// all in one SaveChanges")]
+    [InlineData("PbiQuality.Tom/MeasureWriter.cs", "table.Measures.Add(measure);")]
+    [InlineData("PbiQuality.App/Services/X.cs", "ModelWriter.Apply(server, id, changes);")]
     public void What_is_allowed_is_not_a_violation(string file, string text) => Assert.Empty(Problems(file, text));
 
-    [GeneratedRegex(@"\b(HttpClient|HttpMessageInvoker|SocketsHttpHandler|WebClient|WebRequest|HttpListener|TcpClient|UdpClient|Socket|System\.Net)\b")]
+    [GeneratedRegex(@"\b(HttpClient|HttpMessageInvoker|SocketsHttpHandler|WebClient|WebRequest|HttpListener|TcpClient|UdpClient|Socket|System\.Net|ModelContextProtocol\.Client|McpClient\w*|\w+ClientTransport\w*|StreamableHttp\w*|Sse\w*Transport\w*)\b")]
     private static partial Regex NetworkTypes();
 
     [GeneratedRegex(@"github\.com", RegexOptions.IgnoreCase)]
@@ -139,4 +216,26 @@ public partial class ArchitectureTests
 
     [GeneratedRegex(@"""(-f|--mirror|fill|get|archive|checkout|switch|restore|--no-verify)""|""\+|""[^""\n]*--force")]
     private static partial Regex ForbiddenGit();
+
+    [GeneratedRegex(@"\bSystem\.IO\.Pipes\b|\b(Named|Anonymous)Pipe\w*")]
+    private static partial Regex Pipes();
+
+    /// <summary>The first argument has to be written there, and be this computer. "NamedPipeClientStream pipe = new(…)" is refused: the type goes after the new.</summary>
+    [GeneratedRegex(@"\bnew NamedPipeClientStream\s*\((?!\s*""\."")|\bNamedPipe\w+\??\s+\w+\s*=\s*new\s*\(|\bNamedPipeServerStreamAcl\b")]
+    private static partial Regex OtherComputer();
+
+    [GeneratedRegex(@"\bnew NamedPipe\w+\s*\(")]
+    private static partial Regex OpensPipe();
+
+    [GeneratedRegex(@"\bFile\.\w+|\b(FileStream|StreamWriter|StreamReader|FileInfo)\b|\bDirectory\.(Create|Delete|Move)\w*")]
+    private static partial Regex UsesFiles();
+
+    [GeneratedRegex(@"\b(SaveChanges|Execute\w*|(?:Send|Start)XmlaRequest|Request(?:Refresh|Merge\w*|Rename)|(?<=\.)(?:Update|Drop|Restore|Synchronize)|Measures\.(?:Add|Remove\w*|Clear|Insert))\s*\(")]
+    private static partial Regex ModelCommands();
+
+    [GeneratedRegex(@"\bMicrosoft\.AnalysisServices\b")]
+    private static partial Regex ModelLibrary();
+
+    [GeneratedRegex(@"\b(Model|Column|Measure)Writer\b")]
+    private static partial Regex Writers();
 }

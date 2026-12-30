@@ -1,0 +1,28 @@
+namespace PbiQuality.Assist;
+
+/// <summary>
+/// What may go to Claude and what never goes (CLAUDE.md rule 1), in the words that the window shows before the user allows the reading. In one place, so
+/// that the screen and the answers say the same.
+/// </summary>
+public static class SharedWithClaude
+{
+    public static IReadOnlyList<string> Goes { get; } =
+    [
+        "O nome do arquivo e os nomes de tabelas, colunas, medidas, páginas e tipos de visual",
+        "O DAX das medidas, das colunas calculadas e dos itens de cálculo, com os textos e comentários dentro dele",
+        "Descrições, formatos, pastas e relacionamentos",
+        "Os achados das regras e a nota",
+        "Se um DAX proposto funciona, ou o tipo do erro, com a linha e a coluna",
+        "A situação das propostas",
+    ];
+
+    public static IReadOnlyList<string> NeverGoes { get; } =
+    [
+        "Os dados das tabelas, os números calculados e a mensagem de erro do Power BI, que pode citar dados",
+        "O texto das consultas do Power Query e as senhas",
+        "Os filtros de segurança: só que a tabela tem um",
+        "O DAX das tabelas calculadas, que pode ter dados digitados",
+        "Os valores dos filtros e das segmentações, e os motivos dos achados ignorados",
+        "O caminho do arquivo, o servidor, o nome do computador e o do usuário",
+    ];
+}

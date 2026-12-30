@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Only relays: it never opens a model, starts a program nor writes a file. The Core has what it shares with the window. -->
+  <ItemGroup>
+    <ProjectReference Include="..\PbiQuality.Core\PbiQuality.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The one without ASP.NET. It has HTTP transports, which are not used: only stdio (rule 1 of CLAUDE.md) -->
+    <PackageReference Include="ModelContextProtocol.Core" Version="2.5.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PbiQuality.Tests" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>pbiq-mcp</AssemblyName>
+    <ApplicationIcon>..\PbiQuality.App\Assets\PbiQuality.ico</ApplicationIcon>
+  </PropertyGroup>
+
+</Project>

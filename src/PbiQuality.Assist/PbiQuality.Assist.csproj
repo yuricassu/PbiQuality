@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- What the window answers to Claude. It cannot see PbiQuality.Tom nor PbiQuality.App: there is no way from here to a write. -->
+  <ItemGroup>
+    <ProjectReference Include="..\PbiQuality.Core\PbiQuality.Core.csproj" />
+    <ProjectReference Include="..\PbiQuality.Dax\PbiQuality.Dax.csproj" />
+    <ProjectReference Include="..\PbiQuality.Analysis\PbiQuality.Analysis.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PbiQuality.Tests" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+</Project>
