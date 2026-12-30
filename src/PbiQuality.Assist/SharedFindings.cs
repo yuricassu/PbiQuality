@@ -54,7 +54,8 @@ internal sealed class SharedFindings(ModelSnapshot model, UsageAnalysis? usage)
 
     /// <summary>Null for a query that loads no table: its name is only in Power Query, which is not read by Claude.</summary>
     public string? NameOf(ObjectRef? target) =>
-        target is { ObjectType: ObjectTypes.Query } ? model.FindTable(target.Name)?.Name : target?.Name;
+        target is not { ObjectType: ObjectTypes.Query } ? target?.Name
+            : model.Tables.Any(t => t.Name == target.Name) ? target.Name : null; // with the same case: "VENDAS" may be another query, that loads nothing
 
     /// <summary>For a sentence: "[Margem]", "Vendas[Valor]".</summary>
     public string DisplayOf(Finding finding) =>

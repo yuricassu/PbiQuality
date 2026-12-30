@@ -61,10 +61,10 @@ internal static partial class PlainText
     /// </summary>
     public static bool MayHaveSecret(string? text) => text is not null && Secret().IsMatch(text);
 
-    // "Senha do banco: x", "**Senha** -> x", "a senha é x"; and "senha x" only when x has letters and digits. "Secretaria" is not a secret. Every repetition
+    // "Senha do banco: x", "**Senha** -> x", "a senha é x"; and "senha x" or "senha - x" only when x has letters and digits. "Secretaria" is not a secret. Every repetition
     // has a limit, or a text made for it would take minutes.
     [GeneratedRegex(@"(passw(or)?d|pwd|passphrase|senha|secret(?!ari|ári)|segredo|(api|access|account|subscription)[ _-]?key|chave[ _-](de[ _-])?(api|acesso)|token|credencia(l|is)|authorization)"
-        + @"([^\r\n=:]{0,40}?(=|:|->|→|\s(é|is)\s)\s{0,20}\S|s?\s{1,20}(?=\S{0,40}[0-9])(?=\S{0,40}[a-z])\S{6})"
+        + @"([^\r\n=:]{0,40}?(=|:|->|→|\s(é|is)\s)\s{0,20}\S|(s?\s{1,20}|[^\r\n=:]{0,40}?[-–—|]\s{0,20})(?=\S{0,40}[0-9])(?=\S{0,40}[a-z])\S{6})"
         + @"|[?&](sig|key|code)=\S|://[^/\s@:]{0,200}:[^/\s@]{1,200}@|\b(bearer|basic)\s{1,20}(?=\S{0,200}[0-9=])[\w+/=.~-]{12}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Secret();
 }

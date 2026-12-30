@@ -147,6 +147,15 @@ public class WhatGoesToClaudeTests
         Assert.DoesNotContain(findings, f => (string?)f["name"] == "Itera" && (string?)f["rule"] == "DAX007"); // ignored
     }
 
+    /// <summary>A query that loads nothing may differ from the table only by the case: the finding is not about the table.</summary>
+    [Fact]
+    public void A_query_is_not_taken_for_a_table_with_almost_the_same_name()
+    {
+        var shared = new SharedFindings(MarkedReport.Model, null);
+        Assert.Equal("Vendas", shared.NameOf(new(ObjectTypes.Query, null, "Vendas")));
+        Assert.Null(shared.NameOf(new(ObjectTypes.Query, null, "VENDAS")));
+    }
+
     /// <summary>PQ001 only looks at the tables of queries that were read: when they were not, and in the other descriptions, nobody would have said it.</summary>
     [Theory]
     [InlineData("senha=QzS3gredo")]
@@ -161,6 +170,9 @@ public class WhatGoesToClaudeTests
     [InlineData("**Senha**: Qz9!abc")]
     [InlineData("senha -> Qz9!abc")]
     [InlineData("senha Qz9!abc")]
+    [InlineData("Senha - Qz9!abc")]
+    [InlineData("Senha do banco – Qz9!abc")]
+    [InlineData("senha | Qz9!abc")]
     [InlineData("Token de acesso: Qz123")]
     [InlineData("Token\tQz9abc12")]
     [InlineData("API key: Qz123")]
@@ -202,6 +214,7 @@ public class WhatGoesToClaudeTests
     [InlineData("Secretaria: órgão responsável pelo gasto")]
     [InlineData("A Secretaria é a unidade que executa, e Secretário = nome do titular")]
     [InlineData("Quantidade de tokens usados em 2026")]
+    [InlineData("Senhas de atendimento - por dia")]
     [InlineData("Endereço: https://exemplo.com/a?id=3 (ver contato@exemplo.com)")]
     [InlineData("Taxa = custo / receita")]
     public async Task Any_other_description_goes(string text) =>
