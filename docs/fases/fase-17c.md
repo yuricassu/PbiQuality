@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento. Quadro aprovado pelo usuário em 29/12/2026
-- **Em andamento agora:** T4 (pull request); T2, em sessão paralela
-- **Próximo passo:** conferir a T2 e abrir o pull request dela; com a T2 na `main`, T5
+- **Em andamento agora:** T2 (pull request)
+- **Próximo passo:** com a T2 na `main`, T5, que lê as três seções "O que a T… entregou"
 
 Os dois textos de "Regras aprovadas" foram aprovados pelo usuário em 29/12/2026 e estão no `CLAUDE.md`.
 
@@ -193,9 +193,9 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 |---|---|---|---|---|---|---|---|
 | T0 | Prova com um repositório de teste e ⛳ regras novas | este arquivo, `CLAUDE.md`, `revisor-pbi.md` | — | esteira | `fase-17c/plano` | Integrada | #4 |
 | T1 | Contratos e projeto novo | `PbiQuality.sln`, `src/PbiQuality.GitHub/` (tipos públicos), `App/Services/IVersionSharing.cs`, teste de arquitetura | T0 | esteira | `fase-17c/t1-contratos` | Integrada | #5 |
-| T2 | Motor do git: achar, rodar, conferir, listar, enviar, trazer | `src/PbiQuality.GitHub/`, `tests/…/GitHub/` | T1 | sessão | t2-git / `claude/fase-17c-t2-git-307535` | Desenvolvimento | |
+| T2 | Motor do git: achar, rodar, conferir, listar, enviar, trazer | `src/PbiQuality.GitHub/`, `tests/…/GitHub/` | T1 | sessão | t2-git / `claude/fase-17c-t2-git-307535` | Integração (pull request) | #8 |
 | T3 | Pacote seguro: lista permitida, caminhos, origem e vínculo com o repositório | `src/PbiQuality.Files/`, `tests/…/Files/` | T1 | sessão | t3-pacote / `claude/fase-17c-t3-pacote-ba307b` | Integrada | #6 |
-| T4 | Tela, com serviço falso | `VersionsPage.xaml`, `VersionsViewModel.cs`, `VersionRow.cs`, ViewModel novo do GitHub e testes deles | T1 | sessão | t4-tela / `claude/fase-17c-t4-tela-46511a` | Integração (pull request) | #7 |
+| T4 | Tela, com serviço falso | `VersionsPage.xaml`, `VersionsViewModel.cs`, `VersionRow.cs`, ViewModel novo do GitHub e testes deles | T1 | sessão | t4-tela / `claude/fase-17c-t4-tela-46511a` | Integrada | #7 |
 | T5 | Ligar as partes: enviar e trazer, com a procura de senhas | `App/Services/VersionSharing.cs`, `VersionReader.cs`, `Core` e `Tom` (fonte de dados antiga) | T2, T3 | esteira | — | Pendente | |
 | T6 | Configurações, remoção, textos, documentos, versão 2.3.0 e validação | `MainViewModel`, `SettingsPage.xaml`, `Installing/`, `HtmlReportWriter.cs`, documentos | T4, T5 | esteira | — | Pendente | |
 
@@ -212,6 +212,25 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 - **T4** recebe o serviço por `IVersionSharing? Sharing { get; init; }` em `VersionServices`, porque `App.xaml.cs` é da T6. Sem ele, a página fica como hoje.
   O exemplo do campo é "dono/nome": "github.com" na App reprova o teste de arquitetura.
 - **T5** também mexe em `Core` e `Tom`: o retrato não diz se há fonte de dados antiga. Grava `Remote` mesmo quando o envio foi cancelado tarde demais.
+
+### O que a T2 entregou (para a T5 e a T6)
+
+- **Uso:** `new GitVersions()`, com a pasta `%LOCALAPPDATA%\PbiQuality\github`. Criar o objeto não inicia o git nem grava nada.
+- **T5, cancelar o envio:** `OperationCanceledException` só quando com certeza não chegou. Se tudo saiu e o GitHub não confirmou em cerca de 6 s, vem
+  `OutcomeUnknown`; num relatório pequeno, é o mais comum.
+- **T5, reenviar é seguro:** a mesma versão, com o mesmo `CreatedAt`, não vai duas vezes. O `DateTime` do manifesto vira `DateTimeOffset` com o fuso de quem
+  guardou, não com o de quem lê.
+- **T5, nome do relatório:** guardar o `Report` que `SendAsync` devolve, porque maiúsculas não contam e vale o nome que já está lá. Um nome que não serve
+  para pasta dá `ArgumentException`; a regra da tela (60 letras) cabe na da T2.
+- **T5, limites:** 256 MB por versão na T2 e 250 MB na T3; vale o menor. A lista vem inteira ou falha com `Refused`, acima de 20 mil commits.
+- **T5, fila:** uma operação por vez em cada repositório, e a espera não mostra progresso. "Cancelar" fica disponível.
+- **T5, contas:** com várias contas conectadas, o git não diz qual o navegador usou. Vem `SignInFailed` com "Escolha-a na lista".
+- **T6, remoção:** `SignOutAsync` para cada conta antes de apagar a pasta.
+- **T6, fechar a janela:** durante um envio, isso não encerra o git; é preciso cancelar antes de sair.
+- **Visto no GitHub de verdade em 29/12/2026, sem conta:** repositório público, privado e inexistente respondem como na T0.
+- **Falta ver no GitHub de verdade:** entrar e desistir pelo navegador, espiar antes de baixar (`--filter=blob:none`), enviar, trazer e desligar a rede no meio.
+- **Limites:** git 2.45 ou mais novo, e só o 2.56.1 foi usado; o download para em 1 GiB; um repositório alheio com um `pbiquality.json` inválido só é
+  recusado depois de baixado, e a cópia fica na pasta de trabalho.
 
 ### O que a T3 entregou (para a T5 e a T6)
 
@@ -280,7 +299,11 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D9 | T4 | dev-senior | IMPORTANTE | Um envio de resultado incerto podia aparecer como "enviada", e uma conta podia sobrar no Windows | Corrigido, com teste |
 | D10 | T4 | qa-tester | IMPORTANTE | Uma versão apagada do repositório não podia ser enviada de novo | Corrigido, com teste |
 | D11 | T4 | designer-ui | IMPORTANTE | A quantidade de arquivos parecia um número decimal, e o aviso "não apaga o que já foi enviado" ficava cortado | Corrigido, visto nas capturas |
-| D12 | T2 | sessão T2 | IMPORTANTE | A lista de versões é cortada em 5.000 commits sem avisar, e a tela conta com a lista inteira | Em correção na T2 |
+| D12 | T2 | sessão T2 | IMPORTANTE | A lista de versões é cortada em 5.000 commits sem avisar, e a tela conta com a lista inteira | Corrigido: vem inteira ou falha |
+| D13 | T2 | revisão da T2 | IMPORTANTE | Arquivos plantados na pasta de trabalho desviavam o envio | Corrigido, com teste para cada caminho |
+| D14 | T2 | revisão da T2 | IMPORTANTE | A resposta "não chegou" podia ser falsa | Corrigido: na dúvida, `OutcomeUnknown` |
+| D15 | T2 | revisão da T2 | IMPORTANTE | Conectar baixava o repositório inteiro antes de recusá-lo | Corrigido: olha os nomes antes |
+| D16 | T2 | revisão da T2 | IMPORTANTE | Duas janelas se atrapalhavam, "Vendas" e "vendas" se substituíam e um repositório de trabalho estragado não se refazia | Corrigido, com teste |
 
 ## Validação no modelo real
 
