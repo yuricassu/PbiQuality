@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PbiQuality.Analysis.Scoring;
@@ -9,6 +10,7 @@ using PbiQuality.Core;
 using PbiQuality.Core.Model;
 using PbiQuality.Files;
 using PbiQuality.Files.Versions;
+using PbiQuality.GitHub;
 using PbiQuality.ReportLayout;
 using PbiQuality.Tom;
 using Wpf.Ui.Controls;
@@ -20,23 +22,55 @@ public sealed record VersionServices(IVersionReader Reader, IVersionStore Store,
 {
     /// <summary>Before reading again what was being saved in Power BI.</summary>
     public TimeSpan RetryDelay { get; init; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>Versions on GitHub; without it, the page only has those of this computer.</summary>
+    public IVersionSharing? Sharing { get; init; }
+}
+
+/// <summary>What the user can do about what the page just said.</summary>
+public sealed record StatusAction(string Text, ICommand Command);
+
+/// <param name="IsBusy">Something else was going on: nothing was started.</param>
+internal readonly record struct WorkOutcome(bool IsBusy = false, bool WasCancelled = false, Exception? Error = null)
+{
+    public bool IsDone => !IsBusy && !WasCancelled && Error is null;
 }
 
 /// <summary>
 /// The page "Versões" of one Power BI file: keep how the report is now, compare, delete, and put the kept files in another folder. It stays while the
 /// model is read again, so that nothing in progress is lost. Never writes to the model nor to the files of the project. Use from the UI thread.
 /// </summary>
-/// <param name="file">Path of the open file; null when it is not known.</param>
-public sealed partial class VersionsViewModel(VersionServices services, string? file) : ObservableObject
+public sealed partial class VersionsViewModel : ObservableObject
 {
     private const int Attempts = 3;
+    private readonly VersionServices _services;
     private CancellationTokenSource? _work;
     private ModelViewModel? _model;
     private VersionReading? _reading;
     private int _loads;
 
-    public string? File { get; } = file;
+    /// <param name="file">Path of the open file; null when it is not known.</param>
+    public VersionsViewModel(VersionServices services, string? file)
+    {
+        (_services, File) = (services, file);
+        if (services.Sharing is not { } sharing || file is null) return;
+        Sharing = new SharingViewModel(sharing, services.Confirm, this, file);
+        Sharing.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SharingViewModel.HasCard)) OnCardChanged();
+            if (e.PropertyName == nameof(SharingViewModel.IsLinked)) OnPropertyChanged(nameof(Subtitle));
+        };
+    }
+
+    public string? File { get; }
     public bool HasFile => File is not null;
+
+    /// <summary>GitHub; null when there is nothing to show about it.</summary>
+    public SharingViewModel? Sharing { get; }
+
+    public string Subtitle => "Guarde como o relatório está e veja depois o que mudou. " + (Sharing?.IsLinked == true
+        ? "Nada sai deste computador sem a sua confirmação, e o relatório aberto não é alterado."
+        : "Tudo fica neste computador, e o relatório aberto não é alterado.");
 
     /// <summary>What is on screen now: gives the score, when it is of the same content.</summary>
     public void Attach(ModelViewModel model) => _model = model;
@@ -44,7 +78,7 @@ public sealed partial class VersionsViewModel(VersionServices services, string? 
     // ---- List ----
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasVersions), nameof(ShowEmpty), nameof(TotalText))]
+    [NotifyPropertyChangedFor(nameof(HasVersions), nameof(ShowEmpty), nameof(ShowList), nameof(TotalText))]
     private IReadOnlyList<VersionRow> _versions = [];
 
     [ObservableProperty]
@@ -59,9 +93,32 @@ public sealed partial class VersionsViewModel(VersionServices services, string? 
     private bool _isListed;
 
     public bool HasVersions => Versions.Count > 0;
-    public bool ShowEmpty => HasFile && IsListed && !HasVersions && !IsSaving && Comparison is null;
-    public bool ShowDetail => Selected is not null && !IsSaving;
-    public string TotalText => $"{TableItem.Plural(Versions.Count, "versão", "versões")} · {VersionRow.FileSize(Versions.Sum(v => v.Entry.Size))} neste computador";
+    /// <summary>A form, or a card of GitHub, has the place of the list.</summary>
+    public bool IsCardOpen => IsSaving || Sharing?.HasCard == true;
+    public bool ShowEmpty => HasFile && IsListed && !HasVersions && !IsCardOpen && Comparison is null;
+    public bool ShowList => HasVersions && !IsCardOpen && Comparison is null;
+    public bool ShowDetail => Selected is not null && !IsCardOpen;
+    public string TotalText
+    {
+        get
+        {
+            var (here, there) = (Versions.Select(v => v.Entry).OfType<VersionEntry>().ToList(), Versions.Count(v => v.IsOnlyRemote));
+            return $"{TableItem.Plural(here.Count, "versão", "versões")} · {(here.Count == 0 ? "0 KB" : VersionRow.FileSize(here.Sum(v => v.Size)))} neste computador" + (there > 0 ? $" · {there} só no GitHub" : "");
+        }
+    }
+
+    private void OnCardChanged()
+    {
+        foreach (var name in new[] { nameof(IsCardOpen), nameof(ShowEmpty), nameof(ShowList), nameof(ShowDetail), nameof(ShowKeep) }) OnPropertyChanged(name);
+        StartSavingCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>The page is on screen. Never uses the network.</summary>
+    public Task OpenAsync()
+    {
+        Sharing?.OnOpened();
+        return LoadAsync();
+    }
 
     public async Task LoadAsync(string? select = null)
     {
@@ -69,11 +126,14 @@ public sealed partial class VersionsViewModel(VersionServices services, string? 
         var load = ++_loads;
         try
         {
-            var keep = select ?? Selected?.Entry.Folder;
-            var rows = (await services.Store.ListAsync(File)).Select(v => new VersionRow(v)).ToList();
+            var entries = await _services.Store.ListAsync(File);
+            var link = Sharing is null ? null : await Sharing.ReadAsync();
             if (load != _loads) return; // a newer list is on its way
+            if (link is not null) Sharing!.Show(link);
+            var rows = Sharing?.Merge(entries) ?? entries.Select(v => new VersionRow(v)).ToList();
+            var current = Selected; // the user may have chosen another meanwhile
             Versions = rows;
-            Selected = rows.FirstOrDefault(r => r.Entry.Folder == keep) ?? rows.FirstOrDefault();
+            Selected = rows.FirstOrDefault(r => select is null ? r.IsSameAs(current) : r.Entry?.Folder == select) ?? rows.FirstOrDefault();
             IsListed = true;
         }
         catch (Exception ex) { Fail("Não foi possível abrir as versões guardadas", ex); }
@@ -105,22 +165,37 @@ public sealed partial class VersionsViewModel(VersionServices services, string? 
     [NotifyPropertyChangedFor(nameof(StatusName))]
     private string? _statusMessage;
     [ObservableProperty] private InfoBarSeverity _statusSeverity;
+    [ObservableProperty] private StatusAction? _statusAction;
     public bool HasStatus => StatusTitle is not null;
     public string StatusName => StatusTitle is null ? "" : $"{StatusTitle}. {StatusMessage}";
 
-    private void Say(InfoBarSeverity severity, string? title, string? message = null) => (StatusSeverity, StatusMessage, StatusTitle) = (severity, message, title);
+    internal void Say(InfoBarSeverity severity, string? title, string? message = null, StatusAction? action = null) =>
+        (StatusSeverity, StatusAction, StatusMessage, StatusTitle) = (severity, action, message, title);
     private void Fail(string title, Exception ex) => Say(InfoBarSeverity.Error, title, Explain(ex));
 
     [RelayCommand]
     private void CancelWork() => _work?.Cancel();
 
     /// <summary>Another file took the place of this one.</summary>
-    public void Stop() => _work?.Cancel();
+    public void Stop()
+    {
+        _work?.Cancel();
+        Sharing?.Stop();
+    }
 
     /// <returns>False when it failed or was cancelled; the page already says so.</returns>
     private async Task<bool> WorkAsync(string text, string failure, string cancelled, Func<CancellationToken, Task> work)
     {
-        if (IsWorking) return false;
+        var outcome = await TryWorkAsync(text, work);
+        if (outcome.WasCancelled) Say(InfoBarSeverity.Informational, cancelled);
+        if (outcome.Error is { } error) Fail(failure, error);
+        return outcome.IsDone;
+    }
+
+    /// <summary>Never throws, and says nothing about how it ended: that is for the caller.</summary>
+    internal async Task<WorkOutcome> TryWorkAsync(string text, Func<CancellationToken, Task> work)
+    {
+        if (IsWorking) return new WorkOutcome(IsBusy: true);
         using var cancel = new CancellationTokenSource();
         _work = cancel;
         Say(InfoBarSeverity.Informational, null);
@@ -128,29 +203,28 @@ public sealed partial class VersionsViewModel(VersionServices services, string? 
         try
         {
             await work(cancel.Token);
-            return true;
+            return new WorkOutcome();
         }
-        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { Say(InfoBarSeverity.Informational, cancelled); }
-        catch (Exception ex) { Fail(failure, ex); }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { return new WorkOutcome(WasCancelled: true); }
+        catch (Exception ex) { return new WorkOutcome(Error: ex); }
         finally
         {
             _work = null;
             (WorkText, Progress) = (null, null);
         }
-        return false;
     }
 
-    private Progress<double> Watch() => new(value => { if (IsWorking) Progress = Math.Round(value * 100); });
+    internal Progress<double> Watch() => new(value => { if (IsWorking) Progress = Math.Round(value * 100); });
 
     // ---- Keeping ----
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowDetail), nameof(ShowEmpty), nameof(ShowKeep))]
+    [NotifyPropertyChangedFor(nameof(IsCardOpen), nameof(ShowDetail), nameof(ShowEmpty), nameof(ShowList), nameof(ShowKeep))]
     [NotifyCanExecuteChangedFor(nameof(StartSavingCommand))]
     private bool _isSaving;
 
     /// <summary>The button gives its place to the form it opens.</summary>
-    public bool ShowKeep => HasFile && !IsSaving;
+    public bool ShowKeep => HasFile && !IsCardOpen;
 
     [ObservableProperty] private string _comment = "";
     [ObservableProperty] private bool _includesCopy;
@@ -169,7 +243,7 @@ public sealed partial class VersionsViewModel(VersionServices services, string? 
     /// <summary>The list or the detail is back.</summary>
     public event Action? ReturnedToList;
 
-    private bool CanStartSaving() => HasFile && !IsWorking && !IsSaving;
+    private bool CanStartSaving() => HasFile && !IsWorking && !IsCardOpen;
 
     [RelayCommand(CanExecute = nameof(CanStartSaving))]
     private async Task StartSavingAsync()
@@ -183,7 +257,7 @@ public sealed partial class VersionsViewModel(VersionServices services, string? 
     }
 
     private Task<VersionReading> ReadAsync(CancellationToken token) =>
-        services.Reader.ReadAsync(_model?.Instance ?? throw new InvalidOperationException("no model"), File!, token).WaitAsync(token);
+        _services.Reader.ReadAsync(_model?.Instance ?? throw new InvalidOperationException("no model"), File!, token).WaitAsync(token);
 
     private void Describe(VersionReading reading)
     {
@@ -235,13 +309,13 @@ public sealed partial class VersionsViewModel(VersionServices services, string? 
                 try
                 {
                     var copy = IncludesCopy ? reading.Copy : null;
-                    saved = await services.Store.SaveAsync(await ManifestAsync(reading, copy), reading.Content, copy, Watch(), token);
+                    saved = await _services.Store.SaveAsync(await ManifestAsync(reading, copy), reading.Content, copy, Watch(), token);
                     return;
                 }
                 catch (FilesChangedException) when (attempt < Attempts) 
                 {
                     Progress = null;
-                    await Task.Delay(services.RetryDelay, token);
+                    await Task.Delay(_services.RetryDelay, token);
                 }
             }
         });
@@ -264,7 +338,7 @@ public sealed partial class VersionsViewModel(VersionServices services, string? 
             if (_model is null) return "o modelo ainda não foi lido.";
             var unsaved = reading.IsProject && reading.UnsavedChanges is not 0; // only what is saved is kept, and the version says so
             var manifest = await ManifestAsync(reading, null) with { Comment = comment + (unsaved ? " (sem o que ainda não estava salvo)" : "") };
-            await services.Store.SaveAsync(manifest, reading.Content, null, null, CancellationToken.None);
+            await _services.Store.SaveAsync(manifest, reading.Content, null, null, CancellationToken.None);
             await LoadAsync();
             return null;
         }
@@ -333,7 +407,7 @@ public sealed partial class VersionsViewModel(VersionServices services, string? 
     // ---- Comparing ----
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsComparing), nameof(ShowEmpty))]
+    [NotifyPropertyChangedFor(nameof(IsComparing), nameof(ShowEmpty), nameof(ShowList))]
     private VersionComparisonViewModel? _comparison;
     public bool IsComparing => Comparison is not null;
 
@@ -362,17 +436,17 @@ public sealed partial class VersionsViewModel(VersionServices services, string? 
     private Task CompareWithOtherAsync()
     {
         var other = Other!;
-        return CompareAsync(Selected!, async _ => (await services.Store.LoadAsync(other.Entry), SideOf(other), null));
+        return CompareAsync(Selected!, async _ => (await _services.Store.LoadAsync(other.Entry!), SideOf(other), null));
     }
 
-    private static ComparedSide SideOf(VersionRow row) => new(row.Name, row.Entry.CreatedAt, row.Entry.Manifest?.Score, row.Entry.Manifest?.ScoreVersion ?? 0);
+    private static ComparedSide SideOf(VersionRow row) => new(row.Name, row.CreatedAt, row.Entry?.Manifest?.Score, row.Entry?.Manifest?.ScoreVersion ?? 0);
 
     private async Task CompareAsync(VersionRow row, Func<CancellationToken, Task<(VersionContent, ComparedSide, VersionReading?)>> readOther)
     {
         VersionComparisonViewModel? result = null;
         var done = await WorkAsync("Comparando…", "Não foi possível comparar", "Comparação cancelada.", async token =>
         {
-            var (content, side) = (await services.Store.LoadAsync(row.Entry), SideOf(row));
+            var (content, side) = (await _services.Store.LoadAsync(row.Entry!), SideOf(row));
             var (otherContent, otherSide, reading) = await readOther(token);
             var isFirst = side.At <= otherSide.At;
             var ((a, before), (b, after)) = isFirst ? ((content, side), (otherContent, otherSide)) : ((otherContent, otherSide), (content, side));
@@ -402,9 +476,11 @@ public sealed partial class VersionsViewModel(VersionServices services, string? 
     {
         var row = Selected!;
         var what = row.HasCopy ? "O retrato e a cópia dos arquivos desta versão serão apagados deste computador." : "O retrato desta versão será apagado deste computador.";
-        if (!await services.Confirm.ConfirmAsync("Excluir esta versão?", $"{row.Name}\n\n{what} O relatório aberto não muda. Não dá para desfazer.", "Excluir versão", "Cancelar") || IsWorking) return;
+        if (row.IsSent) what += $" A que está no GitHub, em {row.Entry!.Manifest!.Remote!.Repository}, continua lá.";
+        else if (row.IsUncertain) what += " Se o envio terminou, a que está no GitHub continua lá.";
+        if (!await _services.Confirm.ConfirmAsync("Excluir esta versão?", $"{row.Name}\n\n{what} O relatório aberto não muda. Não dá para desfazer.", "Excluir versão", "Cancelar") || IsWorking) return;
         var index = Versions.TakeWhile(v => v != row).Count();
-        if (!await WorkAsync("Excluindo…", "A versão não foi excluída", "Cancelado.", _ => services.Store.DeleteAsync(row.Entry))) return;
+        if (!await WorkAsync("Excluindo…", "A versão não foi excluída", "Cancelado.", _ => _services.Store.DeleteAsync(row.Entry!))) return;
         await LoadAsync();
         if (HasVersions) Selected = Versions[Math.Min(index, Versions.Count - 1)];
         Say(InfoBarSeverity.Success, "Versão excluída", row.Name);
@@ -417,18 +493,18 @@ public sealed partial class VersionsViewModel(VersionServices services, string? 
     private async Task ExportAsync()
     {
         var row = Selected!;
-        if (services.PickFolder() is not { } folder) return;
+        if (_services.PickFolder() is not { } folder) return;
         var path = "";
         if (await WorkAsync("Salvando a cópia…", "A cópia não foi salva", "Cancelado. A pasta ficou como estava.", async token =>
-                path = await services.Store.ExportAsync(row.Entry, folder, File, Watch(), token)))
-            Say(InfoBarSeverity.Success, "Cópia salva", $"Para abrir, use {Path.GetFileName(path)}, em {Path.GetDirectoryName(path)}.{(row.Entry.Manifest?.Copy?.Kind == CopyKind.Project ? " Os dados só aparecem depois de atualizar no Power BI." : "")} O relatório aberto não mudou.");
+                path = await _services.Store.ExportAsync(row.Entry!, folder, File, Watch(), token)))
+            Say(InfoBarSeverity.Success, "Cópia salva", $"Para abrir, use {Path.GetFileName(path)}, em {Path.GetDirectoryName(path)}.{(row.Entry!.Manifest?.Copy?.Kind == CopyKind.Project ? " Os dados só aparecem depois de atualizar no Power BI." : "")} O relatório aberto não mudou.");
     }
 
     /// <summary>pt-BR, whole sentence, without technical text and without anything of the files.</summary>
     internal static string Explain(Exception ex) => ex switch
     {
-        VersionException or ProjectFileException or ModelConnectionException => ex.Message,
-        FilesChangedException or BusyModelFileException => Sentence(ex.Message),
+        VersionException or ProjectFileException or ModelConnectionException or RemoteException or SendBlockedException => ex.Message,
+        FilesChangedException or BusyModelFileException or UnreadableModelFileException => Sentence(ex.Message),
         ProjectModelException => $"O modelo do projeto não pôde ser lido: {ex.Message}",
         IOException or UnauthorizedAccessException => "O Windows não deixou usar os arquivos das versões.",
         _ => $"Ocorreu um erro inesperado ({ex.GetType().Name}).",

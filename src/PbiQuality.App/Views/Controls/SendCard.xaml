@@ -1,0 +1,108 @@
+<UserControl
+    x:Class="PbiQuality.App.Views.Controls.SendCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:PbiQuality.App.ViewModels"
+    mc:Ignorable="d" Focusable="False" IsTabStop="False"
+    d:DataContext="{d:DesignInstance vm:SharingViewModel}">
+    <UserControl.Resources>
+        <Style x:Key="Fact" TargetType="ui:TextBlock" BasedOn="{StaticResource TextBase}">
+            <Setter Property="FontTypography" Value="Body" />
+            <Setter Property="Grid.Column" Value="1" />
+            <Setter Property="Margin" Value="0,2" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style x:Key="FactName" TargetType="ui:TextBlock" BasedOn="{StaticResource Caption}">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,16,0" />
+        </Style>
+    </UserControl.Resources>
+    <ui:Card Padding="20,16">
+        <!-- The account, the repository, how much goes and the buttons are always in sight; only the explanation and the list scroll -->
+        <DockPanel DataContext="{Binding Confirmation}">
+            <StackPanel DockPanel.Dock="Top">
+                <ui:TextBlock FontTypography="Subtitle" Text="Enviar esta versão para o GitHub?" />
+                <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <ui:TextBlock Style="{StaticResource FactName}" Text="Versão" />
+                    <ui:TextBlock Style="{StaticResource Fact}" Text="{Binding Version}" ToolTip="{Binding Version}" />
+                    <ui:TextBlock Grid.Row="1" Style="{StaticResource FactName}" Text="Repositório" />
+                    <ui:TextBlock Grid.Row="1" Style="{StaticResource Fact}" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Repository}" />
+                    <ui:TextBlock Grid.Row="2" Style="{StaticResource FactName}" Text="Conta" />
+                    <ui:TextBlock Grid.Row="2" Style="{StaticResource Fact}" Text="{Binding Account}" ToolTip="{Binding Account}" />
+                    <ui:TextBlock Grid.Row="3" Style="{StaticResource FactName}" Text="Vão" />
+                    <ui:TextBlock Grid.Row="3" Style="{StaticResource Fact}">
+                        <Run Text="{Binding FilesText, Mode=OneWay}" /><Run Text=", na pasta " /><Run Text="{Binding Folder, Mode=OneWay}" />
+                    </ui:TextBlock>
+                </Grid>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0">
+                <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon CloudArrowUp24}" Command="{Binding DataContext.SendCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" AutomationProperties.Name="{Binding SendText}">
+                    <TextBlock MaxWidth="480" TextTrimming="CharacterEllipsis" Text="{Binding SendText}" />
+                </ui:Button>
+                <ui:Button x:Name="DoNotSendButton" Margin="8,0,0,0" Content="Cancelar" IsCancel="True" Command="{Binding DataContext.DoNotSendCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                           AutomationProperties.Name="Cancelar, não enviar" />
+            </StackPanel>
+            <Grid Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="2*" />
+                </Grid.ColumnDefinitions>
+                <!-- In the order of the keyboard, so that the arrows scroll it -->
+                <ScrollViewer x:Name="Explanation" VerticalScrollBarVisibility="Auto" Focusable="True" IsTabStop="True" FocusVisualStyle="{DynamicResource DefaultControlFocusVisualStyle}"
+                              AutomationProperties.Name="O que vai junto e os avisos">
+                    <StackPanel Margin="0,0,16,0">
+                        <DockPanel Margin="0,0,0,8" Visibility="{Binding PlacesText, Converter={StaticResource EmptyToCollapsed}}">
+                            <ui:SymbolIcon Symbol="Warning16" FontSize="16" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                            <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Text="{Binding PlacesText}" />
+                        </DockPanel>
+                        <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Text="{Binding GoesText}" />
+                        <ItemsControl ItemsSource="{Binding Extras}" Focusable="False" Margin="0,4,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,0,0,2">
+                                        <ui:TextBlock FontTypography="Body" Margin="8,0" Text="•" />
+                                        <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Text="{Binding Mode=OneWay}" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,8,0,0" Text="{Binding PasswordText}" />
+                        <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,8,0,0" Text="{Binding ForeverText}" />
+                    </StackPanel>
+                </ScrollViewer>
+                <ui:ListView x:Name="FileList" Grid.Column="2" ItemsSource="{Binding Files}" SelectionMode="Single" IsSynchronizedWithCurrentItem="False" AutomationProperties.Name="Arquivos que vão"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                    <ui:ListView.ItemContainerStyle>
+                        <Style TargetType="{x:Type ui:ListViewItem}" BasedOn="{StaticResource {x:Type ui:ListViewItem}}">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+                            <Setter Property="ToolTip" Value="{Binding Path}" />
+                        </Style>
+                    </ui:ListView.ItemContainerStyle>
+                    <ui:ListView.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:SentFile}">
+                            <DockPanel Margin="4,2">
+                                <ui:TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}" Margin="8,0,0,0" Text="{Binding Size}" />
+                                <ui:TextBlock Style="{StaticResource Caption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding Path}" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ui:ListView.ItemTemplate>
+                </ui:ListView>
+            </Grid>
+        </DockPanel>
+    </ui:Card>
+</UserControl>
