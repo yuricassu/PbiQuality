@@ -1,5 +1,11 @@
 # Changelog
 
+## [Não lançado]
+
+### Alterado
+- O programa e o `pbiq` agora levam o .NET 10, que recebe correções de segurança até novembro de 2028. O .NET 8 saiu de suporte em 10/11/2026.
+- A biblioteca de entrada em serviços na nuvem, trazida pelo TOM e não usada aqui, foi para uma versão sem as duas falhas de segurança conhecidas.
+
 ## [2.3.0] - 2026-12-30
 
 ### Adicionado

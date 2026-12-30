@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento. Quadro e textos das regras aprovados pelo usuário em 30/12/2026
-- **Em andamento agora:** T0 (pull request das regras) e T1
-- **Próximo passo:** ⛳ o usuário vê o diff das regras e a T0 é juntada; T1 conferida e juntada; depois, T2
+- **Em andamento agora:** T1 (pull request)
+- **Próximo passo:** T1 juntada; depois, T2
 
 ## Objetivo
 
@@ -234,8 +234,8 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Pull request |
 |---|---|---|---|---|---|---|---|
-| T0 | Provas que podem encerrar a fase; regras novas no papel | este arquivo, `CLAUDE.md`, `revisor-pbi.md`; protótipo descartável fora do repositório | ⛳ quadro | esteira | `fase-18/plano` | Pull request | |
-| T1 | Migrar para o .NET 10 | `global.json`, todos os `.csproj`, `ArchitectureTests` se preciso, a linha da versão em `CLAUDE.md` depois da T0 | ⛳ quadro | sessão | `claude/fase-18-t1-net10-e03f4c` | Desenvolvimento | |
+| T0 | Provas que podem encerrar a fase; regras novas no papel | este arquivo, `CLAUDE.md`, `revisor-pbi.md`; protótipo descartável fora do repositório | ⛳ quadro | esteira | `fase-18/plano` | Integrada | [#13](https://github.com/yuricassu/PbiQuality/pull/13) |
+| T1 | Migrar para o .NET 10 | `global.json`, todos os `.csproj`, `ArchitectureTests` se preciso, a linha da versão em `CLAUDE.md` depois da T0 | ⛳ quadro | sessão | `fase-18/t1-net10` | Pull request | |
 | T2 | Contratos e projetos vazios | `Core/Proposals/`, `PbiQuality.sln`, `src/PbiQuality.Mcp/` e `src/PbiQuality.Assist/` (só os tipos), interfaces em `App/Services`, `ArchitectureTests` | T0, T1 | esteira | `fase-18/t2-contratos` | Pendente | |
 | T3 | A ponte `pbiq-mcp.exe` | `src/PbiQuality.Mcp/`, `tests/…/Mcp/` | T2 | sessão | `fase-18/t3-ponte` | Pendente | |
 | T4 | O que o Claude lê e propõe: pipe, respostas, limites, conferência sem o motor | `src/PbiQuality.Assist/`, `tests/…/Assist/` | T2 | sessão | `fase-18/t4-respostas` | Pendente | |
@@ -257,7 +257,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
   4. A extensão `.mcpb` pode apontar para o programa instalado? Funciona sem assinatura e no plano do usuário? O que dá para saber da tela: instalado, conectado, lendo?
   5. Tamanho do `pbiq-mcp.exe` e do pacote.
   6. O mesmo pedido no servidor da Microsoft, para comparar.
-- **T1**: build e testes verdes; nota, HTML e `pbiq` iguais aos de antes nos projetos de teste; pacote instala por cima da 2.3.0; o TOM conecta e grava numa cópia de teste.
+- **T1**: build e testes verdes; nota, HTML e `pbiq` iguais aos de antes nos projetos de teste; o TOM conecta e grava numa cópia de teste.
 - **T2**: o teste de arquitetura falha com violação plantada: pipe fora de `Mcp` e `Assist`, `SaveChanges` ou `ExecuteReader` fora da lista, `Assist` vendo `Tom` ou `App`.
 - **T3**: o que ficou da prova 1; saída limpa (só o protocolo); janela fechada, pipe caído e versão diferente dão erro claro; termina com o Claude.
 - **T4**: CA3, CA7, CA13; respostas em partes de até 40 mil caracteres; a lista "Pode ir / Não vai" num lugar só, usada também pela tela.
@@ -265,7 +265,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 - **T6**: CA5 e CA6 no motor; `EVALUATE`, `DEFINE` e parêntese aberto recusados antes da consulta; as dependentes são redefinidas na mesma consulta; tempo limite; uma consulta por vez; em DirectQuery, só com um clique; nenhum caminho devolve número à T4.
 - **T7**: CA8, CA14, CA15; cada estado com captura no claro e no escuro.
 - **T8**: CA1, CA2, CA9.
-- **T9**: CA16 e todos os critérios no conjunto.
+- **T9**: instalar por cima da 2.3.0 e abrir pelo botão (ficou da T1); CA16 e todos os critérios no conjunto.
 
 ## Decisões do usuário
 
