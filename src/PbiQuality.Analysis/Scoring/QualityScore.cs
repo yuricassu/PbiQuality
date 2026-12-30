@@ -90,7 +90,7 @@ public static class ScoreRules
 
     /// <summary>A password where 2.2.2 and before did not look for one.</summary>
     private static bool HasNewSecret(QueryFacts query) => query.Hits.Any(h => h.Kind == QueryHitKind.Secret
-        && (query.IsIncremental || h.Place is SecretPlace.ParameterOptions or SecretPlace.Description or SecretPlace.ChangeDetection));
+        && (query.IsIncremental || h.Place is SecretPlace.Comment or SecretPlace.ParameterOptions or SecretPlace.Description or SecretPlace.ChangeDetection));
 
     /// <summary>Category weights; the weights of categories not evaluated are spread over the others.</summary>
     public static readonly IReadOnlyList<(string Category, double Weight)> Weights =

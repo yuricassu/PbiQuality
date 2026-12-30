@@ -129,7 +129,7 @@ public static class ProjectArchive
         using var zip = ZipFile.OpenRead(zipPath);
         var entries = zip.Entries.Where(e => PackageRules.IsAllowed(e.FullName)).ToList();
         if (PackageRules.SizeProblem(entries.Select(e => e.Length)) is { } problem) throw new VersionException($"{refusal}: {problem}");
-        return ProjectPackage.Checked(entries.Select(entry =>
+        var files = entries.Select(entry =>
         {
             var content = new byte[entry.Length];
             var crc = uint.MaxValue;
@@ -139,7 +139,9 @@ public static class ProjectArchive
             catch (NotSupportedException ex) { throw new InvalidDataException("longer than it says", ex); } // the array does not grow
             if (target.Position != content.Length || ~crc != entry.Crc32) throw new InvalidDataException("wrong length or checksum");
             return new PackageFile(entry.FullName, content);
-        }).ToList(), refusal, zip.Entries.Any(e => PackageRules.IsOwnVisual(e.FullName)));
+        }).ToList();
+        try { return ProjectPackage.Checked(files, refusal, zip.Entries.Any(e => PackageRules.IsOwnVisual(e.FullName))); }
+        catch (VersionException ex) { throw new VersionException($"{ex.Message} Confira se o projeto abre no Power BI Desktop, salve e guarde outra versão.", ex); }
     }
 
     /// <summary>All or nothing: what was made here goes away when it fails, and only that.</summary>

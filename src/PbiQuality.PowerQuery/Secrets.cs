@@ -18,6 +18,10 @@ internal static partial class Secrets
     [GeneratedRegex(@"(?<![\w-])(" + Names + @"|authorization)(""?\s*=\s*""(?<value>[^""\s&][^""]*)""(?=\s*([,;\])]|\*/|$))|=(?<value>[^\s;&"",\])]+))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex CommentPair();
 
+    /// <summary>In the middle of a comment or of a description: a user and password in an address, or the value of a header.</summary>
+    [GeneratedRegex(@"https?://[^/\s:@?#""]*:(?<value>[^/\s@?#""]+)@|(\bbearer|\bauthorization""?\s*[:=]\s*""?basic)\s+(?=[^\s""]*[0-9=])(?<value>[A-Za-z0-9+/=._~\-]{12,})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Loose();
+
     /// <summary>Keys whose name in the address says little ("key", "code"): only when the value has the size of a key.</summary>
     [GeneratedRegex(@"[?&](key|code)=[A-Za-z0-9_/+=%\-]{30,}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LongKey();
@@ -88,10 +92,22 @@ internal static partial class Secrets
 
     /// <param name="names">The queries of the model: "api_key=ChaveApi" only says which parameter is used.</param>
     public static bool InComment(string comment, IReadOnlySet<string> names) =>
-        CommentPair().Matches(comment).Select(m => Scheme().Replace(m.Groups["value"].Value, "")).Any(v => IsValue(v) && !names.Contains(v));
+        IsInFreeText(comment, CommentPair().Matches(comment), names);
+
+    private static bool IsInFreeText(string text, IEnumerable<Match> pairs, IReadOnlySet<string> names) =>
+        Loose().Matches(text).Concat(pairs).Select(m => Scheme().Replace(m.Groups["value"].Value, "")).Any(v => IsValue(v) && !names.Contains(v));
 
     /// <summary>Whether a free text about the query (its description) has a secret.</summary>
-    public static bool InNote(string text, IReadOnlySet<string> names) => LongKey().IsMatch(text) || InComment(text, names);
+    public static bool InNote(string text, IReadOnlySet<string> names) => 
+        LongKey().IsMatch(text) || IsInFreeText(text, CommentPair().Matches(text).Where(m => IsLikelyInNote(m, text)), names);
+
+    /// <summary>In prose, "SIG=Sistema de Informação" and "token=identificador" explain a word.</summary>
+    private static bool IsLikelyInNote(Match pair, string text) => pair.Value.Split('=', '"', ' ')[0].ToLowerInvariant() switch
+    {
+        "sig" => pair.Index > 0 && text[pair.Index - 1] is '?' or '&',
+        "token" => pair.Groups["value"].Value.Any(char.IsAsciiDigit),
+        _ => true,
+    };
 
     /// <summary>A size or a page; a long number can be a token.</summary>
     private static bool IsNumber(string value) => value.Trim() is { Length: <= 6 } v && v.All(char.IsAsciiDigit);

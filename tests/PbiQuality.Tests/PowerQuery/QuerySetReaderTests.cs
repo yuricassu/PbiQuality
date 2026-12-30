@@ -104,6 +104,9 @@ public class QuerySetReaderTests
     [InlineData("Web.Contents(\"https://a\", [Query=[key=\"S3gredo-S3gredo-S3gredo-S3gredo-S3gredo\"]])", SecretPlace.Field)]
     [InlineData("1 // Password=S3gredo", SecretPlace.Comment)]
     [InlineData("1 /* api_key = \"S3gredo\" */", SecretPlace.Comment)]
+    [InlineData("1 // era https://ana:S3gredo@a/b", SecretPlace.Comment)]
+    [InlineData("1 // Authorization: Bearer eyJhbGciOi12", SecretPlace.Comment)]
+    [InlineData("1 // Authorization: Basic YW5hOlMzZ3JlZG8=", SecretPlace.Comment)]
     public void Secrets_are_found(string value, SecretPlace place)
     {
         var hit = Assert.Single(One(Let(value)).Hits);
@@ -128,6 +131,8 @@ public class QuerySetReaderTests
     [InlineData("1 // Authorization = \"Bearer \" & token")]
     [InlineData("1 // Odbc.DataSource(\"dsn=x;pwd=\" & Senha, [Timeout=\"1\"])")]
     [InlineData("1 // api_key=Outra")]
+    [InlineData("1 // abre https://a:8080/b e usa basic information-2024")]
+    [InlineData("1 // https://ana:<senha>@a/b")]
     public void What_only_looks_like_a_secret_is_not(string value) =>
         Assert.DoesNotContain(QueryHitKind.Secret, QuerySetReader.Read([new QueryText("a", Let(value)), new QueryText("Outra", "1")])[0].Hits.Select(h => h.Kind));
 
@@ -203,6 +208,11 @@ public class QuerySetReaderTests
     [InlineData("Usa api_key=S3gredo", null, true)]
     [InlineData(null, "[ Description = \"usar pwd=S3gredo\" ]", true)]
     [InlineData("Usa api_key=<chave>, a senha: peça para a Ana", null, false)]
+    [InlineData("Vendas do SIG (SIG=Sistema de Informação Gerencial)", null, false)]
+    [InlineData("token=identificador do cliente", null, false)]
+    [InlineData("token=a1b2c3d4", null, true)]
+    [InlineData("Lê https://a/b?sig=S3gredo", null, true)]
+    [InlineData("Lê https://ana:S3gredo@a/b", null, true)]
     [InlineData("Usa api_key=ChaveApi", "[ FunctionQueryBinding = \"{\"\"exemplarFormulaName\"\":\"\"a\"\"}\" ]", false)]
     public void The_description_of_a_query_may_have_a_password(string? description, string? attributes, bool expected)
     {

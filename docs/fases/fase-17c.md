@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento. Quadro aprovado pelo usuário em 29/12/2026
-- **Em andamento agora:** T5, em testes
-- **Próximo passo:** T5, na branch `fase-17c/t5-ligar`. Ler antes as três seções "O que a T… entregou"
+- **Em andamento agora:** T5, no pull request
+- **Próximo passo:** T6. Ler antes as quatro seções "O que a T… entregou"
 
 Os dois textos de "Regras aprovadas" foram aprovados pelo usuário em 29/12/2026 e estão no `CLAUDE.md`.
 
@@ -196,7 +196,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T2 | Motor do git: achar, rodar, conferir, listar, enviar, trazer | `src/PbiQuality.GitHub/`, `tests/…/GitHub/` | T1 | sessão | t2-git / `claude/fase-17c-t2-git-307535` | Integrada | #8 |
 | T3 | Pacote seguro: lista permitida, caminhos, origem e vínculo com o repositório | `src/PbiQuality.Files/`, `tests/…/Files/` | T1 | sessão | t3-pacote / `claude/fase-17c-t3-pacote-ba307b` | Integrada | #6 |
 | T4 | Tela, com serviço falso | `VersionsPage.xaml`, `VersionsViewModel.cs`, `VersionRow.cs`, ViewModel novo do GitHub e testes deles | T1 | sessão | t4-tela / `claude/fase-17c-t4-tela-46511a` | Integrada | #7 |
-| T5 | Ligar as partes: enviar e trazer, com a procura de senhas | `App/Services/VersionSharing.cs`, `VersionReader.cs`, `Core` e `Tom` (fonte de dados antiga) | T2, T3 | esteira | `fase-17c/t5-ligar` | Testes | |
+| T5 | Ligar as partes: enviar e trazer, com a procura de senhas | `App/Services/VersionSharing.cs`, `VersionReader.cs`, `Core` e `Tom` (fonte de dados antiga) | T2, T3 | esteira | `fase-17c/t5-ligar` | Pull request | |
 | T6 | Configurações, remoção, textos, documentos, versão 2.3.0 e validação | `MainViewModel`, `SettingsPage.xaml`, `Installing/`, `HtmlReportWriter.cs`, documentos | T4, T5 | esteira | — | Pendente | |
 
 ### O que as sessões paralelas precisam saber
@@ -290,6 +290,10 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 - **Limites:** a senha é procurada só nas consultas e na descrição delas (não em DAX, anotações, descrição de outras tabelas nem no relatório); uma conta em que outra
   janela acabou de entrar, ainda sem relatório ligado, pode sair quando esta conecta ou desconecta; se a anotação do envio falha (disco cheio), a versão aparece
   também como "Só no GitHub" até a próxima atualização; o nome de um arquivo danificado dentro da cópia pode deixá-lo fora do envio sem aviso.
+- **Limites raros:** `senha: valor` num comentário não é achado; um parâmetro com "senha" no nome bloqueia mesmo com uma lista de textos comuns (renomear
+  resolve); num repositório adulterado, duas versões com a mesma data podem ser tomadas pela mesma ao enviar para outro repositório.
+- **CHANGELOG:** na primeira leitura com a 2.3.0, tabelas só com partições da política entram também nas outras regras do Power Query e podem trazer avisos
+  "Novos"; versões guardadas na 2.2.2 e na 2.3.0 com o mesmo conteúdo podem ter notas diferentes.
 
 ### Critérios de aceite por tarefa
 
@@ -340,6 +344,8 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D20 | T5 | dev-senior, qa-tester | MENOR | Duas janelas guardavam a mesma versão duas vezes, e outra versão com a mesma data era tomada pela que já estava aqui | Corrigido, com teste |
 | D21 | T5 | dev-senior | MENOR | Fonte de dados antiga não era avisada ao guardar | Corrigido, com teste |
 | D22 | T5 | qa-tester | MENOR | Mensagens que não diziam o que fazer | Corrigido |
+| D23 | T5 | dev-senior | MENOR | "SIG=Sistema" numa descrição era tomado por senha, e "Ana/Vendas" por outro repositório | Corrigido, com teste |
+| D24 | T5 | qa-tester | MENOR | Senha num endereço ou num cabeçalho dentro de um comentário passava | Corrigido, com teste |
 
 ## Validação no modelo real
 

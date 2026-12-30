@@ -399,6 +399,8 @@ public sealed class VersionSharingTests : GitTestBed
         var sent = await desk.Sharing.SendAsync(await desk.Sharing.PrepareAsync(desk.File, await desk.KeepAsync(), None), null, None);
         Commit("main", Git("log", "-1", "--format=%B", "main"), ("100644", "relatorios/vendas/vendas.SemanticModel/definition/expressions.tmdl", "expression Outra = 1\n"));
 
+        // The same repository, written in another way.
+        await desk.Links.SaveAsync(desk.File, new RemoteLink("Ana/VENDAS", "ana-lima", "vendas"));
         var list = await desk.Sharing.ListAsync(desk.File, None);
         Assert.Equal(sent.Id, (await desk.TheOneAsync()).Manifest!.Remote!.Id);
         var brought = await desk.Sharing.BringAsync(desk.File, Assert.Single(list, v => v.Id != sent.Id), null, None);

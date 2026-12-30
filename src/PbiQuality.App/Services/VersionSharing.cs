@@ -121,7 +121,7 @@ public sealed class VersionSharing(IRemoteVersions remote, IVersionStore store, 
 
     private static void CheckSecrets(ModelSnapshot model)
     {
-        if (model.Queries is not { } queries) throw new SendBlockedException(SendBlock.UnreadQuery, "Não conseguimos ler as consultas para procurar senhas. Nada foi enviado.");
+        if (model.Queries is not { } queries) throw new SendBlockedException(SendBlock.UnreadQuery, "Não conseguimos ler as consultas para procurar senhas. Nada foi enviado. Confira se o projeto abre no Power BI Desktop, salve e guarde outra versão.");
         if (Names(queries.Where(q => q.Hits.Any(h => h.Kind == QueryHitKind.Secret))) is { Count: > 0 } secrets)
             throw new SendBlockedException(SendBlock.Secret, secrets.Count == 1
                 ? "1 consulta tem senha ou chave escrita. Nada foi enviado. Veja onde na página Regras, tire-a, salve e guarde outra versão."
@@ -205,7 +205,7 @@ public sealed class VersionSharing(IRemoteVersions remote, IVersionStore store, 
     private static bool IsSame(VersionEntry here, SharingLink link, RemoteVersion there, IReadOnlyList<RemoteVersion>? list)
     {
         if (here.Manifest is not { } manifest) return false;
-        if (manifest.Remote is { } noted && noted.Repository == link.Target.Address.ToString())
+        if (manifest.Remote is { } noted && string.Equals(noted.Repository, link.Target.Address.ToString(), StringComparison.OrdinalIgnoreCase))
         {
             if (noted.Id == there.Id) return true;
             if (list is null || list.Any(v => v.Id == noted.Id)) return false;

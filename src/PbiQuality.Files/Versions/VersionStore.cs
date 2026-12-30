@@ -109,7 +109,7 @@ public sealed class VersionStore(string? folder = null) : IVersionStore, IVersio
                 // Two windows may be bringing it: the second one finds the first.
                 return FileLock.Run("versions.bring", () =>
                 {
-                    var already = new DirectoryInfo(parent).GetDirectories().Where(d => !d.Name.StartsWith(Unfinished, StringComparison.Ordinal)).Select(ReadEntry).FirstOrDefault(v => v.Manifest?.Remote == remote);
+                    var already = new DirectoryInfo(parent).GetDirectories().Where(d => !d.Name.StartsWith(Unfinished, StringComparison.Ordinal)).Select(ReadEntry).FirstOrDefault(v => remote.IsSame(v.Manifest?.Remote));
                     if (already is null) return Finish();
                     TryDelete(temporary);
                     return already;

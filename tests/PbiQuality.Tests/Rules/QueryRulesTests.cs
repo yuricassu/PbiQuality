@@ -157,7 +157,7 @@ public class QueryRulesTests
         Assert.Empty(With(plain).NotCompared);
         Assert.Equal("PQ001", Assert.Single(With(Model(Loaded("a", "1", "t-1"))).Resolved).RuleId);
         Assert.Equal(["PQ001"], With(described).NotCompared);
-        Assert.Contains("na descrição da consulta", Assert.Single(Run(described).Findings, f => f.RuleId == "PQ001").ToString());
+        Assert.Contains("na descrição da tabela ou da consulta", Assert.Single(Run(described).Findings, f => f.RuleId == "PQ001").ToString());
     }
 
     [Fact]
