@@ -79,7 +79,7 @@ public class ModelWriteFlowTests
     [InlineData(ModelProperty.FormatString, "#,0", "\"aspas", false)]
     public async Task Pages_only_hide_and_stop_summarizing_but_undo_and_restore_bring_back(ModelProperty property, string before, string after, bool offered)
     {
-        foreach (var kind in Enum.GetValues<WriteKind>())
+        foreach (var kind in Enum.GetValues<WriteKind>().Where(k => k != WriteKind.Proposal)) // that one never goes this way
         {
             var s = new Steps();
             s.Answer.SetResult(true);
@@ -87,6 +87,29 @@ public class ModelWriteFlowTests
             Assert.Equal(offered || kind != WriteKind.Write, failure is null);
             Assert.Equal(failure is null ? ["confirm", "backup", "write"] : [], s.Log);
         }
+    }
+
+    [Theory]
+    [InlineData("1", "2")]
+    [InlineData("1", "1 ")]
+    public async Task What_Claude_proposed_never_goes_this_way(string before, string after)
+    {
+        var s = new Steps();
+        s.Answer.SetResult(true);
+        Assert.Equal("Uma proposta do Claude não é gravada por aqui.", (await Flow(s).RunAsync([new("medidas", "m", before, after)], Question, WriteKind.Proposal))?.Message);
+        Assert.Empty(s.Log);
+    }
+
+    [Theory]
+    [InlineData(WriteKind.Write)]
+    [InlineData(WriteKind.Undo)]
+    [InlineData(WriteKind.Restore)]
+    public async Task Another_formula_is_still_refused_whoever_asks(WriteKind kind)
+    {
+        var s = new Steps();
+        s.Answer.SetResult(true);
+        Assert.StartsWith("O DAX novo não é a mesma fórmula", (await Flow(s).RunAsync([new("medidas", "m", "1", "2")], Question, kind))?.Message);
+        Assert.Empty(s.Log);
     }
 
     [Fact]

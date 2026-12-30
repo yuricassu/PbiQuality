@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using PbiQuality.Core;
 using PbiQuality.Files.Versions;
+using PbiQuality.Tom;
 
 namespace PbiQuality.App.Services;
 
@@ -31,8 +32,20 @@ public sealed record ModelBackup(
     public IReadOnlyList<AddedStep>? Steps { get; init; }
 
     /// <summary>
-    /// Proof that this tool wrote the removals, on this Windows account: bringing a column back creates it, and only what the tool deleted may be
-    /// created (CLAUDE.md rule 2). A file edited by hand does not have it, and neither does one from another computer.
+    /// The DAX that a measure had, or the measure that was created or deleted, only with <see cref="WriteKind.Proposal"/>, and then there are no
+    /// changes. Versions before 3.0.0 do not know that kind and refuse the file whole.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MeasureWrite? Measure { get; init; }
+
+    /// <summary>Only with <see cref="Measure"/>: Undo or Restore when the write took something back. Null for a proposal of Claude.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WriteKind? TakenBackBy { get; init; }
+
+    /// <summary>
+    /// Proof that this tool wrote the removals or the measure, on this Windows account: bringing a column back creates it, and only what the tool
+    /// deleted may be created; a DAX with another meaning is only given back to a measure that had it, and only a measure that the tool created is
+    /// deleted (CLAUDE.md rule 2). A file edited by hand does not have it, and neither does one from another computer.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Seal { get; init; }
@@ -41,12 +54,15 @@ public sealed record ModelBackup(
     internal string SealWith(Fingerprint key)
     {
         var createdAt = CreatedAt.ToString("s", CultureInfo.InvariantCulture);
+        if (IsProposal)
+            return key.Of(JsonSerializer.Serialize(new { Use = "backup-measure", File, FilePath, Server, DatabaseId, CreatedAt = createdAt, ToolVersion, Measure, TakenBackBy }, JsonFiles.Compact));
         return key.Of(Steps is null
             ? JsonSerializer.Serialize(new { Use = "backup-removals", FilePath, DatabaseId, CreatedAt = createdAt, Removals }, JsonFiles.Compact)
             : JsonSerializer.Serialize(new { Use = "backup-removals-2", FilePath, DatabaseId, CreatedAt = createdAt, Removals, Steps }, JsonFiles.Compact));
     }
 
     [JsonIgnore] public bool IsRemoval => Kind == WriteKind.Remove;
+    [JsonIgnore] public bool IsProposal => Kind == WriteKind.Proposal;
 }
 
 /// <param name="Backups">Newest first, without the ones of another file.</param>
@@ -55,12 +71,15 @@ public sealed record BackupList(IReadOnlyList<BackupEntry> Backups, int Unreadab
 {
     /// <summary>Left out because they are of another file, which still exists.</summary>
     public int OfOtherFiles { get; init; }
+
+    /// <summary>The backups of one measure (<see cref="ModelBackup.Measure"/>), newest first. Apart: they have no values to compare one by one.</summary>
+    public IReadOnlyList<BackupEntry> Measures { get; init; } = [];
 }
 
 public sealed record BackupEntry(string Path, ModelBackup Backup, BackupOrigin Origin)
 {
-    /// <summary>False for removals without the seal of this tool: they are shown, and cannot be brought back.</summary>
-    public bool IsTrusted { get; init; } = true;
+    /// <summary>False for removals and measures without the seal of this tool: they are shown, and cannot be brought back. A measure only by who looked at it.</summary>
+    public bool IsTrusted { get; init; } = !Backup.IsProposal;
 }
 
 /// <summary>Saves the original values before anything is written to the model. Old backups are never deleted.</summary>
@@ -88,7 +107,7 @@ public sealed class BackupStore(string? folder = null, VersionKeyStore? keys = n
 
     private bool IsTrusted(ModelBackup backup)
     {
-        if (!backup.IsRemoval) return true;
+        if (!backup.IsRemoval && !backup.IsProposal) return true;
         try { return backup.Seal is { } seal && seal == backup.SealWith(_keys.Get()); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
@@ -103,7 +122,7 @@ public sealed class BackupStore(string? folder = null, VersionKeyStore? keys = n
 
     public Task<string> SaveAsync(ModelBackup backup) => Task.Run(() =>
     {
-        if (backup.IsRemoval) backup = backup with { Seal = backup.SealWith(_keys.Get()) };
+        if (backup.IsRemoval || backup.IsProposal) backup = backup with { Seal = backup.SealWith(_keys.Get()) };
         Directory.CreateDirectory(Folder);
         var baseName = $"{JsonFiles.SafeFileName(backup.File)}_{backup.CreatedAt:yyyy-MM-dd_HHmmss}";
         var path = Path.Combine(Folder, baseName + ".json");
@@ -116,7 +135,7 @@ public sealed class BackupStore(string? folder = null, VersionKeyStore? keys = n
     public Task<BackupList> ListAsync(string? modelPath, string databaseId) => Task.Run(() =>
     {
         if (!Directory.Exists(Folder)) return new BackupList([], 0);
-        var entries = new List<BackupEntry>();
+        var (entries, measures) = (new List<BackupEntry>(), new List<BackupEntry>());
         int unreadable = 0, others = 0;
         foreach (var path in Directory.EnumerateFiles(Folder, "*.json"))
         {
@@ -125,6 +144,7 @@ public sealed class BackupStore(string? folder = null, VersionKeyStore? keys = n
                 var backup = BackupReader.Read(path);
                 var origin = BackupReader.OriginOf(backup, modelPath, databaseId);
                 if (origin == BackupOrigin.OtherFile) others++;
+                else if (backup.IsProposal) measures.Add(new(path, backup, origin) { IsTrusted = IsTrusted(backup) });
                 else if (backup.Changes.Count > 0 || backup.IsRemoval) entries.Add(new(path, backup, origin) { IsTrusted = IsTrusted(backup) });
             }
             catch (BackupFileException)
@@ -132,11 +152,11 @@ public sealed class BackupStore(string? folder = null, VersionKeyStore? keys = n
                 unreadable++;
             }
         }
-        return new BackupList(entries.OrderByDescending(e => e.Backup.CreatedAt).ThenByDescending(e => e.Path, StringComparer.OrdinalIgnoreCase).ToList(), unreadable)
-        {
-            OfOtherFiles = others,
-        };
+        return new BackupList(NewestFirst(entries), unreadable) { OfOtherFiles = others, Measures = NewestFirst(measures) };
     });
+
+    private static List<BackupEntry> NewestFirst(IEnumerable<BackupEntry> entries) =>
+        entries.OrderByDescending(e => e.Backup.CreatedAt).ThenByDescending(e => e.Path, StringComparer.OrdinalIgnoreCase).ToList();
 
     public void OpenFolder(string? selectFile = null)
     {

@@ -69,6 +69,9 @@ public static class BackupReader
             || backup.Removals is { } removals && (removals.Any(c => c is not { IsValid: true })
                 || removals.DistinctBy(c => (c.Table.ToUpperInvariant(), c.Name.ToUpperInvariant())).Count() != removals.Count)
             || !HasRightSteps(backup)
+            // One measure, and nothing besides it.
+            || backup.IsProposal != backup.Measure is { IsValid: true } || backup.IsProposal && backup.Changes.Count > 0
+            || backup.TakenBackBy is { } by && (!backup.IsProposal || by is not (WriteKind.Undo or WriteKind.Restore))
             || backup.CreatedAt == default)
             throw new BackupFileException(Damaged);
 

@@ -6,23 +6,24 @@ using TomJson = Microsoft.AnalysisServices.Tabular.JsonSerializer;
 namespace PbiQuality.Tom;
 
 /// <summary>
-/// Everything in the open model that refers to a column. The engine lets a column that DAX or a security filter uses be deleted, so this
+/// Everything in the open model that refers to a column or to a measure. The engine lets one that DAX or a security filter uses be deleted, so this
 /// is what keeps the model whole. First the places that are known; then every text of the model, wherever it is, so that a place this
-/// version does not know blocks the column instead of being missed. The text of the Power Query queries is never looked at nor kept.
+/// version does not know blocks the deletion instead of being missed. The text of the Power Query queries is never looked at nor kept.
 /// </summary>
 internal sealed class ColumnReferenceScanner
 {
     /// <summary>A text of the model and where it is.</summary>
     /// <param name="Table">The table whose columns an unqualified name may be of.</param>
     /// <param name="Column">Set for what is inside a column: its own texts do not count.</param>
+    /// <param name="Measure">The same, for what is inside a measure.</param>
     /// <param name="Owner">"a medida [Margem]"; null when it is not of a known kind.</param>
-    private sealed record Text(string Path, string Property, string? Table, string? Column, string? Owner, string Value)
+    private sealed record Text(string Path, string Property, string? Table, string? Column, string? Measure, string? Owner, string Value)
     {
         /// <summary>Read once: every marked column asks for it.</summary>
         public IReadOnlyList<DaxReference> References { get; } = Value.Contains('[', StringComparison.Ordinal) ? DaxReferences.Extract(Value).ToList() : [];
     }
 
-    private sealed record Place(string Path, string? Table = null, string? Column = null, string? Owner = null);
+    private sealed record Place(string Path, string? Table = null, string? Column = null, string? Measure = null, string? Owner = null);
 
     private readonly Model _model;
     private readonly List<Text> _texts = [];
@@ -57,8 +58,7 @@ internal sealed class ColumnReferenceScanner
         var blocks = new List<string>();
         void Add(bool isUsed, string reason) { if (isUsed && !blocks.Contains(reason)) blocks.Add(reason); }
 
-        Add(_model.Database.CompatibilityLevel >= FirstUnreadLevel,
-            $"O modelo usa o nível de compatibilidade {_model.Database.CompatibilityLevel}, que pode ter funções DAX próprias, e esta versão da ferramenta não as lê.");
+        Add(_model.Database.CompatibilityLevel >= FirstUnreadLevel, UnreadLevel);
         Add(column is not (CalculatedColumn or DataColumn), "Vem do DAX de uma tabela calculada.");
         Add(column is DataColumn { SourceColumn: null or "" }, "Não dá para saber o nome dela na consulta.");
         Add(column is DataColumn own && table.Columns.OfType<DataColumn>().Any(c => c != own && c.SourceColumn == own.SourceColumn), "Outra coluna da tabela vem da mesma coluna da consulta.");
@@ -90,6 +90,44 @@ internal sealed class ColumnReferenceScanner
         return blocks;
     }
 
+    /// <returns>Why the measure cannot be deleted (pt-BR); empty when no use was found.</returns>
+    public IReadOnlyList<string> BlocksOf(Measure measure)
+    {
+        var blocks = new List<string>();
+        void Add(bool isUsed, string reason) { if (isUsed && !blocks.Contains(reason)) blocks.Add(reason); }
+
+        Add(_model.DefaultMeasure == measure, "É a medida padrão do modelo.");
+        foreach (var p in _model.Perspectives.Where(p => p.PerspectiveTables.Any(t => t.PerspectiveMeasures.Any(m => m.Measure == measure))))
+            Add(true, $"Faz parte da perspectiva {p.Name}.");
+        foreach (var culture in _model.Cultures.Where(c => c.ObjectTranslations.Any(t => t.Object == measure)))
+            Add(true, $"Tem tradução para {culture.Name}.");
+        return [.. blocks, .. UsesOf(measure.Table.Name, measure.Name)];
+    }
+
+    /// <summary>Where the DAX and the other texts have the name of a measure, which may not be in the model yet. Its own texts do not count.</summary>
+    /// <returns>In pt-BR; empty when it is nowhere.</returns>
+    public IReadOnlyList<string> UsesOf(string table, string name)
+    {
+        var blocks = new List<string>();
+        void Add(bool isUsed, string reason) { if (isUsed && !blocks.Contains(reason)) blocks.Add(reason); }
+
+        Add(_model.Database.CompatibilityLevel >= FirstUnreadLevel, UnreadLevel);
+        foreach (var text in _texts.Where(t => !(Same(t.Table, table) && Same(t.Measure, name)) && !t.Path.StartsWith("model.defaultMeasure.", StringComparison.Ordinal)))
+        {
+            // Without its table, a column with the same name cannot be told apart, and also counts.
+            var isReference = text.References.Any(r => Same(r.Name, name) && r.Kind switch
+            {
+                DaxReferenceKind.Qualified => Same(r.Table, table) || _model.Tables.Find(r.Table!)?.Columns.Find(r.Name!) is null,
+                DaxReferenceKind.Unqualified => true,
+                _ => false,
+            });
+            if (isReference || HasName(text, name)) Add(true, Describe(text, isReference));
+        }
+        return blocks;
+    }
+
+    private string UnreadLevel => $"O modelo usa o nível de compatibilidade {_model.Database.CompatibilityLevel}, que pode ter funções DAX próprias, e esta versão da ferramenta não as lê.";
+
     private bool RefersTo(Text text, string table, string column) => RefersInDax(text, table, column) || HasName(text, column);
 
     private bool RefersInDax(Text text, string table, string column) =>
@@ -106,6 +144,7 @@ internal sealed class ColumnReferenceScanner
     /// <summary>The name by itself, or inside a text with its own format (the groups of a column, for example).</summary>
     private static bool HasName(Text text, string column) =>
         text.Property != "sourceColumn" && (Same(text.Value, column) || text.Value.Contains($"\"{column}\"", StringComparison.OrdinalIgnoreCase)
+            || text.Value.Contains($"\"{column.Replace("\"", "\"\"")}\"", StringComparison.OrdinalIgnoreCase) // as DAX writes it
             || text.Value.Contains($"\"{JsonEncodedText.Encode(column)}\"", StringComparison.OrdinalIgnoreCase)
             || text.Value.Contains($"\"{JsonEncodedText.Encode(column, System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping)}\"", StringComparison.OrdinalIgnoreCase));
 
@@ -114,7 +153,7 @@ internal sealed class ColumnReferenceScanner
         : $"Há uma referência que a ferramenta não reconhece, em {text.Path}.";
 
     /// <summary>Spaces around and the two ways of writing an accent count as the same: rather a block too many than a use missed.</summary>
-    private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase)
+    internal static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase)
         || a is not null && b is not null && string.Equals(a.Trim().Normalize(), b.Trim().Normalize(), StringComparison.OrdinalIgnoreCase);
     private static string Reference(Column column) => $"{column.Table.Name}[{column.Name}]";
 
@@ -151,19 +190,21 @@ internal sealed class ColumnReferenceScanner
         }
     }
 
+    /// <summary>An annotation that Power BI makes and keeps.</summary>
+    internal static bool IsOfPowerBi(string annotation) => annotation.StartsWith("PBI_", StringComparison.Ordinal) || annotation.StartsWith("__PBI_", StringComparison.Ordinal);
+
     /// <summary>Where an item of a list is; null to leave it out.</summary>
     private static Place? Enter(string list, JsonElement item, Place at)
     {
         var name = Name(item, "name") ?? "?";
         // What Power BI writes about its own window and queries.
-        if (list == "annotations" && (name.StartsWith("PBI_", StringComparison.Ordinal) || name.StartsWith("__PBI_", StringComparison.Ordinal)
-            || name is "SummarizationSetBy" or "UnderlyingDateTimeDataType")) return null;
+        if (list == "annotations" && (IsOfPowerBi(name) || name is "SummarizationSetBy" or "UnderlyingDateTimeDataType")) return null;
         var path = $"{at.Path}.{list}[{name}]";
         return list switch
         {
             "tables" => new(path, name),
             "columns" => at with { Path = path, Column = name, Owner = $"no DAX da coluna calculada {at.Table}[{name}]" },
-            "measures" => at with { Path = path, Owner = $"no DAX da medida [{name}]" },
+            "measures" => at with { Path = path, Measure = name, Owner = $"no DAX da medida [{name}]" },
             "calculationItems" => at with { Path = path, Owner = $"no DAX do item de cálculo {name}" },
             "roles" => at with { Path = path, Owner = $"no filtro de segurança (RLS) da função {name}" },
             "tablePermissions" => at with { Path = path, Table = name },
@@ -179,6 +220,6 @@ internal sealed class ColumnReferenceScanner
     {
         if (value.Length == 0 || NotReferences.Contains(property)) return;
         var owner = property == "sourceColumn" ? $"pela tabela calculada {at.Table}" : at.Owner;
-        _texts.Add(new(at.Path, property, at.Table, at.Column, owner, value));
+        _texts.Add(new(at.Path, property, at.Table, at.Column, at.Measure, owner, value));
     }
 }
