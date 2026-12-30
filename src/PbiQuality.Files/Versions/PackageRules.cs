@@ -26,6 +26,8 @@ internal static class PackageRules
     public const long MaxFileSize = 100L << 20;
     public const long MaxSize = 250L << 20;
     private const int MaxPathLength = 1000;
+    /// <summary>A project has less than ten: thousands of files, each in hundreds of folders, would only take memory.</summary>
+    private const int MaxDepth = 30;
     private const int MaxNameLength = 255;
 
     private const string ReportExtension = ".Report";
@@ -101,6 +103,7 @@ internal static class PackageRules
             if (path.Length > MaxPathLength) return BadName;
             if (path.StartsWith('/') || path.Contains('\\') || path.Contains(':')) return OutsideName;
             var parts = path.Split('/');
+            if (parts.Length > MaxDepth) return BadName;
             if (parts.Contains("..")) return OutsideName;
             if (parts.Any(p => !IsName(p))) return BadName;
             if (!IsAllowed(path)) return "há arquivos que não são de um projeto do Power BI.";

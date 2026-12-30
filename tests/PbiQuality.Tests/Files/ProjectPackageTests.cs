@@ -89,6 +89,9 @@ public sealed class ProjectPackageTests : IDisposable
         Assert.Contains("que o Windows não aceita", Refused(SampleProject.New().With("vendas.Report/definition/" + '\ud800' + ".json"))); // xUnit would change it in an attribute
         Assert.Contains("que o Windows não aceita", Refused(SampleProject.New().With($"vendas.Report/definition/{new string('a', 251)}.json")));
         Assert.Contains("que o Windows não aceita", Refused(SampleProject.New().With($"vendas.Report/definition/{string.Concat(Enumerable.Repeat("pasta/", 200))}a.json")));
+        string Deep(int folders) => $"vendas.Report/definition/{string.Concat(Enumerable.Repeat("a/", folders))}a.json";
+        Assert.Contains("que o Windows não aceita", Refused(SampleProject.New().With(Deep(28))));
+        ProjectPackage.FromRemote(SampleProject.New().With(Deep(27)).Files());
         ProjectPackage.FromRemote(SampleProject.New().With($"vendas.Report/definition/{new string('a', 250)}.json").Files());
     }
 
