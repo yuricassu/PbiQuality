@@ -6,6 +6,11 @@
 - O programa e o `pbiq` agora levam o .NET 10, que recebe correções de segurança até novembro de 2028. O .NET 8 saiu de suporte em 10/11/2026.
 - A biblioteca de entrada em serviços na nuvem, trazida pelo TOM e não usada aqui, foi para uma versão sem as duas falhas de segurança conhecidas.
 
+### Corrigido
+- Um visual com uma chave repetida, ou uma página com um emoji cortado no nome, fazia a leitura do relatório parar com uma mensagem em inglês (no `pbiq`, com o
+  código 70). Agora esse arquivo conta como parte não lida, com aviso, e o resto do relatório é lido.
+- No formato antigo do relatório, filtros e consultas de um visual que não puderam ser lidos agora também contam como parte não lida.
+
 ## [2.3.0] - 2026-12-30
 
 ### Adicionado
