@@ -8,9 +8,11 @@ public static class SharedWithClaude
 {
     public static IReadOnlyList<string> Goes { get; } =
     [
-        "O nome do arquivo e os nomes de tabelas, colunas, medidas, páginas e tipos de visual",
+        "O nome do arquivo e o de cada relatório da lista, os nomes de tabelas, colunas, medidas e páginas, e os tipos de visual, com a quantidade",
+        "O tipo de cada tabela e coluna, e se está oculta ou é calculada",
         "O DAX das medidas, das colunas calculadas e dos itens de cálculo, com os textos e comentários dentro dele",
-        "Descrições, formatos, pastas e relacionamentos",
+        "Descrições (menos as que parecem ter uma senha), formatos, pastas e relacionamentos",
+        "Quem usa cada medida e em que páginas ela aparece",
         "Os achados das regras e a nota",
         "Se um DAX proposto funciona, ou o tipo do erro, com a linha e a coluna",
         "A situação das propostas",
