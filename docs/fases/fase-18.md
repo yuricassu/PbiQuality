@@ -105,10 +105,10 @@ Ferramentas oferecidas ao Claude (lista fechada, travada por teste; nome em ingl
 
 | Pode ir | Não vai |
 |---|---|
-| Nome do arquivo e nomes de tabelas, colunas, medidas, páginas e tipos de visual | Caminho do arquivo, servidor, nome do computador e do usuário |
+| Nome do arquivo e dos relatórios da lista; nomes de tabelas, colunas, medidas, páginas e tipos de visual; tipo das tabelas e colunas, e se estão ocultas | Caminho do arquivo, servidor, nome do computador e do usuário |
 | DAX de medidas, colunas calculadas e itens de cálculo, com os textos e comentários dentro dele | DAX de tabelas calculadas (pode ter dados digitados) |
-| Descrições, formatos, pastas, relacionamentos | Texto das consultas do Power Query e senhas |
-| Achados das regras e nota | Filtros de segurança (RLS): só "esta tabela tem filtro" |
+| Descrições (menos as que parecem ter uma senha), formatos, pastas, relacionamentos | Texto das consultas do Power Query, com as senhas dele. Uma senha escrita dentro do DAX vai com ele |
+| Achados das regras e nota; quem usa cada medida | Filtros de segurança (RLS): só "esta tabela tem filtro". O Claude ainda pode **deduzir** quais medidas e colunas eles usam, porque elas não aparecem como não usadas: aceito pelo usuário em 30/12/2026, com aviso na tela |
 | "Compila" ou o tipo do erro, com linha e coluna | Dados das tabelas, números calculados, a mensagem de erro inteira do motor |
 | Situação das propostas | Valores de filtros e segmentações; motivos dos achados ignorados |
 
