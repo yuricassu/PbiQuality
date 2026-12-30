@@ -41,7 +41,7 @@ internal sealed class FakeWindow : IAsyncDisposable
     /// <summary>One that reads the request and answers.</summary>
     public static FakeWindow Answers(Func<AssistRequest, AssistResponse> answer) => Answers(request => Task.FromResult(answer(request)));
 
-    public static FakeWindow Answers(Func<AssistRequest, Task<AssistResponse>> answer)
+    public static FakeWindow Answers(Func<AssistRequest, Task<AssistResponse>> answer, int places = 4)
     {
         FakeWindow? window = null;
         return window = new(async (pipe, closed) =>
@@ -49,7 +49,7 @@ internal sealed class FakeWindow : IAsyncDisposable
             var request = await AssistPipe.ReadAsync<AssistRequest>(pipe, closed);
             window!.Requests.Enqueue(request);
             await AssistPipe.WriteAsync(pipe, await answer(request).WaitAsync(closed), closed);
-        });
+        }, places);
     }
 
     /// <summary>One that has this file open.</summary>

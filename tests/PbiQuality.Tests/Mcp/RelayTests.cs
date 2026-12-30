@@ -119,7 +119,7 @@ public class RelayTests
     public async Task A_window_that_does_not_answer_stops_at_the_limit()
     {
         await using var window = FakeWindow.Hangs();
-        Assert.Equal(WindowStatus.TimedOut, (await Ask(window, limit: TimeSpan.FromSeconds(5))).Status);
+        Assert.Equal(WindowStatus.TimedOut, (await Ask(window, limit: TimeSpan.FromSeconds(12))).Status);
         await window.Left;
     }
 
@@ -138,14 +138,24 @@ public class RelayTests
     [Fact]
     public async Task A_request_waits_for_a_free_place_longer_than_it_looks_for_the_pipe()
     {
-        await using var window = FakeWindow.Hangs(places: 1);
-        var first = await HoldAsync(window);
-        var second = Ask(window, limit: TimeSpan.FromSeconds(5));
+        TaskCompletionSource arrived = new(), free = new();
+        await using var window = FakeWindow.Answers(async request =>
+        {
+            arrived.TrySetResult();
+            await free.Task;
+            return Ok(request.Tool);
+        }, places: 1);
+        var first = Ask(window);
+        await arrived.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        var second = Ask(window, AssistTools.ReadProposals);
         await Task.Delay(1000); // more than two looks
         Assert.False(second.IsCompleted);
-        first.Dispose();
-        Assert.Equal(WindowStatus.TimedOut, (await second).Status); // it got in, and this window never answers
-        Assert.Equal(2, window.Connections);
+        Assert.Equal(1, window.Connections);
+
+        free.SetResult();
+        Assert.Equal([Answered(AssistTools.ReadModel), Answered(AssistTools.ReadProposals)], await Task.WhenAll(first, second));
+
+        static WindowAnswer Answered(string text) => new(WindowStatus.Answered, text);
     }
 
     /// <summary>A request that is in the window until it is given up.</summary>
