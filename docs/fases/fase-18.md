@@ -128,6 +128,7 @@ Ferramentas oferecidas ao Claude (lista fechada, travada por teste; nome em ingl
 | Tipos novos para medida nova e DAX novo; `ModelProperty` e a trava da mesma fórmula não mudam | O resto da regra 2 continua valendo do mesmo jeito | dev-senior |
 | Reler o modelo não vence uma proposta: ela vence só se o que ela muda já não está como antes | Toda gravação relê o modelo; senão, gravar a primeira de dez venceria as outras nove | dev-senior, na T2 |
 | Um DAX só pode citar medidas que já estão no modelo | A conferência é de uma mudança por vez; a que depende de outra proposta vem depois de a primeira ser gravada | dev-senior, na T2 |
+| Só se cria uma medida que depois dá para desfazer | Recusada em modelo abaixo do nível 1540 (sem marca para reconhecê-la), do 1702 em diante (funções DAX que esta versão não lê) e com um nome que já aparece no modelo. Por isso, não dá para criar aqui a medida que falta a outra que está com erro. Trocar DAX não tem esse limite | T5, aceito na conferência |
 | O motivo dado pelo Claude vem por último, como texto não conferido | Os fatos da ferramenta vêm antes do argumento | designer-ui, analytics-engineer |
 | Não mostrar "a nota sobe" | Incentiva descrição vazia de sentido, escrita só pela nota | analytics-engineer |
 
@@ -241,7 +242,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T2 | Contratos e projetos vazios | `Core/Proposals/`, `Dax/DaxFragment.cs`, `Tom/MeasureComparison.cs`, `PbiQuality.sln`, `src/PbiQuality.Mcp/` e `src/PbiQuality.Assist/` (só os tipos), interfaces em `App/Services`, `ArchitectureTests` | T0, T1 | esteira | `fase-18/t2-contratos` | Integrada | [#15](https://github.com/yuricassu/PbiQuality/pull/15) |
 | T3 | A ponte `pbiq-mcp.exe` | `src/PbiQuality.Mcp/`, `tests/…/Mcp/` | T2 | sessão | `t3-ponte` | Desenvolvimento | |
 | T4 | O que o Claude lê e propõe: pipe, respostas, limites, conferência sem o motor | `src/PbiQuality.Assist/`, `tests/…/Assist/` | T2 | sessão | `t4-respostas` | Desenvolvimento | |
-| T5 | Gravar, backup com selo, Desfazer e Restaurar | `Tom/MeasureWriter.cs`, `ColumnReferenceScanner.cs`, `ModelWriteFlow*.cs`, `App/Services/MeasureService.cs`, `BackupStore.cs`, `BackupReader.cs`, `RestorePlanner.cs` e testes | T2 | sessão | `t5-gravar` | Desenvolvimento | |
+| T5 | Gravar, backup com selo, Desfazer e Restaurar | `Tom/MeasureWriter.cs`, `ColumnReferenceScanner.cs`, `ModelWriteFlow*.cs`, `App/Services/MeasureService.cs`, `BackupStore.cs`, `BackupReader.cs`, `RestorePlanner.cs` e testes | T2 | sessão | `t5-gravar` | Pull request | |
 | T6 | Conferir o DAX no motor e calcular os números, sem gravar | `Tom/DaxQuery.cs` (o único que manda DAX ao motor), `Tom/DaxChecker.cs`, `Tom/MeasureValues.cs` e testes | T2 | esteira | `fase-18/t6-motor` | Pendente | |
 | T7 | Telas, com serviço falso | `ProposalsPage.xaml`, `ClaudeCard.xaml`, `PropertyComparison.xaml` (extraído de `VersionsPage.xaml`), ViewModels novos e testes | T2 | sessão | `fase-18/t7-telas` | Pendente | |
 | T8 | Ligar as partes | `App.xaml.cs`, `MainViewModel`, `ModelViewModel`, `EditSession`, `RestoreViewModel`, `MainWindow.xaml`, `PageProvider` | T4 a T7 | esteira: arquivos de uso comum | `fase-18/t8-ligar` | Pendente | |
@@ -299,7 +300,11 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D7 | T2 | dev-senior, reteste | IMPORTANTE | Um DAX ainda saía da fórmula com `VAR`, `FUNCTION` ou `MPARAMETER` a mais | corrigido em parte (`FUNCTION`, `MPARAMETER`, número colado); `VAR` pelos parênteses, na T6 |
 | D8 | T2 | dev-senior, reteste | IMPORTANTE | Um pipe criado com `new(...)`, sem o tipo, escapava da trava | corrigido, com violação plantada |
 | D9 | T2 | revisão do GitHub | MENOR | A trava de `CurrentUserOnly` procura no arquivo inteiro: com dois pipes, ou num comentário, um sem ela passaria | na T6 |
+| D10 | T5 | qa-tester | IMPORTANTE | Criava medidas que depois não conseguiria desfazer | corrigido: ver Decisões |
+| D11 | T5 | qa-tester | IMPORTANTE | Desfazer podia devolver um DAX que já não funciona | a conferência é obrigatória no código; a T8 liga o motor |
+| D12 | T5 | dev-senior | IMPORTANTE | Um erro da tela depois de gravar aparecia como "Nada foi gravado" | corrigido |
 
 ## Validação no modelo real
 
-Pendente.
+Pendente. Da T5, numa cópia de teste: criar e trocar uma medida, salvar, reabrir e desfazer (o Power BI pode mudar sozinho uma medida criada, e isso bloquearia o
+Desfazer); em `.pbip` e `.pbix`; com dois Desktops abertos; e a 2.3.0 instalada recusando o backup novo.
