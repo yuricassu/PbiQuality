@@ -354,9 +354,9 @@ public class ColumnWriterTests
         Assert.Throws<ArgumentException>(() => ColumnWriter.HasSteps("servidor:1", "db", [], Fingerprint.Temporary()));
     }
 
-    /// <summary>Rule 2: one place deletes, one place adds, and only columns.</summary>
+    /// <summary>Rule 2: one place deletes and one place adds, for columns and for measures, and nothing else is.</summary>
     [Fact]
-    public void Only_the_column_stager_deletes_or_adds()
+    public void Only_the_two_stagers_delete_or_add()
     {
         var root = AppContext.BaseDirectory;
         while (!File.Exists(Path.Combine(root, "PbiQuality.sln")) && Directory.GetParent(root) is { } parent) root = parent.FullName;
@@ -366,6 +366,7 @@ public class ColumnWriterTests
         Assert.Equal([
             "ColumnWriter.cs: foreach (var (query, text) in texts) query.Expression = text;", "ColumnWriter.cs: column.Table.Columns.Remove(column);",
             "ColumnWriter.cs: foreach (var (query, text) in texts) query.Expression = text;", "ColumnWriter.cs: table.Columns.Add(column);",
+            "MeasureWriter.cs: measure.Expression = edit.After;", "MeasureWriter.cs: measure.Table.Measures.Remove(measure);", "MeasureWriter.cs: table.Measures.Add(measure);",
             "ModelWriter.cs: case (ModelProperty.Expression, Measure m): m.Expression = change.After; break;",
         ], hits);
     }

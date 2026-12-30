@@ -21,6 +21,12 @@ public enum WriteKind
 
     /// <summary>Columns deleted: the backup has their definition, and no values.</summary>
     Remove,
+
+    /// <summary>
+    /// One measure created, deleted or with another DAX, by the exception for what Claude proposes: the backup has it, and no values. A text that
+    /// Claude proposed is a <see cref="Write"/> like any other.
+    /// </summary>
+    Proposal,
 }
 
 /// <summary>
@@ -45,7 +51,8 @@ public sealed record WriteFailure(string Title, string Message, Exception? Detai
 /// One per loaded model, shared by its pages, so two of them never write at the same time.
 /// </summary>
 public sealed partial class ModelWriteFlow(
-    ModelSnapshot snapshot, PowerBiInstance instance, IModelService models, IBackupStore backups, IConfirmationService confirm, IColumnService? columns = null)
+    ModelSnapshot snapshot, PowerBiInstance instance, IModelService models, IBackupStore backups, IConfirmationService confirm, IColumnService? columns = null,
+    IMeasureService? measures = null)
 {
     private bool _busy; // from the confirmation on; used on the UI thread only
 
@@ -69,20 +76,24 @@ public sealed partial class ModelWriteFlow(
         snapshot.Tables.FirstOrDefault(t => Same(t.Name, change.Table))?.Columns.FirstOrDefault(c => Same(c.Name, change.Name)) is not { } column
         || MeasureFormats.IsForColumn(column.DataType) && MeasureFormats.Resolve(change.After)?.IsDate == MeasureFormats.IsDate(column.DataType);
 
+    private const string UnknownFormat = "Um dos formatos não é aceito pela ferramenta.";
+    private static bool IsKnownFormat(string format) => MeasureFormats.Resolve(format)?.FormatString == format;
+
     /// <returns>Null when it was written or the user cancelled; otherwise the reason nothing was written.</returns>
     public async Task<WriteFailure?> RunAsync(
         IReadOnlyList<ModelChange> changes, WriteConfirmation question, WriteKind kind)
     {
         if (changes.Count == 0) return null;
         var nothing = kind == WriteKind.Write ? "Nada foi gravado" : "Nada foi restaurado";
+        if (kind == WriteKind.Proposal) return new(nothing, "Uma proposta do Claude não é gravada por aqui.", null);
         // The last guard of rule 2, whoever asks: DAX is only written as another layout of the same formula.
         if (changes.Any(c => c.Property == ModelProperty.Expression && !DaxFormatter.SameCode(c.Before, c.After)))
             return new(nothing, "O DAX novo não é a mesma fórmula do atual. A ferramenta só grava a formatação.", null);
         if (kind == WriteKind.Write && !changes.All(c => c.IsOffered))
             return new(nothing, "Uma das alterações não é oferecida pela ferramenta.", null);
         // Pages only offer formats that passed the check; this holds for any other caller.
-        if (kind == WriteKind.Write && changes.Any(c => c.Property is ModelProperty.FormatString or ModelProperty.ColumnFormatString && MeasureFormats.Resolve(c.After)?.FormatString != c.After))
-            return new(nothing, "Um dos formatos não é aceito pela ferramenta.", null);
+        if (kind == WriteKind.Write && changes.Any(c => c.Property is ModelProperty.FormatString or ModelProperty.ColumnFormatString && !IsKnownFormat(c.After)))
+            return new(nothing, UnknownFormat, null);
         if (kind == WriteKind.Write && changes.Any(c => c.Property == ModelProperty.ColumnFormatString && !FitsColumn(c)))
             return new(nothing, "Um dos formatos não serve para o tipo da coluna.", null);
         if (_busy) return new(nothing, "Outra gravação ainda está em andamento.", null);

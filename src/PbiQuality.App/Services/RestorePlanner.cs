@@ -1,6 +1,8 @@
 using PbiQuality.Core;
 using PbiQuality.Core.Model;
+using PbiQuality.Core.Proposals;
 using PbiQuality.Dax;
+using PbiQuality.Tom;
 
 namespace PbiQuality.App.Services;
 
@@ -40,6 +42,15 @@ public sealed record RestoreItem(string Table, string Name, ModelProperty Proper
         : throw new InvalidOperationException($"{State} is never restored.");
 }
 
+/// <summary>What can be done with a backup of one measure (<see cref="ModelBackup.Measure"/>).</summary>
+/// <param name="State">Changed also for a measure that the tool created: then it is not deleted.</param>
+/// <param name="Current">As the model has it; null when it is not there.</param>
+/// <param name="Back">What brings back how it was; null when nothing can. The open model still has the last word.</param>
+public sealed record RestoreMeasure(MeasureWrite Saved, RestoreState State, MeasureSnapshot? Current, MeasureWrite? Back)
+{
+    public bool CanRestore => Back is not null;
+}
+
 /// <summary>Compares a backup with the open model. Pure: what is chosen then goes through <see cref="ModelWriteFlow"/>, like any write.</summary>
 public static class RestorePlanner
 {
@@ -50,6 +61,39 @@ public static class RestorePlanner
             ? new RestoreItem(now.Table, now.Name, c.Property, now.Value, c.Before, StateOf(c, now))
             : new RestoreItem(c.Table, c.Name, c.Property, "", c.Before, RestoreState.Missing)).ToList();
     }
+
+    /// <summary>The way back of one write of a measure. One that was deleted is not created again: its definition is in the backup.</summary>
+    public static RestoreMeasure Plan(MeasureWrite saved, ModelSnapshot model)
+    {
+        if (saved.Edit is { } edit)
+        {
+            var measures = model.AllMeasures.Where(m => Same(m.Table, edit.Table) && Same(m.Name, edit.Name)).ToList();
+            var now = measures.FirstOrDefault(m => (m.Table, m.Name) == (edit.Table, edit.Name)) ?? measures.FirstOrDefault();
+            if (now is null || !string.IsNullOrEmpty(edit.LineageTag) && now.LineageTag != edit.LineageTag) return new(saved, RestoreState.Missing, null, null); // another one took the name
+            // The exact text first: the two may differ only in the layout.
+            var isAsWritten = now.Expression == edit.After;
+            if (!isAsWritten && ModelWriteFlow.SameValue(ModelProperty.Expression, now.Expression, edit.Before)) return new(saved, RestoreState.AlreadyThere, now, null);
+            var state = isAsWritten || ModelWriteFlow.SameValue(ModelProperty.Expression, now.Expression, edit.After) ? RestoreState.AsWritten : RestoreState.Changed;
+            var back = new DaxEdit(now.Table, now.Name, now.LineageTag, now.Expression, edit.Before);
+            return new(saved, state, now, back.IsValid ? new() { Edit = back } : null);
+        }
+        var known = (saved.Created ?? saved.Deleted)!;
+        var there = model.AllMeasures.FirstOrDefault(m => m.LineageTag == known.LineageTag);
+        return there is null ? new(saved, RestoreState.Missing, null, null)
+            : saved.Created is null ? new(saved, RestoreState.AlreadyThere, there, null)
+            : IsAsCreated(there, known) ? new(saved, RestoreState.AsWritten, there, new() { Deleted = known })
+            : new(saved, RestoreState.Changed, there, null);
+    }
+
+    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>As far as a snapshot tells: <see cref="MeasureWriter"/> looks at every property.</summary>
+    private static bool IsAsCreated(MeasureSnapshot now, NewMeasure created) =>
+        now.Name == created.Name && Same(now.Table, created.Table) && !now.IsHidden
+        && ModelWriteFlow.SameValue(ModelProperty.Expression, now.Expression, created.Expression)
+        && ModelWriteFlow.SameValue(ModelProperty.Description, now.Description ?? "", created.Description)
+        && (now.FormatString ?? "") == created.FormatString && (now.DisplayFolder ?? "") == created.DisplayFolder
+        && (now.FormatStringExpression ?? now.DetailRowsExpression ?? now.KpiTargetExpression ?? now.KpiStatusExpression ?? now.KpiTrendExpression) is null;
 
     private static RestoreState StateOf(ModelChange c, FoundValue now)
     {

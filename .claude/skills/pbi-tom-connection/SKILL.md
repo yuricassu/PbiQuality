@@ -147,8 +147,8 @@ Como está implementado (`ModelWriter.Apply` em `PbiQuality.Tom`, chamado por `M
 Operações que o Desktop suporta de ferramentas externas incluem editar medidas, formatos, descrições, pastas de exibição,
 grupos de cálculo, perspectivas, traduções e RLS. **Só gravamos `Measure.Expression`, `Measure.FormatString`, `Measure.Description`, `Measure.DisplayFolder`, `Column.IsHidden`, `Column.SummarizeBy`, `Column.FormatString`, `Column.Description` e `Table.Description`**
 (regra 2 do CLAUDE.md), e nenhuma anotação.
-As únicas exceções são excluir uma coluna sem uso e recriar a que a própria ferramenta excluiu, e a etapa que acompanha uma coluna da consulta
-(abaixo). Nunca crie nem remova outra coisa, nem altere partições ou outra parte de uma consulta, nem chame `RequestRefresh`.
+As únicas exceções são excluir uma coluna sem uso e recriar a que a própria ferramenta excluiu, a etapa que acompanha uma coluna da consulta
+e o que o Claude propõe para uma medida (as duas abaixo). Nunca crie nem remova outra coisa, nem altere partições ou outra parte de uma consulta, nem chame `RequestRefresh`.
 
 ## Excluir e recriar colunas
 
@@ -184,6 +184,33 @@ Se sair só do modelo, volta ao atualizar. Por isso a consulta ganha, na mesma g
   `.pbix` não dá para ver, e a confirmação avisa.
 - O Power BI só muda fins de linha e espaços do texto gravado. A coluna recriada vai para o fim da tabela.
 - Backup: `Steps` guarda nomes e impressões, nunca o texto. Sem `Steps`, o selo é o da 2.2.0; com, é `backup-removals-2`.
+
+## Medida nova e DAX novo, propostos pelo Claude (3.0.0)
+
+Exceção da regra 2 só para propostas: criar uma medida e trocar o DAX de uma por outro com significado diferente. Não passa por `ModelChange`, e a
+trava da mesma fórmula do `RunAsync` continua para todo o resto.
+
+- `MeasureWrite` (Tom) é **uma** gravação de **uma** medida: `Edit`, `Created` ou `Deleted`, exatamente um. É também o que vai para o backup.
+- `MeasureWriter.Check` só lê. `Write` repete a conferência na mesma conexão e grava num `SaveChanges` só. `MeasureStager` tem o único `Measures.Add` e o
+  único `Measures.Remove`. No `Tom`, nenhum método se chama `Restore`, `Update`, `Drop` ou `Synchronize`: a trava os toma pelos do TOM.
+- **DAX novo:** o texto atual tem de ser exatamente o `Before`, e a medida, a do mesmo `LineageTag`.
+- **Medida nova:** a tabela existe e não é mantida pelo Power BI; o nome está livre em todo o modelo e entre as colunas da tabela, sem diferenciar maiúsculas
+  (o TOM em memória aceita nome repetido: a conferência é nossa). Exige nível 1540, o primeiro com `LineageTag`, que é como a ferramenta a reconhece depois.
+  Também não é criada a que a ferramenta não conseguiria desfazer: o nome já aparece em algum DAX (`[Custo]` sem a tabela pode ser uma coluna, e a conta mudaria)
+  ou como texto, ou o modelo está no nível 1702 ou acima (`ColumnReferenceScanner.UsesOf`).
+- **Excluir a que criou:** achada pelo `LineageTag`; nome, tabela, DAX, formato, pasta e descrição como foram gravados, e nenhuma outra propriedade no JSON do
+  TOM, fora o que o Power BI põe sozinho (`PBI_*`). Depois, `ColumnReferenceScanner.BlocksOf(Measure)`: todo texto do modelo, perspectivas, traduções e a medida
+  padrão. Do nível 1702 em diante nunca exclui (funções DAX que esta versão não lê). Os relatórios da lista são lidos de novo, antes e depois da pergunta.
+- `ModelWriteFlow.Proposals`: conferir → perguntar → conferir → backup → gravar. O que é gravado vem de `ApprovedProposal`, que só existe depois de um "sim".
+  O parâmetro `last` é de quem chama: o motor ainda aceita o DAX e a proposta ainda é a que está na tela. Em Desfazer e Restaurar, ele recebe o DAX que
+  voltaria, que pode citar algo renomeado desde então. Depois de gravado, nada é contado como falha; um erro desconhecido durante a gravação diz que não deu
+  para confirmar, e não que nada foi gravado.
+- **Textos** (descrição, formato, pasta) vão em grupo, pelo `ModelWriter.Apply` e com backup comum (`WriteKind.Write`), que versões antigas também leem. O que
+  mudou no modelo fica de fora, com o motivo; qualquer outro problema, e nenhum é gravado.
+- **Backup:** `WriteKind.Proposal` com `Measure`, sempre com selo (`backup-measure`, a mesma `keys/backups.key`), que cobre o arquivo inteiro. As versões até a
+  2.3.0 o recusam. O de um Desfazer ou Restaurar diz isso em `TakenBackBy`. Na lista, vem em `BackupList.Measures`, separado dos outros.
+- **Desfazer** só mexe no que ainda está como foi gravado. **Restaurar** pode trocar um DAX mais novo, que vai para o backup, mas uma medida criada que alguém
+  mudou nunca é excluída, e uma excluída não é criada de novo: a definição fica no backup.
 
 ## Armadilhas
 
