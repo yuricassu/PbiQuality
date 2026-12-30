@@ -95,8 +95,8 @@ public class MainViewModelTests
     private static readonly PowerBiInstance Desktop = new(50000, "vendas", @"C:\x\vendas.pbix");
 
     [Theory]
-    [InlineData(false, "Conectar…")]
-    [InlineData(true, "Desconectar…")]
+    [InlineData(false, "Conectar ao GitHub…")]
+    [InlineData(true, "Desconectar do GitHub…")]
     public Task Settings_shows_the_connection_and_changes_it_in_the_page_of_versions(bool linked, string button) => UiThread.Run(async () =>
     {
         var store = new VersionsViewModelTests.Store();
@@ -110,8 +110,10 @@ public class MainViewModelTests
         Assert.Equal(0, opened);
 
         await vm.StartAsync(null);
-        await vm.Versions!.LoadAsync(); // as the page Configurações does
-        var card = vm.Versions.Sharing!;
+        var card = vm.Versions!.Sharing!;
+        vm.ChangeSharingCommand.Execute(null); // not known yet: saying "not connected" could be wrong
+        Assert.Equal((0, true), (opened, card.SettingsText.StartsWith("Vendo", StringComparison.Ordinal)));
+        await vm.Versions.LoadAsync(); // as the page Configurações does
         Assert.Equal((button, linked), (card.SettingsButton, card.SettingsText.Contains("ana/vendas")));
         Assert.Empty(sharing.Calls.Except(FakeSharing.WithoutClick));
 
@@ -130,9 +132,34 @@ public class MainViewModelTests
         var page = new VersionsViewModel(new VersionServices(new VersionsViewModelTests.Reader(() => throw new InvalidOperationException()), store, new VersionsViewModelTests.Confirm(true), () => null) { Sharing = sharing }, @"C:\x\vendas.pbip");
         await page.LoadAsync();
         Assert.Contains("Não foi possível abrir", page.Sharing!.SettingsText);
+        Assert.Equal("Ver o motivo em Versões", page.Sharing.SettingsButton);
+        page.Sharing.Change();
+        Assert.False(page.Sharing.HasCard);
+        Assert.Equal("Não foi possível abrir a ligação com o GitHub", page.StatusTitle); // still there
         sharing.Before.Clear();
         await page.LoadAsync();
-        Assert.StartsWith("Desligado", page.Sharing.SettingsText);
+        Assert.Equal("O relatório aberto não está conectado.", page.Sharing.SettingsText);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Settings_does_not_close_what_is_open_in_the_page_of_versions(bool linked) => UiThread.Run(async () =>
+    {
+        var store = new VersionsViewModelTests.Store();
+        var sharing = new FakeSharing(store) { Link = linked ? FakeSharing.LinkTo() : null };
+        var services = new VersionServices(new VersionsViewModelTests.Reader(() => throw new InvalidOperationException()), store, new VersionsViewModelTests.Confirm(true), () => null) { Sharing = sharing };
+        var vm = new MainViewModel(new FakeModels(_ => Task.FromResult(Empty), Desktop), new NoStore(), _ => { }, new NoReport(), new NoFiles(), versions: services);
+        vm.VersionsPageRequested += then => then();
+        await vm.StartAsync(null);
+        await vm.Versions!.LoadAsync();
+        vm.Versions.StartSavingCommand.Execute(null);
+        Assert.True(vm.Versions.IsSaving);
+
+        vm.ChangeSharingCommand.Execute(null);
+        Assert.True(vm.Versions.IsSaving);
+        Assert.StartsWith("Termine ou feche", vm.Versions.StatusTitle);
+        Assert.Empty(sharing.Calls.Except(FakeSharing.WithoutClick));
     });
 
     [Fact]

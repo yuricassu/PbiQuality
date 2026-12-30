@@ -84,8 +84,13 @@ public sealed partial class SharingViewModel : ObservableObject
 
     /// <summary>The link could not be read: not the same as not having one.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SettingsText))]
+    [NotifyPropertyChangedFor(nameof(SettingsText), nameof(SettingsButton))]
     private bool _isUnknown;
+
+    /// <summary>The link was looked for, found or not. Until then nothing is said about it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SettingsText))]
+    private bool _isRead;
 
     /// <summary>Why no version of this file can be sent.</summary>
     [ObservableProperty]
@@ -108,10 +113,11 @@ public sealed partial class SharingViewModel : ObservableObject
         Repository, IsJustChecked ? "não é público, conferido agora" : null, $"conta {Link.Target.Account}",
         ListedAt is { } at ? $"lista atualizada {(at.Date == DateTime.Today ? $"às {at:HH:mm}" : $"em {VersionRow.Date(at)}")}" : "lista ainda não atualizada",
     }.OfType<string>());
-    public string SettingsText => IsUnknown ? "Não foi possível abrir a ligação deste relatório com o GitHub. A página Versões mostra o motivo."
-        : Link is null ? "Desligado para o relatório aberto."
+    public string SettingsText => !IsRead ? "Vendo se o relatório aberto está conectado…"
+        : IsUnknown ? "Não foi possível abrir a ligação deste relatório com o GitHub. A página Versões mostra o motivo."
+        : Link is null ? "O relatório aberto não está conectado."
         : $"O relatório aberto está conectado a {Repository}, com a conta {Link.Target.Account}.";
-    public string SettingsButton => IsLinked ? "Desconectar…" : "Conectar…";
+    public string SettingsButton => IsUnknown ? "Ver o motivo em Versões" : IsLinked ? "Desconectar do GitHub…" : "Conectar ao GitHub…";
     public string? BlockText => IsLinked ? Block?.Message : null;
 
     /// <summary>Without the network and without git. Never throws.</summary>
@@ -123,7 +129,7 @@ public sealed partial class SharingViewModel : ObservableObject
 
     internal void Show(SharingState state)
     {
-        IsUnknown = state.Problem is not null;
+        (IsUnknown, IsRead) = (state.Problem is not null, true);
         if (state.Problem is { } problem)
         {
             // Not knowing is not being disconnected: what was known stays, also that a sending was not confirmed.
@@ -252,6 +258,16 @@ public sealed partial class SharingViewModel : ObservableObject
         }
         ShowsBlock = true;
         Focus(SharingFocus.CloseBlock);
+    }
+
+    /// <summary>What the button of Configurações says, done here, where the questions and the answers show.</summary>
+    internal void Change()
+    {
+        if (!IsRead || IsUnknown) return; // the page says why
+        System.Windows.Input.ICommand command = IsLinked ? DisconnectCommand : StartCommand;
+        if (command.CanExecute(null)) command.Execute(null);
+        else if (!_page.IsWorking && (IsLinked || !HasCard)) // work shows by itself, and the card to connect is what was asked for
+            _page.Say(InfoBarSeverity.Informational, "Termine ou feche o que está aberto nesta página", "Depois, volte a conectar ou desconectar o GitHub.");
     }
 
     [RelayCommand]

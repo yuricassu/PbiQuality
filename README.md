@@ -1,7 +1,7 @@
 # PbiQuality
 
 Ferramenta externa do Power BI Desktop que avalia a qualidade do modelo e do relatório aberto. Tudo roda na sua
-máquina e funciona sem internet. A única exceção vem desligada: enviar versões do relatório para um repositório seu no GitHub, só quando você pede e confirma.
+máquina e funciona sem internet. A única exceção vem desligada: guardar versões do relatório num repositório seu no GitHub, só quando você pede.
 
 Versão atual: **2.3.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
 
@@ -89,10 +89,10 @@ Sem a cópia, a ferramenta guarda só o que precisa para comparar: nomes, DAX e 
 
 ### Enviar versões ao GitHub
 
-Precisa do [Git for Windows](https://git-scm.com/download/win) 2.45 ou mais novo, de uma conta do GitHub e de um repositório que não seja público, vazio ou já usado
-pelo PbiQuality. Só funciona com projetos (.pbip).
+Precisa do [Git for Windows](https://git-scm.com/download/win) 2.45 ou mais novo, de uma conta do GitHub e de um repositório que não seja público. Ele precisa
+estar vazio, ter só README, LICENSE ou .gitignore, ou já ser usado pelo PbiQuality. Só funciona com projetos (.pbip).
 
-1. Em **Versões**, use **Usar com o GitHub…**, ou em **Configurações**, **Conectar…**. A entrada é pelo navegador: o PbiQuality não vê nem guarda a sua senha.
+1. Em **Versões**, use **Usar com o GitHub…**, ou em **Configurações**, **Conectar ao GitHub…**. A entrada é pelo navegador: o PbiQuality não vê nem guarda a sua senha.
 2. Guarde uma versão com a cópia dos arquivos e use **Enviar para o GitHub…**. Antes de enviar, você vê a conta, o repositório e o que vai, e confirma.
 3. No outro computador, conecte o mesmo repositório, use **Atualizar lista** e **Trazer para este computador**.
 

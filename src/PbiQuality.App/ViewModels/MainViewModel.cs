@@ -229,12 +229,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void ChangeSharing()
     {
-        if (Versions?.Sharing is not { } sharing) return;
-        VersionsPageRequested?.Invoke(() =>
-        {
-            System.Windows.Input.ICommand command = sharing.IsLinked ? sharing.DisconnectCommand : sharing.StartCommand;
-            if (command.CanExecute(null)) command.Execute(null);
-        });
+        if (Versions?.Sharing is { IsRead: true } sharing) VersionsPageRequested?.Invoke(sharing.Change);
     }
 
     /// <summary>Only the installed program can be removed: opened from another folder there is nothing to take out.</summary>

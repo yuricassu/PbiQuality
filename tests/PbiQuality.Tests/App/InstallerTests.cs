@@ -289,7 +289,8 @@ public sealed class InstallerTests : IDisposable
         PutData("backups", "a.json");
         if (wasConnected) PutData("github", "gitconfig");
         _remote.Accounts.Add("ana-lima");
-        Assert.False((await Remove(erase)).AccountLeft);
+        var result = await Remove(erase);
+        Assert.Equal((false, wasConnected), (result.AccountLeft, result.GitHubKept));
         Assert.Equal(0, _remote.Calls);
     }
 
@@ -309,10 +310,32 @@ public sealed class InstallerTests : IDisposable
         await Install();
         var data = PutData("github", "gitconfig");
         _remote.Accounts.Add("ana-lima");
-        _remote.OnSignOut = () => throw new RemoteException(RemoteProblem.GitMissing, "Falta o Git for Windows.");
+        _remote.OnSignOut = () => throw new InvalidOperationException("nobody foresaw this");
         var result = await Remove(erase: true);
         Assert.Equal((RemoveOutcome.Removed, true), (result.Outcome, result.AccountLeft));
         Assert.False(File.Exists(data) || Directory.Exists(_paths.AppFolder));
+    }
+
+    [Fact]
+    public async Task One_account_that_stays_does_not_keep_the_others()
+    {
+        await Install();
+        PutData("github", "gitconfig");
+        _remote.Accounts.AddRange(["ana-lima", "bia"]);
+        _remote.Stuck = "ana-lima";
+        Assert.True((await Remove(erase: true)).AccountLeft);
+        Assert.Equal(["ana-lima"], _remote.Accounts);
+    }
+
+    [Fact]
+    public async Task A_git_that_does_not_answer_does_not_hold_the_removal()
+    {
+        await Install();
+        var data = PutData("github", "gitconfig");
+        _remote.Hangs = true;
+        var quick = new Installer(_paths, Path.Combine(_paths.DataFolder, "outro.exe"), "9.9.9", [1, 2, 3], _windows, _remote) { SignOutLimit = TimeSpan.FromMilliseconds(50) };
+        var result = await quick.RemoveAsync(true, new Steps(_steps)).WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.Equal((RemoveOutcome.Removed, true, false), (result.Outcome, result.AccountLeft, File.Exists(data)));
     }
 
     [Fact]
@@ -477,17 +500,21 @@ public sealed class InstallerTests : IDisposable
         public List<string> Accounts { get; } = [];
         public int Calls { get; private set; }
         public Action OnSignOut { get; set; } = () => { };
+        public string? Stuck { get; set; }
+        public bool Hangs { get; set; }
 
-        public Task<IReadOnlyList<string>> AccountsAsync(CancellationToken cancellationToken)
+        public async Task<IReadOnlyList<string>> AccountsAsync(CancellationToken cancellationToken)
         {
             Calls++;
-            return Task.FromResult<IReadOnlyList<string>>([.. Accounts]);
+            if (Hangs) await Task.Delay(Timeout.Infinite, cancellationToken);
+            return [.. Accounts];
         }
 
         public Task SignOutAsync(string account, CancellationToken cancellationToken)
         {
             Calls++;
             OnSignOut();
+            if (account == Stuck) throw new RemoteException(RemoteProblem.Unexpected, "Não saiu.");
             Accounts.Remove(account);
             return Task.CompletedTask;
         }

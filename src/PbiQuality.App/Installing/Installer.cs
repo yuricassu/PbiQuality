@@ -13,8 +13,9 @@ public sealed record InstallResult(InstallOutcome Outcome, bool Denied = false, 
 public enum RemoveOutcome { Removed, AppOpen, Denied, Failed }
 
 /// <param name="DataLeft">Folders of the user's data that could not be deleted, when asked to.</param>
-/// <param name="AccountLeft">The account of GitHub may still be in Windows.</param>
-public sealed record RemoveResult(RemoveOutcome Outcome, IReadOnlyList<string> DataLeft, string? Detail = null, bool AccountLeft = false);
+/// <param name="AccountLeft">An account of GitHub may still be in Windows, although it was to leave.</param>
+/// <param name="GitHubKept">The data stay, and with them the account of GitHub, if there is one.</param>
+public sealed record RemoveResult(RemoveOutcome Outcome, IReadOnlyList<string> DataLeft, string? Detail = null, bool AccountLeft = false, bool GitHubKept = false);
 
 /// <summary>What the user would lose by erasing the data.</summary>
 public sealed record StoredData(int Backups, int Reports, int Histories, int IgnoredLists, int Snapshots, int Versions = 0, bool HasGitHub = false)
@@ -46,7 +47,7 @@ public sealed class Installer(InstallPaths paths, string source, string version,
     private static readonly string[] DataFolders = ["backups", GitVersions.FolderName, "history", "ignored", "keys", RemoteLinkStore.FolderName, "report-lists", "reports", "snapshots", "versions"];
 
     /// <summary>Signing out is quick; a git that does not answer cannot hold the removal.</summary>
-    private static readonly TimeSpan SignOutLimit = TimeSpan.FromSeconds(30);
+    internal TimeSpan SignOutLimit { get; init; } = TimeSpan.FromSeconds(30);
 
     private string New => paths.Exe + ".novo";
     private string Old => paths.Exe + ".anterior";
@@ -214,7 +215,7 @@ public sealed class Installer(InstallPaths paths, string source, string version,
             try { windows.RemoveUninstallEntry(); }
             catch (Exception ex) when (IsRegistryError(ex)) { detail = ex.Message; }
         }
-        return new RemoveResult(RemoveOutcome.Removed, left, detail, accountLeft);
+        return new RemoveResult(RemoveOutcome.Removed, left, detail, accountLeft, !eraseData && HasGitHub());
     });
 
     /// <summary>Only those of PbiQuality: the ones of the git of the user are kept apart.</summary>
@@ -225,10 +226,15 @@ public sealed class Installer(InstallPaths paths, string source, string version,
         using var limit = new CancellationTokenSource(SignOutLimit);
         try
         {
-            foreach (var account in await remote.AccountsAsync(limit.Token)) await remote.SignOutAsync(account, limit.Token);
-            return true;
+            var all = true;
+            foreach (var account in await remote.AccountsAsync(limit.Token))
+            {
+                try { await remote.SignOutAsync(account, limit.Token); }
+                catch (Exception) { all = false; } // the others can still leave
+            }
+            return all;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException or RemoteException) { return false; }
+        catch (Exception) { return false; } // whatever it was, the button is already gone: go on, and tell
     }
 
     /// <summary>Call it when the process is about to end.</summary>
