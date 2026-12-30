@@ -13,18 +13,25 @@
         <ui:HyperlinkButton x:Name="StartButton" Padding="0,4" Content="Usar com o GitHub…" Command="{Binding StartCommand}"
                             Visibility="{Binding IsLinked, Converter={StaticResource InverseBoolToVisibility}}" />
         <StackPanel Visibility="{Binding IsLinked, Converter={StaticResource BoolToVisibility}}">
-            <DockPanel>
-                <ui:DropDownButton x:Name="OptionsButton" DockPanel.Dock="Right" Margin="8,0,0,0" Content="Opções" AutomationProperties.Name="Opções do GitHub">
-                    <ui:DropDownButton.Flyout>
-                        <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+            <!-- The keyboard goes from left to right -->
+            <DockPanel KeyboardNavigation.TabNavigation="Local">
+                <!-- Not a DropDownButton, which in this WPF-UI version only opens with the mouse -->
+                <ui:Button x:Name="OptionsButton" KeyboardNavigation.TabIndex="1" DockPanel.Dock="Right" Margin="8,0,0,0" Click="OnOptionsClick"
+                           AutomationProperties.Name="Opções do GitHub" AutomationProperties.HelpText="Abre um menu">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Opções" />
+                        <ui:SymbolIcon Symbol="ChevronDown16" FontSize="12" Margin="8,0,0,0" />
+                    </StackPanel>
+                    <ui:Button.ContextMenu>
+                        <ContextMenu Placement="Bottom">
                             <MenuItem Header="Trocar de conta…" Command="{Binding ChangeAccountCommand}" />
                             <MenuItem Header="Trocar de repositório…" Command="{Binding ChangeRepositoryCommand}" />
                             <Separator />
                             <MenuItem Header="Desconectar…" Command="{Binding DisconnectCommand}" />
                         </ContextMenu>
-                    </ui:DropDownButton.Flyout>
-                </ui:DropDownButton>
-                <ui:Button x:Name="RefreshButton" DockPanel.Dock="Right" Margin="16,0,0,0" Content="Atualizar lista" Icon="{ui:SymbolIcon ArrowSync24}" Command="{Binding RefreshCommand}"
+                    </ui:Button.ContextMenu>
+                </ui:Button>
+                <ui:Button x:Name="RefreshButton" KeyboardNavigation.TabIndex="0" DockPanel.Dock="Right" Margin="16,0,0,0" Content="Atualizar lista" Icon="{ui:SymbolIcon ArrowSync24}" Command="{Binding RefreshCommand}"
                            AutomationProperties.HelpText="Busca no GitHub as versões deste relatório" />
                 <ui:SymbolIcon Symbol="Cloud24" FontSize="16" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Text="{Binding LineText}" />

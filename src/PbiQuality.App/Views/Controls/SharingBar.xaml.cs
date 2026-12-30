@@ -17,4 +17,10 @@ public partial class SharingBar : UserControl
         SharingFocus.Refresh => RefreshButton,
         _ => null,
     };
+
+    private void OnOptionsClick(object sender, RoutedEventArgs e)
+    {
+        OptionsButton.ContextMenu!.PlacementTarget = OptionsButton;
+        OptionsButton.ContextMenu.IsOpen = true;
+    }
 }

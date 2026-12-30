@@ -21,7 +21,7 @@ public sealed class SendConfirmation(SendPreview preview)
 
     /// <summary>In the repository: the reports of others may be beside it.</summary>
     public string Folder => Preview.Link.Report;
-    public string FilesText => $"{TableItem.Plural(Preview.Package.Files.Count, "arquivo", "arquivos")}, {VersionRow.FileSize(Preview.Package.Size)}";
+    public string FilesText => $"{Preview.Package.Files.Count}, {VersionRow.FileSize(Preview.Package.Size)}";
     public IReadOnlyList<SentFile> Files { get; } = [.. preview.Package.Files.Select(f => new SentFile(f.Path, VersionRow.FileSize(f.Content.LongLength)))];
     public string SendText => $"Enviar para {Address}";
 

@@ -23,7 +23,7 @@
     </UserControl.Resources>
     <ui:Card Padding="20,16">
         <!-- The account, the repository, how much goes and the buttons are always in sight; only the explanation and the list scroll -->
-        <DockPanel DataContext="{Binding Confirmation}">
+        <DockPanel DataContext="{Binding Confirmation}" KeyboardNavigation.TabNavigation="Local">
             <StackPanel DockPanel.Dock="Top">
                 <ui:TextBlock FontTypography="Subtitle" Text="Enviar esta versão para o GitHub?" />
                 <Grid Margin="0,8,0,0">
@@ -43,26 +43,27 @@
                     <ui:TextBlock Grid.Row="1" Style="{StaticResource Fact}" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Repository}" />
                     <ui:TextBlock Grid.Row="2" Style="{StaticResource FactName}" Text="Conta" />
                     <ui:TextBlock Grid.Row="2" Style="{StaticResource Fact}" Text="{Binding Account}" ToolTip="{Binding Account}" />
-                    <ui:TextBlock Grid.Row="3" Style="{StaticResource FactName}" Text="Vão" />
+                    <ui:TextBlock Grid.Row="3" Style="{StaticResource FactName}" Text="Arquivos" />
                     <ui:TextBlock Grid.Row="3" Style="{StaticResource Fact}">
                         <Run Text="{Binding FilesText, Mode=OneWay}" /><Run Text=", na pasta " /><Run Text="{Binding Folder, Mode=OneWay}" />
                     </ui:TextBlock>
                 </Grid>
             </StackPanel>
-            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0">
+            <!-- After what there is to read in the order of the keyboard -->
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1">
                 <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon CloudArrowUp24}" Command="{Binding DataContext.SendCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" AutomationProperties.Name="{Binding SendText}">
                     <TextBlock MaxWidth="480" TextTrimming="CharacterEllipsis" Text="{Binding SendText}" />
                 </ui:Button>
                 <ui:Button x:Name="DoNotSendButton" Margin="8,0,0,0" Content="Cancelar" IsCancel="True" Command="{Binding DataContext.DoNotSendCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                            AutomationProperties.Name="Cancelar, não enviar" />
             </StackPanel>
-            <Grid Margin="0,12,0,0">
+            <Grid Margin="0,12,0,0" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="3*" />
                     <ColumnDefinition Width="16" />
                     <ColumnDefinition Width="2*" />
                 </Grid.ColumnDefinitions>
-                <!-- In the order of the keyboard, so that the arrows scroll it -->
+                <!-- It takes the focus so that the arrows scroll it -->
                 <ScrollViewer x:Name="Explanation" VerticalScrollBarVisibility="Auto" Focusable="True" IsTabStop="True" FocusVisualStyle="{DynamicResource DefaultControlFocusVisualStyle}"
                               AutomationProperties.Name="O que vai junto e os avisos">
                     <StackPanel Margin="0,0,16,0">
@@ -90,14 +91,13 @@
                     <ui:ListView.ItemContainerStyle>
                         <Style TargetType="{x:Type ui:ListViewItem}" BasedOn="{StaticResource {x:Type ui:ListViewItem}}">
                             <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
-                            <Setter Property="ToolTip" Value="{Binding Path}" />
                         </Style>
                     </ui:ListView.ItemContainerStyle>
                     <ui:ListView.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:SentFile}">
-                            <DockPanel Margin="4,2">
+                            <DockPanel Margin="4,2,16,2">
                                 <ui:TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}" Margin="8,0,0,0" Text="{Binding Size}" />
-                                <ui:TextBlock Style="{StaticResource Caption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding Path}" />
+                                <ui:TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding Path}" />
                             </DockPanel>
                         </DataTemplate>
                     </ui:ListView.ItemTemplate>

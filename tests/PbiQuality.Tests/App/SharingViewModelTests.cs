@@ -453,7 +453,7 @@ public class SharingViewModelTests
         Assert.True(rig.Page is { IsCardOpen: true, ShowList: false });
         Assert.Equal(SharingFocus.DoNotSend, rig.Focus[^1]);
         Assert.DoesNotContain(nameof(IVersionSharing.SendAsync), rig.GitHub.Calls);
-        Assert.Equal(("29/12/2026 09:00, dia 1", "ana/vendas (não é público, conferido agora)", "ana-lima", "3 arquivos, 6 KB", "Enviar para ana/vendas"),
+        Assert.Equal(("29/12/2026 09:00, dia 1", "ana/vendas (não é público, conferido agora)", "ana-lima", "3, 6 KB", "Enviar para ana/vendas"),
             (shown.Version, shown.Repository, shown.Account, shown.FilesText, shown.SendText));
         Assert.Equal(3, shown.Files.Count);
         Assert.Equal("Vão o modelo, o texto das consultas, as páginas, a nota e o seu comentário. Os dados carregados não vão, mas estes vão:", shown.GoesText);
@@ -476,7 +476,7 @@ public class SharingViewModelTests
         Assert.Equal("Vão o modelo, o texto das consultas e as páginas. Os dados carregados não vão.", shown.GoesText);
         Assert.Empty(shown.Extras);
         Assert.Null(shown.PlacesText);
-        Assert.Equal("1 arquivo, 2 KB", shown.FilesText);
+        Assert.Equal("1, 2 KB", shown.FilesText);
     }
 
     [Fact]

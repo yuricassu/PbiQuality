@@ -12,8 +12,8 @@
     d:DataContext="{d:DesignInstance vm:MainViewModel}"
     Title="Versões">
     <Page.Resources>
-        <!-- The comparison fits in the lowest window without scrolling the page -->
-        <sys:Double x:Key="VersionsMinContent">360</sys:Double>
+        <!-- In the lowest window, with the longest message, the page itself does not scroll: the lists do -->
+        <sys:Double x:Key="VersionsMinContent">232</sys:Double>
     </Page.Resources>
     <!-- Viewport height, as in QueriesPage: each list scrolls by itself. -->
     <Page.Height>
@@ -66,6 +66,7 @@
                 </DockPanel>
                 <ui:TextBlock Style="{StaticResource PageSubtitle}" Margin="0,0,0,16" Text="{Binding Subtitle}"
                               Visibility="{Binding Sharing.HasCard, Converter={StaticResource InverseBoolToVisibility}}" />
+                <Border Height="12" Visibility="{Binding Sharing.HasCard, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
                 <!-- GitHub: nothing here without the service -->
                 <StackPanel Visibility="{Binding IsCardOpen, Converter={StaticResource InverseBoolToVisibility}}">
                     <controls:SharingBar x:Name="SharingBar" Margin="0,-8,0,12" DataContext="{Binding Sharing}" Visibility="{Binding Converter={StaticResource EmptyToCollapsed}}" />
@@ -172,7 +173,10 @@
         </ui:Card>
 
         <!-- GitHub: connect a repository, and confirm what is sent -->
-        <Grid Grid.Row="1" MaxWidth="820" HorizontalAlignment="Left" IsEnabled="{Binding CanEdit}">
+        <Grid Grid.Row="1" IsEnabled="{Binding CanEdit}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="820" />
+            </Grid.ColumnDefinitions>
             <controls:ConnectCard x:Name="ConnectCard" DataContext="{Binding Sharing}" Visibility="{Binding HasCard, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" VerticalAlignment="Top" />
             <controls:SendCard x:Name="SendCard" DataContext="{Binding Sharing}" Visibility="{Binding IsConfirming, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
         </Grid>

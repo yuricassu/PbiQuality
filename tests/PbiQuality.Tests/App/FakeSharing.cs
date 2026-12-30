@@ -18,6 +18,7 @@ internal sealed class FakeSharing(VersionsViewModelTests.Store store) : IVersion
     public List<string> Reports { get; } = [];
     public List<RemoteVersion> There { get; } = [];
     public SendPreview? Sent { get; private set; }
+    public int FileCount { get; set; } = 3;
 
     /// <summary>Runs inside the method of this name, before it does anything: waits, fails.</summary>
     public Dictionary<string, Func<CancellationToken, Task>> Before { get; } = [];
@@ -90,7 +91,7 @@ internal sealed class FakeSharing(VersionsViewModelTests.Store store) : IVersion
     public async Task<SendPreview> PrepareAsync(string file, VersionEntry version, CancellationToken cancellationToken)
     {
         await Call(nameof(PrepareAsync), cancellationToken);
-        return new SendPreview(Link!, version, Package()) { TypedTables = 2, Roles = 3, QueriesWithPlaces = 3, HasFilterValues = true };
+        return new SendPreview(Link!, version, Package(FileCount)) { TypedTables = 2, Roles = 3, QueriesWithPlaces = 3, HasFilterValues = true };
     }
 
     public async Task<RemoteVersion> SendAsync(SendPreview preview, IProgress<double>? progress, CancellationToken cancellationToken)
