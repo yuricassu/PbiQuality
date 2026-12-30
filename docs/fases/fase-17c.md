@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Validação com o usuário. Todas as tarefas integradas. Quadro aprovado pelo usuário em 29/12/2026
-- **Em andamento agora:** validação: o caminho completo no GitHub real passou em 30/12/2026
-- **Próximo passo:** ⛳ instalar a 2.3.0, ver pelo botão e ouvir com o Narrador; depois, ⛳ tag
+- **Etapa da fase:** Concluída em 30/12/2026: instalada e vista pelo botão num projeto de teste. Quadro aprovado pelo usuário em 29/12/2026
+- **Em andamento agora:** nada
+- **Próximo passo:** ⛳ tag `v2.3.0`. Depois, com o usuário: Narrador, remoção de verdade e outro computador
 
 Os dois textos de "Regras aprovadas" foram aprovados pelo usuário em 29/12/2026 e estão no `CLAUDE.md`.
 
@@ -368,5 +368,10 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | Conectar a cópia à mesma pasta, trazer e comparar | "Nada mudou" |
 | Desconectar a cópia, depois o original | A conta ficou enquanto outro relatório a usava, e saiu no fim; a do git do usuário ficou e funciona |
 
-Nenhum defeito novo. Não conferido: versão instalada, pelo botão; remoção de verdade; Narrador e alto contraste; outro computador de verdade; proxy de empresa; a tela com um repositório público ou totalmente vazio.
+Nenhum defeito novo.
+
+Instalada em 30/12/2026, atualizando da 2.2.2, sem pedir administrador: o programa é o do pacote (`04c84796…6e355e68`), o Windows mostra a 2.3.0 e os dados
+ficaram. Pelo botão, no projeto de teste: nota 82, Versões e Configurações, sem iniciar o git.
+
+Não conferido: remoção de verdade; Narrador e alto contraste; outro computador de verdade; proxy de empresa; a tela com um repositório público ou totalmente vazio.
 
