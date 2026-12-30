@@ -25,7 +25,7 @@ No PowerShell, rode somente comandos de leitura (`git status`, `git diff`, `git 
 - Nada chama `SaveChanges`, altera propriedades TOM ou grava arquivo .pbix/.pbip sem passar pelo fluxo prévia → confirmação → backup.
 - Só `Measure.Expression`, `Measure.FormatString`, `Measure.Description`, `Measure.DisplayFolder`, `Column.IsHidden`, `Column.SummarizeBy`, `Column.FormatString`, `Column.Description` e `Table.Description` são gravados; nenhuma outra propriedade (nem anotação) ou objeto.
 - `Column.IsHidden` só vai de visível para oculta e `Column.SummarizeBy` só vai para `None`; o contrário só por Desfazer ou Restaurar. Nada é renomeado (a pasta é só um texto na medida; o nome das medidas não muda).
-- Exceções para criar e excluir (regra 2, 2.2.0 e 2.2.1): `ColumnStager` tem o único `Columns.Remove` e o único `Columns.Add` do `PbiQuality.Tom`, só para `CalculatedColumn` e, desde a 2.2.1, `DataColumn` de uma consulta, junto com uma etapa `Table.RemoveColumns` no fim da consulta da mesma tabela. Também é o único lugar que grava a `Expression` de uma consulta: para pôr essa etapa, ou tirar uma que a ferramenta pôs e ninguém mudou (`QueryStepEditor`). O backup dela só tem nomes e impressões. Excluir exige conferência refeita na mesma conexão, confirmação e backup da definição (`WriteKind.Remove`); recriar só aceita o que veio de um backup desses, com o selo válido (`BackupEntry.IsTrusted`) ou da própria sessão (Desfazer), e não substitui nada. Nenhuma tabela ou medida é criada nem excluída, nenhuma outra parte de uma consulta muda, e nada chama `RequestRefresh`.
+- Exceções para criar e excluir (regra 2, 2.2.0 e 2.2.1): `ColumnStager` tem o único `Columns.Remove` e o único `Columns.Add` do `PbiQuality.Tom`, só para `CalculatedColumn` e, desde a 2.2.1, `DataColumn` de uma consulta, junto com uma etapa `Table.RemoveColumns` no fim da consulta da mesma tabela. Também é o único lugar que grava a `Expression` de uma consulta: para pôr essa etapa, ou tirar uma que a ferramenta pôs e ninguém mudou (`QueryStepEditor`). O backup dela só tem nomes e impressões. Excluir exige conferência refeita na mesma conexão, confirmação e backup da definição (`WriteKind.Remove`); recriar só aceita o que veio de um backup desses, com o selo válido (`BackupEntry.IsTrusted`) ou da própria sessão (Desfazer), e não substitui nada. Nenhuma tabela é criada nem excluída, nem medida fora da seção "Claude conectado", nenhuma outra parte de uma consulta muda, e nada chama `RequestRefresh`.
 - O .pbix é aberto só para leitura e com `FileShare.ReadWrite`.
 
 **Sem rede**
@@ -34,6 +34,14 @@ No PowerShell, rode somente comandos de leitura (`git status`, `git diff`, `git 
 - Nada disso roda ao abrir, por temporizador ou em segundo plano: só depois de um clique, com o GitHub conectado pelo usuário.
 - BLOQUEANTE: `--force`, `--force-with-lease`, `+` no destino do envio, pedir ou ler a credencial (`credential fill`, `get`), `git archive`, checkout, mexer num repositório do usuário, ou enviar sem conferir, na hora e nos mesmos bytes, se o repositório é público e se há senha, fonte de dados antiga ou consulta não lida.
 - O que vem do GitHub tem caminhos, tamanhos e referências conferidos antes de qualquer leitura. O texto das consultas enviadas não aparece em tela, HTML, comando ou mensagem de erro.
+
+**Claude conectado (regras 1 e 2, 3.0.0; plano em `docs/fases/fase-18.md`)**
+- O pipe local só existe no `PbiQuality.Mcp` e no `PbiQuality.Assist`, só para o usuário do Windows, e só depois de a pessoa ligar naquela janela. Ligar não é guardado: acaba ao fechar.
+- As ferramentas oferecidas ao Claude são uma lista fechada, travada por teste. BLOQUEANTE: uma que grave, aprove, recuse ou mude uma configuração, ou qualquer caminho do pipe até quem grava sem a confirmação na janela.
+- BLOQUEANTE se for ao Claude: dado de tabela, número calculado, texto de consulta, senha, filtro de RLS, valor de filtro, caminho, DAX de tabela calculada ou a mensagem de erro do motor (ela traz dados). O que pode ir está na tabela "O que o Claude recebe".
+- Criar medida e trocar DAX por outro significado: só por uma proposta, uma por vez, com prévia, confirmação e backup, gravando exatamente o que estava na tela. As travas de `ModelProperty` e da mesma fórmula (`SameCode`) continuam para o resto.
+- Excluir medida: só ao desfazer ou restaurar uma que a ferramenta criou, com selo válido ou da própria sessão, sem mudança de ninguém e sem uso.
+- DAX vindo do Claude é conferido pelos tokens (`EVALUATE`, `DEFINE`, parêntese aberto) e escapado antes de qualquer consulta ao motor, com tempo limite. `ExecuteReader` só em lugares listados por teste.
 
 **Arquitetura**
 - Dependências respeitam a tabela do `CLAUDE.md` (confira os `.csproj`).

@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento. Quadro e textos das regras aprovados pelo usuário em 30/12/2026
-- **Em andamento agora:** T0 e T1
-- **Próximo passo:** terminar a T0 (1, 4 e 6 dependem do usuário) e instalar o SDK 10 para a T1
+- **Em andamento agora:** T0 (pull request das regras) e T1
+- **Próximo passo:** ⛳ o usuário vê o diff das regras e a T0 é juntada; T1 conferida e juntada; depois, T2
 
 ## Objetivo
 
@@ -33,7 +33,7 @@ Limite que a tela e o README dizem: se o servidor da Microsoft também estiver l
 
 ## O que foi conferido (30/12/2026)
 
-Em páginas oficiais, salvo quando dito. O que foi experimentado está em "T0, resultado até agora".
+Em páginas oficiais, salvo quando dito. O que foi experimentado está em "T0, resultado".
 
 | Assunto | Fato |
 |---|---|
@@ -55,18 +55,18 @@ Conferido no código:
 - `ModelBackup` ignora campos que não conhece. O que faz a versão antiga recusar um backup novo é um `WriteKind` novo.
 - O instalador não atualiza nem remove com o `PbiQuality.exe` aberto. Se o Claude mantivesse esse programa aberto, travaria os dois.
 
-### T0, resultado até agora (30/12/2026)
+### T0, resultado (30/12/2026)
 
 Protótipo descartável fora do repositório, Desktop 2.161.851, cópias de projetos de teste com dados inventados.
 
 | Prova | Situação | Resposta |
 |---|---|---|
-| 1. Claude, ponte e janela | em parte | A ponte fala com a janela pelo pipe, três cópias ao mesmo tempo, erro claro com a janela fechada, e termina quando a entrada fecha. O aplicativo do Claude inicia a ponte, conecta e lista a ferramenta; confirmado que ele abre **duas cópias** de cada servidor. **Falta a chamada feita numa conversa, e o Claude Code** (o de teste não tem login) |
+| 1. Claude, ponte e janela | **passou** no aplicativo do Claude | Numa conversa da aba Code, as duas extensões chegaram à janela pelo pipe e devolveram o relatório inventado; com a janela fechada, o erro foi claro. O aplicativo abre **duas cópias** de cada servidor, e a janela atendeu pedidos ao mesmo tempo. A ponte termina quando a entrada fecha. Fica para a T3, antes de escrever o resto: janela aberta pelo botão do Power BI, conversa comum do aplicativo, Claude Code no terminal, e nenhum processo sobrando ao fechar o Claude |
 | 2. Criar, trocar e excluir medida | **passou** | `.pbix` e `.pbip`: a medida criada e com o DAX trocado continua depois de salvar e reabrir, com o mesmo `LineageTag`. Excluída e salva, não volta no `.pbix`; no `.pbip`, o arquivo da tabela fica idêntico ao de antes de criar (não foi reaberto) |
 | 3. Conferir e calcular sem gravar | **passou** em `.pbix` e `.pbip` | Tabela abaixo. A versão e a data do modelo não mudam. Ficam para a T6: DirectQuery, e se o Desktop pede para salvar ao fechar (a caixa "Recuperação automática" aparece antes e escondeu a resposta) |
 | 4. Extensão do Claude | **passou** | O aplicativo instalou e conectou as duas de teste: com o programa dentro, e **apontando para um programa fora da extensão** (`${HOME}`). Caminho na versão atual: Configurações > Aplicativo para desktop > Extensões (o menu antigo era Configurações > Extensões). Neste computador o Windows não associa `.mcpb` ao Claude: não contar com o duplo clique |
 | 5. Tamanho | estimado | Ponte sem a biblioteca do MCP, no .NET 8: 33,5 MB, ou 10,4 MB com corte. Medir de novo com a biblioteca e o .NET 10 |
-| 6. Servidor da Microsoft | falta | |
+| 6. Servidor da Microsoft | **só pela documentação** | Ele grava no modelo com mais alcance que o nosso, mas confirma uma vez por modelo e não mostra cada mudança, números antes e depois, páginas afetadas, backup nem Desfazer. A fase continua fazendo sentido como camada de revisão. Não foi experimentado: exige baixar o programa, aceitar a licença e o envio de dados de uso, o que é decisão do usuário |
 
 | DAX, por `ExecuteReader` com `DEFINE MEASURE` | O que aconteceu |
 |---|---|
@@ -144,7 +144,7 @@ Ferramentas oferecidas ao Claude (lista fechada, travada por teste; nome em ingl
 > por outro com significado diferente. Desfazer e Restaurar podem devolver o DAX anterior e excluir **só** uma medida que a própria ferramenta criou, que ninguém mudou
 > e que nada usa. Nenhuma outra medida é excluída nem renomeada.
 
-Mudam junto: a tabela da arquitetura (dois projetos novos), o `revisor-pbi` e a skill `pbi-tom-connection`. A regra 3 (o formatador não muda o significado) não muda.
+O `CLAUDE.md` e o `revisor-pbi` mudam na T0. A tabela da arquitetura ganha os dois projetos na T2, quando eles existirem, e a skill `pbi-tom-connection` muda na T5. A regra 3 (o formatador não muda o significado) não muda.
 
 ## Telas
 
@@ -234,8 +234,8 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Pull request |
 |---|---|---|---|---|---|---|---|
-| T0 | Provas que podem encerrar a fase; regras novas no papel | este arquivo, `CLAUDE.md`, `revisor-pbi.md`; protótipo descartável fora do repositório | ⛳ quadro | esteira | `fase-18/plano` | Pendente | |
-| T1 | Migrar para o .NET 10 | `global.json`, todos os `.csproj`, `ArchitectureTests` se preciso, a linha da versão em `CLAUDE.md` depois da T0 | ⛳ quadro | sessão | `fase-18/t1-net10` | Pendente | |
+| T0 | Provas que podem encerrar a fase; regras novas no papel | este arquivo, `CLAUDE.md`, `revisor-pbi.md`; protótipo descartável fora do repositório | ⛳ quadro | esteira | `fase-18/plano` | Pull request | |
+| T1 | Migrar para o .NET 10 | `global.json`, todos os `.csproj`, `ArchitectureTests` se preciso, a linha da versão em `CLAUDE.md` depois da T0 | ⛳ quadro | sessão | `claude/fase-18-t1-net10-e03f4c` | Desenvolvimento | |
 | T2 | Contratos e projetos vazios | `Core/Proposals/`, `PbiQuality.sln`, `src/PbiQuality.Mcp/` e `src/PbiQuality.Assist/` (só os tipos), interfaces em `App/Services`, `ArchitectureTests` | T0, T1 | esteira | `fase-18/t2-contratos` | Pendente | |
 | T3 | A ponte `pbiq-mcp.exe` | `src/PbiQuality.Mcp/`, `tests/…/Mcp/` | T2 | sessão | `fase-18/t3-ponte` | Pendente | |
 | T4 | O que o Claude lê e propõe: pipe, respostas, limites, conferência sem o motor | `src/PbiQuality.Assist/`, `tests/…/Assist/` | T2 | sessão | `fase-18/t4-respostas` | Pendente | |
@@ -259,7 +259,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
   6. O mesmo pedido no servidor da Microsoft, para comparar.
 - **T1**: build e testes verdes; nota, HTML e `pbiq` iguais aos de antes nos projetos de teste; pacote instala por cima da 2.3.0; o TOM conecta e grava numa cópia de teste.
 - **T2**: o teste de arquitetura falha com violação plantada: pipe fora de `Mcp` e `Assist`, `SaveChanges` ou `ExecuteReader` fora da lista, `Assist` vendo `Tom` ou `App`.
-- **T3**: saída limpa (só o protocolo); janela fechada, pipe caído e versão diferente dão erro claro; termina com o Claude.
+- **T3**: o que ficou da prova 1; saída limpa (só o protocolo); janela fechada, pipe caído e versão diferente dão erro claro; termina com o Claude.
 - **T4**: CA3, CA7, CA13; respostas em partes de até 40 mil caracteres; a lista "Pode ir / Não vai" num lugar só, usada também pela tela.
 - **T5**: CA10, CA11, CA12. É a de maior risco: se crescer, separar Desfazer e Restaurar.
 - **T6**: CA5 e CA6 no motor; `EVALUATE`, `DEFINE` e parêntese aberto recusados antes da consulta; as dependentes são redefinidas na mesma consulta; tempo limite; uma consulta por vez; em DirectQuery, só com um clique; nenhum caminho devolve número à T4.
@@ -270,7 +270,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 ## Decisões do usuário
 
 1. Os dois textos de "Regras aprovadas": aprovados em 30/12/2026.
-2. O quadro, com a migração para o .NET 10: aprovado em 30/12/2026. O SDK 10 precisa ser instalado neste computador pelo usuário.
+2. O quadro, com a migração para o .NET 10: aprovado em 30/12/2026. O SDK 10.0.405 já está instalado neste computador.
 3. Escolhido no plano e aprovado com o quadro: o DAX das medidas vai inteiro ao Claude, com aviso; mudar DAX entra na 3.0.0, se a prova 3 passar; as propostas se
    perdem ao fechar a janela.
 
