@@ -25,7 +25,7 @@ as anteriores ensinarem.
 | 17 | 2.2.2 | Comparar pelo comando `pbiq` (era a 2.1.1; plano em [fase-17b.md](fase-17b.md)) | P | não |
 | 16 | 2.2.0 | Excluir colunas não usadas | G | sim, **muda a regra 2** |
 | 17 | 2.3.0 | Versões no GitHub (plano em [fase-17c.md](fase-17c.md), quadro aprovado; voltar a uma versão ficou fora) | G | não; **muda a regra 1** |
-| 18 | 3.0.0 | Claude conectado ao relatório (MCP) | G | sim, **muda as regras 1 e 2** |
+| 18 | 3.0.0 | Claude conectado ao relatório (MCP): medidas (plano em [fase-18.md](fase-18.md)); Power Query na 3.1.0 e páginas na 3.2.0 | G | sim, **muda as regras 1 e 2** |
 
 Tamanho relativo entre as fases: P (pequena), M (média), G (grande).
 
@@ -247,6 +247,8 @@ como renomeado, não como removido e novo, quando há identificador.
 **Decisões do usuário:** a regra 1 nova; se também dá para voltar a uma versão anterior (grava no projeto e muda a regra 2); por quanto tempo guardar versões locais.
 
 ## Fase 18: Claude conectado ao relatório (3.0.0)
+
+Plano da primeira entrega em [fase-18.md](fase-18.md), de 30/12/2026, com os fatos conferidos de novo. Onde os dois diferem, vale o plano.
 
 **O que muda para quem usa:** pedir ao Claude, em português, melhorias no relatório aberto: medidas novas, organização em pastas, Power
 Query, gráficos, botões e layout. Tudo passa pela prévia e aprovação da ferramenta.
