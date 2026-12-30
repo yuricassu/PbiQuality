@@ -53,6 +53,8 @@ internal static class SampleProject
         "vendas.SemanticModel/.pbi/cache.abf", "vendas.SemanticModel/outro.abf", "vendas.SemanticModel/definition/dados.abf", "vendas.SemanticModel/definition/.pbi/x.tmdl",
         "vendas.SemanticModel/definition/notas.txt", "vendas.SemanticModel/notas.tmdl", "vendas.Report/.pbi/localSettings.json", "vendas.Report/definition/notas.txt",
         "vendas.Report/StaticResources/RegisteredResources/atalho.lnk", "vendas.Report/StaticResources/desktop.ini", "vendas.Report/StaticResources/.pbi/a.json",
+        "vendas.Report/StaticResources/0.pbip", "vendas.Report/StaticResources/0.pbix", "vendas.Report/StaticResources/0.pbit", "vendas.Report/StaticResources/definition.pbir",
+        "vendas.Report/StaticResources/dados.xlsx", "vendas.Report/StaticResources/dados.csv", "vendas.Report/StaticResources/sem-extensao", ".git/vendas.pbip", ".git/vendas.Report/report.json",
         "vendas.Report/definition/pages/.git/config.json", "vendas.Report/model.bim", "vendas.SemanticModel/report.json", "leia-me.txt", "definition/model.tmdl",
     ];
 

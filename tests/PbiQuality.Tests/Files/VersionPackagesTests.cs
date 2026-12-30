@@ -65,7 +65,7 @@ public sealed class VersionPackagesTests : IDisposable
         Rewrite(version, zip => { foreach (var path in SampleProject.LeftOut.Where(p => zip.GetEntry(p) is null)) zip.CreateEntry(path); });
 
         var package = await _store.PackAsync(version, default);
-        Assert.Equal(project.Keys.Order(StringComparer.OrdinalIgnoreCase), package.Files.Select(f => f.Path));
+        Assert.Equal(project.Keys.Order(), package.Files.Select(f => f.Path).Order());
         Assert.All(package.Files, f => Assert.Equal(project[f.Path], f.Content));
     }
 
@@ -255,5 +255,47 @@ public sealed class VersionPackagesTests : IDisposable
         var entry = Assert.Single(await _store.ListAsync(file));
         Assert.Null(entry.Problem);
         Assert.Null(entry.Manifest!.Remote);
+    }
+
+    /// <summary>A copy made on this computer has all that was in the folder of the report.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_file_to_open_is_never_one_among_the_files_of_the_report(bool withPbip)
+    {
+        var project = SampleProject.New().ToDictionary(f => f.Key.Replace("vendas.Report", "a.Report"), f => f.Value)
+            .With(SampleProject.Pbip, """{ "artifacts": [{ "report": { "path": "a.Report" } }] }""")
+            .With("a.Report/StaticResources/0.pbip", """{ "artifacts": [{ "report": { "path": "../../../fora" } }] }""").With("a.Report/StaticResources/0.pbix");
+        var file = project.WriteTo(_projectFolder);
+        if (!withPbip) File.Delete(file);
+        var version = await Save(withPbip ? file : Path.Combine(_projectFolder, "a.Report"));
+        var target = Path.Combine(_root, "saida");
+        Assert.Equal(withPbip ? Path.Combine(target, "vendas.pbip") : target, await _store.ExportAsync(version, target, null, null, default));
+        Assert.True(File.Exists(Path.Combine(target, "a.Report", "StaticResources", "0.pbip"))); // the copy is still whole
+    }
+
+    [Fact]
+    public async Task A_key_repeated_by_hand_is_said_and_not_touched()
+    {
+        var version = await Save(SampleProject.New().WriteTo(_projectFolder));
+        var path = Path.Combine(version.Folder, "manifest.json");
+        var text = File.ReadAllText(path).Replace("\"ToolVersion\"", "\"ToolVersion\": \"1\", \"ToolVersion\"");
+        File.WriteAllText(path, text);
+        Assert.Contains("danificados", await Problem(() => _store.NoteRemoteAsync(version, Remote)));
+        Assert.Equal(text, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public async Task Noting_and_deleting_at_the_same_time_does_not_bring_it_back()
+    {
+        var file = SampleProject.New().WriteTo(_projectFolder);
+        for (var i = 0; i < 10; i++)
+        {
+            var version = await Save(file, withCopy: false);
+            var note = Record.ExceptionAsync(() => new VersionStore(_store.Folder).NoteRemoteAsync(version, Remote));
+            await _store.DeleteAsync(version);
+            Assert.True(await note is null or VersionException);
+            Assert.False(Directory.Exists(version.Folder));
+        }
     }
 }

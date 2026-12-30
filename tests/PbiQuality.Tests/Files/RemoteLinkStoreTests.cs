@@ -91,4 +91,15 @@ public sealed class RemoteLinkStoreTests : IDisposable
     [Fact]
     public async Task An_incomplete_one_is_not_saved() =>
         await Assert.ThrowsAsync<ArgumentException>(() => _store.SaveAsync(Model, Link with { Account = "" }));
+
+    /// <summary>Otherwise the account would be signed out while another file goes with it.</summary>
+    [Fact]
+    public async Task In_doubt_an_account_is_used()
+    {
+        await _store.SaveAsync(Model, Link);
+        using (new FileStream(SavedFile, FileMode.Open, FileAccess.Read, FileShare.None)) Assert.True(await _store.IsAccountUsedAsync("outra"));
+        Assert.False(await _store.IsAccountUsedAsync("outra"));
+        await File.WriteAllTextAsync(SavedFile, """{"File":"x","Version":2}""");
+        Assert.True(await _store.IsAccountUsedAsync("outra"));
+    }
 }

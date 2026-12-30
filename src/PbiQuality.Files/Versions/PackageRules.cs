@@ -37,11 +37,9 @@ internal static class PackageRules
         ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "CLOCK$", .. from port in new[] { "COM", "LPT" } from digit in "0123456789¹²³" select port + digit],
         StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Windows runs these or, just by showing the folder, follows the address written in them. No report has them among its images and themes.</summary>
-    private static readonly HashSet<string> UnsafeExtensions = new(
-        [".abf", ".appref-ms", ".bat", ".chm", ".cmd", ".com", ".cpl", ".dll", ".exe", ".hta", ".inf", ".ini", ".jar", ".js", ".jse", ".library-ms", ".lnk", ".msc", ".msi", ".msp", ".pif",
-            ".ps1", ".psm1", ".reg", ".scf", ".scr", ".search-ms", ".searchconnector-ms", ".settingcontent-ms", ".theme", ".url", ".vbe", ".vbs", ".website", ".wsf", ".wsh"],
-        StringComparer.OrdinalIgnoreCase);
+    /// <summary>Themes, images and visuals from a file. Anything else could be data, another project, or something that Windows runs.</summary>
+    private static readonly HashSet<string> ResourceExtensions = new(
+        [".json", ".pbiviz", ".png", ".jpg", ".jpeg", ".jfif", ".gif", ".bmp", ".svg", ".webp", ".tif", ".tiff", ".ico"], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Where a file is in the project; null for one that is of neither the report nor the model.</summary>
     public static PackagePlace? PlaceOf(string path)
@@ -59,20 +57,20 @@ internal static class PackageRules
     }
 
     /// <summary>
-    /// The list of what may go: the unknown stays out. Of the definitions, only what <see cref="ProjectPackage.ReadModel"/> and
-    /// <see cref="ProjectPackage.ReadReport"/> read: nobody would look for a password in the rest.
+    /// The list of what may go: the unknown stays out. Of the model, all the text that may have a password is in what <see cref="ProjectPackage.ReadModel"/>
+    /// gives; of the report, <see cref="ProjectPackage.ReadReport"/> skips the files it does not know.
     /// </summary>
     public static bool IsAllowed(string path)
     {
         if (PlaceOf(path) is not { } place) return false;
         var relative = place.Relative;
-        if (relative.Split('/').Any(p => Same(p, ".pbi") || Same(p, ".git"))) return false;
+        if (path.Split('/').Any(p => Same(p, ".pbi") || Same(p, ".git"))) return false;
         return place.Part switch
         {
             PackagePart.Project => true,
             PackagePart.Report => Same(relative, ".platform") || Same(relative, "definition.pbir") || Same(relative, "report.json")
                 || (IsIn(relative, "definition/") && Ends(relative, ".json"))
-                || (IsIn(relative, "StaticResources/") && !UnsafeExtensions.Contains(Path.GetExtension(relative))),
+                || (IsIn(relative, "StaticResources/") && ResourceExtensions.Contains(Path.GetExtension(relative))),
             _ => Same(relative, ".platform") || Same(relative, "definition.pbism") || Same(relative, "model.bim") || Same(relative, "diagramLayout.json")
                 || (IsIn(relative, "definition/") && Ends(relative, ".tmdl")),
         };

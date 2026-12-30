@@ -92,6 +92,14 @@ internal sealed class ModelFileStore<T>(string folder, string lockName, int curr
     public IEnumerable<T> All() => !Directory.Exists(folder) ? [] :
         new DirectoryInfo(folder).GetFiles("*.json").OrderByDescending(f => f.LastWriteTimeUtc).Select(f => TryRead(f.FullName)).OfType<T>();
 
+    /// <summary>Whether any file is like this, or may be: true too for one of a newer version or that cannot be opened now. A damaged one does not count.</summary>
+    public bool MayHave(Func<T, bool> isIt) => Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*.json").Any(path =>
+    {
+        try { return Read(path) is { } file && isIt(file); }
+        catch (UnreadableModelFileException ex) { return ex is NewerModelFileException; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
+    });
+
     private TResult Locked<TResult>(string path, Func<TResult> action) =>
         FileLock.Run($"{lockName}.{Path.GetFileNameWithoutExtension(path)[^HashLength..]}", action);
 

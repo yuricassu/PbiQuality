@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Json;
 using PbiQuality.Core;
 using PbiQuality.ReportLayout;
 
@@ -40,7 +39,7 @@ public sealed class ProjectPackage
     /// <exception cref="VersionException"/>
     internal static ProjectPackage Checked(IReadOnlyList<PackageFile> files, string refusal) =>
         PackageRules.Problem(files) is { } problem ? throw new VersionException($"{refusal}: {problem}")
-            : new ProjectPackage(files.OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToList());
+            : new ProjectPackage(files.OrderBy(f => f.Path.Replace('/', '\0'), StringComparer.OrdinalIgnoreCase).ToList()); // folder by folder, as Windows lists them
 
     /// <summary>The same that <see cref="ProjectFiles.ReadModel"/> gives for these files in a folder.</summary>
     /// <exception cref="VersionException"/>
@@ -66,7 +65,8 @@ public sealed class ProjectPackage
         var files = Of(PackagePart.Report).Where(f => f.Relative.EndsWith(".json", StringComparison.OrdinalIgnoreCase)).ToList();
         if (files.Count == 0) return null;
         try { return ReportReader.ReadPbipFolder(files.Select(f => (f.Relative, f.File.ReadText())), files[0].Folder, default, print); }
-        catch (Exception ex) when (ex is FormatException or JsonException or InvalidOperationException) { throw new VersionException("As páginas do relatório não puderam ser lidas.", ex); }
+        // Written by anyone: the reader was made for what Power BI writes, and may stumble in many ways.
+        catch (Exception ex) when (ex is not OutOfMemoryException) { throw new VersionException("As páginas do relatório não puderam ser lidas.", ex); }
     }
 
     private IEnumerable<(PackageFile File, string Folder, string Relative)> Of(PackagePart part) =>

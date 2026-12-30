@@ -31,7 +31,7 @@ public sealed class ProjectPackageTests : IDisposable
         foreach (var project in new[] { SampleProject.New(), SampleProject.Legacy() })
         {
             var package = ProjectPackage.FromRemote(project.Files());
-            Assert.Equal(project.Keys.Order(StringComparer.OrdinalIgnoreCase), package.Files.Select(f => f.Path));
+            Assert.Equal(project.Keys.Order(), package.Files.Select(f => f.Path).Order());
             Assert.All(package.Files, f => Assert.Equal(project[f.Path], f.Content));
             Assert.Equal(project.Values.Sum(c => c.Length), package.Size);
         }
@@ -116,9 +116,9 @@ public sealed class ProjectPackageTests : IDisposable
     public void Too_many_or_too_large_is_refused()
     {
         var project = SampleProject.New().Files();
-        Assert.Contains("passa de 100 MB", Refused([.. project, new PackageFile("vendas.Report/StaticResources/a.png", new byte[PackageRules.MaxFileSize + 1])]));
-        var large = new byte[PackageRules.MaxFileSize]; // the same one three times
-        Assert.Contains("passam de 250 MB", Refused([.. project, .. Enumerable.Range(0, 3).Select(i => new PackageFile($"vendas.Report/StaticResources/{i}.png", large))]));
+        Assert.Contains("passa de 100 MB", PackageRules.SizeProblem([1, PackageRules.MaxFileSize + 1]));
+        Assert.Contains("passam de 250 MB", PackageRules.SizeProblem([PackageRules.MaxFileSize, PackageRules.MaxFileSize, PackageRules.MaxFileSize]));
+        Assert.Null(PackageRules.SizeProblem([PackageRules.MaxFileSize, PackageRules.MaxFileSize]));
         Assert.Contains("mais de 20 mil", Refused([.. project, .. Enumerable.Range(0, PackageRules.MaxFiles).Select(i => new PackageFile($"vendas.Report/StaticResources/{i}.png", []))]));
     }
 
@@ -275,5 +275,35 @@ public sealed class ProjectPackageTests : IDisposable
         Assert.DoesNotContain("CANARIO", Refused(SampleProject.New().With("vendas.Report/definition/CANARIO?.json")));
         Assert.DoesNotContain("CANARIO", Refused(SampleProject.New().With(SampleProject.Pbir, """{ "datasetReference": { "byPath": { "path": "//CANARIO/a" } } }""")));
         Assert.DoesNotContain("CANARIO", Refused(SampleProject.New().With(SampleProject.Pbir, "CANARIO")));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_order_is_that_of_the_disk_also_with_other_names_of_pages(bool withOrder)
+    {
+        var project = SampleProject.New();
+        foreach (var page in new[] { "p1-2", "p1 b", "P10" })
+            project = project.With($"vendas.Report/definition/pages/{page}/page.json", $$"""{ "displayName": "{{page}}" }""")
+                .With($"vendas.Report/definition/pages/{page}/visuals/v/visual.json", """{ "visual": { "visualType": "card", "f": { "Column": { "Expression": { "SourceRef": { "Entity": "T" } }, "Property": "c" } } } }""");
+        if (!withOrder) project = project.Without("vendas.Report/definition/pages/pages.json");
+        var print = Fingerprint.Temporary();
+        var expected = await new ReportService().ReadAsync(project.WriteTo(_root), print, default);
+        var report = ProjectPackage.FromRemote(project.Files().Reverse().ToList()).ReadReport(print)!;
+        Assert.Equal(expected.Snapshot!.Pages.Select(p => p.Name), report.Snapshot!.Pages.Select(p => p.Name));
+        Assert.Equal(JsonSerializer.Serialize(expected.Uses), JsonSerializer.Serialize(report.Uses));
+    }
+
+    [Theory]
+    [InlineData("vendas.Report/definition/pages/p1/visuals/v1/visual.json", """{ "visual": { "visualType": "card", "visualContainerObjects": { "title": [] } } }""")]
+    [InlineData("vendas.Report/definition/pages/p1/visuals/v1/visual.json", """{ "name": "CANARIO", "name": "b", "visual": { "visualType": "card", "visualType": "x" } }""")]
+    [InlineData("vendas.Report/definition/pages/p1/page.json", """{ "displayName": "CANARIO", "displayName": "b" }""")]
+    [InlineData("vendas.Report/definition/reportExtensions.json", """{ "entities": [], "entities": [{ "name": "CANARIO" }] }""")]
+    [InlineData("vendas.Report/report.json", """{ "sections": [], "sections": [{ "name": "CANARIO" }] }""")]
+    public void A_report_written_by_anyone_is_read_or_refused_in_our_words(string path, string text)
+    {
+        var project = (path.EndsWith("Report/report.json") ? SampleProject.Legacy() : SampleProject.New()).With(path, text);
+        var error = Record.Exception(() => ProjectPackage.FromRemote(project.Files()).ReadReport(Fingerprint.Temporary()));
+        if (error is not null) Assert.Equal("As páginas do relatório não puderam ser lidas.", Assert.IsType<VersionException>(error).Message);
     }
 }

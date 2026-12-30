@@ -50,6 +50,7 @@ public sealed class VersionStore(string? folder = null) : IVersionStore, IVersio
     private const string Unfinished = ".tmp-";
     private const string DateFormat = "yyyy-MM-dd_HHmmss";
     private const int MaxNameLength = 60;
+    private const string Damaged = "Os arquivos desta versão estão incompletos ou danificados.";
     private const string NoCopy = "Esta versão foi guardada sem a cópia dos arquivos.";
     private const int DiskFull = unchecked((int)0x80070070);
     private static readonly TimeSpan Abandoned = TimeSpan.FromHours(24);
@@ -146,9 +147,15 @@ public sealed class VersionStore(string? folder = null) : IVersionStore, IVersio
                     if (current.Manifest!.Remote == remote) return false;
                     // Only this part changes: a later PbiQuality may have written, in the same format, something that this one does not know.
                     var path = Path.Combine(folder, ManifestName);
-                    var manifest = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
-                    manifest[nameof(VersionManifest.Remote)] = JsonSerializer.SerializeToNode(remote, JsonFiles.Options);
-                    JsonFiles.ReplaceTextDurably(path, manifest.ToJsonString(JsonFiles.Options));
+                    string text;
+                    try
+                    {
+                        var manifest = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+                        manifest[nameof(VersionManifest.Remote)] = JsonSerializer.SerializeToNode(remote, JsonFiles.Options);
+                        text = manifest.ToJsonString(JsonFiles.Options);
+                    }
+                    catch (ArgumentException ex) { throw new VersionException(Damaged, ex); } // a repeated key, changed by hand
+                    JsonFiles.ReplaceTextDurably(path, text);
                     return true;
                 });
             }
@@ -206,8 +213,10 @@ public sealed class VersionStore(string? folder = null) : IVersionStore, IVersio
                 if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any()) throw new VersionException("Escolha uma pasta vazia: nada do que já está lá pode ser substituído.");
                 CheckSpace(target, version.Manifest.Copy.Size);
                 ProjectArchive.Extract(Path.Combine(version.Folder, CopyName), target, progress, cancellationToken);
-                return Directory.EnumerateFiles(target, "*", SearchOption.AllDirectories)
-                    .Where(f => f.EndsWith(".pbip", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".pbix", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.OrdinalIgnoreCase).FirstOrDefault() ?? target;
+                // Never one that is among the files of the report: it is not this project.
+                bool IsToOpen(string path) => version.Manifest.Copy.Kind == CopyKind.Pbix ? path.EndsWith(".pbix", StringComparison.OrdinalIgnoreCase)
+                    : PackageRules.PlaceOf(Path.GetRelativePath(target, path).Replace('\\', '/'))?.Part == PackagePart.Project;
+                return Directory.EnumerateFiles(target, "*", SearchOption.AllDirectories).Where(IsToOpen).Order(StringComparer.OrdinalIgnoreCase).FirstOrDefault() ?? target;
             }
             catch (Exception ex)
             {
@@ -246,7 +255,7 @@ public sealed class VersionStore(string? folder = null) : IVersionStore, IVersio
                 return new VersionEntry(folder.FullName, manifest.Copy is null || File.Exists(Path.Combine(folder.FullName, CopyName)) ? manifest : manifest with { Copy = null }, null, size) { CreatedAt = manifest.CreatedAt };
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { /* said below */ }
-        return new VersionEntry(folder.FullName, null, "Os arquivos desta versão estão incompletos ou danificados.", size) { CreatedAt = date };
+        return new VersionEntry(folder.FullName, null, Damaged, size) { CreatedAt = date };
     }
 
     /// <summary>A manifest may be replaced (<see cref="NoteRemoteAsync"/>): in that instant, it could not be opened and would look damaged.</summary>

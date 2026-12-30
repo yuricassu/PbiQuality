@@ -27,7 +27,8 @@ public interface IRemoteLinkStore
     /// <exception cref="NewerModelFileException"/>
     Task RemoveAsync(string modelPath);
 
-    /// <summary>Whether any file goes with this account; GitHub does not tell upper from lower case in it. What cannot be read does not count.</summary>
+    /// <summary>Whether any file goes with this account; GitHub does not tell upper from lower case in it. True when in doubt, because
+    /// the account would be signed out: with a link of a newer version, or that cannot be opened now. A damaged one does not count.</summary>
     Task<bool> IsAccountUsedAsync(string account);
 }
 
@@ -51,7 +52,7 @@ public sealed class RemoteLinkStore(string? folder = null) : IRemoteLinkStore
 
     public Task RemoveAsync(string modelPath) => Task.Run(() => _files.Remove(modelPath));
 
-    public Task<bool> IsAccountUsedAsync(string account) => Task.Run(() => _files.All().Any(f => f.Link.Account.Equals(account, StringComparison.OrdinalIgnoreCase)));
+    public Task<bool> IsAccountUsedAsync(string account) => Task.Run(() => _files.MayHave(f => f.Link.Account.Equals(account, StringComparison.OrdinalIgnoreCase)));
 
     private static bool IsValid(RemoteLink? link) =>
         link is not null && !string.IsNullOrWhiteSpace(link.Repository) && !string.IsNullOrWhiteSpace(link.Account) && !string.IsNullOrWhiteSpace(link.Report);
