@@ -61,10 +61,10 @@ Protótipo descartável fora do repositório, Desktop 2.161.851, cópias de proj
 
 | Prova | Situação | Resposta |
 |---|---|---|
-| 1. Claude, ponte e janela | em parte | A ponte fala com a janela pelo pipe, três cópias ao mesmo tempo, erro claro com a janela fechada, e termina quando a entrada fecha. Vale também com a ponte iniciada por um terminal do aplicativo do Claude. **Falta a chamada feita pelo próprio aplicativo e pelo Claude Code** (o de teste não tem login) |
+| 1. Claude, ponte e janela | em parte | A ponte fala com a janela pelo pipe, três cópias ao mesmo tempo, erro claro com a janela fechada, e termina quando a entrada fecha. O aplicativo do Claude inicia a ponte, conecta e lista a ferramenta; confirmado que ele abre **duas cópias** de cada servidor. **Falta a chamada feita numa conversa, e o Claude Code** (o de teste não tem login) |
 | 2. Criar, trocar e excluir medida | **passou** | `.pbix` e `.pbip`: a medida criada e com o DAX trocado continua depois de salvar e reabrir, com o mesmo `LineageTag`. Excluída e salva, não volta no `.pbix`; no `.pbip`, o arquivo da tabela fica idêntico ao de antes de criar (não foi reaberto) |
 | 3. Conferir e calcular sem gravar | **passou** em `.pbix` e `.pbip` | Tabela abaixo. A versão e a data do modelo não mudam. Ficam para a T6: DirectQuery, e se o Desktop pede para salvar ao fechar (a caixa "Recuperação automática" aparece antes e escondeu a resposta) |
-| 4. Extensão do Claude | em parte | Duas de teste: com o programa dentro, e apontando para fora (`${HOME}`). Abertas e iniciadas por um script, como o manifesto manda, as duas respondem. **Falta instalar no aplicativo**, que é quem diz se a segunda é aceita. Neste computador o Windows não associa `.mcpb` ao Claude: o "um clique" não vale, a T7 e a T9 mostram o caminho pelas configurações |
+| 4. Extensão do Claude | **passou** | O aplicativo instalou e conectou as duas de teste: com o programa dentro, e **apontando para um programa fora da extensão** (`${HOME}`). Caminho na versão atual: Configurações > Aplicativo para desktop > Extensões (o menu antigo era Configurações > Extensões). Neste computador o Windows não associa `.mcpb` ao Claude: não contar com o duplo clique |
 | 5. Tamanho | estimado | Ponte sem a biblioteca do MCP, no .NET 8: 33,5 MB, ou 10,4 MB com corte. Medir de novo com a biblioteca e o .NET 10 |
 | 6. Servidor da Microsoft | falta | |
 
