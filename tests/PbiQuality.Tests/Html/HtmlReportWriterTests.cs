@@ -165,7 +165,7 @@ public class HtmlReportWriterTests
         Assert.Equal(1, Occurrences(html, "<h1>"));
         Assert.Equal(SectionOrder.Length, Occurrences(html, "<h2 "));
         Assert.Contains("<a class=\"skip\" href=\"#detalhe\">Pular para o detalhe</a>", html);
-        Assert.Contains("Gerado localmente pelo PbiQuality 0.1.0. Nenhum dado saiu deste computador.", html);
+        Assert.Contains("Gerado neste computador pelo PbiQuality 0.1.0, sem usar a internet.", html);
     }
 
     [Fact]
@@ -625,7 +625,7 @@ public class HtmlReportWriterTests
         var report = Typical(Layout with { Path = "", SavedAt = default }) with { Meta = Meta with { ToolVersion = " ", FileName = "" } };
         var html = HtmlReportWriter.Write(report);
         Assert.Contains("PbiQuality (versão desconhecida) · Regras", html);
-        Assert.Contains("Gerado localmente pelo PbiQuality (versão desconhecida).", html);
+        Assert.Contains("Gerado neste computador pelo PbiQuality (versão desconhecida), sem usar a internet.", html);
         Assert.Contains("Layout lido: (caminho desconhecido) · .pbix (layout antigo) · 3 páginas", html);
         Assert.Contains("<h1>Relatório de qualidade – modelo sem nome</h1>", html);
         Assert.DoesNotContain("01/01/0001", html);

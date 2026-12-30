@@ -130,10 +130,12 @@ public sealed partial class VersionsViewModel : ObservableObject
         var load = ++_loads;
         try
         {
-            var entries = await _services.Store.ListAsync(File);
+            // First, and on its own: it is known even when the versions of this computer cannot be read.
             var link = Sharing is null ? null : await Sharing.ReadAsync();
             if (load != _loads) return; // a newer list is on its way
             if (link is not null) Sharing!.Show(link);
+            var entries = await _services.Store.ListAsync(File);
+            if (load != _loads) return;
             var rows = Sharing?.Merge(entries) ?? entries.Select(v => new VersionRow(v)).ToList();
             var current = Selected; // the user may have chosen another meanwhile
             Versions = rows;

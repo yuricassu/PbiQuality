@@ -67,7 +67,7 @@ public static class HtmlReportWriter
         h.Close("main").Line();
 
         h.Open("footer").Line();
-        h.Element("p", $"Gerado localmente pelo PbiQuality {Version(report.Meta)}. Nenhum dado saiu deste computador.").Line();
+        h.Element("p", $"Gerado neste computador pelo PbiQuality {Version(report.Meta)}, sem usar a internet.").Line();
         h.Element("p", "Este arquivo contém nomes de tabelas, colunas e medidas e trechos de DAX do modelo. Revise antes de repassar.").Line();
         h.Close("footer").Line();
         h.Open("script").Line().Append(js).Line().Close("script").Line();

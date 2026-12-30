@@ -41,7 +41,8 @@ Instalar: abra o PbiQuality.exe com dois cliques e escolha Instalar. Se preferir
 Atualizar: abra o PbiQuality.exe da versão nova. Seus dados continuam guardados.
 Remover: Configurações do Windows > Aplicativos > Aplicativos instalados > PbiQuality.
 
-Precisa do Power BI Desktop no Windows de 64 bits.
+Precisa do Power BI Desktop no Windows de 64 bits. Funciona sem internet: só a usa se você ligar o envio de versões ao GitHub,
+que precisa também do Git for Windows.
 
 O pbiq.exe é opcional: é um comando, para quem usa projetos do Power BI (.pbip). Com o Power BI Desktop fechado, ele mostra a
 nota, gera o relatório e compara dois projetos. Só lê. Não se instala: guarde onde quiser e rode no PowerShell. As opções aparecem com:

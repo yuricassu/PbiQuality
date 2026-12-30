@@ -35,7 +35,7 @@ dotnet run --project src/PbiQuality.Cli -- comparar ANTES DEPOIS   # o que mudou
 | `PbiQuality.Analysis` | Detecção de não usados, regras (em `Rules/`), nota | Core, Dax, ReportLayout |
 | `PbiQuality.Html` | Relatório HTML | Core, Analysis |
 | `PbiQuality.Files` | Arquivos sem tela: abrir relatórios, achar e ler um projeto PBIP, dados guardados por modelo (ignorados, lista de relatórios) | Core, ReportLayout |
-| `PbiQuality.GitHub` | Enviar e trazer versões de um repositório do GitHub, com o git instalado (fase 17c, em construção) | Core, Files |
+| `PbiQuality.GitHub` | Enviar e trazer versões de um repositório do GitHub, com o git instalado | Core, Files |
 | `PbiQuality.Cli` | `pbiq.exe`, o comando sem janela: lê um projeto PBIP com o Power BI fechado, mostra a nota, grava só o HTML pedido e devolve um código de saída; `comparar` mostra o que mudou entre dois projetos, sem gravar nada | todos, menos App e GitHub |
 | `PbiQuality.App` | Executável aberto pelo Power BI: janela WPF (MVVM; serviços em `Services/`, telas em `Views/`, instalação em `Installing/`) | todos |
 

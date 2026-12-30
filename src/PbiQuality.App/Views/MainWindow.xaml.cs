@@ -31,6 +31,11 @@ public partial class MainWindow : FluentWindow
         vm.RestorePageRequested += () => RootNavigation.NavigateWithHierarchy(typeof(RestorePage));
         vm.DeletionPageRequested += () => RootNavigation.NavigateWithHierarchy(typeof(DeleteColumnsPage));
         vm.SheetPageRequested += () => RootNavigation.NavigateWithHierarchy(typeof(SheetPage));
+        vm.VersionsPageRequested += then =>
+        {
+            RootNavigation.Navigate(typeof(VersionsPage));
+            Dispatcher.BeginInvoke(then, DispatcherPriority.ContextIdle); // the page is there, and hears where the keyboard goes
+        };
         SizeChanged += OnSizeChanged;
         RootNavigation.PaneOpened += (_, _) => ShowMenuTitles();
         RootNavigation.PaneClosed += (_, _) => ShowMenuTitles();
@@ -92,17 +97,24 @@ public partial class MainWindow : FluentWindow
             return;
         }
 
-        if (_vm.Versions?.IsWorking == true)
+        if (WaitsForVersions())
         {
             e.Cancel = true;
-            System.Windows.MessageBox.Show(this, "A página Versões ainda está trabalhando. Espere terminar ou use Cancelar.", "PbiQuality",
-                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
             return;
         }
 
         if (_vm.Edits.CloseQuestion is { } question)
             e.Cancel = System.Windows.MessageBox.Show(this, question, "PbiQuality", System.Windows.MessageBoxButton.YesNo,
                 System.Windows.MessageBoxImage.Warning, System.Windows.MessageBoxResult.No) != System.Windows.MessageBoxResult.Yes;
+    }
+
+    /// <summary>Keeping, sending or bringing a version cannot be cut in the middle: tells the user, and says whether it is so.</summary>
+    internal bool WaitsForVersions()
+    {
+        if (_vm.Versions?.IsWorking != true) return false;
+        System.Windows.MessageBox.Show(this, "A página Versões ainda está trabalhando. Espere terminar ou use Cancelar.", "PbiQuality",
+            System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+        return true;
     }
 
     private static Type PageFor(ObservationArea area) => area switch

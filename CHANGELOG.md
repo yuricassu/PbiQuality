@@ -1,5 +1,30 @@
 # Changelog
 
+## [2.3.0] - não publicada
+
+### Adicionado
+- **Versões no GitHub**, para projetos `.pbip`: envia uma versão guardada para um repositório seu e a traz em outro computador, onde dá para comparar, salvar uma
+  cópia e excluir como as outras. Vem desligado, e só usa a internet quando você clica em conectar, atualizar a lista, enviar ou trazer.
+- Antes de enviar, a página mostra a conta, o repositório, os arquivos e o que vai junto, e pede a confirmação. O envio é bloqueado se o repositório é público ou não
+  se sabe, se há senha escrita ou fonte de dados antiga, se uma consulta não pôde ser lida e para `.pbix`.
+- A entrada no GitHub é pelo navegador, com o Git for Windows (2.45 ou mais novo). A ferramenta nunca vê nem guarda a senha, e a conta do seu próprio git não muda.
+- **Configurações** mostra se o relatório aberto está conectado, e conecta ou desconecta.
+- Ao remover o PbiQuality com os dados, a conta dele no GitHub também sai do Windows.
+
+### Alterado
+- A regra "consulta com senha ou chave escrita" procura em mais lugares: a lista de valores e o valor padrão de um parâmetro, a descrição e os atributos da consulta,
+  endereços e cabeçalhos em comentários, a detecção de alterações da atualização incremental e as tabelas em que ela criou todas as partições. Um relatório com senha
+  num desses lugares ganha um aviso e pode perder pontos.
+- Tabelas em que a atualização incremental criou todas as partições agora entram também nas outras regras do Power Query, e podem trazer avisos marcados como novos.
+- Guardar uma versão com cópia avisa quando o modelo tem uma fonte de dados antiga, onde não procuramos senhas.
+- Os textos que diziam que nada sai do computador agora citam a exceção do GitHub.
+
+### Limitações conhecidas
+- A senha é procurada só nas consultas e nas descrições delas: não em DAX, anotações, descrições de outras tabelas nem no relatório.
+- Visuais particulares não vão, e a confirmação avisa. Só o GitHub é aceito; proxy de empresa com senha não foi testado.
+- Se a conexão cair ou você cancelar no fim do envio, pode não dar para saber se ele chegou: a página pede para atualizar a lista.
+- Duas versões guardadas com o mesmo conteúdo, uma na 2.2.2 e outra na 2.3.0, podem ter notas diferentes, por causa da procura ampliada.
+
 ## [2.2.2] - 2026-12-29
 
 ### Adicionado

@@ -222,6 +222,16 @@ public sealed partial class MainViewModel : ObservableObject
 
     private bool NotWriting() => !IsWriting;
 
+    /// <summary>The window should open "Versões" and then run this: what is asked and what happened show there.</summary>
+    public event Action<Action>? VersionsPageRequested;
+
+    /// <summary>From Configurações: connects the open report to GitHub, or disconnects it.</summary>
+    [RelayCommand]
+    private void ChangeSharing()
+    {
+        if (Versions?.Sharing is { IsRead: true } sharing) VersionsPageRequested?.Invoke(sharing.Change);
+    }
+
     /// <summary>Only the installed program can be removed: opened from another folder there is nothing to take out.</summary>
     public bool IsInstalled { get; init; }
 

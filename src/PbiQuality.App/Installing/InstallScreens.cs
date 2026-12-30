@@ -42,7 +42,7 @@ public static class InstallScreens
             facts.Button == ButtonOwner.This
                 ? "Mantém o botão do Power BI como está, sem pedir administrador."
                 : "Põe um arquivo pequeno na pasta de ferramentas externas do Power BI, para o botão aparecer. Só esta parte pede administrador: o Windows mostra o aviso em nome do Windows PowerShell.",
-            "Funciona sem internet.",
+            "Funciona sem internet. Só a usa se você conectar um relatório ao GitHub.",
         ];
         return InstallSituations.Of(facts) switch
         {
@@ -117,17 +117,19 @@ public static class InstallScreens
     /// <summary>Shown only while the box is marked.</summary>
     public static string ErasingWarning(StoredData data) => "Não dá para desfazer."
         + (data.Backups > 0 ? " Sem os backups, você não consegue mais voltar aos valores que o seu modelo tinha antes das gravações." : "")
-        + (data.Versions > 0 ? " As versões guardadas, com as cópias dos arquivos, também somem." : "");
+        + (data.Versions > 0 ? " As versões guardadas, com as cópias dos arquivos, também somem." : "")
+        + (data.HasGitHub ? " Se você entrou no GitHub pelo PbiQuality, ele também sai da conta neste computador. O que já foi enviado continua lá." : "");
 
     public static InstallScreen AfterRemoval(RemoveResult result, bool erased, ButtonOwner button) => result.Outcome switch
     {
-        RemoveOutcome.Removed => new(result.DataLeft.Count == 0 ? ScreenTone.Success : ScreenTone.Warning, "PbiQuality removido",
+        RemoveOutcome.Removed => new(result.DataLeft.Count == 0 && !result.AccountLeft ? ScreenTone.Success : ScreenTone.Warning, "PbiQuality removido",
             (erased ? "" : "Seus dados continuam guardados, caso você instale de novo. ")
+            + (result.GitHubKept ? "Se você entrou no GitHub pelo PbiQuality, a conta também continua neste computador. " : "")
             + (button == ButtonOwner.This
                 ? "O programa termina de sair quando você fechar esta janela, e o botão some quando você abrir de novo o Power BI Desktop."
                 : "O programa termina de sair quando você fechar esta janela."))
             {
-                Warning = result.DataLeft.Count == 0 ? null : "Estas pastas não puderam ser apagadas por inteiro, talvez por haver um arquivo aberto:\n" + string.Join("\n", result.DataLeft),
+                Warning = WhatIsLeft(result),
                 Detail = result.Detail,
                 Primary = CloseButton,
             },
@@ -140,6 +142,14 @@ public static class InstallScreens
         _ => new(ScreenTone.Error, "Nada foi removido", "O Windows não tirou o botão do Power BI. Tente de novo.")
             { Detail = result.Detail, Primary = new("Tentar de novo", InstallAction.LookAgain), Secondary = CloseButton },
     };
+
+    private static string? WhatIsLeft(RemoveResult result)
+    {
+        var parts = new List<string>();
+        if (result.DataLeft.Count > 0) parts.Add("Estas pastas não puderam ser apagadas por inteiro, talvez por haver um arquivo aberto:\n" + string.Join("\n", result.DataLeft));
+        if (result.AccountLeft) parts.Add("Se você entrou no GitHub pelo PbiQuality, a conta pode ter ficado no Windows. Para tirá-la, abra o Gerenciador de Credenciais, escolha Credenciais do Windows e remova o que começa por \"pbiquality:\".");
+        return parts.Count == 0 ? null : string.Join("\n\n", parts);
+    }
 
     /// <summary>An error nobody foresaw. It says only what is certain.</summary>
     public static InstallScreen CannotLook(string detail, bool isRemoving) => new(ScreenTone.Error, "Não foi possível ver o que está instalado",
@@ -159,6 +169,7 @@ public static class InstallScreens
         if (data.Histories > 0) parts.Add("histórico de " + Count(data.Histories, "modelo", "modelos"));
         if (data.IgnoredLists > 0) parts.Add("achados ignorados de " + Count(data.IgnoredLists, "modelo", "modelos"));
         if (data.Snapshots > 0) parts.Add(Count(data.Snapshots, "retrato de modelo", "retratos de modelo"));
+        if (data.HasGitHub) parts.Add("conta e ligações do GitHub");
         return parts.Count == 1 ? parts[0] : string.Join(", ", parts[..^1]) + " e " + parts[^1];
     }
 

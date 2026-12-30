@@ -186,6 +186,20 @@ public class InstallViewModelTests
         Assert.DoesNotContain("continuam guardados", screen.Message);
     }
 
+    [Fact]
+    public void A_connection_with_GitHub_is_data_too()
+    {
+        var data = new StoredData(0, 0, 0, 0, 0, HasGitHub: true);
+        Assert.Equal("Apagar também os meus dados: conta e ligações do GitHub", InstallScreens.OfferRemoval(data, ButtonOwner.This).DataChoice);
+        Assert.Contains("sai da conta", InstallScreens.ErasingWarning(data));
+        Assert.DoesNotContain("GitHub", InstallScreens.ErasingWarning(new(1, 0, 0, 0, 0)));
+
+        var screen = InstallScreens.AfterRemoval(new RemoveResult(RemoveOutcome.Removed, [], AccountLeft: true), erased: true, ButtonOwner.This);
+        Assert.Equal(ScreenTone.Warning, screen.Tone);
+        Assert.Contains("Gerenciador de Credenciais", screen.Warning);
+        Assert.Contains("a conta também continua", InstallScreens.AfterRemoval(new RemoveResult(RemoveOutcome.Removed, [], GitHubKept: true), erased: false, ButtonOwner.This).Message);
+    }
+
     private sealed class FakeInstaller : IInstaller
     {
         public required InstallFacts Facts { get; init; }
