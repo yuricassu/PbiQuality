@@ -5,7 +5,7 @@ using PbiQuality.Core.Proposals;
 namespace PbiQuality.Assist;
 
 /// <summary>
-/// The end of the pipe in the window. It exists only between <see cref="Start"/> and <see cref="DisposeAsync"/>: before and after, there is nowhere to read from.
+/// The end of the pipe in the window. It exists only between <see cref="Start"/> and <see cref="Stop"/>: before and after, there is nowhere to read from.
 /// Each connection is one request and one answer. A fixed number of them is open all the time, so the name never gets free for another program, and one that is
 /// slow or broken takes only its own place.
 /// On the thread of the window, call <see cref="Stop"/>, or await <see cref="DisposeAsync"/>; never block on it: what is being answered may be waiting for that thread.

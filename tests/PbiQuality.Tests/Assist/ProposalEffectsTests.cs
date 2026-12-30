@@ -99,23 +99,30 @@ public class ProposalEffectsTests
     [Fact]
     public async Task What_uses_it_outside_of_the_reports_is_said_only_to_the_window()
     {
-        var model = M.Model([M.Measure("Acesso", "1"), M.Measure("Pode", "[Acesso] + 1"), M.Measure("Meta", "1"), M.Measure("Livre", "1")], extraTables:
+        var model = M.Model([M.Measure("Acesso", "1"), M.Measure("Pode", "[Acesso] + 1"), M.Measure("Meta", "1"), M.Measure("Livre", "1"), M.Measure("Solta", "3"), M.Measure("Direta", "3"), M.Measure("qtd", "1"), M.Measure("valor", "1")], extraTables:
         [
             new() { Name = "Tempo", Kind = TableKind.CalculationGroup, Columns = [M.Col("Tempo", "Calculo", "String")],
-                CalculationItems = [new() { Table = "Tempo", Name = "Vs meta", Expression = "SELECTEDMEASURE () - [Meta]" }] },
-        ]) with { Roles = [new() { Name = "Vendedores", TablePermissions = [new("vendas", "[Pode] = 1")] }] };
+                CalculationItems = [new() { Table = "Tempo", Name = "Vs meta", Expression = "SELECTEDMEASURE () - [Meta] + SUM ( vendas[qtd] )" }] },
+        ]) with { Roles = [new() { Name = "Vendedores", TablePermissions = [new("vendas", "[Pode] = [Direta] && [valor] > 0")] }] };
         var facts = Facts(model, null, Report("Vendas.pbix", Shows("Livre", "Resumo", "Cartão")));
         var effects = new ProposalEffects(facts);
 
         Assert.Equal(["Filtro de segurança da tabela vendas"], effects.OutsideReportsOf(Dax("Acesso", "2", model)));
         Assert.Equal(["Item de cálculo Tempo[Vs meta]"], effects.OutsideReportsOf(Dax("Meta", "2", model)));
         Assert.Empty(effects.OutsideReportsOf(Dax("Livre", "2", model)));
-        Assert.Equal([false, false, true], new[] { "Acesso", "Meta", "Livre" }.Select(n => effects.ImpactOf(Dax(n, "2", model))!.IsComplete));
+        Assert.Empty(effects.OutsideReportsOf(Dax("qtd", "2", model))); // the column with this name is what they use
+        Assert.Empty(effects.OutsideReportsOf(Dax("valor", "2", model)));
+        Assert.True(effects.ImpactOf(new ProposedChange.Text(ModelChange.ForFormat(model.AllMeasures.Single(m => m.Name == "Meta"), "0")))!.IsComplete); // a format does not go into it
+        Assert.Equal([true, false, true], new[] { "Acesso", "Meta", "Livre" }.Select(n => effects.ImpactOf(Dax(n, "2", model))!.IsComplete));
 
         var window = new AssistWindow(facts);
-        var answer = (await window.ProposeAsync(AssistWindow.NewDax("Acesso", "2"))).ToJsonString() + (await window.AskAsync(AssistTools.ReadProposals)).Text;
-        Assert.Contains("\"usage_is_complete\":false", answer);
-        Assert.DoesNotContain("egurança", answer);
+        // With the same words for the one of the filter and for the one that nobody uses: a difference would say which filter uses it (CLAUDE.md rule 1).
+        async Task<string> Said(string name) => (await window.ProposeAsync(AssistWindow.NewDax(name, "2")))["changes"]![0]!.ToJsonString().Replace(name, "x");
+        var (filtered, free) = (await Said("Direta"), await Said("Solta"));
+        Assert.Contains("\"usage_is_complete\":true", filtered);
+        Assert.Equal(free.Replace("p2", "p1"), filtered);
+        Assert.Contains("\"usage_is_complete\":false", await Said("Meta"));
+        Assert.DoesNotContain("egurança", (await window.AskAsync(AssistTools.ReadProposals)).Text);
     }
 
     [Fact]

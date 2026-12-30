@@ -16,10 +16,12 @@ public class ProposingTests
     private static readonly ModelSnapshot Model = M.Model(
     [
         M.Measure("Total", "SUM ( vendas[valor] )") with { LineageTag = "t-total" }, M.Measure("Dobro", "[Total] * 2"), M.Measure("Quadruplo", "[Dobro] * 2"),
-        M.Measure("Dinamica", "1") with { FormatStringExpression = "\"0\"" }, M.Measure("Texto", "\"a\"", type: "String"), M.Measure("Dia", "TODAY ()", type: "DateTime"),
+        M.Measure("Dinamica", "1") with { FormatStringExpression = "\"0\"" }, M.Measure("Texto", "\"a\"", type: "String"), M.Measure("Dia", "TODAY ()", type: "DateTime"), M.Measure("Oculta\u200B", "1"),
     ], extraVendas: [Calc("calc", "[Total] * 1"), Calc("outra", "vendas[calc] + 1")], extraTables:
     [
         new() { Name = "Resumo", Kind = TableKind.Calculated, Expression = "ROW ( \"t\", [Dobro] )", Columns = [M.Col("Resumo", "t") with { Kind = ColumnKind.CalculatedTableColumn }] },
+        new() { Name = "Month", Kind = TableKind.Calculated, Expression = "ROW ( \"t\", [Total] )", Columns = [M.Col("Month", "t") with { Kind = ColumnKind.CalculatedTableColumn }] },
+        new() { Name = "Outros", Columns = [M.Col("Outros", "Total")] }, // a column with the name of the measure, where nothing above looks
         new() { Name = "Tempo", Kind = TableKind.CalculationGroup, Columns = [M.Col("Tempo", "Calculo", "String")] },
         new() { Name = "LocalDateTable_1", Kind = TableKind.AutoDate, Columns = [M.Col("LocalDateTable_1", "Date", "DateTime")] },
     ]);
@@ -62,6 +64,7 @@ public class ProposingTests
         { "1\u0000", "caractere" }, { "1 -- \u202E abc", "UNICHAR" }, { "1 -- a\u2028+ 2", "UNICHAR" }, { "\"a\u200Bb\"", "UNICHAR" }, { new string('1', DaxFragment.MaxLength + 1), "50000" },
         { "SUM ( 'sumiu'[valor] )", "tabela 'sumiu' não existe" }, { "COUNTROWS ( 'sumiu' )", "tabela 'sumiu' não existe" }, { "1 +\n  SUM ( vendas[sumiu] )", "vendas[sumiu] não existe no modelo (linha 2, coluna 9)" },
         { "[Total] + 1", "si mesma" }, { "medidas[total]", "si mesma" }, { "[Quadruplo] + 1", "[Quadruplo]" }, { "SUM ( vendas[valor] )", "já tem este DAX" }, { "SUM(vendas[valor]) -- nada", "só mudam espaços" }, { "SUM ( sumiu[Total] )", "" },
+        { "IF ( TRUE (), 1, 2 ) + VAR x = 1 RETURN[Total]", "si mesma" },
         { "SUM ( vendas[calc] )", "vendas[calc], que este DAX cita" }, { "COUNTROWS ( Resumo )", "Resumo, que este DAX cita" }, { "SUM ( Resumo[t] )", "Resumo, que este DAX cita" }, { "SUM ( vendas[outra] )", "vendas[outra]" },
     };
 
@@ -93,6 +96,11 @@ public class ProposingTests
     [InlineData("SUM ( vendas[valor] ) + LEN ( \"👨‍👩‍👧 ❤️\" )")]
     [InlineData("EVALUATEANDLOG ( 1 ) + INT ( dt\"2026-01-01\" )")]
     [InlineData("COUNTROWS ( VALUES ( Tempo[Calculo] ) )")]
+    [InlineData("CALCULATE ( SUM ( vendas[valor] ), DATEADD ( vendas[data], -1, MONTH ) )")]
+    [InlineData("SELECTEDVALUE ( vendas[valor] ) + LEN ( NAMEOF ( [Total] ) )")]
+    [InlineData("SUMX ( Outros, [Total] )")]
+    [InlineData("[Oculta\u200B] * 2")]
+    [InlineData("LEN ( \"1️⃣ ©️ ℹ️ ▲\uFE0E\" )")]
     public async Task A_DAX_that_may_be_right_is_asked_to_Power_BI(string dax)
     {
         var window = Window();
@@ -125,7 +133,7 @@ public class ProposingTests
     }
 
     [Fact]
-    public async Task An_emoji_is_a_text_as_any_other() => Assert.Null(await Window().WhyNotAsync(NewMeasure("👨‍👩‍👧 Família ❤️", "1")));
+    public async Task An_emoji_is_a_text_as_any_other() => Assert.Null(await Window().WhyNotAsync(NewMeasure("👨‍👩‍👧 Família ❤️ 1️⃣ ℹ️", "1")));
 
     [Fact]
     public async Task A_name_is_of_one_new_measure_only()

@@ -21,6 +21,7 @@ public sealed class ProposalEffects
     private readonly ReportFacts _facts;
     private readonly ReportLabels _labels;
     private readonly Lazy<UsageAnalysis> _usage;
+    private volatile After? _last;
     private readonly Lazy<ILookup<(string Rule, ObjectRef? Target), Finding>> _allNow, _textsNow;
 
     public ProposalEffects(ReportFacts facts)
@@ -43,8 +44,9 @@ public sealed class ProposalEffects
 
     /// <summary>
     /// The measures, pages and visuals of "Não usados". A DAX reaches what depends on the measure, directly or not; a format, only where the measure itself is
-    /// shown; a new measure, what already cites its name. Not complete either when a calculation item or a filter of security cites one of them: it may change
-    /// any visual, and <see cref="OutsideReportsOf"/> says which. The visuals are at least that many: two alike on a page, without a title, count as one.
+    /// shown; a new measure, what already cites its name. A DAX is not complete either when a calculation item cites one of them: it may change any visual.
+    /// Not said here, since this goes to Claude: that a filter of security does. <see cref="OutsideReportsOf"/> says both. The visuals are at least that many:
+    /// two alike on a page, without a title, count as one.
     /// Null for a description or a folder, which change nothing in the reports.
     /// </summary>
     public ProposalImpact? ImpactOf(ProposedChange change)
@@ -55,7 +57,7 @@ public sealed class ProposalEffects
             ProposedChange.Dax => Reach(_usage.Value, change.Name, throughMeasures: true),
             ProposedChange.Text { Change.Property: ModelProperty.FormatString } => Reach(_usage.Value, change.Name, throughMeasures: false),
             // A visual or a measure that is broken for the lack of this name.
-            ProposedChange.Measure => Reach(Analyze(With(_facts.Model, change)), change.Name, throughMeasures: true),
+            ProposedChange.Measure => Reach(AfterOf(change).Usage, change.Name, throughMeasures: true),
             _ => null,
         };
     }
@@ -65,8 +67,7 @@ public sealed class ProposalEffects
     {
         ArgumentNullException.ThrowIfNull(change);
         var textsOnly = change is ProposedChange.Text;
-        var after = With(_facts.Model, change);
-        var usage = textsOnly || _facts.Usage is null ? _facts.Usage : Analyze(after);
+        var (after, usage) = textsOnly || _facts.Usage is null ? (With(_facts.Model, change), _facts.Usage) : AfterOf(change);
         var now = (textsOnly ? _textsNow : _allNow).Value;
         var shared = new SharedFindings(after, usage);
 
@@ -84,10 +85,11 @@ public sealed class ProposalEffects
 
         string Say(Finding f)
         {
+            var members = shared.Share(f).Members; // only of a rule that was looked at
             var title = char.ToUpperInvariant(f.Title[0]) + f.Title[1..];
             // The type of a new measure is only known after it is written, and a text needs no format.
             if (change is ProposedChange.Measure && f.RuleId == "DOC002" && IsChanged(f)) return $"{title}: só importa se ela for um número ou uma data.";
-            var detail = Observations.IsGroup(f.Target, f.Members) ? $"{string.Join(", ", f.Members!.Take(5))}{(f.Members!.Count > 5 ? $" e mais {f.Members.Count - 5}" : "")}." : shared.DetailOf(f);
+            var detail = Observations.IsGroup(f.Target, members) ? $"{string.Join(", ", members!.Take(5))}{(members!.Count > 5 ? $" e mais {members.Count - 5}" : "")}." : shared.DetailOf(f);
             var where = IsChanged(f) || f.Target?.ObjectType == ObjectTypes.Model || Observations.IsGroup(f.Target, f.Members) ? "" : $" ({shared.DisplayOf(f)})";
             return detail is null ? $"{title}{where}." : $"{title}{where}: {detail}";
         }
@@ -111,6 +113,17 @@ public sealed class ProposalEffects
 
     private UsageAnalysis Analyze(ModelSnapshot model) => UsageAnalyzer.Analyze(model, _facts.Usage?.Reports ?? [], _facts.Usage?.Failed ?? []);
 
+    /// <summary>The model with the change, and who uses what in it. The last one is kept: the impact, the warnings and the filters ask for the same.</summary>
+    private (ModelSnapshot Model, UsageAnalysis Usage) AfterOf(ProposedChange change)
+    {
+        if (_last is { } last && ReferenceEquals(last.Change, change)) return (last.Model, last.Usage);
+        var model = With(_facts.Model, change);
+        var made = _last = new(change, model, Analyze(model));
+        return (made.Model, made.Usage);
+    }
+
+    private sealed record After(ProposedChange Change, ModelSnapshot Model, UsageAnalysis Usage);
+
     private ProposalImpact Reach(UsageAnalysis usage, string measure, bool throughMeasures)
     {
         var reached = Reached(usage, measure, throughMeasures);
@@ -122,7 +135,7 @@ public sealed class ProposalEffects
                 .Select(o => $"{o.Object.Table}[{o.Object.Name}]").Order(StringComparer.OrdinalIgnoreCase).ToList(),
             places.Select(_labels.PageOf).OfType<string>().Distinct().Order(StringComparer.OrdinalIgnoreCase).ToList(),
             places.Where(p => p.Source is UsageSource.Visual or UsageSource.VisualFilter).Select(p => (p.Report, p.Page, p.Visual)).Distinct().Count(),
-            IsComplete(_facts.Usage) && !OutsideReports(reached).Any());
+            IsComplete(_facts.Usage) && !(throughMeasures && ItemsThatCite(reached).Any()));
     }
 
     /// <summary>The measure and what uses it, directly or not. Without going through other measures, only the field parameters where it can be chosen.</summary>
@@ -150,30 +163,42 @@ public sealed class ProposalEffects
         return change switch
         {
             ProposedChange.Dax => OutsideReports(Reached(_usage.Value, change.Name, throughMeasures: true)).ToList(),
-            ProposedChange.Measure => OutsideReports(Reached(Analyze(With(_facts.Model, change)), change.Name, throughMeasures: true)).ToList(),
+            ProposedChange.Measure => OutsideReports(Reached(AfterOf(change).Usage, change.Name, throughMeasures: true)).ToList(),
             _ => [],
         };
     }
 
     private IEnumerable<string> OutsideReports(IReadOnlyList<ObjectUsage> reached)
     {
-        var measures = reached.Where(o => o.Object.ObjectType == ObjectTypes.Measure).Select(o => o.Object.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var others = reached.Where(o => o.Object.ObjectType != ObjectTypes.Measure).Select(o => (o.Object.Table ?? o.Object.Name).ToUpperInvariant() + "|" + (o.Object.Table is null ? "" : o.Object.Name.ToUpperInvariant()))
-            .ToHashSet(StringComparer.Ordinal);
-        var model = _facts.Model;
-        return model.Roles.SelectMany(r => r.TablePermissions).Where(p => Cites(p.FilterExpression, p.Table)).Select(p => $"Filtro de segurança da tabela {p.Table}").Distinct()
-            .Concat(ItemsOf(model).Where(i => Cites(i.Dax, i.Table)).Select(i => $"Item de cálculo {i.Item}").Distinct());
-
-        bool Cites(string? dax, string owner) => !string.IsNullOrWhiteSpace(dax) && DaxReferences.Extract(dax).Any(r =>
-            (r.Name is not null && measures.Contains(r.Name)) || others.Contains($"{(r.Table ?? owner).ToUpperInvariant()}|{r.Name?.ToUpperInvariant()}"));
+        var cites = Citing(reached);
+        return _facts.Model.Roles.SelectMany(r => r.TablePermissions).Where(p => cites(p.FilterExpression, p.Table)).Select(p => $"Filtro de segurança da tabela {p.Table}").Distinct()
+            .Concat(ItemsThatCite(reached).Select(i => $"Item de cálculo {i}"));
     }
+
+    private IEnumerable<string> ItemsThatCite(IReadOnlyList<ObjectUsage> reached)
+    {
+        var cites = Citing(reached);
+        return ItemsOf(_facts.Model).Where(i => cites(i.Dax, i.Table)).Select(i => i.Item).Distinct();
+    }
+
+    /// <summary>Whether a DAX of this table cites one of the objects.</summary>
+    private Func<string?, string, bool> Citing(IReadOnlyList<ObjectUsage> reached)
+    {
+        var measures = reached.Where(o => o.Object.ObjectType == ObjectTypes.Measure).Select(o => o.Object.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var others = reached.Where(o => o.Object.ObjectType != ObjectTypes.Measure).Select(o => o.Object.Table is { } table ? KeyOf(table, o.Object.Name) : KeyOf(o.Object.Name, null)).ToHashSet();
+        return (dax, owner) => !string.IsNullOrWhiteSpace(dax) && DaxReferences.Extract(dax).Any(r =>
+            others.Contains(KeyOf(r.Table ?? owner, r.Name)) || (MeasureOf(_facts.Model, r, owner) is { } measure && measures.Contains(measure)));
+
+        static (string, string?) KeyOf(string table, string? name) => (table.ToUpperInvariant(), name?.ToUpperInvariant());
+    }
+
+    /// <summary>The name of the measure that is cited; null for a table and for a column, which may have the name of a measure.</summary>
+    private static string? MeasureOf(ModelSnapshot model, DaxReference cited, string owner) =>
+        cited.Name is { } name && model.FindTable(cited.Table ?? owner)?.Columns.Any(c => Same(c.Name, name)) != true ? name : null;
 
     /// <summary>The measures that calculation items cite: "Não usados" only says that a calculation group does.</summary>
-    internal static IEnumerable<(string Measure, string Item)> CitedByItems(ModelSnapshot model)
-    {
-        var measures = model.AllMeasures.Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return ItemsOf(model).SelectMany(i => DaxReferences.Extract(i.Dax).Where(r => r.Name is not null && measures.Contains(r.Name)).Select(r => (r.Name!.ToUpperInvariant(), i.Item))).Distinct();
-    }
+    internal static IEnumerable<(string Measure, string Item)> CitedByItems(ModelSnapshot model) =>
+        ItemsOf(model).SelectMany(i => DaxReferences.Extract(i.Dax).Select(r => MeasureOf(model, r, i.Table)).OfType<string>().Select(m => (m.ToUpperInvariant(), i.Item))).Distinct();
 
     private static IEnumerable<(string Table, string Item, string? Dax)> ItemsOf(ModelSnapshot model) => model.Tables.SelectMany(t =>
         t.CalculationItems.SelectMany(i => new[] { i.Expression, i.FormatStringExpression }.Select(dax => (t.Name, $"{t.Name}[{i.Name}]", (string?)dax)))

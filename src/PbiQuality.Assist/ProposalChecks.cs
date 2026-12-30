@@ -147,7 +147,7 @@ internal sealed class ProposalChecks(ReportFacts facts, IDaxChecker checker)
             DaxFragmentProblem.Unclosed => "O DAX tem um parêntese, uma chave, um texto, um nome ou um comentário sem fechar, ou fechado a mais.",
             _ => "Mande só a fórmula: comandos de consulta, como EVALUATE, DEFINE e MEASURE, não são aceitos.",
         });
-        if (!PlainText.IsPlain(dax, oneLine: false)) throw new RefusedException("O DAX tem um caractere que não aparece na tela ou que muda a ordem do texto. Se ele for necessário, use UNICHAR.");
+        if (!PlainText.IsPlain(dax, oneLine: false) && DaxTokenizer.Tokenize(dax).Any(t => !PlainText.IsPlain(t.Text, oneLine: false) && !IsKnownName(t))) throw new RefusedException("O DAX tem um caractere que não aparece na tela ou que muda a ordem do texto. Se ele for necessário, use UNICHAR.");
         return _names.ProblemOf(dax, measure, proposed.ContainsKey) is { } wrong ? throw new RefusedException(wrong) : dax;
     }
 
@@ -169,6 +169,9 @@ internal sealed class ProposalChecks(ReportFacts facts, IDaxChecker checker)
             _ => "O Power BI não respondeu, e o DAX não foi conferido. Tente de novo em instantes.",
         });
     }
+
+    /// <summary>The model may already have a name with a character that is not seen: citing it is not hiding anything.</summary>
+    private bool IsKnownName(DaxToken token) => token.Kind is DaxTokenKind.BracketName or DaxTokenKind.QuotedName && _names.IsName(token.Value);
 
     /// <summary>The names too, with their case: only what the formatter could change is not a new DAX.</summary>
     private static bool IsTheSame(string a, string b) =>

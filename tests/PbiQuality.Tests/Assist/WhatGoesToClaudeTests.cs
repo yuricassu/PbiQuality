@@ -151,7 +151,18 @@ public class WhatGoesToClaudeTests
     [Theory]
     [InlineData("senha=QzS3gredo")]
     [InlineData("Server=srv;User Id=sa;Password=Qz9!x")]
-    [InlineData("A senha do banco é QzS3gredo, a senha: Qz1")]
+    [InlineData("A senha do banco é QzS3gredo")]
+    [InlineData("A senha: Qz1")]
+    [InlineData("Senha do banco: QzAbc")]
+    [InlineData("Senha de acesso = Qz9!abc")]
+    [InlineData("senha do usuário sa é Qz9!abc")]
+    [InlineData("Password for sa: Qz9!abc")]
+    [InlineData("Senha (sa): Qz9!abc")]
+    [InlineData("**Senha**: Qz9!abc")]
+    [InlineData("senha -> Qz9!abc")]
+    [InlineData("senha Qz9!abc")]
+    [InlineData("Token de acesso: Qz123")]
+    [InlineData("Token\tQz9abc12")]
     [InlineData("API key: Qz123")]
     [InlineData("Chave de API = Qz123")]
     [InlineData("AccountKey=Qz123==")]
@@ -170,9 +181,27 @@ public class WhatGoesToClaudeTests
         }
     }
 
+    /// <summary>A text made to be slow: every description is looked at, for each part of the answer.</summary>
+    [Theory]
+    [InlineData("token")]
+    [InlineData("://")]
+    [InlineData("://:")]
+    [InlineData("senha ")]
+    [InlineData("bearer 1 ")]
+    public void Looking_for_a_password_does_not_take_long(string piece)
+    {
+        var text = string.Concat(Enumerable.Repeat(piece, 200_000 / piece.Length));
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        PlainText.MayHaveSecret(text);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(10), $"{clock.Elapsed}");
+    }
+
     [Theory]
     [InlineData("Uma linha por venda. Fonte: ERP")]
     [InlineData("Quantidade de senhas de atendimento")]
+    [InlineData("Secretaria: órgão responsável pelo gasto")]
+    [InlineData("A Secretaria é a unidade que executa, e Secretário = nome do titular")]
+    [InlineData("Quantidade de tokens usados em 2026")]
     [InlineData("Endereço: https://exemplo.com/a?id=3 (ver contato@exemplo.com)")]
     [InlineData("Taxa = custo / receita")]
     public async Task Any_other_description_goes(string text) =>
