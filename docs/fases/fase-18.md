@@ -4,7 +4,7 @@
 
 - **Etapa da fase:** Tarefas em andamento. Quadro e textos das regras aprovados pelo usuário em 30/12/2026
 - **Em andamento agora:** T0 e T1
-- **Próximo passo:** terminar a T0 (1, 2, 4 e 6 dependem do usuário) e instalar o SDK 10 para a T1
+- **Próximo passo:** terminar a T0 (1, 4 e 6 dependem do usuário) e instalar o SDK 10 para a T1
 
 ## Objetivo
 
@@ -62,8 +62,8 @@ Protótipo descartável fora do repositório, Desktop 2.161.851, cópias de proj
 | Prova | Situação | Resposta |
 |---|---|---|
 | 1. Claude, ponte e janela | em parte | Fora do Claude: a ponte fala com a janela pelo pipe, três cópias ao mesmo tempo, erro claro com a janela fechada, e termina quando a entrada fecha. **Falta dentro do aplicativo do Claude e do Claude Code** |
-| 2. Criar, trocar e excluir medida | em parte | `.pbix`: medida criada e com o DAX trocado continua depois de salvar e reabrir, com o mesmo `LineageTag`. Falta salvar e reabrir depois de excluir, e o ciclo no `.pbip` (gravou; falta salvar) |
-| 3. Conferir e calcular sem gravar | passou em `.pbix` e `.pbip` | Tabela abaixo. Falta DirectQuery, e ver na tela se o Desktop marca o arquivo como alterado (a versão e a data do modelo não mudam) |
+| 2. Criar, trocar e excluir medida | **passou** | `.pbix` e `.pbip`: a medida criada e com o DAX trocado continua depois de salvar e reabrir, com o mesmo `LineageTag`. Excluída e salva, não volta no `.pbix`; no `.pbip`, o arquivo da tabela fica idêntico ao de antes de criar (não foi reaberto) |
+| 3. Conferir e calcular sem gravar | **passou** em `.pbix` e `.pbip` | Tabela abaixo. A versão e a data do modelo não mudam. Ficam para a T6: DirectQuery, e se o Desktop pede para salvar ao fechar (a caixa "Recuperação automática" aparece antes e escondeu a resposta) |
 | 4. Extensão do Claude | falta | Duas de teste prontas: com o programa dentro, e apontando para fora (`${HOME}`). A documentação não diz se a segunda é aceita |
 | 5. Tamanho | estimado | Ponte sem a biblioteca do MCP, no .NET 8: 33,5 MB, ou 10,4 MB com corte. Medir de novo com a biblioteca e o .NET 10 |
 | 6. Servidor da Microsoft | falta | |
