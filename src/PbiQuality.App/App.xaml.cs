@@ -9,6 +9,7 @@ using PbiQuality.App.ViewModels;
 using PbiQuality.App.Views;
 using PbiQuality.Core;
 using PbiQuality.Files.Versions;
+using PbiQuality.GitHub;
 using Wpf.Ui.Appearance;
 
 namespace PbiQuality.App;
@@ -68,7 +69,7 @@ public partial class App : Application
         using var bytes = new MemoryStream();
         icon.CopyTo(bytes);
         var version = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
-        return _installer = new Installer(_paths, Environment.ProcessPath!, version, bytes.ToArray(), new WindowsSteps());
+        return _installer = new Installer(_paths, Environment.ProcessPath!, version, bytes.ToArray(), new WindowsSteps(), new GitVersions());
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -81,11 +82,15 @@ public partial class App : Application
     {
         var confirm = new ConfirmationService();
         var reports = new ReportService();
-        var versions = new VersionServices(new VersionReader(reports, new VersionKeyStore()), new VersionStore(), confirm, UserFiles.PickEmptyFolder);
+        var (store, keys) = (new VersionStore(), new VersionKeyStore());
+        var versions = new VersionServices(new VersionReader(reports, keys), store, confirm, UserFiles.PickEmptyFolder)
+        {
+            Sharing = new VersionSharing(new GitVersions(), store, store, new RemoteLinkStore(), keys), // git only starts when the user clicks
+        };
         var vm = new MainViewModel(new ModelService(), new SnapshotStore(), text => Clipboard.SetText(text), reports, new UserFiles(),
             new BackupStore(), confirm, new QualityReportStore(), new IgnoreStore(), new Narrator(), new HistoryStore(), new ReportListStore(), new StorageService(), versions, new ColumnService()) { IsInstalled = isInstalled };
         var window = new MainWindow(vm);
-        vm.RemoveRequested += () => OpenRemoval(window);
+        vm.RemoveRequested += () => { if (!window.WaitsForVersions()) OpenRemoval(window); };
         confirm.SetHost(window.DialogHost);
         MainWindow = window;
         window.Show();

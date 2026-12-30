@@ -6,6 +6,9 @@ namespace PbiQuality.GitHub;
 /// <summary><see cref="IRemoteVersions"/> with the installed git, and a work repository in a folder of PbiQuality.</summary>
 public sealed partial class GitVersions : IRemoteVersions
 {
+    /// <summary>In %LOCALAPPDATA%\PbiQuality.</summary>
+    public const string FolderName = "github";
+
     /// <summary>How many times a version is put after what another computer sent meanwhile.</summary>
     private const int Retries = 3;
 
@@ -18,7 +21,7 @@ public sealed partial class GitVersions : IRemoteVersions
     /// <param name="folder">Null for the one of this user, in %LOCALAPPDATA%. Nothing is written in it before the first use.</param>
     public GitVersions(string? folder = null)
     {
-        _folder = Path.GetFullPath(folder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PbiQuality", "github"));
+        _folder = Path.GetFullPath(folder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PbiQuality", FolderName));
         _git = new GitRunner(_folder);
         // GitHub may still be keeping what it got when the sending was interrupted: asks more than once before saying that it is not known.
         _waits = [TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4)];

@@ -1,9 +1,9 @@
 # PbiQuality
 
 Ferramenta externa do Power BI Desktop que avalia a qualidade do modelo e do relatório aberto. Tudo roda na sua
-máquina: nada é enviado para a internet.
+máquina e funciona sem internet. A única exceção vem desligada: enviar versões do relatório para um repositório seu no GitHub, só quando você pede e confirma.
 
-Versão atual: **2.2.2** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
+Versão atual: **2.3.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
 
 ## O que faz
 
@@ -36,7 +36,9 @@ Versão atual: **2.2.2** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limita�
   cada valor com o atual e só grava o que você marcar e confirmar.
 - **Versões**: guarda como o relatório está, com um comentário, e depois mostra o que mudou no modelo, nas consultas e nas
   páginas, começando pelo que pode mudar números ou quebrar visuais, com o DAX lado a lado. Se você quiser, guarda também uma
-  cópia dos arquivos, que pode ser salva em outra pasta. Tudo fica neste computador, e a ferramenta não apaga nada sozinha.
+  cópia dos arquivos, que pode ser salva em outra pasta. Tudo fica neste computador, a não ser o que você enviar ao GitHub, e a ferramenta não apaga nada sozinha.
+- **Versões no GitHub** (vem desligado): envia uma versão guardada de um projeto .pbip para um repositório seu, que não pode ser público, e a traz em
+  outro computador para comparar ou abrir. Veja [Enviar versões ao GitHub](#enviar-versões-ao-github).
 - **Relatório HTML**: um arquivo único, que abre sem internet, com a nota e o porquê, o que corrigir primeiro,
   melhorias, pontos bons e a tabela de todos os achados com busca e filtros. Funciona no tema claro, no escuro e
   impresso.
@@ -84,6 +86,26 @@ Desfazer e Restaurar tiram; nada mais muda na consulta.
 A cópia leva tudo o que está nos arquivos: num `.pbix`, os dados das tabelas; em qualquer formato, senhas escritas nas consultas. Por isso
 a caixa vem desmarcada nesses casos, com o motivo. As cópias ficam em `%LOCALAPPDATA%\PbiQuality\versions` até você excluir a versão.
 Sem a cópia, a ferramenta guarda só o que precisa para comparar: nomes, DAX e uma marca das consultas, sem o texto delas.
+
+### Enviar versões ao GitHub
+
+Precisa do [Git for Windows](https://git-scm.com/download/win) 2.45 ou mais novo, de uma conta do GitHub e de um repositório que não seja público, vazio ou já usado
+pelo PbiQuality. Só funciona com projetos (.pbip).
+
+1. Em **Versões**, use **Usar com o GitHub…**, ou em **Configurações**, **Conectar…**. A entrada é pelo navegador: o PbiQuality não vê nem guarda a sua senha.
+2. Guarde uma versão com a cópia dos arquivos e use **Enviar para o GitHub…**. Antes de enviar, você vê a conta, o repositório e o que vai, e confirma.
+3. No outro computador, conecte o mesmo repositório, use **Atualizar lista** e **Trazer para este computador**.
+
+O que saber antes de enviar:
+
+- Vão o modelo, o texto das consultas, as páginas, os valores escolhidos em filtros, as tabelas digitadas em "Inserir dados" e as regras de segurança. Os dados
+  carregados não vão. Quem tem acesso ao repositório vê tudo isso: confira se a sua empresa permite.
+- O PbiQuality não apaga o que já foi enviado. Para apagar, use o site do GitHub.
+- O envio é bloqueado se o repositório é público, ou se não dá para saber; se há senha ou chave escrita numa consulta; se o modelo tem uma fonte de dados antiga; e
+  se uma consulta não pôde ser lida. A procura por senhas cobre as formas mais comuns, e só nas consultas e nas descrições delas: não achar não garante que não haja.
+- Se o projeto já está num repositório git, a ferramenta não oferece o envio: use o seu git e o `pbiq comparar`.
+- Nada roda sozinho: a internet só é usada quando você clica em conectar, atualizar a lista, enviar ou trazer. O `pbiq.exe` nunca a usa.
+- Remover o PbiQuality com "Apagar também os meus dados" tira também a conta dele do Windows. Se você mantiver os dados, a conta fica. A do seu próprio git nunca muda.
 
 ## Usar sem abrir o Power BI (pbiq.exe)
 

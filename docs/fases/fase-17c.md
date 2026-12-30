@@ -3,7 +3,7 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento. Quadro aprovado pelo usuário em 29/12/2026
-- **Em andamento agora:** T5, no pull request
+- **Em andamento agora:** T6, em testes
 - **Próximo passo:** T6. Ler antes as quatro seções "O que a T… entregou"
 
 Os dois textos de "Regras aprovadas" foram aprovados pelo usuário em 29/12/2026 e estão no `CLAUDE.md`.
@@ -196,8 +196,8 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T2 | Motor do git: achar, rodar, conferir, listar, enviar, trazer | `src/PbiQuality.GitHub/`, `tests/…/GitHub/` | T1 | sessão | t2-git / `claude/fase-17c-t2-git-307535` | Integrada | #8 |
 | T3 | Pacote seguro: lista permitida, caminhos, origem e vínculo com o repositório | `src/PbiQuality.Files/`, `tests/…/Files/` | T1 | sessão | t3-pacote / `claude/fase-17c-t3-pacote-ba307b` | Integrada | #6 |
 | T4 | Tela, com serviço falso | `VersionsPage.xaml`, `VersionsViewModel.cs`, `VersionRow.cs`, ViewModel novo do GitHub e testes deles | T1 | sessão | t4-tela / `claude/fase-17c-t4-tela-46511a` | Integrada | #7 |
-| T5 | Ligar as partes: enviar e trazer, com a procura de senhas | `App/Services/VersionSharing.cs`, `VersionReader.cs`, `Core` e `Tom` (fonte de dados antiga) | T2, T3 | esteira | `fase-17c/t5-ligar` | Pull request | |
-| T6 | Configurações, remoção, textos, documentos, versão 2.3.0 e validação | `MainViewModel`, `SettingsPage.xaml`, `Installing/`, `HtmlReportWriter.cs`, documentos | T4, T5 | esteira | — | Pendente | |
+| T5 | Ligar as partes: enviar e trazer, com a procura de senhas | `App/Services/VersionSharing.cs`, `VersionReader.cs`, `Core` e `Tom` (fonte de dados antiga) | T2, T3 | esteira | `fase-17c/t5-ligar` | Integrada | #9 |
+| T6 | Configurações, remoção, textos, documentos, versão 2.3.0 e validação | `MainViewModel`, `SettingsPage.xaml`, `Installing/`, `HtmlReportWriter.cs`, documentos | T4, T5 | esteira | `fase-17c/t6-fechar` | Testes | |
 
 ### O que as sessões paralelas precisam saber
 

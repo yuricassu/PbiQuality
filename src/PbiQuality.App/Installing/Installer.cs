@@ -1,5 +1,6 @@
 using System.IO;
 using System.Security.Cryptography;
+using PbiQuality.GitHub;
 
 namespace PbiQuality.App.Installing;
 
@@ -12,12 +13,13 @@ public sealed record InstallResult(InstallOutcome Outcome, bool Denied = false, 
 public enum RemoveOutcome { Removed, AppOpen, Denied, Failed }
 
 /// <param name="DataLeft">Folders of the user's data that could not be deleted, when asked to.</param>
-public sealed record RemoveResult(RemoveOutcome Outcome, IReadOnlyList<string> DataLeft, string? Detail = null);
+/// <param name="AccountLeft">The account of GitHub may still be in Windows.</param>
+public sealed record RemoveResult(RemoveOutcome Outcome, IReadOnlyList<string> DataLeft, string? Detail = null, bool AccountLeft = false);
 
 /// <summary>What the user would lose by erasing the data.</summary>
-public sealed record StoredData(int Backups, int Reports, int Histories, int IgnoredLists, int Snapshots, int Versions = 0)
+public sealed record StoredData(int Backups, int Reports, int Histories, int IgnoredLists, int Snapshots, int Versions = 0, bool HasGitHub = false)
 {
-    public bool IsEmpty => Backups + Reports + Histories + IgnoredLists + Snapshots + Versions == 0;
+    public bool IsEmpty => Backups + Reports + Histories + IgnoredLists + Snapshots + Versions == 0 && !HasGitHub;
 }
 
 public interface IInstaller
@@ -38,9 +40,13 @@ public interface IInstaller
 /// <see cref="RemoveAsync"/>, when asked to.
 /// </summary>
 /// <param name="source">The program that is running: the one to install.</param>
-public sealed class Installer(InstallPaths paths, string source, string version, byte[] icon, IWindowsSteps windows) : IInstaller
+/// <param name="remote">Only to sign out of the accounts, when the data are erased.</param>
+public sealed class Installer(InstallPaths paths, string source, string version, byte[] icon, IWindowsSteps windows, IRemoteVersions remote) : IInstaller
 {
-    private static readonly string[] DataFolders = ["backups", "history", "ignored", "keys", "report-lists", "reports", "snapshots", "versions"];
+    private static readonly string[] DataFolders = ["backups", GitVersions.FolderName, "history", "ignored", "keys", RemoteLinkStore.FolderName, "report-lists", "reports", "snapshots", "versions"];
+
+    /// <summary>Signing out is quick; a git that does not answer cannot hold the removal.</summary>
+    private static readonly TimeSpan SignOutLimit = TimeSpan.FromSeconds(30);
 
     private string New => paths.Exe + ".novo";
     private string Old => paths.Exe + ".anterior";
@@ -51,7 +57,10 @@ public sealed class Installer(InstallPaths paths, string source, string version,
     public InstallFacts ReadFacts() => new(version, File.Exists(paths.Exe), windows.VersionOf(paths.Exe),
         ButtonFile.OwnerOf(paths.ButtonFile, paths.Exe), windows.IsElevated);
 
-    public StoredData CountData() => new(Count("backups", "*.json"), Count("reports", "*.html"), Count("history", "*.json"), Count("ignored", "*.json"), Count("snapshots", "*.json"), CountVersions());
+    public StoredData CountData() => new(Count("backups", "*.json"), Count("reports", "*.html"), Count("history", "*.json"), Count("ignored", "*.json"), Count("snapshots", "*.json"), CountVersions(), HasGitHub());
+
+    /// <summary>Git makes the first folder before any account is signed in. Without them, git is not even started.</summary>
+    private bool HasGitHub() => new[] { GitVersions.FolderName, RemoteLinkStore.FolderName }.Any(f => Directory.Exists(Path.Combine(paths.DataFolder, f)));
 
     /// <summary>A folder per version, inside the one of its file.</summary>
     private int CountVersions()
@@ -187,6 +196,9 @@ public sealed class Installer(InstallPaths paths, string source, string version,
                 return new RemoveResult(elevated.Denied ? RemoveOutcome.Denied : RemoveOutcome.Failed, [], elevated.Detail);
         }
 
+        // With the folder of git still there, which it works in.
+        var accountLeft = eraseData && HasGitHub() && !await LeaveAccountsAsync(step);
+
         step.Report("Removendo o programa…");
         var left = new List<string>();
         if (eraseData)
@@ -202,8 +214,22 @@ public sealed class Installer(InstallPaths paths, string source, string version,
             try { windows.RemoveUninstallEntry(); }
             catch (Exception ex) when (IsRegistryError(ex)) { detail = ex.Message; }
         }
-        return new RemoveResult(RemoveOutcome.Removed, left, detail);
+        return new RemoveResult(RemoveOutcome.Removed, left, detail, accountLeft);
     });
+
+    /// <summary>Only those of PbiQuality: the ones of the git of the user are kept apart.</summary>
+    /// <returns>False when one may have stayed. It does not stop the removal.</returns>
+    private async Task<bool> LeaveAccountsAsync(IProgress<string> step)
+    {
+        step.Report("Saindo da conta do GitHub…");
+        using var limit = new CancellationTokenSource(SignOutLimit);
+        try
+        {
+            foreach (var account in await remote.AccountsAsync(limit.Token)) await remote.SignOutAsync(account, limit.Token);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException or RemoteException) { return false; }
+    }
 
     /// <summary>Call it when the process is about to end.</summary>
     public void FinishOnExit()

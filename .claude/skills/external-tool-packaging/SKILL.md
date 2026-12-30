@@ -58,6 +58,8 @@ Regras que não podem se perder:
 - Ordem ao instalar: copiar para `.novo`, conferir o SHA-256, trocar guardando `.anterior`, entrada em "Aplicativos instalados" (HKCU), botão.
   Com o botão já registrado para este caminho, não pede administrador.
 - Ao remover, o administrador vem primeiro: negado, nada mudou. Os dados só saem se o usuário marcar.
+  Com eles saem as contas do GitHub que o PbiQuality usou (`IRemoteVersions.SignOutAsync`), antes da pasta `github`, e só se ele já foi conectado. Se não der, a tela
+  avisa e a remoção continua. Pasta de dados nova entra em `Installer.DataFolders`.
 - Nunca fechar a janela do usuário: pedir.
 - O programa não apaga a si mesmo aberto: um `cmd` do Windows espera ele fechar e apaga a pasta `app`.
 - Um botão que aponta para outra pasta pode ser de outra conta: avisar antes de trocar e nunca apagar ao remover.

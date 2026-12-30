@@ -26,8 +26,14 @@ public partial class SettingsPage : Page
         // Narrator can also be turned on or off outside the app; only checked while the page is open.
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         timer.Tick += (_, _) => RefreshNarrator();
-        Loaded += (_, _) => { RefreshNarrator(); timer.Start(); };
+        Loaded += (_, _) => { RefreshNarrator(); timer.Start(); ReadSharing(); };
         Unloaded += (_, _) => timer.Stop();
+    }
+
+    /// <summary>Whether the open report is connected is only read when a page asks: here or in Versões. Without the network.</summary>
+    private void ReadSharing()
+    {
+        if ((DataContext as MainViewModel)?.Versions is { IsWorking: false } versions) _ = versions.LoadAsync(); // never throws
     }
 
     private void RefreshNarrator() => (DataContext as MainViewModel)?.Narrator?.Refresh();

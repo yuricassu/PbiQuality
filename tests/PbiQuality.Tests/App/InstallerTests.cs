@@ -2,6 +2,8 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using PbiQuality.App.Installing;
+using PbiQuality.Files.Versions;
+using PbiQuality.GitHub;
 
 namespace PbiQuality.Tests.App;
 
@@ -47,6 +49,7 @@ public sealed class InstallerTests : IDisposable
     private readonly string _source;
     private readonly FakeWindows _windows;
     private readonly List<string> _steps = [];
+    private readonly FakeAccounts _remote = new();
 
     public InstallerTests()
     {
@@ -59,7 +62,7 @@ public sealed class InstallerTests : IDisposable
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
-    private Installer Installer(string? source = null) => new(_paths, source ?? _source, "1.8.0", [1, 2, 3], _windows);
+    private Installer Installer(string? source = null) => new(_paths, source ?? _source, "1.8.0", [1, 2, 3], _windows, _remote);
     private Task<InstallResult> Install() => Installer().InstallAsync(new Steps(_steps));
     private Task<RemoveResult> Remove(bool erase, string? source = null) => Installer(source).RemoveAsync(erase, new Steps(_steps));
 
@@ -260,6 +263,59 @@ public sealed class InstallerTests : IDisposable
     }
 
     [Fact]
+    public async Task Erasing_the_data_signs_out_of_GitHub_before_the_folder_goes()
+    {
+        await Install();
+        var pack = PutData(Path.Combine("github", "repositorio"), "a.pack");
+        File.SetAttributes(pack, FileAttributes.ReadOnly); // as git leaves them
+        var link = PutData("remote-links", "vendas.json");
+        _remote.Accounts.AddRange(["ana-lima", "bia"]);
+        _remote.OnSignOut = () => Assert.True(File.Exists(pack));
+        Assert.Equal(new StoredData(0, 0, 0, 0, 0, HasGitHub: true), Installer().CountData());
+
+        var result = await Remove(erase: true);
+
+        Assert.Equal((RemoveOutcome.Removed, false, 0), (result.Outcome, result.AccountLeft, result.DataLeft.Count));
+        Assert.Empty(_remote.Accounts);
+        Assert.False(File.Exists(pack) || File.Exists(link) || Directory.Exists(Path.Combine(_paths.DataFolder, "github")));
+    }
+
+    [Theory]
+    [InlineData(true, false)] // never connected
+    [InlineData(false, true)] // the data stay, and the connection with them
+    public async Task Git_is_not_started_without_a_reason(bool erase, bool wasConnected)
+    {
+        await Install();
+        PutData("backups", "a.json");
+        if (wasConnected) PutData("github", "gitconfig");
+        _remote.Accounts.Add("ana-lima");
+        Assert.False((await Remove(erase)).AccountLeft);
+        Assert.Equal(0, _remote.Calls);
+    }
+
+    [Fact]
+    public async Task Refusing_the_permission_does_not_sign_out()
+    {
+        await Install();
+        PutData("github", "gitconfig");
+        _windows.Deny = true;
+        await Remove(erase: true);
+        Assert.Equal(0, _remote.Calls);
+    }
+
+    [Fact]
+    public async Task An_account_that_may_have_stayed_is_told_and_does_not_stop_the_removal()
+    {
+        await Install();
+        var data = PutData("github", "gitconfig");
+        _remote.Accounts.Add("ana-lima");
+        _remote.OnSignOut = () => throw new RemoteException(RemoteProblem.GitMissing, "Falta o Git for Windows.");
+        var result = await Remove(erase: true);
+        Assert.Equal((RemoveOutcome.Removed, true), (result.Outcome, result.AccountLeft));
+        Assert.False(File.Exists(data) || Directory.Exists(_paths.AppFolder));
+    }
+
+    [Fact]
     public async Task What_could_not_be_erased_is_told()
     {
         await Install();
@@ -414,6 +470,33 @@ public sealed class InstallerTests : IDisposable
     private sealed class Steps(List<string> said) : IProgress<string>
     {
         public void Report(string value) => said.Add(value);
+    }
+
+    private sealed class FakeAccounts : IRemoteVersions
+    {
+        public List<string> Accounts { get; } = [];
+        public int Calls { get; private set; }
+        public Action OnSignOut { get; set; } = () => { };
+
+        public Task<IReadOnlyList<string>> AccountsAsync(CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.FromResult<IReadOnlyList<string>>([.. Accounts]);
+        }
+
+        public Task SignOutAsync(string account, CancellationToken cancellationToken)
+        {
+            Calls++;
+            OnSignOut();
+            Accounts.Remove(account);
+            return Task.CompletedTask;
+        }
+
+        public Task<string> SignInAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<RemoteRepository> ConnectAsync(RemoteTarget target, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IReadOnlyList<RemoteVersion>> ListAsync(RemoteTarget target, string report, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<RemoteVersion> SendAsync(RemoteTarget target, string report, RemoteVersionInfo info, ProjectPackage package, IProgress<double>? progress, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IReadOnlyList<PackageFile>> FetchAsync(RemoteTarget target, RemoteVersion version, IProgress<double>? progress, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class FakeWindows(InstallPaths paths) : IWindowsSteps

@@ -2,6 +2,7 @@ using System.IO;
 using PbiQuality.App.Services;
 using PbiQuality.App.ViewModels;
 using PbiQuality.Core;
+using PbiQuality.Files.Versions;
 using PbiQuality.Core.Model;
 
 namespace PbiQuality.Tests.App;
@@ -92,6 +93,47 @@ public class MeasuresViewModelTests
 public class MainViewModelTests
 {
     private static readonly PowerBiInstance Desktop = new(50000, "vendas", @"C:\x\vendas.pbix");
+
+    [Theory]
+    [InlineData(false, "Conectar…")]
+    [InlineData(true, "Desconectar…")]
+    public Task Settings_shows_the_connection_and_changes_it_in_the_page_of_versions(bool linked, string button) => UiThread.Run(async () =>
+    {
+        var store = new VersionsViewModelTests.Store();
+        var sharing = new FakeSharing(store) { Link = linked ? FakeSharing.LinkTo() : null };
+        var confirm = new VersionsViewModelTests.Confirm(true);
+        var services = new VersionServices(new VersionsViewModelTests.Reader(() => throw new InvalidOperationException()), store, confirm, () => null) { Sharing = sharing };
+        var vm = new MainViewModel(new FakeModels(_ => Task.FromResult(Empty), Desktop), new NoStore(), _ => { }, new NoReport(), new NoFiles(), versions: services);
+        var opened = 0;
+        vm.VersionsPageRequested += then => { opened++; then(); };
+        vm.ChangeSharingCommand.Execute(null); // nothing is open yet
+        Assert.Equal(0, opened);
+
+        await vm.StartAsync(null);
+        await vm.Versions!.LoadAsync(); // as the page Configurações does
+        var card = vm.Versions.Sharing!;
+        Assert.Equal((button, linked), (card.SettingsButton, card.SettingsText.Contains("ana/vendas")));
+        Assert.Empty(sharing.Calls.Except(FakeSharing.WithoutClick));
+
+        vm.ChangeSharingCommand.Execute(null);
+        await UiThread.Until(() => linked ? !card.IsLinked && !vm.Versions.IsWorking : card.IsConnecting);
+        Assert.Equal(1, opened);
+        Assert.Equal(linked, sharing.Calls.Contains(nameof(IVersionSharing.UnlinkAsync)));
+    });
+
+    [Fact]
+    public Task Settings_does_not_say_disconnected_when_the_connection_could_not_be_read() => UiThread.Run(async () =>
+    {
+        var store = new VersionsViewModelTests.Store();
+        var sharing = new FakeSharing(store);
+        sharing.Before[nameof(IVersionSharing.LinkOfAsync)] = _ => throw new VersionException("Danificado.");
+        var page = new VersionsViewModel(new VersionServices(new VersionsViewModelTests.Reader(() => throw new InvalidOperationException()), store, new VersionsViewModelTests.Confirm(true), () => null) { Sharing = sharing }, @"C:\x\vendas.pbip");
+        await page.LoadAsync();
+        Assert.Contains("Não foi possível abrir", page.Sharing!.SettingsText);
+        sharing.Before.Clear();
+        await page.LoadAsync();
+        Assert.StartsWith("Desligado", page.Sharing.SettingsText);
+    });
 
     [Fact]
     public async Task Last_write_survives_a_reread_of_the_same_model_but_not_another_model_or_a_manual_reload()

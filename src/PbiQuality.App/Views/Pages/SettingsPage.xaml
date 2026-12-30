@@ -52,6 +52,19 @@
             </StackPanel>
         </ui:Card>
 
+        <ui:Card Padding="{StaticResource CardPadding}" Margin="{StaticResource CardSpacing}">
+            <StackPanel>
+                <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Versões no GitHub" />
+                <ui:TextBlock FontTypography="Body" TextWrapping="Wrap"
+                              Text="Vem desligado. É a única parte do PbiQuality que usa a internet, e só quando você clica em conectar, atualizar a lista, enviar ou trazer." />
+                <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,8,0,12"
+                              Text="{Binding Versions.Sharing.SettingsText, FallbackValue='Abra no Power BI Desktop um relatório salvo para conectar.', TargetNullValue='Abra no Power BI Desktop um relatório salvo para conectar.'}" />
+                <ui:Button Content="{Binding Versions.Sharing.SettingsButton}" Icon="{ui:SymbolIcon Cloud24}" Command="{Binding ChangeSharingCommand}"
+                           AutomationProperties.HelpText="Abre a página Versões"
+                           Visibility="{Binding Versions.Sharing, Converter={StaticResource EmptyToCollapsed}, FallbackValue=Collapsed}" />
+            </StackPanel>
+        </ui:Card>
+
         <ui:Card Padding="{StaticResource CardPadding}" Margin="{StaticResource CardSpacing}"
                  Visibility="{Binding IsInstalled, Mode=OneTime, Converter={StaticResource BoolToVisibility}}">
             <StackPanel>
@@ -67,7 +80,7 @@
                 <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Sobre" />
                 <ui:TextBlock FontTypography="Body" x:Name="VersionText" />
                 <ui:TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0"
-                              Text="Funciona sem internet. Só grava no modelo o que você confirma, sempre com prévia e backup: DAX formatado, formato, descrição e pasta das medidas; ocultar, não resumir, formato e descrição das colunas; descrição das tabelas." />
+                              Text="Funciona sem internet, menos o envio de versões ao GitHub, que vem desligado. Só grava no modelo o que você confirma, sempre com prévia e backup: DAX formatado, formato, descrição e pasta das medidas; ocultar, não resumir, formato e descrição das colunas; descrição das tabelas; excluir colunas sem uso." />
             </StackPanel>
         </ui:Card>
     </StackPanel>

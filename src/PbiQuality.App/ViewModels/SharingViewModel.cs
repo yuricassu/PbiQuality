@@ -79,8 +79,13 @@ public sealed partial class SharingViewModel : ObservableObject
     // ---- The link ----
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLinked), nameof(Repository), nameof(LineText), nameof(BlockText))]
+    [NotifyPropertyChangedFor(nameof(IsLinked), nameof(Repository), nameof(LineText), nameof(BlockText), nameof(SettingsText), nameof(SettingsButton))]
     private SharingLink? _link;
+
+    /// <summary>The link could not be read: not the same as not having one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SettingsText))]
+    private bool _isUnknown;
 
     /// <summary>Why no version of this file can be sent.</summary>
     [ObservableProperty]
@@ -103,6 +108,10 @@ public sealed partial class SharingViewModel : ObservableObject
         Repository, IsJustChecked ? "não é público, conferido agora" : null, $"conta {Link.Target.Account}",
         ListedAt is { } at ? $"lista atualizada {(at.Date == DateTime.Today ? $"às {at:HH:mm}" : $"em {VersionRow.Date(at)}")}" : "lista ainda não atualizada",
     }.OfType<string>());
+    public string SettingsText => IsUnknown ? "Não foi possível abrir a ligação deste relatório com o GitHub. A página Versões mostra o motivo."
+        : Link is null ? "Desligado para o relatório aberto."
+        : $"O relatório aberto está conectado a {Repository}, com a conta {Link.Target.Account}.";
+    public string SettingsButton => IsLinked ? "Desconectar…" : "Conectar…";
     public string? BlockText => IsLinked ? Block?.Message : null;
 
     /// <summary>Without the network and without git. Never throws.</summary>
@@ -114,6 +123,7 @@ public sealed partial class SharingViewModel : ObservableObject
 
     internal void Show(SharingState state)
     {
+        IsUnknown = state.Problem is not null;
         if (state.Problem is { } problem)
         {
             // Not knowing is not being disconnected: what was known stays, also that a sending was not confirmed.
