@@ -141,7 +141,7 @@ public class MeasureValuesTests
     [Fact]
     public void When_the_new_one_is_slow_too_nothing_more_is_asked()
     {
-        Assert.Equal("A conta passou de 15 segundos e foi interrompida.", Compare(Dax("1"), "Mês", Failed(Slow), Failed(Slow)).NotCalculated);
+        Assert.Equal("O DAX novo passou de 15 segundos e foi interrompido.", Compare(Dax("1"), "Mês", Failed(Slow), Failed(Slow)).NotCalculated);
         Assert.Equal(2, _asked.Count);
     }
 

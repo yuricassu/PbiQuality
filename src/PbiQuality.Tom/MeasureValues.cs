@@ -114,7 +114,7 @@ public sealed partial class MeasureValues
     /// <summary>The message of the engine may have data, and here it may: it is shown to the person, in the window, and goes nowhere else.</summary>
     private static string Say(DaxError error)
     {
-        if (IsTimeout(error)) return $"A conta passou de {Limit.TotalSeconds:0} segundos e foi interrompida.";
+        if (IsTimeout(error)) return $"O DAX novo passou de {Limit.TotalSeconds:0} segundos e foi interrompido."; // the one of the model was left out before
         var message = Place().Replace(error.Message, "").Replace("''", "'", StringComparison.Ordinal).Trim();
         if (message.Length > MaxMessage) message = message[..(char.IsHighSurrogate(message[MaxMessage - 1]) ? MaxMessage - 1 : MaxMessage)] + "…";
         return message.Length == 0 ? "O Power BI não conseguiu calcular." : $"O Power BI não conseguiu calcular: {message}";
@@ -194,7 +194,7 @@ internal sealed record ValueQueries(
         IF (
                         ISNUMBER ( [@b] ) && ISNUMBER ( [@a] ),
                         IF ( EXACT ( [@b] & "", [@a] & "" ) || ABS ( [@b] - [@a] ) < 1E-12 * MAX ( 1, MAX ( ABS ( [@b] ), ABS ( [@a] ) ) ), 1, 0 ),
-                        IF ( ISBLANK ( [@b] ) = ISBLANK ( [@a] ) && EXACT ( [@b] & "", [@a] & "" ), 1, 0 )
+                        IF ( ISBLANK ( [@b] ) = ISBLANK ( [@a] ) && ISTEXT ( [@b] ) = ISTEXT ( [@a] ) && EXACT ( [@b] & "", [@a] & "" ), 1, 0 )
                     )
         """;
 

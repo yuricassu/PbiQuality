@@ -243,8 +243,8 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T3 | A ponte `pbiq-mcp.exe` | `src/PbiQuality.Mcp/`, `tests/…/Mcp/` | T2 | sessão | `t3-ponte` | Integrada | [#17](https://github.com/yuricassu/PbiQuality/pull/17) |
 | T4 | O que o Claude lê e propõe: pipe, respostas, limites, conferência sem o motor | `src/PbiQuality.Assist/`, `tests/…/Assist/` | T2 | sessão | `t4-respostas` | Integrada | [#18](https://github.com/yuricassu/PbiQuality/pull/18) |
 | T5 | Gravar, backup com selo, Desfazer e Restaurar | `Tom/MeasureWriter.cs`, `ColumnReferenceScanner.cs`, `ModelWriteFlow*.cs`, `App/Services/MeasureService.cs`, `BackupStore.cs`, `BackupReader.cs`, `RestorePlanner.cs` e testes | T2 | sessão | `t5-gravar` | Integrada | [#16](https://github.com/yuricassu/PbiQuality/pull/16) |
-| T6 | Conferir o DAX no motor e calcular os números, sem gravar | `Tom/DaxQuery.cs` (o único que manda DAX ao motor), `Tom/DaxChecker.cs`, `Tom/MeasureValues.cs` e testes | T2 | esteira | `fase-18/t6-motor` | Desenvolvimento | |
-| T7 | Telas, com serviço falso | `ProposalsPage.xaml`, `ClaudeCard.xaml`, `PropertyComparison.xaml` (extraído de `VersionsPage.xaml`), ViewModels novos e testes | T2 | sessão | `t7-telas` | Desenvolvimento | |
+| T6 | Conferir o DAX no motor e calcular os números, sem gravar | `Tom/DaxQuery.cs` (o único que manda DAX ao motor), `Tom/DaxChecker.cs`, `Tom/MeasureValues.cs` e testes | T2 | esteira | `fase-18/t6-motor` | Pull request aberto | |
+| T7 | Telas, com serviço falso | `ProposalsPage.xaml`, `ClaudeCard.xaml`, `PropertyComparison.xaml` (extraído de `VersionsPage.xaml`), ViewModels novos e testes | T2 | sessão | `t7-telas` | Testes | |
 | T8 | Ligar as partes | `App.xaml.cs`, `MainViewModel`, `ModelViewModel`, `EditSession`, `RestoreViewModel`, `MainWindow.xaml`, `PageProvider` | T4 a T7 | esteira: arquivos de uso comum | `fase-18/t8-ligar` | Pendente | |
 | T9 | Instalador, extensão do Claude, textos, documentos, 3.0.0 e validação | `Installing/`, `package.ps1`, `SettingsPage.xaml`, `README.md`, `CHANGELOG.md`, skills | T3, T8 | esteira: arquivos de uso comum | `fase-18/t9-fechar` | Pendente | |
 
@@ -278,7 +278,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
   **Provado no motor (30/12/2026, cópias de teste, só leitura):** aceitar, sintaxe, nome, circular direta e por outra medida, `\r\n`, outro banco e Desktop fechado;
   total e quebra por ano, data, texto e coluna ordenada por outra; circular antes de ir à fonte; texto, lógico, data e vazio no lugar do número; cancelar em 1,5 s; parar em 15 s. O modelo ficou
   com a mesma versão e data, e o arquivo, idêntico. DirectQuery foi provado com uma fonte que não responde: a conferência aceita sem ir a ela, e os números dizem que
-  o tempo acabou. Uma busca com 574 mil textos montados para sair da fórmula, 43 mil deles aceitos pela ferramenta e pelo motor, não achou nenhum que saísse; a mesma
+  o tempo acabou. Buscas com mais de 2 milhões de textos montados para sair da fórmula, uns 84 mil deles aceitos pela ferramenta e pelo motor, não acharam nenhum que saísse; a mesma
   busca acha o defeito D16 no código de antes. **Não visto:** números de uma fonte DirectQuery que responde; e se o Desktop pede para salvar ao fechar, porque a caixa "Recuperação automática"
   aparece antes, e a opção marcada nela apaga arquivos que podem ser do usuário.
 - **T7**: CA8, CA14, CA15; cada estado com captura no claro e no escuro.
@@ -330,6 +330,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D22 | T6 | prova no motor | IMPORTANTE | Enquanto o Power BI pergunta como acessar uma fonte, nem o tempo limite nem o cancelamento do motor funcionam: a conta ficava sem fim | corrigido: a ferramenta para de esperar em cerca de 20 s e diz para olhar o Power BI |
 | D23 | T6 | dev-senior, qa-tester | IMPORTANTE | Com o DAX atual lento demais, o novo não era calculado, e a tela não dizia qual dos dois travou | corrigido |
 | D24 | T6 | dev-senior | MENOR | A trava dos pipes ainda não vê um campo criado com `new(...)` longe de onde foi declarado, um pipe na mesma linha depois de um texto com `//`, nem um tipo com outro nome (`using P = …`) | aceito: não há nenhum no código |
+| D25 | T6 | qa-tester | MENOR | Com o DAX novo lento, a tela não dizia qual dos dois demorou | corrigido |
 
 ## Validação no modelo real
 
