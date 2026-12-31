@@ -88,7 +88,7 @@ public partial class App : Application
             Sharing = new VersionSharing(new GitVersions(), store, store, new RemoteLinkStore(), keys), // git only starts when the user clicks
         };
         var vm = new MainViewModel(new ModelService(), new SnapshotStore(), text => Clipboard.SetText(text), reports, new UserFiles(),
-            new BackupStore(), confirm, new QualityReportStore(), new IgnoreStore(), new Narrator(), new HistoryStore(), new ReportListStore(), new StorageService(), versions, new ColumnService()) { IsInstalled = isInstalled };
+            new BackupStore(), confirm, new QualityReportStore(), new IgnoreStore(), new Narrator(), new HistoryStore(), new ReportListStore(), new StorageService(), versions, new ColumnService(), ClaudeServices.Create()) { IsInstalled = isInstalled };
         var window = new MainWindow(vm);
         vm.RemoveRequested += () => { if (!window.WaitsForVersions()) OpenRemoval(window); };
         confirm.SetHost(window.DialogHost);

@@ -12,6 +12,9 @@ public sealed record ProposalLeft(Proposal Proposal, string Problem);
 public sealed record ProposalWriteResult(IReadOnlyList<Proposal> Written, IReadOnlyList<ProposalLeft> Left, WriteFailure? Failure)
 {
     public static ProposalWriteResult Cancelled { get; } = new([], [], null);
+
+    /// <summary>What had no error in the model before the write and has one now.</summary>
+    public IReadOnlyList<ModelError> NewErrors { get; init; } = [];
 }
 
 /// <summary>What the page says of a proposal that is open, and that Claude is never told.</summary>
@@ -55,6 +58,9 @@ public interface IProposalReview
 
     /// <summary>What <see cref="UndoAsync"/> would take back: the last write of proposals of this session. Empty when there is nothing to undo.</summary>
     IReadOnlyList<Proposal> LastWritten { get; }
+
+    /// <summary>The texts that the last <see cref="UndoAsync"/> left as they are: somebody changed them after the write.</summary>
+    IReadOnlyList<Proposal> NotUndone { get; }
 
     /// <returns>Null when it was undone or the user cancelled; otherwise why nothing changed.</returns>
     Task<WriteFailure?> UndoAsync(WriteConfirmation question);

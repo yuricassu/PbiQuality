@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PbiQuality.Analysis.Usage;
 using PbiQuality.App.Services;
+using PbiQuality.Core.Model;
 using PbiQuality.ReportLayout;
 
 namespace PbiQuality.App.ViewModels;
@@ -126,6 +127,32 @@ public sealed partial class ReportsViewModel : ObservableObject
     public event Action<ReportListChange, int>? FocusRequested;
 
     public ReportChoices Choices => _list.Choices;
+
+    /// <summary>
+    /// The files may have been saved since they were read: every report of the list again, before something is deleted because nothing uses it. Of the
+    /// list, and not of the last analysis, which does not have one that is still being read.
+    /// </summary>
+    /// <returns>Null when there is no list.</returns>
+    public async Task<UsageAnalysis?> ReadAgainAsync(ModelSnapshot model)
+    {
+        var (read, failed) = (new Dictionary<string, ReportUsage>(), new Dictionary<string, ReportFailure>());
+        while (true)
+        {
+            // The list is free meanwhile: a report that comes counts too, and one that leaves does not.
+            while (Items.FirstOrDefault(i => !read.ContainsKey(i.Path) && !failed.ContainsKey(i.Path))?.Path is { } path)
+            {
+                try { read[path] = await _reports.ReadAsync(path); }
+                catch (Exception ex) { failed[path] = new(path, ex.Message); }
+            }
+            var paths = Items.Select(i => i.Path).ToList();
+            if (paths.Count == 0) return null;
+            List<ReportUsage> usages = [.. paths.Where(read.ContainsKey).Select(p => read[p])];
+            List<ReportFailure> failures = [.. paths.Where(failed.ContainsKey).Select(p => failed[p])];
+            var usage = await Task.Run(() => UsageAnalyzer.Analyze(model, usages, failures));
+            if (Items.Select(i => i.Path).SequenceEqual(paths)) return usage;
+        }
+    }
+
     public bool HasItems => Items.Count > 0;
     public bool IsReading => Items.Any(i => i.IsReading);
     public bool HasProblems => FailedCount > 0;

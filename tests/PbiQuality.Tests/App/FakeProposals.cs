@@ -15,6 +15,8 @@ internal sealed class FakeReview : IProposalReview
     public event Action? Changed;
     public IReadOnlyList<Proposal> LastWritten { get; set; } = [];
 
+    public IReadOnlyList<Proposal> NotUndone { get; set; } = [];
+
     public List<string> Calls { get; } = [];
     public List<WriteConfirmation> Questions { get; } = [];
     public List<IReadOnlyList<Proposal>> Sent { get; } = [];
@@ -196,6 +198,9 @@ internal sealed class FakeLink : IClaudeLink
         State = ClaudeLinkState.Off;
         Changed?.Invoke();
     }
+
+    public bool IsClosed { get; private set; }
+    public void Close() => IsClosed = true;
 
     public void Read(DateTimeOffset at, string what)
     {

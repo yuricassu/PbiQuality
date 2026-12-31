@@ -21,6 +21,7 @@ public sealed class ProposalEffects
     private readonly ReportFacts _facts;
     private readonly ReportLabels _labels;
     private readonly Lazy<UsageAnalysis> _usage;
+    private readonly Lazy<DaxNames> _names;
     private volatile After? _last;
     private readonly Lazy<ILookup<(string Rule, ObjectRef? Target), Finding>> _allNow, _textsNow;
 
@@ -31,6 +32,7 @@ public sealed class ProposalEffects
         _labels = new ReportLabels(facts.Usage);
         // Who uses whom is known without a report too.
         _usage = new(() => facts.Usage ?? Analyze(facts.Model));
+        _names = new(() => new DaxNames(facts.Model));
         _allNow = new(() => Now(textsOnly: false));
         _textsNow = new(() => Now(textsOnly: true));
 
@@ -166,6 +168,17 @@ public sealed class ProposalEffects
             ProposedChange.Measure => OutsideReports(Reached(AfterOf(change).Usage, change.Name, throughMeasures: true)).ToList(),
             _ => [],
         };
+    }
+
+    /// <summary>
+    /// A name that does not exist in the model as it was read, or a circle, also one that goes through a calculated column, which Power BI only sees when it calculates
+    /// (pt-BR). For the window, right before a write: when the proposal came, the others were not written yet.
+    /// </summary>
+    public string? DaxProblemOf(ProposedChange change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        var dax = change switch { ProposedChange.Dax { Edit: var edit } => edit.After, ProposedChange.Measure { Created: var created } => created.Expression, _ => null };
+        return dax is null ? null : _names.Value.ProblemOf(dax, change.Name, _ => false);
     }
 
     private IEnumerable<string> OutsideReports(IReadOnlyList<ObjectUsage> reached)

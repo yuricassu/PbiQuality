@@ -29,5 +29,9 @@ public interface IClaudeLink
     Task<string?> TurnOnAsync();
 
     /// <summary>When it ends there is no pipe any more. The proposals already here stay.</summary>
+    /// <remarks>Also stops one that is still turning on.</remarks>
     Task TurnOffAsync();
+
+    /// <summary>The window closed: it ends without waiting, and does not go on again.</summary>
+    void Close();
 }

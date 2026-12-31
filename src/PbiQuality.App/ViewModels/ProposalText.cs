@@ -109,7 +109,8 @@ internal static class ProposalText
             facts.Add($"{(created is null ? "Também é usada" : "O nome dela já é usado")} fora dos visuais{(isLong ? $", em {outside.Count} lugares, listados no fim" : "")}. Em um filtro de segurança, {(created is null ? "outro DAX" : "ela")} pode mudar quem vê o quê{(isLong ? "." : $":\n{places}")}");
         if (!isCompared) facts.Add(created is null ? "Os números de antes e de depois não foram comparados." : "O valor dela não foi calculado.");
         facts.Add("O DAX foi escrito pelo Claude. O PbiQuality conferiu se ele funciona, não se o cálculo está certo.");
-        facts.Add((created is null ? "O DAX atual vai para um backup" : "A definição dela vai para um backup") + $", e dá para desfazer. {Keep}");
+        facts.Add((created is null ? "O DAX atual vai para um backup, e dá para desfazer."
+            : "A definição dela vai para um backup. Dá para desfazer enquanto nenhum relatório da lista de Não usados a usar; sem um relatório lido, não dá.") + $" {Keep}");
         if (isLong) facts.Add($"Usos fora dos visuais:\n{places}");
         return created is null
             ? new($"Gravar o DAX novo de {name}?", string.Join("\n\n", facts), "Gravar este DAX")
@@ -198,15 +199,20 @@ internal static class ProposalText
 
     public static string Left(int left) => left == 0 ? "" : left == 1 ? "1 ficou na lista, com o motivo. " : $"{left} ficaram na lista, com o motivo. ";
 
+    /// <summary>Another DAX may break what uses the measure.</summary>
+    public static string NewErrors(IReadOnlyList<ModelError> errors) => errors.Count == 0 ? ""
+        : $"{(errors.Count == 1 ? "Passou a dar erro" : "Passaram a dar erro")} no modelo: {string.Join(", ", errors.Take(3).Select(e => ValueRow.OneLine(e.Where, 200)))}{(errors.Count > 3 ? $" e mais {errors.Count - 3}" : "")}. ";
+
     public static string WrittenMessage(int left) => $"{Left(left)}{Keep}";
 
     /// <summary>Not said that all of a group came back: what changed since the write stays.</summary>
-    public static (string Title, string Message) Undone(IReadOnlyList<Proposal> written) => written switch
+    public static (string Title, string Message) Undone(IReadOnlyList<Proposal> written, IReadOnlyList<Proposal> kept) => written switch
     {
         [{ Change: ProposedChange.Dax dax }] => ("Gravação desfeita", $"{Name(dax)} voltou ao DAX de antes. {Keep}"),
         [{ Change: ProposedChange.Measure created }] => ("Gravação desfeita", $"A medida {InQuotes(Name(created))} foi excluída. {Keep}"),
-        [_] => ("Gravação desfeita", $"O texto voltou ao que era, se ninguém o mudou depois. {Keep}"),
-        _ => ("Gravação desfeita", $"Os textos voltaram ao que eram, menos os que alguém mudou depois. {Keep}"),
+        [_] => ("Gravação desfeita", $"O texto voltou ao que era. {Keep}"),
+        _ when kept.Count == 0 => ("Gravação desfeita", $"Os textos voltaram ao que eram. {Keep}"),
+        _ => ("Gravação desfeita em parte", $"Os textos voltaram ao que eram, menos os que alguém mudou depois: {string.Join(", ", kept.Take(3).Select(p => Name(p.Change)))}{(kept.Count > 3 ? $" e mais {kept.Count - 3}" : "")}. {Keep}"),
     };
 
     private static string Upper(string text) => char.ToUpperInvariant(text[0]) + text[1..];

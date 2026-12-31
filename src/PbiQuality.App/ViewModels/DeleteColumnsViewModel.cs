@@ -247,16 +247,10 @@ public sealed partial class DeleteColumnsViewModel : ObservableObject
     private async Task<(string? Problem, IReadOnlyDictionary<ColumnRow, IReadOnlyList<string>> Uses)> LookAtReportsAsync(IReadOnlyList<ColumnRow> rows)
     {
         var none = new Dictionary<ColumnRow, IReadOnlyList<string>>();
-        if (_usage.Analysis is not { } shown || Problem is not null) return (Problem ?? "Os relatórios ainda não foram lidos.", none);
-        var (read, failed) = (new List<ReportUsage>(), new List<ReportFailure>());
-        foreach (var path in shown.Reports.Select(r => r.Path))
-        {
-            try { read.Add(await _reports.ReadAsync(path)); }
-            catch (Exception ex) { failed.Add(new(path, ex.Message)); }
-        }
-        var now = await Task.Run(() => UsageAnalyzer.Analyze(_snapshot, read, failed));
+        if (_usage.Analysis is null || Problem is not null) return (Problem ?? "Os relatórios ainda não foram lidos.", none);
+        var now = await _usage.Reports.ReadAgainAsync(_snapshot);
         if (RemovalCandidates.ProblemOf(now) is { } problem) return (problem, none);
-        ReadReports = now.Reports;
+        ReadReports = now!.Reports;
         return (null, rows.ToDictionary(r => r, r => now.Find(ObjectTypes.Column, r.Table, r.Name) is { IsUnused: false } use ? Where(use) : (IReadOnlyList<string>)[]));
     }
 
@@ -331,15 +325,23 @@ public sealed partial class DeleteColumnsViewModel : ObservableObject
     private async Task<WriteFailure?> BeforeDeletingAsync(IReadOnlyList<ColumnRow> marked, Action<string> say)
     {
         const string nothing = "Nada foi excluído";
-        say("Conferindo os relatórios mais uma vez…");
-        var (problem, uses) = await LookAtReportsAsync(marked);
-        if (problem is not null) return new(nothing, problem, null);
-        if (uses.Where(u => u.Value.Count > 0).ToList() is { Count: > 0 } used)
-            return new(nothing, "O relatório mudou depois da conferência:\n" + string.Join("\n", used.Select(u => $"{u.Key.Reference}: {string.Join(" ", u.Value)}")), null);
+        async Task<WriteFailure?> LookAsync()
+        {
+            say("Conferindo os relatórios mais uma vez…");
+            var (problem, uses) = await LookAtReportsAsync(marked);
+            if (problem is not null) return new(nothing, problem, null);
+            return uses.Where(u => u.Value.Count > 0).ToList() is { Count: > 0 } used
+                ? new(nothing, "O relatório mudou depois da conferência:\n" + string.Join("\n", used.Select(u => $"{u.Key.Reference}: {string.Join(" ", u.Value)}")), null) : null;
+        }
+        List<string> Listed() => _usage.Reports.Items.Select(i => i.Path).ToList();
+
+        if (await LookAsync() is { } found) return found;
         if (!KeepsVersion || _keepVersion is null) return null;
+        var looked = Listed();
         say("Guardando uma versão do relatório…");
-        return await _keepVersion($"Antes de excluir {Count(marked.Count)}") is { } why
-            ? new(nothing, $"Não foi possível guardar a versão antes: {why} Desmarque a versão para excluir sem ela.", null) : null;
+        if (await _keepVersion($"Antes de excluir {Count(marked.Count)}") is { } why)
+            return new(nothing, $"Não foi possível guardar a versão antes: {why} Desmarque a versão para excluir sem ela.", null);
+        return Listed().SequenceEqual(looked) ? null : await LookAsync(); // it takes a while, and a report may have come to the list
     }
 
     // ---- The result ----

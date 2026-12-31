@@ -65,7 +65,18 @@ public sealed partial class ProposalsViewModel : ObservableObject
     }
 
     /// <summary>After each reading of the model: the columns to split the numbers by, and whether asking for them reaches the source of the data.</summary>
-    public void SetModel(ModelSnapshot model) => Numbers.SetModel(model);
+    public void SetModel(ModelSnapshot model)
+    {
+        // Why something was not written was about the reading of before; what was written stays, unless it is in another file.
+        SetNotice(null, _databaseId is not null && _databaseId != model.DatabaseId ? null : _last);
+        _databaseId = model.DatabaseId;
+        Numbers.SetModel(model);
+    }
+
+    private string? _databaseId;
+
+    /// <summary>What is on the screen is not what the model has any more: the open one says so, instead of only when it is clicked.</summary>
+    public void OnModelStale() => _ = LookAsync(Selected);
 
     // ---- The list ----
 
@@ -85,7 +96,7 @@ public sealed partial class ProposalsViewModel : ObservableObject
     public string WaitingText => TableItem.Plural(WaitingCount, "proposta esperando", "propostas esperando");
 
     /// <summary>For the footer of the window; null when there is nothing to see.</summary>
-    public string? FooterText => HasWaiting ? $"Ver {TableItem.Plural(WaitingCount, "proposta", "propostas")}" : null;
+    public string? FooterText => HasWaiting && !IsOpen ? $"Ver {TableItem.Plural(WaitingCount, "proposta", "propostas")}" : null;
 
     /// <summary>Asked before the window closes; null when nothing would be lost.</summary>
     public string? CloseQuestion => WaitingCount switch
@@ -167,6 +178,7 @@ public sealed partial class ProposalsViewModel : ObservableObject
         set
         {
             field = value;
+            OnPropertyChanged(nameof(FooterText));
             if (value && Selected is null) Selected = Rows.FirstOrDefault();
             HoldOrGoOn();
         }
@@ -407,7 +419,8 @@ public sealed partial class ProposalsViewModel : ObservableObject
         var notes = TakeNotes();
         var count = result.Left.Count;
         if (result.Written.Count > 0)
-            SetNotice(null, new(count == 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning, ProposalText.Written(result.Written, count), ProposalText.WrittenMessage(count)));
+            SetNotice(null, new(count == 0 && result.NewErrors.Count == 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning, ProposalText.Written(result.Written, count),
+                ProposalText.NewErrors(result.NewErrors) + ProposalText.WrittenMessage(count)));
         else if (result.Failure is { } failure) SetNotice(Failed(failure, asked), _last);
         else if (count > 0) SetNotice(new(InfoBarSeverity.Warning, NothingWritten, $"O modelo mudou depois da proposta. {ProposalText.Left(count)}".Trim(), IsProblem: true), _last);
 
@@ -467,7 +480,7 @@ public sealed partial class ProposalsViewModel : ObservableObject
         if (failure is not null) SetNotice(new(InfoBarSeverity.Error, failure.Title, failure.Message, DetailOf(failure), IsProblem: true), _last);
         else if (isUndone)
         {
-            var (title, message) = ProposalText.Undone(written);
+            var (title, message) = ProposalText.Undone(written, _review.NotUndone);
             SetNotice(null, new(InfoBarSeverity.Success, title, message));
         }
         HoldOrGoOn();

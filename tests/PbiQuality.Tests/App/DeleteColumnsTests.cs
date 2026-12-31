@@ -126,7 +126,8 @@ public class DeleteColumnsTests
         public Task<ReportTarget> ResolveAsync(string path, string? own) => Task.FromResult(new ReportTarget(path));
         public string? Locate(PowerBiInstance instance) => Path;
         public Task<ReportUsage> ReadAsync(string path, CancellationToken ct = default) { Log.Add("report"); return Task.FromResult(Report()); }
-        public string? PickReport() => null;
+        public string? Pick { get; set; }
+        public string? PickReport() => Pick;
         public string? PickCsvDestination(string suggestedName) => null;
         public string? PickCsv() => null;
         public Task<byte[]> ReadBytesAsync(string path, int maxBytes) => throw new NotSupportedException();
@@ -356,6 +357,27 @@ public class DeleteColumnsTests
         Assert.Equal("Não foi possível salvar o backup. O modelo continua como estava.", vm.ErrorMessage);
         Assert.Contains("disco cheio", vm.ErrorDetail);
         Assert.DoesNotContain(s.Log, l => l.StartsWith("remove"));
+    }
+
+    [Fact]
+    public async Task A_report_that_comes_while_the_version_is_kept_counts_too()
+    {
+        var s = new Services { Pick = "outro.pbix" };
+        var usage = new UsageViewModel(Model, s, s, _ => { });
+        await usage.LoadAsync(Path);
+        var vm = new DeleteColumnsViewModel(Model, new ModelWriteFlow(Model, Pbi, s, s, s, s), new EditSession(), usage, s, _ => { }, async _ =>
+        {
+            s.Report = () => Report("Dobro");
+            await usage.Reports.AddCommand.ExecuteAsync(null);
+            return null;
+        });
+        Row(vm, "Dobro").IsSelected = true;
+        await vm.CheckCommand.ExecuteAsync(null);
+        vm.IsUnderstood = true;
+        await vm.DeleteCommand.ExecuteAsync(null);
+        Assert.Equal(2, usage.Reports.Items.Count);
+        Assert.StartsWith("O relatório mudou depois da conferência:\nvendas[Dobro]: ", vm.ErrorMessage);
+        Assert.DoesNotContain("backup", s.Log);
     }
 
     [Fact]

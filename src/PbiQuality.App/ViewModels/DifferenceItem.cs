@@ -18,6 +18,11 @@ public sealed class PropertyLine
     public string Name { get; }
     public bool IsDax { get; }
     public bool HasBefore { get; }
+
+    /// <summary>The control is also the one of the proposals of Claude, which marks the lines; here, there is always a "Antes".</summary>
+    public bool HidesBefore => false;
+    public string? BeforeMarks => null;
+    public string? AfterMarks => null;
     public bool HasAfter { get; }
     public string Before { get; }
     public string After { get; }
