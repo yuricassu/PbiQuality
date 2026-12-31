@@ -205,6 +205,8 @@ public sealed class VersionSharingTests : GitTestBed
     [InlineData("\"\" meta [IsParameterQuery=true, List={\"\", \"" + Password + "\"}, Type=\"Text\"]", "SenhaApi")]
     [InlineData("let a = 1 /* senha = \"" + Password + "\" */ in a", "Consulta")]
     [InlineData("let a = Web.Contents(\"https://exemplo.com\", [Headers=[Authorization=\"" + Password + "\"]]) in a", "Consulta")]
+    [InlineData("let a = Odbc.DataSource(\"dsn=x;pwd=$" + Password + "\") in a", "Consulta")]
+    [InlineData("\"@Dm1n2024\" meta [IsParameterQuery=true, Type=\"Text\"]", "SenhaApi")]
     public async Task A_password_blocks_even_when_the_version_says_there_is_none(string m, string name)
     {
         var desk = DeskOf("casa", Project().With("vendas.SemanticModel/definition/expressions.tmdl", $"expression {name} = {m}\n"));

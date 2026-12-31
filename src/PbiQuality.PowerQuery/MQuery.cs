@@ -36,9 +36,11 @@ internal sealed class MQuery
         "#infinity", "#nan",
     };
 
-    private MQuery(IReadOnlyList<MItem> items, IReadOnlyList<MStep> steps, int? resultStart, IReadOnlyList<(string Text, int Position)> comments) =>
-        (Items, Steps, ResultStart, Comments) = (items, steps, resultStart, comments);
+    private MQuery(IReadOnlyList<MToken> tokens, IReadOnlyList<MItem> items, IReadOnlyList<MStep> steps, int? resultStart, IReadOnlyList<(string Text, int Position)> comments) =>
+        (Tokens, Items, Steps, ResultStart, Comments) = (tokens, items, steps, resultStart, comments);
 
+    /// <summary>All of them, spaces and comments included: <see cref="MItem.Position"/> is an index of this list.</summary>
+    public IReadOnlyList<MToken> Tokens { get; }
     public IReadOnlyList<MItem> Items { get; }
     public IReadOnlyList<MStep> Steps { get; }
 
@@ -48,9 +50,9 @@ internal sealed class MQuery
     public IReadOnlyList<(string Text, int Position)> Comments { get; }
 
     /// <returns>Null when the text is empty or its strings, brackets or let…in do not close: nothing can be said about it.</returns>
-    public static MQuery? Parse(string? m)
+    public static MQuery? Parse(string? m, CancellationToken ct = default)
     {
-        var tokens = MTokenizer.Tokenize(m);
+        var tokens = MTokenizer.Tokenize(m, ct);
         if (tokens.Any(t => t.Kind == MTokenKind.Unknown)) return null;
 
         var comments = new List<(string, int)>();
@@ -71,6 +73,7 @@ internal sealed class MQuery
 
         for (var i = 0; i < significant.Count; i++)
         {
+            if (i % 4096 == 0) ct.ThrowIfCancellationRequested();
             var (token, position) = significant[i];
             var isName = token.Kind is MTokenKind.Name or MTokenKind.QuotedName;
 
@@ -134,7 +137,7 @@ internal sealed class MQuery
             items.Add(new MItem(token.Kind, token.Value, MRole.None, position));
         }
 
-        return open.Count > 0 ? null : new MQuery(items, steps, resultStart, comments);
+        return open.Count > 0 ? null : new MQuery(tokens, items, steps, resultStart, comments);
 
         void CloseStep()
         {

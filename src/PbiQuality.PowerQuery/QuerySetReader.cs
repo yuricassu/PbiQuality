@@ -61,7 +61,7 @@ public static partial class QuerySetReader
     public static IReadOnlyList<QueryFacts> Read(IReadOnlyList<QueryText> queries, Fingerprint? print = null)
     {
         ArgumentNullException.ThrowIfNull(queries);
-        var parsed = queries.Select(q => (Query: q, Parts: q.Texts.Select(MQuery.Parse).ToList())).ToList();
+        var parsed = queries.Select(q => (Query: q, Parts: q.Texts.Select(t => MQuery.Parse(t)).ToList())).ToList();
         var names = queries.Select(q => q.Name).ToHashSet(StringComparer.Ordinal);
         // The value of the queries that are only a text: parameters, mostly.
         var literals = new Dictionary<string, string>(StringComparer.Ordinal);
