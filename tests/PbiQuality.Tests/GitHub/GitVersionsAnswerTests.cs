@@ -159,7 +159,7 @@ public sealed class GitVersionsAnswerTests : GitTestBed
     }
 
     [Theory]
-    [InlineData("ana-lima,rui", "ana-lima,rui", 0, "", RemoteProblem.SignInFailed)] // one of the two, and git does not say which
+    [InlineData("ana-lima,rui", "ana-lima,rui", 0, "", RemoteProblem.UnknownAccount)] // one of the two, and git does not say which
     [InlineData("", "", 0, "", RemoteProblem.SignInFailed)]
     [InlineData("", "", 1, "fatal: User cancelled", RemoteProblem.SignInFailed)]
     [InlineData("", "", 1, "fatal: Could not resolve host: github.com", RemoteProblem.Offline)]

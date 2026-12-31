@@ -31,6 +31,8 @@ public enum RemoteProblem
     GitMissing,
     GitTooOld,
     SignInFailed,
+    /// <summary>The browser used one of several accounts that were here, and git does not tell which.</summary>
+    UnknownAccount,
     Offline,
     /// <summary>Anyone can see it: nothing is sent.</summary>
     Public,

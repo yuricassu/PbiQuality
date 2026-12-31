@@ -52,6 +52,7 @@
                                            AutomationProperties.HelpText="Abre o navegador na página de entrada do GitHub" Visibility="{Binding HasAccount, Converter={StaticResource BoolToVisibility}}" />
                             </DockPanel>
                             <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding AccountText}" Visibility="{Binding HasAccount, Converter={StaticResource InverseBoolToVisibility}}" />
+                            <ui:TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="{Binding ChangeAccountNote, Mode=OneTime}" Visibility="{Binding HasAccount, Converter={StaticResource BoolToVisibility}}" />
                         </StackPanel>
 
                         <!-- The folder of the report -->
@@ -96,7 +97,7 @@
                 </ui:PassiveScrollViewer>
                 <!-- Always in sight: only what is above scrolls -->
                 <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,16,0,0">
-                    <ui:Button x:Name="NextButton" Appearance="Primary" Margin="0,0,8,0" Content="{Binding NextText}" Command="{Binding NextCommand}"
+                    <ui:Button x:Name="NextButton" Appearance="Primary" Margin="0,0,8,0" Content="{Binding NextText}" Command="{Binding NextCommand}" AutomationProperties.HelpText="{Binding AccountText}"
                                Visibility="{Binding ShowsForm, Converter={StaticResource BoolToVisibility}}" />
                     <ui:Button x:Name="FinishButton" Appearance="Primary" Margin="0,0,8,0" Content="Conectar" Command="{Binding FinishCommand}"
                                Visibility="{Binding IsChoosingFolder, Converter={StaticResource BoolToVisibility}}" />
