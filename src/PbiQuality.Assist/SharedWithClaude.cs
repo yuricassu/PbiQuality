@@ -6,6 +6,17 @@ namespace PbiQuality.Assist;
 /// </summary>
 public static class SharedWithClaude
 {
+    /// <summary>
+    /// The number of the list that the user reads and allows. It goes up when something enters "Goes" or gets wider there, or leaves "NeverGoes": then every user is
+    /// asked again, and <see cref="NewSince"/> has to say what is new. Correcting a text does not count.
+    /// </summary>
+    public const int List = 1;
+
+    /// <summary>What goes now and did not go in that list. Each line of <see cref="Goes"/> that got wider or is new, by the number of the list that brought it.</summary>
+    public static IReadOnlyList<string> NewSince(int list) => [.. Added.Where(a => a.List > list).Select(a => a.Line)];
+
+    private static readonly (int List, string Line)[] Added = [];
+
     public static IReadOnlyList<string> Goes { get; } =
     [
         "O nome do arquivo e o de cada relatório da lista, os nomes de tabelas, colunas, medidas e páginas, e os tipos de visual, com a quantidade",

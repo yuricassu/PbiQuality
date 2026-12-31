@@ -72,9 +72,7 @@ public sealed partial class MainViewModel : ObservableObject
         _desk.Written += OnProposalsWritten;
         _link = claude.Link(_desk, ui);
         Proposals = new ProposalsViewModel(_desk);
-        Claude = new ClaudeViewModel(_link, () => FileName, claude.ShowExtension);
-        Proposals.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ProposalsViewModel.IsNeeded)) OnPropertyChanged(nameof(ShowsProposals)); };
-        Claude.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ClaudeViewModel.IsOn)) OnPropertyChanged(nameof(ShowsProposals)); };
+        Claude = new ClaudeViewModel(_link, claude.Consent, claude.Blocks, claude.ShowExtension);
     }
 
     public ObservableCollection<PowerBiInstance> Instances { get; } = [];
@@ -85,11 +83,39 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>"Propostas do Claude"; null when the window was built without the services for it (tests).</summary>
     public ProposalsViewModel? Proposals { get; }
 
-    /// <summary>The card of Configurações; null as above.</summary>
+    /// <summary>"Conexão", in the same page; null as above.</summary>
     public ClaudeViewModel? Claude { get; }
 
-    /// <summary>The page is in the menu only while there is a reason: most people never turn Claude on.</summary>
-    public bool ShowsProposals => Claude?.IsOn == true || Proposals?.IsNeeded == true;
+    /// <summary>The page "Claude" shows "Conexão", and not "Propostas".</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsProposalsView))]
+    private bool _showsConnection;
+    public bool ShowsProposalsView { get => !ShowsConnection; set { if (value) ShowsConnection = false; } }
+    partial void OnShowsConnectionChanged(bool value) => TellClaudePage();
+    private bool _isClaudePageOpen, _isViewChosen;
+
+    /// <summary>From the menu it opens where there is something to do; from the footer, in what was clicked.</summary>
+    public void OnClaudePageShown(bool isOpen)
+    {
+        _isClaudePageOpen = isOpen;
+        if (isOpen && !_isViewChosen) ShowsConnection = Proposals?.IsNeeded != true;
+        _isViewChosen = false;
+        TellClaudePage();
+    }
+
+    private void TellClaudePage()
+    {
+        if (Proposals is not null) Proposals.IsOpen = _isClaudePageOpen && !ShowsConnection;
+    }
+
+    private void OpenClaudePage(bool connection)
+    {
+        (ShowsConnection, _isViewChosen) = (connection, !_isClaudePageOpen);
+        ProposalsPageRequested?.Invoke();
+    }
+
+    [RelayCommand]
+    private void OpenConnection() => OpenClaudePage(connection: true);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSearching), nameof(IsChoosing), nameof(IsNoInstance), nameof(IsLoading), nameof(IsError), nameof(IsReady), nameof(IsBusy))]
@@ -108,7 +134,6 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private VersionsViewModel? _versions;
 
     [ObservableProperty] private string? _snapshotWarning;
-    [ObservableProperty] private bool _snapshotSaved;
 
     /// <summary>Last writes and drafts: survive the reload that follows a write. A manual reload clears only the writes.</summary>
     public EditSession Edits { get; } = new();
@@ -142,7 +167,7 @@ public sealed partial class MainViewModel : ObservableObject
     public event Action? ProposalsPageRequested;
 
     [RelayCommand]
-    private void OpenProposals() => ProposalsPageRequested?.Invoke();
+    private void OpenProposals() => OpenClaudePage(connection: false);
 
     /// <summary>Raised to show "Colunas e tabelas", already on the right list.</summary>
     public event Action? StructurePageRequested;
@@ -565,7 +590,6 @@ public sealed partial class MainViewModel : ObservableObject
         State = ShellState.Loading;
         LoadingStep = "Lendo o modelo…";
         SnapshotWarning = null;
-        SnapshotSaved = false;
         _desk?.Pause();
 
         ModelViewModel model;
@@ -639,8 +663,8 @@ public sealed partial class MainViewModel : ObservableObject
             if (_desk is not null && writes is not null)
             {
                 Proposals!.SetModel(snapshot); // first: the page asks for the numbers as soon as the desk has the new reading
-                var isAnother = !_desk.SetModel(instance, snapshot, writes, () => model.Usage.Reports.ReadAgainAsync(snapshot));
-                _ = Claude!.OnModelReadAsync(isAnother);
+                _desk.SetModel(instance, snapshot, writes, () => model.Usage.Reports.ReadAgainAsync(snapshot));
+                _ = Claude!.OnModelReadAsync(snapshot.DatabaseId, instance.DisplayName, path); // another model closes the pipe right here
             }
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
@@ -686,7 +710,6 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             await _store.SaveAsync(model.Snapshot, instance.FileName);
-            SnapshotSaved = true;
         }
         catch (Exception ex)
         {

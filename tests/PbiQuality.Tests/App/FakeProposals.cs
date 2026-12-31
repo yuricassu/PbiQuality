@@ -180,9 +180,14 @@ internal sealed class FakeLink : IClaudeLink
     public string? Problem { get; set; }
     public Exception? Throws { get; set; }
 
-    public async Task<string?> TurnOnAsync()
+    public event Action? Refused;
+    public ClaudeReport? Report { get; private set; }
+    public Func<bool>? MayRead { get; private set; }
+
+    public async Task<string?> TurnOnAsync(ClaudeReport report, Func<bool> mayRead)
     {
         TurnedOn++;
+        (Report, MayRead) = (report, mayRead);
         await Task.Yield();
         if (Throws is not null) throw Throws;
         if (Problem is not null) return Problem;
@@ -193,10 +198,18 @@ internal sealed class FakeLink : IClaudeLink
 
     public async Task TurnOffAsync()
     {
-        await Task.Yield();
-        if (Throws is not null) throw Throws;
         State = ClaudeLinkState.Off;
         Changed?.Invoke();
+        await Task.Yield();
+        if (Throws is not null) throw Throws;
+    }
+
+    /// <summary>As the real one, when an answer is refused.</summary>
+    public void Refuse()
+    {
+        State = ClaudeLinkState.Off;
+        Changed?.Invoke();
+        Refused?.Invoke();
     }
 
     public bool IsClosed { get; private set; }
@@ -205,7 +218,22 @@ internal sealed class FakeLink : IClaudeLink
     public void Read(DateTimeOffset at, string what)
     {
         State = ClaudeLinkState.Connected;
-        Readings = [new(at, what), .. Readings];
+        Readings = [new(at, what, Report ??= new("Vendas")), .. Readings];
         Changed?.Invoke();
     }
+}
+
+internal sealed class FakeConsent : IClaudeConsentStore, IClaudeBlockStore
+{
+    public int? List { get; set; }
+    public HashSet<string> Blocked { get; } = [];
+    public Exception? Throws { get; set; }
+
+    public int? Read() => List;
+    public void Allow(int list) { Fail(); List = list; }
+    public void Forget() { Fail(); List = null; }
+    public bool IsBlocked(string? path, string name) => path is null ? Blocked.Any(b => System.IO.Path.GetFileNameWithoutExtension(b) == name) : Blocked.Contains(path);
+    public void Block(string path) { Fail(); Blocked.Add(path); }
+    public void Unblock(string path) { Fail(); Blocked.Remove(path); }
+    private void Fail() { if (Throws is not null) throw Throws; }
 }

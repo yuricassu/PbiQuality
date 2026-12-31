@@ -9,7 +9,7 @@
     xmlns:vm="clr-namespace:PbiQuality.App.ViewModels"
     xmlns:controls="clr-namespace:PbiQuality.App.Views.Controls"
     mc:Ignorable="d"
-    Title="Propostas do Claude">
+    Title="Claude">
     <Page.Resources>
         <!-- In the lowest window the page itself does not scroll: the list and the middle of the detail do, and the buttons are always in sight -->
         <sys:Double x:Key="ProposalsMinContent">380</sys:Double>
@@ -52,7 +52,16 @@
         </Grid.RowDefinitions>
 
         <StackPanel x:Name="Header">
-            <ui:TextBlock Style="{StaticResource PageTitle}" Text="Propostas do Claude" />
+            <ui:TextBlock Style="{StaticResource PageTitle}" Text="Claude" />
+            <WrapPanel Margin="0,4,0,8" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Page}}">
+                <RadioButton Style="{StaticResource FilterChip}" IsChecked="{Binding ShowsProposalsView}">
+                    <TextBlock Style="{StaticResource ChipText}" Text="Propostas" />
+                </RadioButton>
+                <RadioButton Style="{StaticResource FilterChip}" IsChecked="{Binding ShowsConnection}">
+                    <TextBlock Style="{StaticResource ChipText}" Text="Conexão" />
+                </RadioButton>
+            </WrapPanel>
+            <StackPanel Visibility="{Binding DataContext.ShowsProposalsView, RelativeSource={RelativeSource AncestorType=Page}, Converter={StaticResource BoolToVisibility}}">
             <ui:TextBlock Style="{StaticResource PageSubtitle}" Margin="0,0,0,12" Text="{Binding Subtitle}" />
             <!-- The last write with its Desfazer, or why nothing was written. As WriteNoticeTemplate: an InfoBar does not show buttons in this WPF-UI version. -->
             <Border Margin="0,0,0,12" Visibility="{Binding HasNotice, Converter={StaticResource BoolToVisibility}}">
@@ -104,22 +113,30 @@
                     </TextBox>
                 </StackPanel>
             </Border>
+            </StackPanel>
             <!-- Said, and not shown: the list and the messages show the same -->
             <ui:TextBlock x:Name="NewsText" Height="0" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
 
+        <!-- "Conexão" -->
+        <ui:PassiveScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Page}}"
+                                Visibility="{Binding ShowsConnection, Converter={StaticResource BoolToVisibility}}">
+            <controls:ClaudeCard DataContext="{Binding Claude}" MaxWidth="1000" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,16,0" />
+        </ui:PassiveScrollViewer>
+
+        <Grid Grid.Row="1" Visibility="{Binding DataContext.ShowsProposalsView, RelativeSource={RelativeSource AncestorType=Page}, Converter={StaticResource BoolToVisibility}}">
         <!-- Nothing to decide -->
-        <ContentControl x:Name="EmptyState" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="480" IsTabStop="True" FocusVisualStyle="{DynamicResource DefaultControlFocusVisualStyle}"
+        <ContentControl x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="480" IsTabStop="True" FocusVisualStyle="{DynamicResource DefaultControlFocusVisualStyle}"
                         AutomationProperties.Name="Nenhuma proposta esperando" Visibility="{Binding HasRows, Converter={StaticResource InverseBoolToVisibility}}">
             <StackPanel Margin="8">
                 <ui:SymbolIcon Symbol="Sparkle24" FontSize="40" HorizontalAlignment="Center" Margin="0,0,0,12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 <ui:TextBlock FontTypography="BodyStrong" HorizontalAlignment="Center" Text="Nenhuma proposta esperando" />
                 <ui:TextBlock FontTypography="Body" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0"
-                              Text="Peça no aplicativo do Claude, por exemplo: &quot;Escreva a descrição das medidas da tabela Vendas&quot;." />
+                              Text="Com o Claude ligado em Conexão, peça no aplicativo dele, por exemplo: &quot;Escreva a descrição das medidas da tabela Vendas&quot;." />
             </StackPanel>
         </ContentControl>
 
-        <Grid Grid.Row="1" Visibility="{Binding HasRows, Converter={StaticResource BoolToVisibility}}">
+        <Grid Visibility="{Binding HasRows, Converter={StaticResource BoolToVisibility}}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="280" />
                 <ColumnDefinition Width="24" />
@@ -434,6 +451,7 @@
                     </Border>
                 </DockPanel>
             </ui:Card>
+        </Grid>
         </Grid>
     </Grid>
 </Page>

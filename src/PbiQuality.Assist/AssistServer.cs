@@ -11,10 +11,14 @@ namespace PbiQuality.Assist;
 /// slow or broken takes only its own place.
 /// On the thread of the window, call <see cref="Stop"/>, or await <see cref="DisposeAsync"/>; never block on it: what is being answered may be waiting for that thread.
 /// </summary>
-public sealed class AssistServer(AssistAnswers answers) : IAsyncDisposable
+/// <param name="mayRead">Asked before each request and again before its answer leaves, on a thread of the pipe: the user may have said no in another window.</param>
+public sealed class AssistServer(AssistAnswers answers, Func<bool>? mayRead = null) : IAsyncDisposable
 {
     /// <summary>Claude opens two copies of pbiq-mcp.exe, and each one may ask for several things at the same time. The next one waits for a free place.</summary>
     internal const int Places = 16;
+
+    /// <summary>It may not read any more, and is already off. Once, on a thread of the pipe.</summary>
+    public event Action? Refused;
 
     private readonly CancellationTokenSource _stop = new();
     private readonly object _lock = new();
@@ -120,7 +124,9 @@ public sealed class AssistServer(AssistAnswers answers) : IAsyncDisposable
     {
         AssistRequest request;
         using (var clock = Clock()) request = await AssistPipe.ReadAsync<AssistRequest>(pipe, clock.Token).ConfigureAwait(false);
+        if (IsRefused()) return;
         var response = await answers.AnswerAsync(request, _stop.Token).ConfigureAwait(false);
+        if (IsRefused()) return;
         using (var clock = Clock())
         {
             await AssistPipe.WriteAsync(pipe, response, clock.Token).ConfigureAwait(false);
@@ -128,6 +134,20 @@ public sealed class AssistServer(AssistAnswers answers) : IAsyncDisposable
             await pipe.ReadAsync(new byte[1], clock.Token).ConfigureAwait(false);
         }
     }
+
+    /// <summary>What cannot be asked counts as a no.</summary>
+    private bool IsRefused()
+    {
+        bool isAllowed;
+        try { isAllowed = mayRead?.Invoke() ?? true; }
+        catch (Exception) { isAllowed = false; }
+        if (isAllowed) return false;
+        Stop();
+        if (Interlocked.Exchange(ref _isRefused, 1) == 0) Refused?.Invoke();
+        return true;
+    }
+
+    private int _isRefused;
 
     private CancellationTokenSource Clock()
     {

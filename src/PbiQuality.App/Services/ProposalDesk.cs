@@ -61,8 +61,7 @@ public sealed class ProposalDesk(ClaudeServices services, SynchronizationContext
     /// The model was read. The proposals about what is as it was go on; the others are outdated. Claude only reads again after <see cref="Publish"/>.
     /// </summary>
     /// <param name="readReports">Reads every report of the list again.</param>
-    /// <returns>False when it is another model: what the person let Claude read was the one of before.</returns>
-    public bool SetModel(PowerBiInstance instance, ModelSnapshot model, ModelWriteFlow writes, Func<Task<UsageAnalysis?>> readReports)
+    public void SetModel(PowerBiInstance instance, ModelSnapshot model, ModelWriteFlow writes, Func<Task<UsageAnalysis?>> readReports)
     {
         var isSame = _opened is null || _opened.Model.DatabaseId == model.DatabaseId;
         _reading++;
@@ -76,7 +75,6 @@ public sealed class ProposalDesk(ClaudeServices services, SynchronizationContext
         _all = [.. _all.Select(p => p.Status != ProposalStatus.Waiting ? p
             : p.DatabaseId == model.DatabaseId && IsAsItWas(p.Change, model, values) ? p with { Reading = _reading } : p with { Status = ProposalStatus.Outdated })];
         Changed?.Invoke();
-        return isSame;
     }
 
     /// <summary>What the pages know of the model that <see cref="SetModel"/> gave. Again each time it changes: another report, a finding ignored.</summary>

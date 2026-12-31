@@ -270,3 +270,26 @@ public class WhatGoesToClaudeTests
         Assert.Empty(types.SelectMany(t => t.GetProperties()).Select(p => JsonNamingPolicy.SnakeCaseLower.ConvertName(p.Name)).Where(n => n != "equality_contract").Except(decided));
     }
 }
+
+/// <summary>What the user allowed is a list with a number: another list has to be a decision.</summary>
+public class TheListOfClaudeTests
+{
+    [Fact]
+    public void A_list_that_changed_needs_a_decision_about_its_number()
+    {
+        var text = string.Join("\n", SharedWithClaude.Goes.Append("--").Concat(SharedWithClaude.NeverGoes));
+        var print = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)))[..16];
+        Assert.True((SharedWithClaude.List, print) == (1, "845CF42D9D0B5785"), $"A lista do que vai para o Claude mudou ({print}). Se algo entrou ou se ampliou em Goes, ou saiu de NeverGoes: "
+            + "suba SharedWithClaude.List e diga as linhas novas em Added, porque o usuário precisa autorizar de novo (regra 1). Se só o texto foi corrigido, troque a impressão aqui.");
+    }
+
+    [Fact]
+    public void What_is_new_is_a_line_that_goes() => Assert.All(SharedWithClaude.NewSince(0), line => Assert.Contains(line, SharedWithClaude.Goes));
+
+    /// <summary>A new number without what is new would ask again without saying why.</summary>
+    [Fact]
+    public void Each_new_list_says_what_it_brought()
+    {
+        for (var list = 1; list < SharedWithClaude.List; list++) Assert.NotEmpty(SharedWithClaude.NewSince(list));
+    }
+}

@@ -66,8 +66,6 @@
             </StackPanel>
         </ui:Card>
 
-        <controls:ClaudeCard DataContext="{Binding Claude}" Margin="{StaticResource CardSpacing}" Visibility="{Binding Converter={StaticResource EmptyToCollapsed}}" />
-
         <ui:Card Padding="{StaticResource CardPadding}" Margin="{StaticResource CardSpacing}"
                  Visibility="{Binding IsInstalled, Mode=OneTime, Converter={StaticResource BoolToVisibility}}">
             <StackPanel>

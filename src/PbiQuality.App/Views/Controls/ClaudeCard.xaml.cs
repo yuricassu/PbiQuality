@@ -7,11 +7,11 @@ using PbiQuality.App.ViewModels;
 
 namespace PbiQuality.App.Views.Controls;
 
-/// <summary>The card "Claude" of Configurações: how the link is, what was read, and the question before it is turned on.</summary>
+/// <summary>"Conexão", in the page "Claude": how the link is, what was read, and the question before the user allows it.</summary>
 public partial class ClaudeCard : UserControl
 {
-    /// <summary>What the window has around the card: its title, the footer and a margin.</summary>
-    private const double Around = 152;
+    /// <summary>What the window has around the card: its title, the head of the page, the footer and a margin.</summary>
+    private const double Around = 264;
 
     private ClaudeViewModel? _claude;
     private Window? _window;
