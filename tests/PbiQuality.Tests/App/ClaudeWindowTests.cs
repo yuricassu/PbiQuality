@@ -154,7 +154,7 @@ public sealed class ClaudeWindowTests : IDisposable
 
         public async Task<bool> ConfirmAsync(string title, string message, string primary, string cancel)
         {
-            LastQuestion = message;
+            LastQuestion = $"{title}\n{message}";
             if (Asking is not null) await Asking();
             return Yes;
         }
@@ -411,6 +411,129 @@ public sealed class ClaudeWindowTests : IDisposable
         await window.QuietAsync();
         Assert.Equal(isUsed, window.Measures.Contains("Dobro"));
         if (isUsed) Assert.Contains("Resumo", window.Page.Notice!.Message);
+        window.Vm.Close();
+    });
+
+    // ---- "Restaurar de um backup" ----
+
+    private static async Task<RestoreViewModel> RestoreAsync(Window window)
+    {
+        var page = window.Vm.Model!.Restore!;
+        await page.LoadAsync();
+        return page;
+    }
+
+    [Fact]
+    public Task The_DAX_of_a_backup_comes_back_and_can_be_changed_back() => UiThread.Run(async () =>
+    {
+        var window = await new Window(_folder).OnAsync();
+        await window.QuietAsync();
+        await window.ProposeAsync(Dax("Total", "1"), Dax("Meta", "11"));
+        await window.ClickWriteAsync("Total");
+        await window.QuietAsync();
+        Assert.True(window.Page.ShowUndo);
+
+        var page = await RestoreAsync(window);
+        Assert.Null(page.RestoredName);
+        Assert.Equal(("DAX de [Total]", "Feito antes de gravar uma proposta do Claude", "Deste arquivo"), (page.Selected!.What, page.Selected.KindText, page.Selected.Group));
+        var row = Assert.IsType<MeasureBackupRow>(Assert.Single(page.Rows));
+        Assert.Equal(("[Total]", "1", "SUM ( Vendas[Valor] )", true, false), (row.Reference, row.CurrentText, row.NewText, row.IsSelected, row.IsWarning));
+        Assert.Equal(("Restaurar o DAX…", "1 de 1 medida marcada", null), (page.RestoreText, page.MarkedText, page.Hint));
+
+        window.Yes = false;
+        await page.RestoreCommand.ExecuteAsync(null);
+        Assert.Equal(("1", 1, null), (window.Measures["Total"].Expression, Backups, page.ErrorTitle));
+        window.Yes = true;
+        window.Errors = [new("Medida [Alvo]", "x")];
+        await page.RestoreCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        Assert.StartsWith("Restaurar o DAX de Total?\nBackup de ", window.LastQuestion);
+        Assert.DoesNotContain("Atenção", window.LastQuestion);
+        Assert.Equal(("SUM ( Vendas[Valor] )", 2), (window.Measures["Total"].Expression, Backups));
+        Assert.Equal(["undone", "waiting"], await window.StatusesAsync());
+        Assert.Equal((false, null), (window.Page.ShowUndo, window.Page.Notice)); // "gravado" is not true any more
+
+        page = await RestoreAsync(window);
+        Assert.StartsWith("DAX de Total restaurado. Passou a dar erro no modelo: Medida [Alvo].", page.RestoredName);
+        Assert.Equal("Feito antes de restaurar outro backup", page.Selected!.KindText);
+        await page.RestoreCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        Assert.Equal(("1", 3), (window.Measures["Total"].Expression, Backups));
+
+        await window.Vm.ReloadCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        page = await RestoreAsync(window);
+        Assert.Null(page.RestoredName); // told once
+        page.Selected = page.Items[1]; // the one before it has the DAX that is there now
+        Assert.Equal((0, "O modelo já está igual a este backup."), (page.Rows.Count, page.Hint));
+        window.Vm.Close();
+    });
+
+    [Fact]
+    public Task A_newer_DAX_is_not_marked_and_one_that_Power_BI_does_not_take_does_not_come_back() => UiThread.Run(async () =>
+    {
+        var window = await new Window(_folder).OnAsync();
+        await window.QuietAsync();
+        await window.ProposeAsync(Dax("Total", "1"));
+        await window.ClickWriteAsync("Total");
+        window.Measures["Total"].Expression = "3";
+        await window.Vm.ReloadCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+
+        var page = await RestoreAsync(window);
+        var row = Assert.Single(page.Rows);
+        Assert.Equal((false, true, "Marque o que quer restaurar."), (row.IsSelected, row.IsWarning, page.Hint));
+        Assert.False(page.RestoreCommand.CanExecute(null));
+        row.IsSelected = true;
+        window.DaxProblem = new(DaxProblemKind.UnknownName);
+        await page.RestoreCommand.ExecuteAsync(null);
+        Assert.Equal(("3", 1, "Nada foi restaurado"), (window.Measures["Total"].Expression, Backups, page.ErrorTitle));
+        Assert.Contains("que não existe", page.ErrorMessage);
+
+        window.DaxProblem = null;
+        await page.RestoreCommand.ExecuteAsync(null);
+        Assert.Contains("Atenção: o DAX mudou depois deste backup", window.LastQuestion);
+        Assert.Equal(("SUM ( Vendas[Valor] )", 2), (window.Measures["Total"].Expression, Backups));
+        window.Vm.Close();
+    });
+
+    [Fact]
+    public Task A_created_measure_leaves_only_as_it_was_created_and_without_use() => UiThread.Run(async () =>
+    {
+        var window = await new Window(_folder).OnAsync();
+        await window.QuietAsync();
+        await window.ProposeAsync(NewMeasure("Nova", "[Total] * 2"));
+        await window.ClickWriteAsync("Nova");
+        await window.QuietAsync();
+
+        window.Shown.Add("Nova");
+        var page = await RestoreAsync(window);
+        Assert.Equal(("Medida criada: [Nova]", "Excluir a medida…", "(a medida não existia)"), (page.Selected!.What, page.RestoreText, page.Rows[0].NewText));
+        await page.RestoreCommand.ExecuteAsync(null);
+        Assert.Contains("[Nova] é usada em", page.ErrorMessage);
+        window.Shown.Remove("Nova");
+
+        (window.Measures["Nova"].Expression, window.Measures["Nova"].DisplayFolder) = ("[Total] * 3", "Vendas");
+        await window.Vm.ReloadCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        page = await RestoreAsync(window);
+        Assert.Contains("mudou no Power BI depois de criada (o DAX e a pasta).", page.Rows[0].StateText);
+        Assert.Equal((false, "Este backup não pode ser restaurado. O motivo está na medida."), (page.RestoreCommand.CanExecute(null), page.Hint));
+
+        (window.Measures["Nova"].Expression, window.Measures["Nova"].DisplayFolder) = ("[Total] * 2", "");
+        await window.Vm.ReloadCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        page = await RestoreAsync(window);
+        await page.RestoreCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        Assert.StartsWith("Excluir a medida \"Nova\"?", window.LastQuestion);
+        Assert.False(window.Measures.Contains("Nova"));
+        Assert.Equal(["undone"], await window.StatusesAsync());
+
+        page = await RestoreAsync(window);
+        Assert.StartsWith("Medida \"Nova\" excluída.", page.RestoredName);
+        Assert.Equal(("Medida excluída: [Nova]", false, "[Total] * 2"), (page.Selected!.What, page.CanMark, page.Rows[0].NewText));
+        Assert.Contains("a ferramenta não a cria de novo", page.Rows[0].StateText);
         window.Vm.Close();
     });
 

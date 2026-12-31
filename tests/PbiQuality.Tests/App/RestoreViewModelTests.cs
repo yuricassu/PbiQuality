@@ -70,6 +70,52 @@ public class RestoreViewModelTests
         return vm;
     }
 
+    // ---- One measure, of a proposal of Claude ----
+
+    private static BackupEntry MeasureEntry(int day, BackupOrigin origin, MeasureWrite write, bool isTrusted = true) =>
+        new($"m{day}.json", Entry(day, origin).Backup with { Kind = WriteKind.Proposal, Measure = write }, origin) { IsTrusted = isTrusted };
+
+    private static MeasureWrite Wrote(string name, string before, string after) => new() { Edit = new("medidas", name, null, before, after) };
+
+    [Fact]
+    public async Task A_backup_of_a_measure_without_its_file_is_only_restored_after_the_user_says_it_is_of_this_model()
+    {
+        var s = new Services { List = new BackupList([Entry(20, BackupOrigin.ThisFile, Format("a", "", "#,0"))], 0)
+        {
+            Measures = [MeasureEntry(22, BackupOrigin.Unknown, Wrote("a", "2", "1")), MeasureEntry(21, BackupOrigin.ThisFile, Wrote("b", "2", "1")), MeasureEntry(19, BackupOrigin.Unknown, Wrote("de outro", "2", "1"))],
+        } };
+        var asked = new List<(string Path, WriteConfirmation Question)>();
+        var vm = new RestoreViewModel(Model, Pbi, new ModelWriteFlow(Model, Pbi, s, s, s), s, (from, question) => { asked.Add((from.Path, question)); return Task.FromResult<WriteFailure?>(new("Nada foi restaurado", "porque sim", null)); });
+        await vm.LoadAsync();
+        Assert.Equal(["DAX de [b]", "Formato de [a]", "DAX de [a]"], vm.Items.Select(i => i.What)); // newest first, and the ones of this file before
+        Assert.Contains("1 backup é de outro arquivo", vm.LeftOutText);
+
+        vm.Selected = vm.Items[2];
+        Assert.Equal((true, "Confirme que o backup é deste modelo."), (vm.NeedsConfirmation, vm.Hint));
+        Assert.StartsWith("A medida existe neste modelo.", vm.Selected.OriginHelp);
+        Assert.False(vm.RestoreCommand.CanExecute(null));
+        vm.IsOriginConfirmed = true;
+        await vm.RestoreCommand.ExecuteAsync(null);
+        var (path, question) = Assert.Single(asked);
+        Assert.Equal(("m22.json", "Restaurar o DAX de a?"), (path, question.Title));
+        Assert.Contains("Você confirmou que é deste modelo.", question.Message);
+        Assert.Equal(("Nada foi restaurado", "porque sim"), (vm.ErrorTitle, vm.ErrorMessage));
+        Assert.Empty(s.Written);
+    }
+
+    [Fact]
+    public async Task A_backup_of_a_measure_without_the_seal_is_shown_and_not_restored()
+    {
+        var s = new Services { List = new BackupList([], 0) { Measures = [MeasureEntry(22, BackupOrigin.ThisFile, Wrote("a", "2", "1"), isTrusted: false)] } };
+        var vm = new RestoreViewModel(Model, Pbi, new ModelWriteFlow(Model, Pbi, s, s, s), s, (_, _) => throw new InvalidOperationException());
+        await vm.LoadAsync();
+        var row = Assert.Single(vm.Rows);
+        Assert.Equal((false, "2", "1"), (row.CanSelect, row.NewText, row.CurrentText));
+        Assert.StartsWith("Este backup foi alterado ou é de outro computador", row.StateText);
+        row.IsSelected = true;
+        Assert.Equal((0, false), (vm.MarkedCount, vm.RestoreCommand.CanExecute(null)));
+    }
+
     [Fact]
     public async Task The_newest_backup_of_this_file_is_open_with_only_the_safe_values_marked()
     {

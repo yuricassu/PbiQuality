@@ -512,7 +512,7 @@ public sealed class ProposalWriteTests : IDisposable
         _pbi.Log.Clear();
 
         Assert.Equal("O DAX de [Total] mudou no Power BI depois da gravação.", (await _pbi.Flow().UndoProposalsAsync(dax, Question, Fine, Reports()))?.Message);
-        Assert.StartsWith("A medida [Margem] mudou no Power BI depois de criada.", (await _pbi.Flow().UndoProposalsAsync(margin, Question, Fine, Reports()))?.Message);
+        Assert.StartsWith("A medida [Margem] mudou no Power BI depois de criada (", (await _pbi.Flow().UndoProposalsAsync(margin, Question, Fine, Reports()))?.Message);
         Assert.Equal(("3", "Outra"), (_pbi.Sales.Measures["Total"].Expression, _pbi.Sales.Measures["Margem"].Description));
         _pbi.Sales.Measures.Remove("Margem");
         Assert.StartsWith("A medida [Margem] não está mais", (await _pbi.Flow().UndoProposalsAsync(margin, Question, Fine, Reports()))?.Message);

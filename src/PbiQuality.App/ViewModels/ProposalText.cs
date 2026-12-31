@@ -2,6 +2,7 @@ using System.Globalization;
 using PbiQuality.App.Services;
 using PbiQuality.Core;
 using PbiQuality.Core.Proposals;
+using Wpf.Ui.Controls;
 
 using static PbiQuality.App.ViewModels.ChangeText;
 
@@ -184,6 +185,39 @@ internal static class ProposalText
                 return new($"Desfazer {n}?", string.Join("\n", Lines(changes.Select(c => $"{Property(c.Property)} de {Short(Reference(c.Table, c.Name, c.Property))}: volta a {Quote(c.Property, c.Before)}").ToList()))
                     + $"\n\n{asWritten}\n\nOs valores atuais vão para um backup.", $"Desfazer {n}");
         }
+    }
+
+    // ---- Before restoring a backup ----
+
+    /// <param name="isUnknown">The backup does not say of which file it is, and the user said that it is of this one.</param>
+    public static WriteConfirmation ForRestore(RestoreMeasure plan, string when, bool isUnknown)
+    {
+        var (name, table) = (ValueRow.OneLine(plan.Current?.Name ?? plan.Saved.Name, 200), ValueRow.OneLine(plan.Current?.Table ?? plan.Saved.Table, 200));
+        var parts = new List<string> { $"Backup de {when}. Tabela {table}." };
+        if (plan.Saved.Created is not null)
+        {
+            parts.Add("Ela foi criada por uma proposta do Claude. Só é excluída se ninguém a mudou e nada a usa.");
+            parts.Add("Antes, salve o relatório no Power BI Desktop: a ferramenta não vê um visual que ainda não foi salvo.");
+        }
+        else
+        {
+            parts.Add("A medida volta ao DAX que está no backup, e os números dos visuais que a usam podem mudar.");
+            if (plan.State == RestoreState.Changed) parts.Add("Atenção: o DAX mudou depois deste backup, e essa mudança será substituída.");
+        }
+        if (isUnknown) parts.Add("O backup não diz de que arquivo é. Você confirmou que é deste modelo.");
+        parts.Add(plan.Saved.Created is not null ? $"A definição dela vai para um backup, mas a ferramenta não cria a medida de novo. O Ctrl+Z do Power BI não desfaz. {Keep}"
+            : $"O DAX atual vai para um backup novo, e dá para voltar a ele por esta mesma página. O Ctrl+Z do Power BI não desfaz. {Keep}");
+        return plan.Saved.Created is not null
+            ? new($"Excluir a medida {InQuotes(name)}?", string.Join("\n\n", parts), "Excluir a medida")
+            : new($"Restaurar o DAX de {name}?", string.Join("\n\n", parts), "Restaurar este DAX");
+    }
+
+    /// <summary>After it, and after the model was read again.</summary>
+    public static ProposalNotice Restored(ProposalBatch batch)
+    {
+        var (name, isDeleted) = (ValueRow.OneLine(batch.Measure!.Name, 200), batch.Measure.Deleted is not null);
+        return new(batch.NewErrors.Count > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success, isDeleted ? $"Medida {InQuotes(name)} excluída" : $"DAX de {name} restaurado",
+            NewErrors(batch.NewErrors) + (isDeleted ? "A definição dela está no backup mais novo da lista. " : "O DAX que estava no lugar foi para o backup mais novo da lista. ") + Keep);
     }
 
     // ---- After ----

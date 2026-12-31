@@ -1,4 +1,5 @@
 using PbiQuality.Analysis.Usage;
+using PbiQuality.App.ViewModels;
 using PbiQuality.Core;
 using PbiQuality.Core.Proposals;
 using PbiQuality.Dax;
@@ -174,12 +175,12 @@ public sealed partial class ModelWriteFlow
             : new(NothingRestored, WhyNot(plan), null);
     }
 
-    private static string WhyNot(RestoreMeasure plan) => plan.State switch
+    internal static string WhyNot(RestoreMeasure plan) => plan.State switch
     {
         RestoreState.Missing when plan.Saved.Deleted is not null => $"A medida [{plan.Saved.Name}] foi excluída, e a ferramenta não a cria de novo. A definição dela está no backup.",
         RestoreState.Missing => $"A medida [{plan.Saved.Name}] não está mais no modelo: foi excluída, renomeada ou trocada por outra com o mesmo nome.",
         RestoreState.AlreadyThere => $"A medida [{plan.Saved.Name}] já está como no backup.",
-        _ when plan.Saved.Created is not null => $"A medida [{plan.Saved.Name}] mudou no Power BI depois de criada. A ferramenta só exclui o que criou e ninguém mudou. Se não precisa dela, exclua no Power BI Desktop.",
+        _ when plan.Saved.Created is not null => $"A medida [{plan.Saved.Name}] mudou no Power BI depois de criada{(plan.Differences.Count == 0 ? "" : $" ({ChangeText.Join(plan.Differences)})")}. A ferramenta só exclui o que criou e ninguém mudou. Se não precisa dela, exclua no Power BI Desktop.",
         _ when string.IsNullOrWhiteSpace(plan.Current?.Expression) => $"A medida [{plan.Saved.Name}] está sem DAX no Power BI, e a ferramenta só troca um DAX por outro. O anterior está no backup.",
         _ => $"O DAX de [{plan.Saved.Name}] mudou no Power BI depois da gravação.",
     };

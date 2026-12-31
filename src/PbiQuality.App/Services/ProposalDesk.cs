@@ -279,10 +279,20 @@ public sealed class ProposalDesk(ClaudeServices services, SynchronizationContext
     {
         if (NotReady is { } why) return new(NothingRestored, why, null);
         if (_opened is not { } opened || _last is not { CanUndo: true } last) return new(NothingRestored, "Não há uma gravação deste modelo para desfazer.", null);
-        return await opened.Writes.UndoProposalsAsync(last, question,
-            async write => write.Edit is { } edit && await DaxProblemOfAsync(opened, new ProposedChange.Dax(edit), CancellationToken.None) is { } problem ? new(NothingRestored, problem, null) : null,
-            opened.ReadReports);
+        return await opened.Writes.UndoProposalsAsync(last, question, write => LookAtAsync(opened, write), opened.ReadReports);
     }
+
+    /// <summary>"Restaurar de um backup": what a backup of one measure gives back, with the same checks as Desfazer.</summary>
+    /// <param name="from">Of this model: when the backup does not say so, the user did.</param>
+    public async Task<WriteFailure?> RestoreAsync(BackupEntry from, WriteConfirmation question)
+    {
+        if (NotReady is not null || _opened is not { } opened) return new(NothingRestored, NotReady ?? StillReading, null);
+        return await opened.Writes.RestoreMeasureAsync(from, question, write => LookAtAsync(opened, write), opened.ReadReports);
+    }
+
+    /// <summary>Power BI has to take the DAX of before too: it may use something that was renamed since.</summary>
+    private static async Task<WriteFailure?> LookAtAsync(Opened opened, MeasureWrite write) =>
+        write.Edit is { } edit && await DaxProblemOfAsync(opened, new ProposedChange.Dax(edit), CancellationToken.None) is { } problem ? new(NothingRestored, problem, null) : null;
 
     private void OnWritten(ProposalBatch batch)
     {
@@ -293,6 +303,15 @@ public sealed class ProposalDesk(ClaudeServices services, SynchronizationContext
                 if (Find(one.Id) is { } now && now.Revision == one.Revision) Replace(now with { Status = status });
             NotUndone = batch.Kind == WriteKind.Undo && _last is { } undone ? [.. undone.Proposals.Where(p => !batch.Proposals.Any(b => b.Id == p.Id))] : [];
             _last = batch.Kind == WriteKind.Undo ? null : batch;
+            Changed?.Invoke();
+        }
+        else if (_last?.Measure is { } last && batch.Measure is { } back && (last.Table, last.Name) == (back.Table, back.Name))
+        {
+            // The measure of the last write came back by a backup: there is nothing left to undo.
+            if (back.Deleted is not null || back.Edit?.After == last.Edit?.Before)
+                foreach (var one in _last.Proposals)
+                    if (Find(one.Id) is { Status: ProposalStatus.Written } now && now.Revision == one.Revision) Replace(now with { Status = ProposalStatus.Undone });
+            (_last, NotUndone) = (null, []);
             Changed?.Invoke();
         }
         Written?.Invoke(batch);
