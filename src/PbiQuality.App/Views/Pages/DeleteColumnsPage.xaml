@@ -152,7 +152,7 @@
             </DockPanel>
 
             <!-- Detail of the column -->
-            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Focusable="False" VerticalAlignment="Top">
+            <ui:PassiveScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Focusable="False" VerticalAlignment="Top">
                 <ui:Card Padding="{StaticResource CardPadding}" Visibility="{Binding SelectedItem, Converter={StaticResource EmptyToCollapsed}}">
                     <StackPanel>
                         <ui:TextBlock FontTypography="Subtitle" TextWrapping="Wrap" Text="{Binding SelectedItem.Name}" />
@@ -178,7 +178,7 @@
                         </StackPanel>
                     </StackPanel>
                 </ui:Card>
-            </ScrollViewer>
+            </ui:PassiveScrollViewer>
         </Grid>
 
         <!-- Action bar -->

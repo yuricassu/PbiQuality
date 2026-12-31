@@ -296,9 +296,9 @@
                                       VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel" PreviewMouseWheel="OnInnerListWheel">
                             <ItemsControl.Template>
                                 <ControlTemplate TargetType="ItemsControl">
-                                    <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto" Focusable="False">
+                                    <ui:PassiveScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto" Focusable="False">
                                         <ItemsPresenter />
-                                    </ScrollViewer>
+                                    </ui:PassiveScrollViewer>
                                 </ControlTemplate>
                             </ItemsControl.Template>
                             <ItemsControl.ItemsPanel>
@@ -440,10 +440,10 @@
                                 <ItemsControl.Template>
                                     <ControlTemplate TargetType="ItemsControl">
                                         <!-- Reached with Tab, to read and to scroll without the mouse -->
-                                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="True" IsTabStop="True" AutomationProperties.Name="Medidas do grupo"
+                                        <ui:PassiveScrollViewer VerticalScrollBarVisibility="Auto" Focusable="True" IsTabStop="True" AutomationProperties.Name="Medidas do grupo"
                                                       FocusVisualStyle="{DynamicResource DefaultControlFocusVisualStyle}">
                                             <ItemsPresenter Margin="0,0,12,0" />
-                                        </ScrollViewer>
+                                        </ui:PassiveScrollViewer>
                                     </ControlTemplate>
                                 </ItemsControl.Template>
                                 <ItemsControl.ItemTemplate>

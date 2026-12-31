@@ -78,7 +78,7 @@
                     </DockPanel>
                     <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,4,0,0" Text="Desligar impede novas leituras, mas o que já foi lido não volta. Confira se a sua empresa permite." />
                 </StackPanel>
-                <ScrollViewer x:Name="Lists" Margin="0,12,0,0" VerticalScrollBarVisibility="Auto" Focusable="True" IsTabStop="True" FocusVisualStyle="{DynamicResource DefaultControlFocusVisualStyle}"
+                <ui:PassiveScrollViewer x:Name="Lists" Margin="0,12,0,0" VerticalScrollBarVisibility="Auto" Focusable="True" IsTabStop="True" FocusVisualStyle="{DynamicResource DefaultControlFocusVisualStyle}"
                               KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="0" AutomationProperties.Name="O que pode ir e o que não vai para o Claude">
                     <Grid Margin="0,0,16,0">
                         <Grid.ColumnDefinitions>
@@ -95,7 +95,7 @@
                             <ItemsControl ItemsSource="{x:Static vm:ClaudeViewModel.NeverGoes}" ItemTemplate="{StaticResource SharedItem}" Focusable="False" />
                         </StackPanel>
                     </Grid>
-                </ScrollViewer>
+                </ui:PassiveScrollViewer>
             </DockPanel>
             <ui:TextBlock Height="0" VerticalAlignment="Top" Text="{Binding News, NotifyOnTargetUpdated=True}" AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="OnNews" />
         </Grid>

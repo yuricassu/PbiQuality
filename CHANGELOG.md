@@ -22,6 +22,7 @@
   retorno de carro sozinho dentro do comentário, formatar podia fazer o resto do comentário virar parte da conta. Agora ela fica como está.
 - Um visual com uma chave repetida, ou uma página com um emoji cortado no nome, fazia a leitura do relatório parar com uma mensagem em inglês (no `pbiq`, com o
   código 70). Agora esse arquivo conta como parte não lida, com aviso, e o resto do relatório é lido.
+- A roda do mouse não descia as páginas **Visão geral** e **Configurações**, nem outras quando o mouse estava sobre uma área com rolagem própria. Cada página agora abre do começo.
 - No formato antigo do relatório, filtros e consultas de um visual que não puderam ser lidos agora também contam como parte não lida.
 
 ### Limitações conhecidas

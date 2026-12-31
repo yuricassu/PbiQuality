@@ -25,7 +25,7 @@
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                <ui:PassiveScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel Margin="0,0,16,0">
                         <ui:TextBlock FontTypography="Subtitle" Text="{Binding Title}" />
                         <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,8,0,0" Text="Envie versões para um repositório seu. Nada sai sem a sua confirmação." />
@@ -93,7 +93,7 @@
                             </StackPanel>
                         </StackPanel>
                     </StackPanel>
-                </ScrollViewer>
+                </ui:PassiveScrollViewer>
                 <!-- Always in sight: only what is above scrolls -->
                 <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,16,0,0">
                     <ui:Button x:Name="NextButton" Appearance="Primary" Margin="0,0,8,0" Content="{Binding NextText}" Command="{Binding NextCommand}"

@@ -231,7 +231,7 @@
                         <ui:HyperlinkButton Content="Descrever várias por planilha…" Margin="0,8,0,0" Command="{Binding DataContext.OpenSheetFromStructureCommand, RelativeSource={RelativeSource AncestorType=Page}}" HorizontalAlignment="Center" />
                     </StackPanel>
 
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
+                    <ui:PassiveScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
                         <StackPanel Margin="{StaticResource CardPadding}">
                             <ui:TextBlock FontTypography="Subtitle" TextWrapping="Wrap" Text="{Binding PanelTitle}" />
                             <ui:TextBlock Style="{StaticResource Caption}" Margin="0,2,0,0" Text="{Binding PanelCaption}" />
@@ -346,7 +346,7 @@
                                 <TextBox Style="{StaticResource DaxBox}" TextWrapping="Wrap" HorizontalScrollBarVisibility="Disabled" Text="{Binding Single.Expression, Mode=OneWay}" MaxHeight="120" AutomationProperties.Name="Expressão DAX" />
                             </StackPanel>
                         </StackPanel>
-                    </ScrollViewer>
+                    </ui:PassiveScrollViewer>
                 </Grid>
             </ui:Card>
         </Grid>
