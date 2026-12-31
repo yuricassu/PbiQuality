@@ -62,7 +62,9 @@ public sealed class InstallerTests : IDisposable
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
-    private Installer Installer(string? source = null) => new(_paths, source ?? _source, "1.8.0", [1, 2, 3], _windows, _remote);
+    private Installer Installer(string? source = null) => new(_paths, source ?? _source, "1.8.0", [1, 2, 3], _windows, _remote, Bridge());
+    private string? _bridge = "ponte 1.8.0";
+    private ClaudeBridge Bridge() => new(_paths, "1.8.0", () => _bridge is null ? null : new MemoryStream(Encoding.UTF8.GetBytes(_bridge)));
     private Task<InstallResult> Install() => Installer().InstallAsync(new Steps(_steps));
     private Task<RemoveResult> Remove(bool erase, string? source = null) => Installer(source).RemoveAsync(erase, new Steps(_steps));
 
@@ -87,7 +89,7 @@ public sealed class InstallerTests : IDisposable
         return path;
     }
 
-    private void AssertNothingLeftOver() => Assert.Equal([_paths.Exe], Directory.GetFiles(_paths.AppFolder));
+    private void AssertNothingLeftOver() => Assert.Empty(Directory.GetFiles(_paths.AppFolder).Except([_paths.Exe, _paths.Bridge, _paths.ClaudeExtension]));
 
     [Fact]
     public async Task The_first_installation_copies_registers_the_button_and_the_entry()
@@ -97,7 +99,7 @@ public sealed class InstallerTests : IDisposable
         Assert.Equal(InstallOutcome.Installed, result.Outcome);
         Assert.Equal("1.8.0", File.ReadAllText(_paths.Exe));
         Assert.Equal(ButtonOwner.This, ButtonFile.OwnerOf(_paths.ButtonFile, _paths.Exe));
-        Assert.Equal(new UninstallEntry("1.8.0", _paths.Exe, _paths.AppFolder, 5), _windows.Entry);
+        Assert.Equal(new UninstallEntry("1.8.0", _paths.Exe, _paths.AppFolder, Directory.GetFiles(_paths.AppFolder).Sum(f => new FileInfo(f).Length)), _windows.Entry);
         Assert.Single(_windows.Scripts);
         AssertNothingLeftOver();
     }
@@ -333,7 +335,7 @@ public sealed class InstallerTests : IDisposable
         await Install();
         var data = PutData("github", "gitconfig");
         _remote.Hangs = true;
-        var quick = new Installer(_paths, Path.Combine(_paths.DataFolder, "outro.exe"), "9.9.9", [1, 2, 3], _windows, _remote) { SignOutLimit = TimeSpan.FromMilliseconds(50) };
+        var quick = new Installer(_paths, Path.Combine(_paths.DataFolder, "outro.exe"), "9.9.9", [1, 2, 3], _windows, _remote, Bridge()) { SignOutLimit = TimeSpan.FromMilliseconds(50) };
         var result = await quick.RemoveAsync(true, new Steps(_steps)).WaitAsync(TimeSpan.FromSeconds(20));
         Assert.Equal((RemoveOutcome.Removed, true, false), (result.Outcome, result.AccountLeft, File.Exists(data)));
     }
@@ -526,8 +528,85 @@ public sealed class InstallerTests : IDisposable
         public Task<IReadOnlyList<PackageFile>> FetchAsync(RemoteTarget target, RemoteVersion version, IProgress<double>? progress, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
+    [Fact]
+    public async Task What_Claude_opens_is_installed_with_an_extension_that_points_to_it()
+    {
+        await Install();
+
+        Assert.Equal("ponte 1.8.0", File.ReadAllText(_paths.Bridge));
+        using var zip = System.IO.Compression.ZipFile.OpenRead(_paths.ClaudeExtension);
+        Assert.Equal(["manifest.json", "server/leia-me.txt"], zip.Entries.Select(e => e.FullName));
+        using var manifest = JsonDocument.Parse(zip.Entries[0].Open());
+        var server = manifest.RootElement.GetProperty("server");
+        Assert.Equal("1.8.0", manifest.RootElement.GetProperty("version").GetString());
+        Assert.Equal(_paths.Bridge, Path.GetFullPath(server.GetProperty("mcp_config").GetProperty("command").GetString()!)); // "José d'Ávila" whole
+        Assert.Contains(zip.Entries, e => e.FullName == server.GetProperty("entry_point").GetString());
+    }
+
+    /// <summary>With the real pbiq-mcp.exe open, as Claude has it (CA16).</summary>
+    [Fact]
+    public async Task Updating_works_with_Claude_open_and_the_next_one_takes_the_leftover()
+    {
+        PutOldVersion();
+        foreach (var file in Directory.GetFiles(AppContext.BaseDirectory).Where(f => Path.GetExtension(f) is ".dll" or ".json" || Path.GetFileName(f) == "pbiq-mcp.exe"))
+            File.Copy(file, Path.Combine(_paths.AppFolder, Path.GetFileName(file)));
+        using (var open = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_paths.Bridge.Replace('\\', '/')) // as in the extension
+            { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true })!)
+        {
+            Assert.True(new WindowsSteps().IsOpenElsewhere(_paths.Bridge));
+            _windows.ClaudeOpen = true;
+            var result = await Install();
+            Assert.Equal((InstallOutcome.Installed, true, null), (result.Outcome, result.ClaudeOpen, result.ClaudeFailed));
+            Assert.Equal("ponte 1.8.0", File.ReadAllText(_paths.Bridge));
+            Assert.Single(Directory.GetFiles(_paths.AppFolder, "*.anterior"));
+            Assert.False(open.HasExited);
+            open.StandardInput.Close();
+            await open.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(60));
+        }
+        for (var i = 0; i < 20 && Directory.GetFiles(_paths.AppFolder, "*.anterior").Length > 0; i++) // Windows may hold it for a moment more
+        {
+            await Install();
+            await Task.Delay(100);
+        }
+        Assert.Empty(Directory.GetFiles(_paths.AppFolder, "*.anterior"));
+    }
+
+    [Fact]
+    public async Task Without_the_part_of_Claude_the_rest_is_still_installed()
+    {
+        PutOldVersion();
+        Directory.CreateDirectory(_paths.Bridge); // a folder where the file goes
+        var result = await Install();
+        Assert.Equal(InstallOutcome.Installed, result.Outcome);
+        Assert.NotNull(result.ClaudeFailed);
+        Assert.Equal("1.8.0", File.ReadAllText(_paths.Exe));
+        Assert.Contains("parte do Claude não foi instalada", InstallScreens.After(result, Installer().ReadFacts(), true).Warning);
+        Directory.Delete(_paths.Bridge);
+
+        _bridge = null; // a build of the project does not carry it
+        Assert.Null((await Install()).ClaudeFailed);
+        Assert.False(File.Exists(_paths.ClaudeExtension));
+    }
+
+    [Fact]
+    public async Task With_Claude_open_nothing_is_removed_and_it_says_what_to_close()
+    {
+        await Install();
+        _windows.ClaudeOpen = true;
+        var result = await Remove(erase: true, _paths.Exe);
+        Assert.Equal(RemoveOutcome.ClaudeOpen, result.Outcome);
+        Assert.Equal("Feche o Claude para continuar", InstallScreens.AfterRemoval(result, true, ButtonOwner.This).Title);
+        Assert.Equal(ButtonOwner.This, ButtonFile.OwnerOf(_paths.ButtonFile, _paths.Exe));
+        Assert.True(File.Exists(_paths.Bridge));
+
+        _windows.ClaudeOpen = false;
+        await Remove(erase: false, _paths.Exe); // the installed one leaves its own file for the exit, but Claude can open nothing more
+        Assert.Equal([_paths.Exe], Directory.GetFiles(_paths.AppFolder));
+    }
+
     private sealed class FakeWindows(InstallPaths paths) : IWindowsSteps
     {
+        public bool ClaudeOpen;
         public bool Deny, Open, IgnoreScripts, RegistryError;
         public UninstallEntry? Entry;
         public string? FolderOnExit;
@@ -535,7 +614,7 @@ public sealed class InstallerTests : IDisposable
 
         public bool IsElevated => false;
         public string? VersionOf(string exe) => File.Exists(exe) ? File.ReadAllText(exe) : null;
-        public bool IsOpenElsewhere(string exe) => Open;
+        public bool IsOpenElsewhere(string exe) => exe == paths.Bridge ? ClaudeOpen : Open;
         public bool IsPowerBiOpen() => false;
         void IWindowsSteps.Open(string exe) { }
 

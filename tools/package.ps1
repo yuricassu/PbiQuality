@@ -16,13 +16,22 @@ $version = ([xml](Get-Content -Raw -Encoding UTF8 (Join-Path $repo 'Directory.Bu
 if (-not $version) { throw 'Versão não encontrada em Directory.Build.props.' }
 $out = Join-Path $repo "artifacts\pacote\PbiQuality-$version"
 
-if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force }
-foreach ($project in 'PbiQuality.App', 'PbiQuality.Cli') {
+$parts = Join-Path $repo "artifacts\pacote\partes"
+foreach ($folder in $out, $parts) { if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force } }
+
+function Publish-Program([string]$project, [string]$folder, [string[]]$more = @()) {
     dotnet publish (Join-Path $repo "src\$project") -c Release -r win-x64 --self-contained true `
         -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
-        -p:DebugType=none -o $out | Out-Host
+        -p:DebugType=none -o $folder @more | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish falhou em $project." }
 }
+
+# O programa que o Claude abre vai dentro do PbiQuality.exe, que o instala: quem baixa continua com um arquivo só.
+Publish-Program 'PbiQuality.Mcp' $parts
+$bridge = Join-Path $parts 'pbiq-mcp.exe'
+Publish-Program 'PbiQuality.App' $out "-p:BridgeExe=$bridge"
+Publish-Program 'PbiQuality.Cli' $out
+Remove-Item -LiteralPath $parts -Recurse -Force
 
 $programs = 'PbiQuality.exe', 'pbiq.exe'
 $found = @(Get-ChildItem -LiteralPath $out | Select-Object -ExpandProperty Name)
@@ -41,8 +50,10 @@ Instalar: abra o PbiQuality.exe com dois cliques e escolha Instalar. Se preferir
 Atualizar: abra o PbiQuality.exe da versão nova. Seus dados continuam guardados.
 Remover: Configurações do Windows > Aplicativos > Aplicativos instalados > PbiQuality.
 
-Precisa do Power BI Desktop no Windows de 64 bits. Funciona sem internet: só a usa se você ligar o envio de versões ao GitHub,
-que precisa também do Git for Windows.
+Precisa do Power BI Desktop no Windows de 64 bits. Funciona sem internet. Duas partes a usam, e vêm desligadas:
+  - guardar versões no GitHub, que precisa também do Git for Windows;
+  - deixar o Claude ler o relatório aberto, para propor melhorias nas medidas. Precisa do aplicativo do Claude.
+    O que ele lê vai para a Anthropic; a janela mostra antes o que vai. Só você grava. Para ligar, abra Configurações > Claude.
 
 O pbiq.exe é opcional: é um comando, para quem usa projetos do Power BI (.pbip). Com o Power BI Desktop fechado, ele mostra a
 nota, gera o relatório e compara dois projetos. Só lê. Não se instala: guarde onde quiser e rode no PowerShell. As opções aparecem com:

@@ -8,9 +8,11 @@ public enum InstallOutcome { Installed, InstalledWithoutButton, AppOpen, Failed 
 
 /// <param name="Denied">The user (or the company) refused the administrator permission.</param>
 /// <param name="Detail">What Windows said, for whoever gives support.</param>
-public sealed record InstallResult(InstallOutcome Outcome, bool Denied = false, bool PowerBiOpen = false, string? Detail = null);
+/// <param name="ClaudeOpen">Claude goes on with the pbiq-mcp.exe of before until it is closed.</param>
+/// <param name="ClaudeFailed">Why the part of Claude was not installed. The rest works without it.</param>
+public sealed record InstallResult(InstallOutcome Outcome, bool Denied = false, bool PowerBiOpen = false, string? Detail = null, bool ClaudeOpen = false, string? ClaudeFailed = null);
 
-public enum RemoveOutcome { Removed, AppOpen, Denied, Failed }
+public enum RemoveOutcome { Removed, AppOpen, ClaudeOpen, Denied, Failed }
 
 /// <param name="DataLeft">Folders of the user's data that could not be deleted, when asked to.</param>
 /// <param name="AccountLeft">An account of GitHub may still be in Windows, although it was to leave.</param>
@@ -42,7 +44,8 @@ public interface IInstaller
 /// </summary>
 /// <param name="source">The program that is running: the one to install.</param>
 /// <param name="remote">Only to sign out of the accounts, when the data are erased.</param>
-public sealed class Installer(InstallPaths paths, string source, string version, byte[] icon, IWindowsSteps windows, IRemoteVersions remote) : IInstaller
+/// <param name="bridge">What Claude opens.</param>
+public sealed class Installer(InstallPaths paths, string source, string version, byte[] icon, IWindowsSteps windows, IRemoteVersions remote, ClaudeBridge bridge) : IInstaller
 {
     private static readonly string[] DataFolders = ["backups", GitVersions.FolderName, "history", "ignored", "keys", RemoteLinkStore.FolderName, "report-lists", "reports", "snapshots", "versions"];
 
@@ -102,10 +105,23 @@ public sealed class Installer(InstallPaths paths, string source, string version,
 
         // From here on the new version is in place and works; the rest can be tried again.
         TryDelete(Old);
+        var claudeOpen = windows.IsOpenElsewhere(paths.Bridge);
+        var claude = InstallBridge();
         var entry = WriteEntry();
         var button = await RegisterAsync(step);
-        return button with { Detail = button.Detail ?? entry };
+        return button with { Detail = button.Detail ?? entry, ClaudeOpen = claudeOpen, ClaudeFailed = claude };
     });
+
+    /// <returns>What went wrong. It only costs Claude: the program and the button work.</returns>
+    private string? InstallBridge()
+    {
+        try
+        {
+            bridge.Install();
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ex.Message; }
+    }
 
     public Task<InstallResult> RegisterButtonAsync(IProgress<string> step) => Task.Run(() => RegisterAsync(step));
 
@@ -175,7 +191,7 @@ public sealed class Installer(InstallPaths paths, string source, string version,
     {
         try
         {
-            windows.WriteUninstallEntry(new UninstallEntry(version, paths.Exe, paths.AppFolder, new FileInfo(paths.Exe).Length));
+            windows.WriteUninstallEntry(new UninstallEntry(version, paths.Exe, paths.AppFolder, new DirectoryInfo(paths.AppFolder).EnumerateFiles().Sum(f => f.Length)));
             return null;
         }
         catch (Exception ex) when (IsRegistryError(ex))
@@ -187,6 +203,8 @@ public sealed class Installer(InstallPaths paths, string source, string version,
     public Task<RemoveResult> RemoveAsync(bool eraseData, IProgress<string> step) => Task.Run(async () =>
     {
         if (windows.IsOpenElsewhere(paths.Exe)) return new RemoveResult(RemoveOutcome.AppOpen, []);
+        // It would keep the folder, and the program that removes would be gone.
+        if (windows.IsOpenElsewhere(paths.Bridge)) return new RemoveResult(RemoveOutcome.ClaudeOpen, []);
 
         // First what needs permission: refused, nothing has changed yet. The button of another account is not ours to remove.
         if (ButtonFile.OwnerOf(paths.ButtonFile, paths.Exe) == ButtonOwner.This)
@@ -201,6 +219,7 @@ public sealed class Installer(InstallPaths paths, string source, string version,
         var accountLeft = eraseData && HasGitHub() && !await LeaveAccountsAsync(step);
 
         step.Report("Removendo o programa…");
+        bridge.Delete();
         var left = new List<string>();
         if (eraseData)
             foreach (var folder in DataFolders.Select(f => Path.Combine(paths.DataFolder, f)).Where(Directory.Exists))
@@ -251,7 +270,7 @@ public sealed class Installer(InstallPaths paths, string source, string version,
         if (File.Exists(file) && (File.GetAttributes(file) & FileAttributes.ReadOnly) != 0) File.SetAttributes(file, FileAttributes.Normal);
     }
 
-    private static void TryDelete(string file)
+    internal static void TryDelete(string file)
     {
         try
         {

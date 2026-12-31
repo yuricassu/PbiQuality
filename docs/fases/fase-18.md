@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento. Quadro e textos das regras aprovados pelo usuário em 30/12/2026
-- **Em andamento agora:** T8, na esteira: restaurar um backup de medida pela página Restaurar. A janela ligada ao pipe e às propostas está na `main`
-- **Próximo passo:** revisar e juntar o segundo pull request da T8; depois, a T9
+- **Em andamento agora:** T9, na esteira: a ponte e a extensão entram no instalador, textos, 3.0.0. Falta validar no conjunto
+- **Próximo passo:** conferência dos agentes e validação da T9 numa cópia de teste; depois, ⛳ instalar por cima da 2.3.0 e a tag
 
 ## Objetivo
 
@@ -245,8 +245,8 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T5 | Gravar, backup com selo, Desfazer e Restaurar | `Tom/MeasureWriter.cs`, `ColumnReferenceScanner.cs`, `ModelWriteFlow*.cs`, `App/Services/MeasureService.cs`, `BackupStore.cs`, `BackupReader.cs`, `RestorePlanner.cs` e testes | T2 | sessão | `t5-gravar` | Integrada | [#16](https://github.com/yuricassu/PbiQuality/pull/16) |
 | T6 | Conferir o DAX no motor e calcular os números, sem gravar | `Tom/DaxQuery.cs` (o único que manda DAX ao motor), `Tom/DaxChecker.cs`, `Tom/MeasureValues.cs` e testes | T2 | esteira | `fase-18/t6-motor` | Integrada | [#20](https://github.com/yuricassu/PbiQuality/pull/20) |
 | T7 | Telas, com serviço falso | `ProposalsPage.xaml`, `ClaudeCard.xaml`, `PropertyComparison.xaml` (extraído de `VersionsPage.xaml`), ViewModels novos e testes | T2 | sessão | `t7-telas` | Integrada | [#22](https://github.com/yuricassu/PbiQuality/pull/22) |
-| T8 | Ligar as partes | `App.xaml.cs`, `MainViewModel`, `ModelViewModel`, `EditSession`, `RestoreViewModel`, `MainWindow.xaml`, `PageProvider` | T4 a T7 | esteira: arquivos de uso comum | `fase-18/t8-janela` e `fase-18/t8-restaurar` | Em andamento: a janela integrada; Restaurar em testes | [#24](https://github.com/yuricassu/PbiQuality/pull/24) |
-| T9 | Instalador, extensão do Claude, textos, documentos, 3.0.0 e validação | `Installing/`, `package.ps1`, `SettingsPage.xaml`, `README.md`, `CHANGELOG.md`, skills | T3, T8 | esteira: arquivos de uso comum | `fase-18/t9-fechar` | Pendente | |
+| T8 | Ligar as partes | `App.xaml.cs`, `MainViewModel`, `ModelViewModel`, `EditSession`, `RestoreViewModel`, `MainWindow.xaml`, `PageProvider` | T4 a T7 | esteira: arquivos de uso comum | `fase-18/t8-janela` e `fase-18/t8-restaurar` | Integrada | [#24](https://github.com/yuricassu/PbiQuality/pull/24), [#25](https://github.com/yuricassu/PbiQuality/pull/25) |
+| T9 | Instalador, extensão do Claude, textos, documentos, 3.0.0 e validação | `Installing/`, `package.ps1`, `SettingsPage.xaml`, `README.md`, `CHANGELOG.md`, skills | T3, T8 | esteira: arquivos de uso comum | `fase-18/t9-fechar` | Testes | |
 
 ### Critérios de aceite por tarefa
 
@@ -310,6 +310,11 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
   - Não há atalho na página de propostas: chega-se por Formatar DAX, Ajustar medidas, Colunas e tabelas e Excluir colunas, como nos outros backups.
 - **T9**: instalar por cima da 2.3.0 e abrir pelo botão (ficou da T1); CA16 e todos os critérios no conjunto. Se o `pbiq-mcp.exe` for cortado, é preservando o `Core`,
   e os testes dele rodam contra o exe publicado: o corte simples compila e falha ao usar.
+  Decidido:
+  - O `pbiq-mcp.exe` vai dentro do `PbiQuality.exe`, sem corte: quem baixa continua com um arquivo só. O pacote passa de 79 para 120 MB.
+  - A extensão aponta para o programa instalado, e não o leva dentro: atualizar o PbiQuality atualiza também o que o Claude abre.
+  - Atualizar funciona com o Claude aberto: o antigo muda de nome e some na instalação seguinte. Remover para antes de mudar qualquer coisa e pede para fechar o Claude.
+  - Conferido com o programa publicado, numa pasta com acento, apóstrofo e `&`: extrai, responde ao protocolo, é trocado aberto e termina quando a entrada fecha.
 
 ## Decisões do usuário
 
@@ -372,6 +377,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D48 | T8 | qa-tester | MENOR | A recusa por uma anotação mostra o termo técnico "annotations" | pendente |
 | D49 | T8 | qa-tester, reteste | MENOR | Um grupo de textos restaurado aos poucos seguia inteiro no Desfazer, que culpava "alguém" pelo que a ferramenta já tinha devolvido | corrigido: o que voltou sai do grupo |
 | D50 | T8 | qa-tester, reteste | MENOR | Desfazer a restauração de textos em Ajustar medidas deixava as propostas como "desfeitas"; um DAX do Claude só reorganizado também | corrigido |
+| D51 | T9 | prova com o programa publicado | IMPORTANTE | O Claude abre o programa pelo caminho com `/`, da extensão, e a ferramenta não o reconhecia como aberto: remover deixaria a pasta presa | corrigido, com teste |
 
 ## Validação no modelo real
 

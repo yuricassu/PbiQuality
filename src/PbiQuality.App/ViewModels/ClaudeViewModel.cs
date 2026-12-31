@@ -29,15 +29,17 @@ public sealed record ReadingRow(DateTimeOffset At, string What)
 /// Use from the UI thread.
 /// </summary>
 /// <param name="fileName">Of the report that is open now; null when it is not known.</param>
+/// <param name="showExtension">Null when PbiQuality is not installed: there is nothing for Claude to open.</param>
 public sealed partial class ClaudeViewModel : ObservableObject
 {
     private readonly IClaudeLink _link;
     private readonly Func<string?> _fileName;
+    private readonly Action? _showExtension;
     private ClaudeLinkState _state;
 
-    public ClaudeViewModel(IClaudeLink link, Func<string?> fileName)
+    public ClaudeViewModel(IClaudeLink link, Func<string?> fileName, Action? showExtension = null)
     {
-        (_link, _fileName, _state) = (link, fileName, link.State);
+        (_link, _fileName, _showExtension, _state) = (link, fileName, showExtension, link.State);
         link.Changed += Refresh; // the same life as the window
         Refresh();
     }
@@ -54,6 +56,12 @@ public sealed partial class ClaudeViewModel : ObservableObject
         ClaudeLinkState.Waiting => "Ligado. Esperando o Claude: abra o aplicativo dele e pergunte sobre este relatório.",
         _ => "Claude conectado." + (Readings.Count > 0 ? $" Última leitura às {Readings[0].Time}." : ""),
     };
+
+    /// <summary>Installing it is done once, in Claude. After it connects there is no need to say it.</summary>
+    public string? FirstTimeText => _state == ClaudeLinkState.Connected ? null
+        : _showExtension is null ? "Para o Claude chegar até aqui, o PbiQuality precisa estar instalado: a extensão do Claude vem com ele."
+        : "Na primeira vez, instale a extensão no aplicativo do Claude: Configurações > Aplicativo para desktop > Extensões > Configurações avançadas > Instalar extensão, e escolha o arquivo PbiQuality.mcpb.";
+    public bool ShowsExtension => FirstTimeText is not null && _showExtension is not null;
 
     /// <summary>For a screen reader: that it turned on, connected or turned off, and not each reading.</summary>
     [ObservableProperty] private string _news = "";
@@ -100,6 +108,14 @@ public sealed partial class ClaudeViewModel : ObservableObject
         SetQuestion();
         IsAsking = true;
         FocusRequested?.Invoke(ClaudeFocus.Cancel);
+    }
+
+    [RelayCommand]
+    private void ShowExtension()
+    {
+        (ErrorTitle, Error) = (null, null);
+        try { _showExtension?.Invoke(); }
+        catch (Exception ex) { (ErrorTitle, Error) = ("Não foi possível abrir a pasta", ex.Message); }
     }
 
     private void SetQuestion() => Question = $"Deixar o Claude ler {(_fileName() is { Length: > 0 } name ? name : "este relatório")}?";
@@ -175,7 +191,7 @@ public sealed partial class ClaudeViewModel : ObservableObject
         for (var i = added - 1; i >= 0; i--) Readings.Insert(0, latest[i]);
         while (Readings.Count > latest.Count) Readings.RemoveAt(Readings.Count - 1);
 
-        foreach (var name in new[] { nameof(IsOn), nameof(StateText), nameof(Icon), nameof(HasReadings), nameof(NothingReadText), nameof(ShowTurnOn), nameof(ShowTurnOff) })
+        foreach (var name in new[] { nameof(IsOn), nameof(StateText), nameof(Icon), nameof(HasReadings), nameof(NothingReadText), nameof(ShowTurnOn), nameof(ShowTurnOff), nameof(FirstTimeText), nameof(ShowsExtension) })
             OnPropertyChanged(name);
         if (_state != before) News = StateText;
     }

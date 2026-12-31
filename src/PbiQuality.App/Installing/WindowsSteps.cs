@@ -48,7 +48,8 @@ public sealed class WindowsSteps : IWindowsSteps
             using (process)
             {
                 if (process.Id == Environment.ProcessId) continue;
-                try { found |= string.Equals(process.MainModule?.FileName, exe, StringComparison.OrdinalIgnoreCase); }
+                // Windows says the path as it was asked for: Claude opens "C:/…", as the extension has it.
+                try { found |= process.MainModule?.FileName is { } file && string.Equals(Path.GetFullPath(file), Path.GetFullPath(exe), StringComparison.OrdinalIgnoreCase); }
                 catch (Exception ex) when (ex is Win32Exception or InvalidOperationException) { /* of another account, or already closed */ }
             }
         return found;
@@ -130,6 +131,9 @@ public sealed class WindowsSteps : IWindowsSteps
     }
 
     public void Open(string exe) => Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true })?.Dispose();
+
+    /// <summary>In the Explorer, selected: Claude asks for the file.</summary>
+    public static void ShowInFolder(string file) => Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{file}\"") { UseShellExecute = true })?.Dispose();
 
     /// <summary>
     /// "Executar como administrador". Not true when the computer has no such permission step: there every program is like that.

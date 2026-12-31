@@ -31,6 +31,9 @@
                            AutomationProperties.HelpText="Mostra antes o que vai para o Claude" Visibility="{Binding ShowTurnOn, Converter={StaticResource BoolToVisibility}}" />
                 <ui:Button x:Name="TurnOffButton" Margin="0,12,0,0" Content="Desligar" Icon="{ui:SymbolIcon PlugDisconnected24}" Command="{Binding TurnOffCommand}" AutomationProperties.Name="Desligar o Claude deste relatório"
                            AutomationProperties.HelpText="As propostas que já chegaram ficam" Visibility="{Binding ShowTurnOff, Converter={StaticResource BoolToVisibility}}" />
+                <ui:TextBlock Style="{StaticResource Caption}" Margin="0,12,0,0" Text="{Binding FirstTimeText}" Visibility="{Binding FirstTimeText, Converter={StaticResource EmptyToCollapsed}}" />
+                <ui:Button Margin="0,8,0,0" Content="Mostrar a extensão" Icon="{ui:SymbolIcon FolderOpen24}" Command="{Binding ShowExtensionCommand}" AutomationProperties.HelpText="Abre a pasta com o arquivo PbiQuality.mcpb"
+                           Visibility="{Binding ShowsExtension, Converter={StaticResource BoolToVisibility}}" />
                 <ui:TextBlock Style="{StaticResource Caption}" Margin="0,12,0,0" Text="{Binding NothingReadText}" Visibility="{Binding NothingReadText, Converter={StaticResource EmptyToCollapsed}}" />
                 <StackPanel Visibility="{Binding HasReadings, Converter={StaticResource BoolToVisibility}}">
                     <ui:TextBlock Style="{StaticResource SectionTitle}" Margin="0,16,0,4" Text="O que o Claude pediu nesta sessão" />

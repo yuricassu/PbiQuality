@@ -12,6 +12,9 @@ namespace PbiQuality.App.Services;
 public sealed record ClaudeServices(
     IMeasureService Measures, Func<PowerBiInstance, string, IDaxChecker> Checker, Func<PowerBiInstance, string, CompareNumbers> Numbers, Func<ProposalDesk, SynchronizationContext, IClaudeLink> Link)
 {
+    /// <summary>Shows the file that the user installs in Claude; null when PbiQuality is not installed.</summary>
+    public Action? ShowExtension { get; init; }
+
     public static ClaudeServices Create() => new(
         new MeasureService(),
         (instance, databaseId) => new DaxChecker(instance.Server, databaseId),

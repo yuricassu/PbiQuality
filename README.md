@@ -1,9 +1,10 @@
 # PbiQuality
 
 Ferramenta externa do Power BI Desktop que avalia a qualidade do modelo e do relatório aberto. Tudo roda na sua
-máquina e funciona sem internet. A única exceção vem desligada: guardar versões do relatório num repositório seu no GitHub, só quando você pede.
+máquina e funciona sem internet. Duas exceções vêm desligadas: guardar versões do relatório num repositório
+seu no GitHub, só quando você pede, e deixar o Claude ler o relatório aberto, para propor melhorias nas medidas.
 
-Versão atual: **2.3.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
+Versão atual: **3.0.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limitações conhecidas).
 
 ## O que faz
 
@@ -39,6 +40,8 @@ Versão atual: **2.3.0** (veja o [CHANGELOG](CHANGELOG.md), inclusive as limita�
   cópia dos arquivos, que pode ser salva em outra pasta. Tudo fica neste computador, a não ser o que você enviar ao GitHub, e a ferramenta não apaga nada sozinha.
 - **Versões no GitHub** (vem desligado): envia uma versão guardada de um projeto .pbip para um repositório seu, que não pode ser público, e a traz em
   outro computador para comparar ou abrir. Veja [Enviar versões ao GitHub](#enviar-versões-ao-github).
+- **Claude** (vem desligado): o aplicativo do Claude lê o modelo aberto e propõe medidas novas, outro DAX, descrições, formatos e pastas. Cada proposta aparece na
+  janela com o antes e o depois, quem usa a medida e, no DAX, os números dos dois lados. Só você grava. Veja [Usar com o Claude](#usar-com-o-claude).
 - **Relatório HTML**: um arquivo único, que abre sem internet, com a nota e o porquê, o que corrigir primeiro,
   melhorias, pontos bons e a tabela de todos os achados com busca e filtros. Funciona no tema claro, no escuro e
   impresso.
@@ -76,10 +79,11 @@ Se for diferente, não abra. Se for igual e você confia em quem enviou, o próp
 4. Se gravar alguma alteração, salve o arquivo no Power BI Desktop depois.
 
 A ferramenta só lê o modelo, exceto nas páginas Formatar DAX, Ajustar medidas, Colunas e tabelas, Excluir colunas, Descrever por
-planilha e Restaurar de um backup, e só depois da sua confirmação. Ela grava apenas a expressão, o formato, a descrição e a
+planilha, Propostas do Claude e Restaurar de um backup, e só depois da sua confirmação. Ela grava apenas a expressão, o formato, a descrição e a
 pasta de medidas; se a coluna fica oculta, o "Não resumir" e o formato dela; e a descrição de colunas e tabelas. A única coisa que ela
 exclui é uma coluna sem uso, e só recria a que ela mesma excluiu. Se a coluna vem do Power Query, a consulta ganha uma etapa no fim, que
-Desfazer e Restaurar tiram; nada mais muda na consulta.
+Desfazer e Restaurar tiram; nada mais muda na consulta. De uma proposta do
+Claude, também cria uma medida ou troca o DAX de uma; Desfazer e Restaurar devolvem o DAX anterior e só excluem uma medida que a ferramenta criou.
 
 ### Cuidado com a cópia dos arquivos de uma versão
 
@@ -106,6 +110,33 @@ O que saber antes de enviar:
 - Se o projeto já está num repositório git, a ferramenta não oferece o envio: use o seu git e o `pbiq comparar`.
 - Nada roda sozinho: a internet só é usada quando você clica em conectar, atualizar a lista, enviar ou trazer. O `pbiq.exe` nunca a usa.
 - Remover o PbiQuality com "Apagar também os meus dados" tira também a conta dele do Windows. Se você mantiver os dados, a conta fica. A do seu próprio git nunca muda.
+
+## Usar com o Claude
+
+Precisa do PbiQuality instalado e do aplicativo do Claude para Windows, com a sua conta.
+
+1. Uma vez só: em **Configurações > Claude**, use **Mostrar a extensão**. No aplicativo do Claude, vá em **Configurações > Aplicativo para desktop > Extensões >
+   Configurações avançadas > Instalar extensão** e escolha o arquivo `PbiQuality.mcpb`. Os nomes podem mudar um pouco com a versão do Claude.
+2. Com o relatório aberto no PbiQuality, use **Ligar…** em **Configurações > Claude**, leia o que vai e escolha **Deixar o Claude ler**.
+3. No Claude, peça o que quiser: "descreva as medidas sem descrição do relatório aberto no PbiQuality", por exemplo.
+4. As propostas chegam na página **Propostas do Claude**. Confira e grave as que quiser: DAX e medida nova, uma por vez; textos, só os marcados.
+
+No Claude Code, em vez da extensão:
+
+```powershell
+claude mcp add --scope user pbiquality -- "$env:LOCALAPPDATA\PbiQuality\app\pbiq-mcp.exe"
+```
+
+O que saber antes de ligar:
+
+- **O que o Claude lê vai pela internet para a Anthropic**, pelo aplicativo dele e com a sua conta. Confira se a sua empresa permite.
+- Vão nomes, o DAX das medidas e colunas calculadas, descrições, achados e em que páginas cada medida é usada. O DAX e as descrições podem ter valores escritos dentro, como o nome
+  de um cliente: esses vão.
+- Não vão os dados das tabelas, números calculados, o texto das consultas, as regras de segurança, os valores dos filtros nem os caminhos. O Claude ainda pode deduzir quais
+  medidas e colunas as regras de segurança usam.
+- Vale só para a janela em que você ligou, e acaba ao fechá-la. As propostas que você não gravou também se perdem.
+- O Claude pode errar. Os números de antes e depois ajudam a conferir, mas são só uma amostra: veja também as páginas do relatório.
+- Ao atualizar o PbiQuality, não é preciso instalar a extensão de novo: só fechar e abrir o Claude. Para remover o PbiQuality, feche o Claude antes, e tire a extensão também lá.
 
 ## Usar sem abrir o Power BI (pbiq.exe)
 
