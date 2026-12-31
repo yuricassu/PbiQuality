@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Planejamento. Os três agentes leram o rascunho em 31/12/2026, e o quadro e os textos das regras foram ajustados
-- **Em andamento agora:** nada
-- **Próximo passo:** ⛳ o usuário aprova o quadro e as regras. Depois, começam a T0, a T1 e a T6
+- **Etapa da fase:** Desenvolvimento. O usuário aprovou o quadro e os textos das regras em 31/12/2026
+- **Em andamento agora:** T0, T1 e T6
+- **Próximo passo:** ⛳ o usuário vê o diff da T0; depois, T2, T3a e T3b
 
 ## Objetivo
 
@@ -102,7 +102,7 @@ quaisquer, em vermelho e verde, como no GitHub.
 | "Usar sem instalar" sai da primeira tela e fica só quando a instalação falha | Consequência de já instalar | ⛳ é um efeito do pedido |
 | Dois instaladores abertos ao mesmo tempo: o segundo diz que já está instalando | Hoje não há trava, e um pode desfazer a cópia do outro | dev-senior |
 
-## Regras a aprovar (⛳)
+## Regras aprovadas (31/12/2026)
 
 **Regra 1, exceção para o Claude.** Sai "Vem desligada, vale só para a janela em que o usuário ligou, depois de ler o que vai, e acaba ao fechá-la." Entra:
 
@@ -167,7 +167,7 @@ texto das versões" (nenhuma dependência nova); em `revisor-pbi.md`, "Ligar nã
 **Ordem, no máximo três ao mesmo tempo:** T0, T1 e T6; depois T2, T3a e T3b; depois T5 e T4. A T5 e a T6 combinam só os nomes das pastas em `%LOCALAPPDATA%\PbiQuality`:
 `claude` (a autorização, sempre apagada ao remover) e `claude-blocked` (os relatórios em que o Claude não liga, apagados só com "Apagar também os meus dados").
 
-⛳ Ainda do usuário: o quadro e as regras; o diff da T0; instalar; gravar no modelo dele; publicar a página de download (release) no GitHub; a tag `v3.1.0`.
+⛳ Ainda do usuário: o diff da T0; instalar; gravar no modelo dele; publicar a página de download (release) no GitHub; a tag `v3.1.0`.
 
 ## Defeitos e ajustes
 
