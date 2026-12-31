@@ -5,7 +5,8 @@ namespace PbiQuality.PowerQuery;
 
 /// <summary>Where a secret is in a text. It may go beyond <paramref name="Value"/>: a password with a space or a comma has to be hidden to its end.</summary>
 /// <param name="Value">What was recognized, to look for it in the other files. It never leaves this project.</param>
-internal readonly record struct SecretSpan(int Start, int End, string Value);
+/// <param name="IsOnlyHere">It may be any word: hidden here, and not looked for in the other files.</param>
+internal readonly record struct SecretSpan(int Start, int End, string Value, bool IsOnlyHere = false);
 
 /// <summary>
 /// The places of all the secrets of a text, to hide them. Everything the checks of the rules recognize is here, and a little more: a wrong
@@ -28,7 +29,7 @@ internal static partial class Secrets
     private static partial Regex PasswordInAddress();
 
     /// <summary>Password = "a""b", "password": "x", and the same inside another text (\"password\": \"x\").</summary>
-    [GeneratedRegex(@"(?<![\w-])(?<name>" + Names + @"|authorization)\]?\\*""?\s*[=:]\s*\\*""(?<value>[^""\s&](?>(?:[^""]|"""")*))""(?!\s*&)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<![\w-])(?<name>" + Names + @"|authorization)(?<column>\])?\\*""?\s*[=:]\s*\\*""(?<value>[^""\s&](?>(?:[^""]|"""")*))""(?!\s*&)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex QuotedPair();
 
     /// <summary>senha: S3gredo!, in what a person wrote. Only with a number or a sign in it: "senha: peça para a Ana" is a sentence.</summary>
@@ -73,12 +74,15 @@ internal static partial class Secrets
     private static List<SecretSpan> PlacesInPlainText(string text, bool isQuery, CancellationToken ct)
     {
         var found = new List<SecretSpan>();
+        AddLogins(text, found);
         if (!MayHave(text)) return found;
         AddAddresses(text, found, ct);
         if (HeaderValue().IsMatch(text)) found.Add(new SecretSpan(0, text.Length, WithoutScheme(text)));
         if (SqlStart().IsMatch(text))
         {
-            foreach (Match quoted in SqlText().Matches(text))
+            // Read with and without the comments: in one of them, the quotes of a comment do not get in the way.
+            var sql = WithoutSqlComments(text);
+            foreach (var quoted in ReferenceEquals(sql, text) ? SqlText().Matches(text) : SqlText().Matches(text).Concat(SqlText().Matches(sql)))
             {
                 ct.ThrowIfCancellationRequested();
                 var (inside, at) = (quoted.Groups["text"].Value, quoted.Groups["text"].Index);
@@ -86,13 +90,19 @@ internal static partial class Secrets
                 if (MayHave(inside)) AddConnections(inside, pairs, isNote: false, isQuery, ct);
                 found.AddRange(pairs.Select(p => new SecretSpan(at + p.Start, at + p.End, p.Value)));
             }
-            foreach (Match login in SqlLogin().Matches(text))
-                if (login.Groups["value"] is var value && IsValue(value.Value, isMask: true)) found.Add(new SecretSpan(value.Index, value.Index + value.Length, value.Value));
             return found;
         }
         AddConnections(text, found, isNote: false, isQuery, ct);
         AddPairs(text, found, isCode: false, ct);
         return found;
+    }
+
+    /// <summary>None of the usual words is near the password of an OPENROWSET.</summary>
+    private static void AddLogins(string text, List<SecretSpan> found)
+    {
+        if (!text.Contains("openrowset", StringComparison.OrdinalIgnoreCase)) return;
+        foreach (Match login in SqlLogin().Matches(text))
+            if (login.Groups["value"] is var value && IsValue(value.Value, isMask: true)) found.Add(new SecretSpan(value.Index, value.Index + value.Length, value.Value));
     }
 
     /// <summary>In what a person wrote: a description, or a comment (see <see cref="InNote"/> and <see cref="InComment"/>).</summary>
@@ -192,15 +202,20 @@ internal static partial class Secrets
             if (!IsValue(text, value, isMask: true) || !IsValue(WithoutScheme(value.Value), isMask: true) || !(isCode || IsLikelyInNote(match, text))) continue;
             var end = value.Index + value.Length;
             var limit = end <= hidden ? end : hidden = text[value.Index - 1] == '"' ? end : Math.Max(end, EndInNote(text, match.Index, value.Index));
-            found.Add(new SecretSpan(value.Index, limit, WithoutScheme(value.Value)));
+            found.Add(new SecretSpan(value.Index, limit, WithoutScheme(value.Value), !isCode && IsVariable(text, match.Index)));
         }
         foreach (Match match in QuotedPair().Matches(text))
         {
             var value = match.Groups["value"];
             ct.ThrowIfCancellationRequested();
-            if ((isCode || IsLikely(match.Groups["name"].Value, value.Value, isAfterSign: false)) && IsValue(WithoutScheme(value.Value), isMask: true)) found.Add(new SecretSpan(value.Index, value.Index + value.Length, WithoutScheme(value.Value).TrimEnd('\\')));
+            if (!isCode && match.Groups["column"].Success) continue; // [Senha] = "x" compares a column, in DAX
+            if ((isCode || IsLikely(match.Groups["name"].Value, value.Value, isAfterSign: false)) && IsValue(WithoutScheme(value.Value), isMask: true)) found.Add(new SecretSpan(value.Index, value.Index + value.Length, WithoutScheme(value.Value).TrimEnd('\\'), !isCode && IsVariable(text, match.Index)));
         }
     }
+
+    /// <summary>VAR Token = "Regiao2024", in DAX.</summary>
+    private static bool IsVariable(string text, int name) => text.AsSpan(0, name).TrimEnd() is var before && before.Length < name && before.EndsWith("VAR", StringComparison.OrdinalIgnoreCase)
+        && (before.Length == 3 || !char.IsLetterOrDigit(before[^4]));
 
     private static void AddWritten(string text, List<SecretSpan> found, CancellationToken ct)
     {
