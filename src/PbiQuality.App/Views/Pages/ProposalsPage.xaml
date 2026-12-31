@@ -52,12 +52,12 @@
         </Grid.RowDefinitions>
 
         <StackPanel x:Name="Header">
-            <ui:TextBlock Style="{StaticResource PageTitle}" Text="Claude" />
-            <WrapPanel Margin="0,4,0,8" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Page}}">
-                <RadioButton Style="{StaticResource FilterChip}" IsChecked="{Binding ShowsProposalsView}">
+            <ui:TextBlock Style="{StaticResource PageTitle}" Text="Claude" AutomationProperties.HeadingLevel="Level1" />
+            <WrapPanel KeyboardNavigation.DirectionalNavigation="Contained" Margin="0,4,0,8" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Page}}">
+                <RadioButton Style="{StaticResource FilterChip}" IsChecked="{Binding ShowsProposalsView}" AutomationProperties.Name="Propostas">
                     <TextBlock Style="{StaticResource ChipText}" Text="Propostas" />
                 </RadioButton>
-                <RadioButton Style="{StaticResource FilterChip}" IsChecked="{Binding ShowsConnection}">
+                <RadioButton Style="{StaticResource FilterChip}" IsChecked="{Binding ShowsConnection}" AutomationProperties.Name="Conexão">
                     <TextBlock Style="{StaticResource ChipText}" Text="Conexão" />
                 </RadioButton>
             </WrapPanel>

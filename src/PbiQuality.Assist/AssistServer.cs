@@ -148,6 +148,7 @@ public sealed class AssistServer(AssistAnswers answers, Func<bool>? mayRead = nu
     }
 
     private int _isRefused;
+    public bool IsStopped => _stop.IsCancellationRequested;
 
     private CancellationTokenSource Clock()
     {

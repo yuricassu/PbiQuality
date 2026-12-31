@@ -52,7 +52,7 @@ public sealed class ClaudeWindowTests : IDisposable
         public DaxProblem? DaxProblem { get; set; }
         public Func<Task>? BeforeRead { get; set; }
         public Func<string, Task>? BeforeReport { get; set; }
-        public string File { get; set; } = "Vendas";
+        public string? File { get; set; } = "Vendas";
         public string? Pick { get; set; }
         public string? Report { get; set; } = "x.pbix";
 
@@ -718,6 +718,38 @@ public sealed class ClaudeWindowTests : IDisposable
         await window.Vm.ReloadCommand.ExecuteAsync(null);
         await window.QuietAsync();
         Assert.Equal((false, false), (window.Vm.Claude!.IsOn, await window.HasPipeAsync()));
+        window.Vm.Close();
+    });
+
+    /// <summary>The footer that says that Claude reads it is only there with the report.</summary>
+    [Fact]
+    public Task Without_a_report_on_the_screen_nothing_is_read() => UiThread.Run(async () =>
+    {
+        var window = await new Window(_folder).OnAsync();
+        await window.QuietAsync();
+        await window.Vm.ChooseAnotherCommand.ExecuteAsync(null);
+        Assert.True(window.Vm.IsNoInstance);
+        Assert.Equal((false, false), (window.Vm.Claude!.IsOn, await window.HasPipeAsync()));
+        await window.OpenAsync();
+        await window.QuietAsync();
+        await UiThread.Until(() => window.Vm.Claude.IsOn);
+        Assert.False((await window.AskAsync(AssistTools.ReadModel, new() { ["report"] = "1" })).IsError);
+        window.Vm.Close();
+    });
+
+    [Fact]
+    public Task Another_file_whose_name_cannot_be_read_does_not_get_the_one_of_before() => UiThread.Run(async () =>
+    {
+        new ClaudeBlockStore(Path.Combine(_folder, "claude-blocked")).Block(@"C:\cliente\Salarios.pbix");
+        var window = await new Window(_folder).OnAsync();
+        window.File = null;
+        await window.Vm.ReloadCommand.ExecuteAsync(null); // the same model: the name of before is good
+        await window.QuietAsync();
+        Assert.Equal(("Vendas", true), (window.Vm.FileName, window.Vm.Claude!.IsOn));
+        window.Model = Window.NewModel("outro");
+        await window.Vm.ReloadCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        Assert.Equal(("(arquivo sem nome)", false, false), (window.Vm.FileName, window.Vm.Claude.IsOn, await window.HasPipeAsync()));
         window.Vm.Close();
     });
 

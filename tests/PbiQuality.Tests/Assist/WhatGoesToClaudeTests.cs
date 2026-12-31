@@ -279,7 +279,7 @@ public class TheListOfClaudeTests
     {
         var text = string.Join("\n", SharedWithClaude.Goes.Append("--").Concat(SharedWithClaude.NeverGoes));
         var print = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)))[..16];
-        Assert.True((SharedWithClaude.List, print) == (1, "845CF42D9D0B5785"), $"A lista do que vai para o Claude mudou ({print}). Se algo entrou ou se ampliou em Goes, ou saiu de NeverGoes: "
+        Assert.True((SharedWithClaude.List, print) == (1, "BC1B6A674774F682"), $"A lista do que vai para o Claude mudou ({print}). Se algo entrou ou se ampliou em Goes, ou saiu de NeverGoes: "
             + "suba SharedWithClaude.List e diga as linhas novas em Added, porque o usuário precisa autorizar de novo (regra 1). Se só o texto foi corrigido, troque a impressão aqui.");
     }
 

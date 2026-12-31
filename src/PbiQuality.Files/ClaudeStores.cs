@@ -72,8 +72,8 @@ public interface IClaudeBlockStore
 {
     /// <summary>In doubt it is true. May be called from any thread, and before each answer.</summary>
     /// <param name="path">Null when it is not known which file is open: then one with the same name is enough.</param>
-    /// <param name="name">Of the open file, with or without the extension.</param>
-    bool IsBlocked(string? path, string name);
+    /// <param name="name">Of the open file, with or without the extension. Null when not even that is known: then any one that is blocked is enough.</param>
+    bool IsBlocked(string? path, string? name);
 
     /// <exception cref="IOException"/>
     /// <exception cref="UnauthorizedAccessException"/>
@@ -102,9 +102,9 @@ public sealed class ClaudeBlockStore(string? folder = null) : IClaudeBlockStore
         "o registro deste relatório está danificado", "o registro deste relatório foi gravado por uma versão mais nova do PbiQuality");
 
     /// <summary>That there is a file is what counts, and not what it has: one that is damaged goes on blocking.</summary>
-    public bool IsBlocked(string? path, string name)
+    public bool IsBlocked(string? path, string? name)
     {
-        try { return path is null ? _files.HasName(name) : _files.Exists(path); }
+        try { return path is not null ? _files.Exists(path) : name is not null ? _files.HasName(name) : _files.HasAny(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return true; }
     }
 

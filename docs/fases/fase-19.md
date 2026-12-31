@@ -3,7 +3,7 @@
 ## Status
 
 - **Etapa da fase:** Desenvolvimento. O usuário aprovou o quadro e os textos das regras em 31/12/2026
-- **Em andamento agora:** T2 (pull request), T5, T3a e T6 (sessões paralelas)
+- **Em andamento agora:** T5 (pull request), T3a e T6 (sessões paralelas, corrigindo o que os testes acharam)
 - **Próximo passo:** T3b e T4
 
 ## Objetivo
@@ -155,6 +155,8 @@ texto das versões" (nenhuma dependência nova); em `revisor-pbi.md`, "Ligar nã
 
 - **Enviar o que não devia, sem perceber.** Ligado sozinho, o relatório de um cliente pode ser lido porque o Claude perguntou de outro. O alcance dito na pergunta, o
   aviso à vista, o que foi lido e o desligar por relatório são a defesa. A lista do que nunca vai não muda.
+- **Dois arquivos com o mesmo nome.** Se o Desktop começou com um arquivo e depois abriu pelo menu outro de mesmo nome, em outra pasta, a ferramenta não sabe a diferença e toma o
+  segundo pelo primeiro. Se só o segundo estava desligado sempre, o Claude liga nele. O aviso do rodapé continua à vista.
 - **Senha na tela.** Ver "Limite que fica". Na dúvida, o trecho é trocado por um aviso.
 - **Instalar sem querer.** Um duplo clique passa a instalar. Só pede administrador quando precisa, nunca troca uma versão mais nova e pode ser removido por Configurações.
 - **Trazer a janela para a frente.** O Windows pode só piscar o botão na barra de tarefas. O texto precisa bastar.
@@ -166,12 +168,12 @@ texto das versões" (nenhuma dependência nova); em `revisor-pbi.md`, "Ligar nã
 |---|---|---|---|---|---|---|---|---|
 | T0 | Regras novas no papel, e provas: esconder senhas em TMDL e `model.bim`, tempo e limites num projeto grande | este arquivo, `CLAUDE.md`, `revisor-pbi.md`; protótipo fora do repositório | ⛳ quadro | esteira; sem merge automático, ⛳ o usuário vê o diff | P | `fase-19/t0-regras` | Integrada em 31/12/2026 | [31](https://github.com/yuricassu/PbiQuality/pull/31) |
 | T1 | Fim da entrada no GitHub | `ConnectViewModel`, `VersionServices`, `App.xaml.cs`, classe nova em `Views` | ⛳ quadro | esteira: pequena | P | `fase-19/t1-entrada-github` | Integrada em 31/12/2026 | [32](https://github.com/yuricassu/PbiQuality/pull/32) |
-| T2 | Escolher as duas versões | `VersionsViewModel`, `VersionPickerViewModel` novo, `VersionsPage.xaml` | T1 | esteira: mesma página da T4 | M | `fase-19/t2-escolher-versoes` | Integração | neste |
-| T3a | Esconder as senhas | `PowerQuery/`, `ArchitectureTests` | T0 | sessão | G | t3a-senhas | Desenvolvimento | |
+| T2 | Escolher as duas versões | `VersionsViewModel`, `VersionPickerViewModel` novo, `VersionsPage.xaml` | T1 | esteira: mesma página da T4 | M | `fase-19/t2-escolher-versoes` | Integrada em 31/12/2026 | [33](https://github.com/yuricassu/PbiQuality/pull/33) |
+| T3a | Esconder as senhas | `PowerQuery/`, `ArchitectureTests` | T0 | sessão | G | t3a-senhas | Ajustes | |
 | T3b | Ler os arquivos dos dois lados e comparar linhas | `Analysis/Versions/LineDiff` novo, `Files/Versions/` | ⛳ quadro | sessão | M | | Pendente | |
 | T4 | Vista Código | `CodeReader` e `CodeViewModel` novos, `VersionComparisonViewModel`, `VersionsPage.xaml` | T2, T3a, T3b | esteira: junta as três | G | | Pendente | |
-| T5 | Página Claude, autorização guardada, desligar por relatório e ligar sozinho | `ClaudeViewModel`, `ClaudeLink`, `ClaudeCard`, `Assist`, `Files` (classe nova), `WindowAnswer`, `MainViewModel`, `MainWindow`, `SettingsPage`, `ProposalsPage`, `App.xaml.cs` | T0, T1 | esteira: arquivos de uso comum | G | | Pendente | |
-| T6 | Instalar ao abrir, trava, e apagar a autorização ao remover | `Installing/`, `InstallViewModel`, `InstallWindow` | ⛳ quadro | sessão | M | t6-instalar | Desenvolvimento | |
+| T5 | Página Claude, autorização guardada, desligar por relatório e ligar sozinho | `ClaudeViewModel`, `ClaudeLink`, `ClaudeCard`, `Assist`, `Files` (classe nova), `WindowAnswer`, `MainViewModel`, `MainWindow`, `SettingsPage`, `ProposalsPage`, `App.xaml.cs` | T0, T1 | esteira: arquivos de uso comum | G | `fase-19/t5-pagina-claude` | Integração | neste |
+| T6 | Instalar ao abrir, trava, e apagar a autorização ao remover | `Installing/`, `InstallViewModel`, `InstallWindow` | ⛳ quadro | sessão | M | t6-instalar | Ajustes | |
 | T7 | Textos, documentos, pacote, página de download, 3.1.0 e validação | `README.md`, `CHANGELOG.md`, `package.ps1`, skills | todas | esteira | M | | Pendente | |
 
 **Ordem, no máximo três ao mesmo tempo:** T0, T1 e T6; depois T2, T3a e T3b; depois T5 e T4. A T5 e a T6 combinam só os nomes das pastas em `%LOCALAPPDATA%\PbiQuality`:
@@ -193,8 +195,18 @@ texto das versões" (nenhuma dependência nova); em `revisor-pbi.md`, "Ligar nã
 | D8 | T2 | designer-ui | IMPORTANTE | Dois botões principais à vista, e a linha das escolhas fora do alinhamento em janela larga | Corrigido |
 | D9 | T2 | dev-senior | MENOR | O resultado não dizia que a ordem estava invertida; falhar ou cancelar deixava o teclado sem lugar | Corrigido |
 | D10 | T2 | qa-tester | MENOR | Duas versões do mesmo minuto e comentário: os segundos aparecem nas escolhas, mas não na lista nem na pergunta de excluir | Pendente: raro, e só a linha selecionada é excluída |
+| D11 | T5 | qa-tester | IMPORTANTE | Ao escolher outro modelo, ou sem o Power BI aberto, o Claude continuava lendo o relatório de antes, sem aviso (já era assim na 3.0.0) | Corrigido: sem relatório na tela, desliga |
+| D12 | T5 | qa-tester, dev-senior | IMPORTANTE | Sem o nome do arquivo, ligava mesmo havendo relatórios desligados sempre; e "Ler de novo" dava a outro arquivo o nome do anterior | Corrigido: sem o nome, basta haver um desligado para não ligar |
+| D13 | T5 | dev-senior, qa-tester | IMPORTANTE | Depois de "Salvar como", a conferência antes de cada resposta era do arquivo de quando ligou | Corrigido: confere o de agora |
+| D14 | T5 | dev-senior | IMPORTANTE | A cópia de um relatório desligado só pelo nome ligava sozinha | Corrigido |
+| D15 | T5 | designer-ui | IMPORTANTE | "Desligar sempre", depois de desligar na janela, não mudava o texto; os três jeitos de desligar se confundiam; o estado não era o principal da tela; as vistas podiam ficar sem nome no Narrador | Corrigido: explicação ao lado de cada botão e estado no topo |
+| D16 | T5 | todos | MENOR | Erro antigo junto com "Ligado", "Desligado neste relatório" sem ninguém desligar, foco perdido e leituras fora de lugar | Corrigido |
 
 ## Validação no modelo real
+
+**Página Claude (T5), com o usuário, em cópias de teste:** Autorizar… e Enter cancela; autorizar com dois relatórios abertos e ver o aviso no rodapé das duas janelas; "Desligar sempre neste
+relatório", fechar e abrir de novo por duplo clique e pelo menu do Desktop; "Parar de ligar sozinho" numa janela e perguntar ao Claude sobre a outra; fechar o Desktop com o Claude ligado e
+perguntar de novo; repetir com o Narrador.
 
 **Entrada no GitHub (T1), com o usuário:** primeira entrada e trocar de conta (a mesma e outra); com a janela minimizada, antes normal e antes maximizada; piscar para ao abrir a janela; fechar o
 navegador e cancelar; tentar fechar o PbiQuality no meio e deixar a pergunta aberta; ouvir com o Narrador.

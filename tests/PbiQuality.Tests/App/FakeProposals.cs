@@ -173,7 +173,7 @@ internal sealed class FakeReview : IProposalReview
 internal sealed class FakeLink : IClaudeLink
 {
     public ClaudeLinkState State { get; private set; }
-    public IReadOnlyList<ClaudeReading> Readings { get; private set; } = [];
+    public IReadOnlyList<ClaudeReading> Readings { get; set; } = [];
     public event Action? Changed;
 
     public int TurnedOn { get; private set; }
@@ -232,7 +232,7 @@ internal sealed class FakeConsent : IClaudeConsentStore, IClaudeBlockStore
     public int? Read() => List;
     public void Allow(int list) { Fail(); List = list; }
     public void Forget() { Fail(); List = null; }
-    public bool IsBlocked(string? path, string name) => path is null ? Blocked.Any(b => System.IO.Path.GetFileNameWithoutExtension(b) == name) : Blocked.Contains(path);
+    public bool IsBlocked(string? path, string? name) => path is not null ? Blocked.Contains(path) : Blocked.Any(b => name is null || System.IO.Path.GetFileNameWithoutExtension(b) == name);
     public void Block(string path) { Fail(); Blocked.Add(path); }
     public void Unblock(string path) { Fail(); Blocked.Remove(path); }
     private void Fail() { if (Throws is not null) throw Throws; }

@@ -67,10 +67,25 @@ public sealed class ClaudeStoresTests : IDisposable
         Assert.False(store.IsBlocked(@"C:\outra\Vendas v1.2.pbix", "Vendas v1.2")); // the path is known, and it is another file
         Assert.False(store.IsBlocked(null, "Vendas v1") || store.IsBlocked(null, "Vendas"));
 
+        Assert.True(store.IsBlocked(null, null)); // it may be that one
+        Assert.False(new ClaudeBlockStore(_folder + "-vazia").IsBlocked(null, null));
+
         var file = Assert.Single(Directory.GetFiles(_folder));
         File.WriteAllText(file, "estragado");
         Assert.True(store.IsBlocked(Report, "x"));
         store.Unblock(Report);
         Assert.False(store.IsBlocked(Report, "x") || store.IsBlocked(null, "Vendas v1.2"));
+    }
+
+    /// <summary>The names of the files that are already there do not change.</summary>
+    [Theory]
+    [InlineData(@"C:\projeto\Vendas v1.2.pbix", "Vendas v1.2")]
+    [InlineData(@"C:\projeto\Vendas.2026", "Vendas")]
+    [InlineData(@"C:\projeto\0123456789012345678901234567890123456789012345678901234567890123456789.pbip", "012345678901234567890123456789012345678901234567890123456789")]
+    public void The_file_has_the_name_of_the_report(string path, string name)
+    {
+        new ClaudeBlockStore(_folder).Block(path);
+        var file = Path.GetFileNameWithoutExtension(Assert.Single(Directory.GetFiles(_folder)));
+        Assert.Equal(name, file[..file.LastIndexOf('_')]);
     }
 }

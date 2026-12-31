@@ -14,7 +14,7 @@ public class ClaudeViewModelTests
 
     private sealed record Rig(ClaudeViewModel Page, FakeLink Link, FakeConsent Kept, List<ClaudeFocus> Focus)
     {
-        public Task OpenAsync(string id = "a", string? path = File, string? name = null) => Page.OnModelReadAsync(id, name ?? Path.GetFileNameWithoutExtension(path)!, path);
+        public Task OpenAsync(string id = "a", string? path = File, string? name = null) => Page.OnModelReadAsync(id, name ?? Path.GetFileNameWithoutExtension(path), path);
     }
 
     private static Rig Window(FakeConsent? kept = null, bool isAllowed = false)
@@ -24,7 +24,7 @@ public class ClaudeViewModelTests
         var link = new FakeLink();
         var page = new ClaudeViewModel(link, kept, kept);
         var focus = new List<ClaudeFocus>();
-        page.FocusRequested += focus.Add;
+        page.FocusRequested += () => focus.Add(page.TakeFocus()!.Value);
         return new(page, link, kept, focus);
     }
 
@@ -171,9 +171,9 @@ public class ClaudeViewModelTests
     {
         var rig = Window(new FakeConsent { Blocked = { File } }, isAllowed: true);
         await rig.OpenAsync(path: null, name: "Vendas");
-        Assert.Equal((false, false), (rig.Page.IsOn, rig.Page.CanBlock));
+        Assert.False(rig.Page.IsOn || rig.Page.BlockCommand.CanExecute(null));
         Assert.Contains("não sabemos se é este", rig.Page.StateText);
-        Assert.NotNull(rig.Page.CannotBlockText);
+        Assert.Contains("salve o relatório", rig.Page.BlockHelp);
         await rig.Page.TurnOnCommand.ExecuteAsync(null); // the user knows
         Assert.True(rig.Page.IsOn && rig.Link.MayRead!());
         Assert.Single(rig.Kept.Blocked);
@@ -215,7 +215,141 @@ public class ClaudeViewModelTests
         Assert.False(rig.Page.IsOn);
     });
 
+    [Fact]
+    public Task Off_here_and_then_always_says_the_one_that_is_kept() => UiThread.Run(async () =>
+    {
+        var rig = await OnAsync();
+        await rig.Page.TurnOffCommand.ExecuteAsync(null);
+        await rig.Page.BlockCommand.ExecuteAsync(null);
+        Assert.Equal(("Desligado sempre neste relatório.", "Desligado sempre neste relatório."), (rig.Page.StateText, rig.Page.News));
+    });
+
+    /// <summary>What is asked before each answer is about the file of now, and not the one of when it turned on.</summary>
+    [Fact]
+    public Task After_saving_as_another_the_new_name_is_the_one_that_counts() => UiThread.Run(async () =>
+    {
+        var rig = await OnAsync();
+        await rig.OpenAsync("a", null, "Vendas 2");
+        Assert.True(rig.Link.MayRead!());
+        rig.Kept.Block(@"C:\projeto\Vendas 2.pbix");
+        Assert.False(rig.Link.MayRead!());
+    });
+
+    [Fact]
+    public Task Turned_on_by_hand_without_the_path_still_obeys_when_the_path_is_known() => UiThread.Run(async () =>
+    {
+        var rig = Window(new FakeConsent { Blocked = { @"C:\outra\Vendas.pbix" } }, isAllowed: true);
+        await rig.OpenAsync(path: null, name: "Vendas");
+        await rig.Page.TurnOnCommand.ExecuteAsync(null);
+        await rig.OpenAsync();
+        Assert.True(rig.Page.IsOn);
+        rig.Kept.Block(File);
+        Assert.False(rig.Link.MayRead!());
+    });
+
+    [Fact]
+    public Task Without_even_the_name_any_blocked_one_is_enough() => UiThread.Run(async () =>
+    {
+        var free = Window(isAllowed: true);
+        await free.Page.OnModelReadAsync("a", null, File);
+        Assert.True(free.Page.IsOn);
+
+        var rig = Window(new FakeConsent { Blocked = { Another } }, isAllowed: true);
+        await rig.Page.OnModelReadAsync("a", null, File); // the path may be of what was open before
+        Assert.Equal((false, 0), (rig.Page.IsOn, rig.Link.TurnedOn));
+        Assert.Contains("Não sabemos qual relatório", rig.Page.StateText);
+        await rig.OpenAsync("a"); // read again, now with the title
+        Assert.True(rig.Page.IsOn);
+    });
+
+    [Fact]
+    public Task A_copy_of_one_blocked_by_its_name_is_blocked_too() => UiThread.Run(async () =>
+    {
+        var rig = Window(new FakeConsent { Blocked = { File } }, isAllowed: true);
+        await rig.OpenAsync(path: null, name: "Vendas");
+        await rig.OpenAsync(path: null, name: "Vendas 2");
+        Assert.Equal((false, 0), (rig.Page.IsOn, rig.Link.TurnedOn));
+        Assert.Contains("é uma cópia", rig.Page.StateText);
+    });
+
+    [Fact]
+    public Task Another_report_opened_while_it_blocks_turns_on() => UiThread.Run(async () =>
+    {
+        var rig = await OnAsync();
+        var blocking = rig.Page.BlockCommand.ExecuteAsync(null);
+        await Task.WhenAll(blocking, rig.OpenAsync("b", Another));
+        Assert.Equal((File, true), (Assert.Single(rig.Kept.Blocked), rig.Page.IsOn));
+    });
+
+    [Fact]
+    public Task Without_a_report_on_the_screen_it_is_off_and_comes_back_with_it() => UiThread.Run(async () =>
+    {
+        var rig = await OnAsync();
+        var mayRead = rig.Link.MayRead!;
+        rig.Page.Leave();
+        Assert.False(rig.Page.IsOn || mayRead());
+        await rig.Page.CheckAsync();
+        Assert.False(rig.Page.IsOn);
+        await rig.Page.ComeBackAsync();
+        Assert.True(rig.Page.IsOn);
+    });
+
+    [Fact]
+    public Task The_question_stays_when_another_report_is_opened_and_the_yes_does_not_turn_on_a_blocked_one() => UiThread.Run(async () =>
+    {
+        var rig = Window(new FakeConsent { Blocked = { Another } });
+        await rig.OpenAsync();
+        await rig.Page.TurnOnCommand.ExecuteAsync(null);
+        await rig.OpenAsync("b", Another);
+        Assert.True(rig.Page.IsAsking);
+        await rig.Page.AllowCommand.ExecuteAsync(null);
+        Assert.Equal((true, false), (rig.Page.IsAllowed, rig.Page.IsOn));
+    });
+
+    [Fact]
+    public Task Allowed_in_another_window_nobody_turned_this_one_off() => UiThread.Run(async () =>
+    {
+        var rig = Window();
+        await rig.OpenAsync();
+        rig.Kept.List = SharedWithClaude.List;
+        await rig.Page.CheckAsync();
+        Assert.Equal((false, "Ligar"), (rig.Page.IsOn, rig.Page.TurnOnText));
+        Assert.StartsWith("Desligado. Clique em Ligar", rig.Page.StateText);
+    });
+
     // ---- The rest ----
+
+    [Fact]
+    public void What_is_new_in_the_list_is_marked()
+    {
+        var lines = ClaudeViewModel.LinesOf(["o de antes", "o que entrou"], ["o que entrou"]);
+        Assert.Equal(["o de antes", "Novo: o que entrou"], lines.Select(l => l.ToString()));
+    }
+
+    [Fact]
+    public Task A_problem_of_before_goes_away_when_it_turns_on_by_itself() => UiThread.Run(async () =>
+    {
+        var rig = Window(isAllowed: true);
+        rig.Link.Problem = "nome em uso";
+        await rig.OpenAsync();
+        Assert.NotNull(rig.Page.ErrorTitle);
+        rig.Link.Problem = null;
+        await rig.OpenAsync("b", Another);
+        Assert.Equal((true, null, null), (rig.Page.IsOn, rig.Page.ErrorTitle, rig.Page.Error));
+    });
+
+    [Fact]
+    public Task A_late_reading_of_the_report_of_before_goes_to_its_place() => UiThread.Run(async () =>
+    {
+        var rig = await OnAsync();
+        var first = rig.Link.Report!;
+        await rig.OpenAsync("b", Another);
+        Assert.Equal("O Claude ainda não leu nada deste relatório.", rig.Page.NothingReadText);
+        rig.Link.Read(At, "Ler as medidas");
+        rig.Link.Readings = [.. rig.Link.Readings, new(At, "Ler os achados", first)];
+        rig.Link.Read(At, "Ler o resumo do modelo");
+        Assert.Equal(["Ler o resumo do modelo", "Ler as medidas", "Ler os achados"], rig.Page.Readings.Select(r => r.What));
+    });
 
     [Fact]
     public Task The_extension_is_shown_until_Claude_connects() => UiThread.Run(() =>

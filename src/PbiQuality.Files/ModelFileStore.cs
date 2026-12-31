@@ -86,12 +86,25 @@ internal sealed class ModelFileStore<T>(string folder, string lockName, int curr
         });
     }
 
-    public bool Exists(string modelPath) => File.Exists(PathFor(modelPath));
+    /// <exception cref="IOException">It cannot be known.</exception>
+    /// <exception cref="UnauthorizedAccessException">The same.</exception>
+    public bool Exists(string modelPath)
+    {
+        try { _ = File.GetAttributes(PathFor(modelPath)); return true; } // File.Exists says no when it could not see
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return false; }
+    }
 
     /// <summary>Whether something is kept about any file with this name, wherever it is.</summary>
     /// <param name="fileName">With or without the extension.</param>
-    public bool HasName(string fileName) => Directory.Exists(folder)
-        && Directory.EnumerateFiles(folder, "*.json").Any(f => NameIn(f).Equals(NameFor(fileName), StringComparison.OrdinalIgnoreCase));
+    public bool HasName(string fileName) => Files().Any(f => NameIn(f).Equals(NameFor(fileName), StringComparison.OrdinalIgnoreCase));
+
+    public bool HasAny() => Files().Count > 0;
+
+    private List<string> Files()
+    {
+        try { return [.. Directory.EnumerateFiles(folder, "*.json")]; }
+        catch (DirectoryNotFoundException) { return []; }
+    }
 
     private static string NameIn(string path) => Path.GetFileNameWithoutExtension(path) is { Length: > HashLength } name ? name[..^(HashLength + 1)] : "";
 

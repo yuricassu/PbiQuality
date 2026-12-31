@@ -41,6 +41,11 @@ public sealed class ClaudeLink : IClaudeLink
             server.Stop();
             return null;
         }
+        if (server.IsStopped) // refused before it was kept here
+        {
+            Refused?.Invoke();
+            return null;
+        }
         _server = server;
         Changed?.Invoke();
         return null;

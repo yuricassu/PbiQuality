@@ -40,7 +40,7 @@ public sealed record SharedLine(string Text, bool IsNew)
 public sealed partial class ClaudeViewModel : ObservableObject
 {
     /// <summary>The report on the screen, and what the user said about it.</summary>
-    private sealed record Open(string ModelId, string Name, string? Path, ClaudeReport Shared)
+    private sealed record Open(string ModelId, string Name, string? FileName, string? Path, ClaudeReport Shared)
     {
         public bool IsBlocked { get; set; }
         /// <summary>It was blocked in another file: "Salvar como" of one that is blocked is still that one.</summary>
@@ -54,7 +54,9 @@ public sealed partial class ClaudeViewModel : ObservableObject
     private readonly IClaudeBlockStore _blocks;
     private readonly Action? _showExtension;
     private ClaudeLinkState _state;
-    private Open? _open;
+    private volatile Open? _open; // also read by the pipe, before each answer
+    private volatile bool _isAway;
+    private string _shownText = "";
     private int? _list; // what the user allowed, as it was when it was last read
     private bool _isOffHere;
     private bool _settleAgain, _mayTurnOn;
@@ -64,44 +66,51 @@ public sealed partial class ClaudeViewModel : ObservableObject
     public ClaudeViewModel(IClaudeLink link, IClaudeConsentStore consent, IClaudeBlockStore blocks, Action? showExtension = null)
     {
         (_link, _consent, _blocks, _showExtension, _state) = (link, consent, blocks, showExtension, link.State);
+        _shownText = StateText; // nothing to tell yet
         link.Changed += Refresh; // the same life as the window
         link.Refused += () => _ = SettleAsync(mayTurnOn: false);
         Refresh();
     }
 
     // The list is the one of what the answers have, whole, and not a copy.
-    public IReadOnlyList<SharedLine> Goes => [.. SharedWithClaude.Goes.Select(line => new SharedLine(line, HasGrown && SharedWithClaude.NewSince(_list!.Value).Contains(line)))];
+    public IReadOnlyList<SharedLine> Goes => LinesOf(SharedWithClaude.Goes, HasGrown ? SharedWithClaude.NewSince(_list!.Value) : []);
+    internal static IReadOnlyList<SharedLine> LinesOf(IReadOnlyList<string> goes, IReadOnlyList<string> added) => [.. goes.Select(line => new SharedLine(line, added.Contains(line)))];
     public static IReadOnlyList<string> NeverGoes => SharedWithClaude.NeverGoes;
 
     public bool IsOn => _state != ClaudeLinkState.Off;
 
     /// <summary>In this account of Windows, for the list of now. One of a newer PbiQuality is of another list.</summary>
     public bool IsAllowed => _list == SharedWithClaude.List;
-    private bool HasGrown => _list < SharedWithClaude.List;
+    public bool HasGrown => _list < SharedWithClaude.List;
     private bool IsBlocked => _open is { IsBlocked: true };
+    private string Name => _open?.Name ?? "";
 
     public string StateText => _state switch
     {
-        ClaudeLinkState.Waiting => $"Ligado: o Claude pode ler {_open?.Name}. Abra o aplicativo dele e pergunte sobre este relatório.",
-        ClaudeLinkState.Connected => $"Claude conectado a {_open?.Name}." + (Readings.Count > 0 ? $" Última leitura às {Readings[0].Time}." : ""),
+        ClaudeLinkState.Waiting => $"Ligado: o Claude pode ler {Name}. Abra o aplicativo dele e pergunte sobre este relatório.",
+        ClaudeLinkState.Connected => $"Claude conectado a {Name}." + (Readings.Count > 0 ? $" Última leitura às {Readings[0].Time}." : ""),
         _ => WhyOff + (Readings.Count > 0 ? " As propostas que já chegaram ficam." : ""),
     };
 
     private string WhyOff =>
         HasGrown ? "Desligado. O que vai para o Claude aumentou desde que você autorizou. Leia de novo para continuar."
         : !IsAllowed ? "Desligado. O Claude não lê nada dos seus relatórios até você autorizar."
-        : _isOffHere ? "Desligado nesta janela, até você fechá-la ou ligar de novo."
-        : IsBlocked && _open!.Path is null ? $"Desligado. O Claude foi desligado sempre em um relatório chamado {_open.Name}, e não sabemos se é este."
+        : IsBlocked && _open!.IsCopyOfBlocked ? "Desligado. Este relatório é uma cópia de um em que você desligou o Claude sempre."
+        : IsBlocked && _open!.FileName is null ? "Desligado. Não sabemos qual relatório é este, e há algum em que você desligou o Claude sempre."
+        : IsBlocked && _open!.Path is null ? $"Desligado. O Claude foi desligado sempre em um relatório chamado {Name}, e não sabemos se é este."
         : IsBlocked ? "Desligado sempre neste relatório."
-        : "Desligado neste relatório.";
+        : _isOffHere ? "Desligado nesta janela, até você fechá-la ou ligar de novo."
+        : "Desligado. Clique em Ligar para o Claude ler este relatório.";
 
-    public string TurnOnText => IsAllowed ? "Ligar" : "Autorizar…";
-    public string TurnOnHelp => !IsAllowed ? "Mostra antes o que vai para o Claude" : IsBlocked && _open!.Path is not null ? "Este relatório volta a ligar sozinho" : "Vale para este relatório, nesta janela";
+    public string TurnOnText => !IsAllowed ? "Autorizar…" : IsBlocked ? "Ligar neste relatório" : "Ligar";
+    public string TurnOnHelp => !IsAllowed ? "Mostra antes o que vai para o Claude." : IsBlocked && _open!.Path is not null ? "Este relatório volta a ligar sozinho." : "Volta a ligar sozinho nesta janela.";
+    public string AboutText => "Peça ao Claude, no aplicativo dele, melhorias nas medidas. Ele lê e propõe; só você grava, aqui, vendo o antes e o depois."
+        + (IsAllowed ? "" : " Você autoriza uma vez nesta conta do Windows, e o Claude liga sozinho em cada relatório que você abrir.");
 
     /// <summary>In the footer, on every page: it turns on without a click, so it has to be in sight. Null when Claude cannot read.</summary>
     public string? FooterText => IsOn ? "O Claude pode ler este relatório" : null;
     /// <summary>For a screen reader, when it turns on or passes to another report.</summary>
-    public string FooterNews => IsOn ? $"O Claude pode ler {_open?.Name}" : "";
+    public string FooterNews => IsOn ? $"O Claude pode ler {Name}" : "";
 
     /// <summary>Installing it is done once, in Claude. After it connects there is no need to say it.</summary>
     public string? FirstTimeText => _state == ClaudeLinkState.Connected ? null
@@ -122,7 +131,7 @@ public sealed partial class ClaudeViewModel : ObservableObject
     /// <summary>What was read in this session, the newest first. It stays after it is turned off: what was read does not come back.</summary>
     public ObservableCollection<ReadingRow> Readings { get; } = [];
     public bool HasReadings => Readings.Count > 0;
-    public string? NothingReadText => IsOn && !HasReadings ? "O Claude ainda não leu nada nesta sessão." : null;
+    public string? NothingReadText => IsOn && !Readings.Any(r => r.Report == _open?.Shared) ? "O Claude ainda não leu nada deste relatório." : null;
 
     /// <summary>The question has the place of the card.</summary>
     [ObservableProperty]
@@ -141,29 +150,65 @@ public sealed partial class ClaudeViewModel : ObservableObject
     public bool ShowTurnOff => IsOn && !IsAsking;
     public bool ShowBlock => IsAllowed && !IsAsking && _open is not null && !(IsBlocked && _open.Path is not null);
     public bool ShowForget => IsAllowed && !IsAsking;
-    /// <summary>Why "Desligar sempre neste relatório" is off.</summary>
-    public string? CannotBlockText => ShowBlock && _open!.Path is null ? "Para desligar sempre neste relatório, salve-o e abra pelo arquivo: agora não sabemos qual ele é." : null;
+    public string BlockHelp => _open?.Path is not null ? "Este arquivo não liga mais sozinho, em nenhuma janela." : "Para usar, salve o relatório e abra-o pelo arquivo: agora não sabemos qual ele é.";
 
-    public event Action<ClaudeFocus>? FocusRequested;
+    /// <summary>It waits in <see cref="TakeFocus"/> until the card can be seen.</summary>
+    public event Action? FocusRequested;
+    private ClaudeFocus? _focus;
+
+    private void Focus(ClaudeFocus target)
+    {
+        _focus = target;
+        FocusRequested?.Invoke();
+    }
+
+    /// <summary>For who asked, once.</summary>
+    public ClaudeFocus? TakeFocus()
+    {
+        var target = _focus;
+        _focus = null;
+        return target;
+    }
+
+    /// <summary>The user came here from the footer, or what had the focus went away.</summary>
+    public void FocusOnAction() => Focus(IsAsking ? ClaudeFocus.Cancel : IsOn ? ClaudeFocus.TurnOff : ClaudeFocus.TurnOn);
 
     // ---- What the window does ----
 
     /// <summary>The model was read. Another one stops the reading at once, before anything is known of it; then it turns on, unless the user said no.</summary>
     /// <param name="modelId">The Desktop gives another one each time it opens a file.</param>
+    /// <param name="fileName">Of the title of the window; null when it could not be read, and then <paramref name="path"/> does not count: it may be of another file.</param>
     /// <param name="path">Null when it is not known.</param>
-    public Task OnModelReadAsync(string modelId, string name, string? path)
+    public Task OnModelReadAsync(string modelId, string? fileName, string? path, string? shownName = null)
     {
-        var last = _open;
-        var isAnother = last?.ModelId != modelId;
-        var shared = isAnother ? new ClaudeReport(name) : last!.Shared;
-        _open = new(modelId, name, path, shared)
+        if (fileName is null) path = null;
+        var name = fileName ?? shownName ?? "(arquivo sem nome)";
+        var last = _open is { } open && open.ModelId == modelId ? open : null;
+        // "Salvar como" of one that is blocked is still that one.
+        var isCopy = last is not null && (last.IsCopyOfBlocked || last.IsBlocked && (last.Path is null ? last.FileName is not null && fileName != last.FileName : path != last.Path));
+        _open = new(modelId, name, fileName, path, last?.Shared ?? new ClaudeReport(name))
         {
-            IsCopyOfBlocked = !isAnother && (last!.IsCopyOfBlocked || last is { IsBlocked: true, Path: not null } && path != last.Path),
-            IsAllowedHere = !isAnother && last!.IsAllowedHere && path is null, // now it is known which one it is
+            IsCopyOfBlocked = isCopy,
+            IsBlocked = isCopy,
+            IsAllowedHere = last is { IsAllowedHere: true } && path is null, // now it is known which one it is
         };
-        _open.IsBlocked = _open.IsCopyOfBlocked;
-        if (isAnother) _ = OffAsync();
+        _isAway = false;
+        if (last is null) _ = OffAsync();
         Refresh();
+        return SettleAsync(mayTurnOn: true);
+    }
+
+    /// <summary>There is no report on the screen any more, nor the warning that Claude can read it.</summary>
+    public void Leave()
+    {
+        _isAway = true;
+        if (IsOn) _ = OffAsync();
+    }
+
+    /// <summary>The report of before is on the screen again.</summary>
+    public Task ComeBackAsync()
+    {
+        _isAway = false;
         return SettleAsync(mayTurnOn: true);
     }
 
@@ -197,25 +242,26 @@ public sealed partial class ClaudeViewModel : ObservableObject
     private async Task SettleOnceAsync(bool mayTurnOn)
     {
         if (_open is not { } open) return;
-        var (list, isBlocked) = await Task.Run(() => (_consent.Read(), !open.IsAllowedHere && _blocks.IsBlocked(open.Path, open.Name)));
+        var (list, isBlocked) = await Task.Run(() => (_consent.Read(), !open.IsAllowedHere && _blocks.IsBlocked(open.Path, open.FileName)));
         if (!ReferenceEquals(open, _open)) return; // whoever changed it asked for another round
         _list = list;
         open.IsBlocked = isBlocked || open.IsCopyOfBlocked;
-        var mayRead = IsAllowed && !_isOffHere && !open.IsBlocked;
+        var mayRead = IsAllowed && !_isOffHere && !_isAway && !open.IsBlocked;
         string? problem = null;
         if (!mayRead) problem = await OffAsync();
         else if (!IsOn && mayTurnOn)
         {
-            try { problem = await _link.TurnOnAsync(open.Shared, () => MayAnswer(open)); }
+            try { problem = await _link.TurnOnAsync(open.Shared, () => MayAnswer(open.ModelId)); }
             catch (Exception ex) { problem = $"Erro inesperado: {ex.Message}"; }
         }
         if (!ReferenceEquals(open, _open)) return;
         Refresh();
+        if (IsOn) (ErrorTitle, Error) = (null, null); // of the time before
         if (problem is not null) Fail(mayRead ? "Não foi possível ligar" : "Não foi possível desligar", problem);
     }
 
     /// <summary>On a thread of the pipe, before each answer: the user may have said no in another window.</summary>
-    private bool MayAnswer(Open open) => _consent.Read() == SharedWithClaude.List && (open.IsAllowedHere || !_blocks.IsBlocked(open.Path, open.Name));
+    private bool MayAnswer(string modelId) => !_isAway && _open is { IsCopyOfBlocked: false } open && open.ModelId == modelId && _consent.Read() == SharedWithClaude.List && (open.IsAllowedHere || !_blocks.IsBlocked(open.Path, open.FileName));
 
     // ---- What the user does ----
 
@@ -230,7 +276,7 @@ public sealed partial class ClaudeViewModel : ObservableObject
         finally { IsWorking = false; }
         Refresh();
         if (problem is var (title, why)) Fail(title, why);
-        if (!IsAsking) FocusRequested?.Invoke(IsOn ? ClaudeFocus.TurnOff : ClaudeFocus.TurnOn);
+        if (!IsAsking) Focus(IsOn ? ClaudeFocus.TurnOff : ClaudeFocus.TurnOn);
     }
 
     /// <summary>Without what the user allowed, it asks first.</summary>
@@ -256,14 +302,14 @@ public sealed partial class ClaudeViewModel : ObservableObject
             await SettleAsync(mayTurnOn: true);
             return null;
         });
-        if (IsAsking) FocusRequested?.Invoke(ClaudeFocus.Cancel);
+        if (IsAsking) Focus(ClaudeFocus.Cancel);
     }
 
     [RelayCommand(CanExecute = nameof(CanAct))]
     private void CancelAsking()
     {
         IsAsking = false;
-        FocusRequested?.Invoke(ClaudeFocus.TurnOn);
+        Focus(ClaudeFocus.TurnOn);
     }
 
     /// <summary>Only from the question, with the lists on the screen.</summary>
@@ -291,7 +337,7 @@ public sealed partial class ClaudeViewModel : ObservableObject
     });
 
     /// <summary>In every window, also the next time this file is opened.</summary>
-    [RelayCommand(CanExecute = nameof(CanAct))]
+    [RelayCommand(CanExecute = nameof(CanBlock))]
     private async Task BlockAsync()
     {
         if (_open is not { Path: { } path } open) return;
@@ -304,6 +350,7 @@ public sealed partial class ClaudeViewModel : ObservableObject
             if (await TryAsync(() => _blocks.Block(path)) is { } why)
                 return ("Desligado só nesta janela: não foi possível guardar para este relatório", why);
             (open.IsBlocked, _isOffHere) = (true, wasOffHere);
+            await SettleAsync(mayTurnOn: true); // another report may have been opened meanwhile
             return off is null ? null : ("Não foi possível desligar", off);
         });
     }
@@ -349,7 +396,6 @@ public sealed partial class ClaudeViewModel : ObservableObject
 
     private void Refresh()
     {
-        var before = StateText;
         var wasOn = _state;
         _state = _link.State;
         var latest = _link.Readings.Select(r => new ReadingRow(r.At, r.What, r.Report)).ToList();
@@ -362,14 +408,21 @@ public sealed partial class ClaudeViewModel : ObservableObject
         }
         for (var i = added - 1; i >= 0; i--) Readings.Insert(0, latest[i]);
         while (Readings.Count > latest.Count) Readings.RemoveAt(Readings.Count - 1);
+        if (!Readings.SequenceEqual(latest)) // one of the report of before came late, or the oldest of this one left
+        {
+            Readings.Clear();
+            foreach (var row in latest) Readings.Add(row);
+        }
 
         foreach (var name in new[] { nameof(IsOn), nameof(IsAllowed), nameof(StateText), nameof(Icon), nameof(HasReadings), nameof(NothingReadText), nameof(ShowTurnOn), nameof(ShowTurnOff), nameof(ShowBlock),
-            nameof(ShowForget), nameof(CannotBlockText), nameof(CanBlock), nameof(TurnOnText), nameof(TurnOnHelp), nameof(FirstTimeText), nameof(ShowsExtension), nameof(FooterText), nameof(FooterNews) })
+            nameof(ShowForget), nameof(BlockHelp), nameof(AboutText), nameof(HasGrown), nameof(TurnOnText), nameof(TurnOnHelp), nameof(FirstTimeText), nameof(ShowsExtension), nameof(FooterText), nameof(FooterNews) })
             OnPropertyChanged(name);
-        if (_state != wasOn || !IsOn && StateText != before) News = StateText;
+        BlockCommand.NotifyCanExecuteChanged();
+        if (_state != wasOn || !IsOn && StateText != _shownText) News = StateText;
+        _shownText = StateText;
     }
 
-    public bool CanBlock => _open?.Path is not null;
+    private bool CanBlock() => !IsWorking && _open?.Path is not null;
 
     internal static string TimeOf(DateTimeOffset at) => at.ToLocalTime().ToString("HH:mm");
 }

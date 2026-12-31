@@ -3,7 +3,6 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-    xmlns:controls="clr-namespace:PbiQuality.App.Views.Controls"
     Title="Configurações">
 
     <StackPanel Margin="{StaticResource PageMargin}" MaxWidth="720" HorizontalAlignment="Left">

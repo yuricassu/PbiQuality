@@ -115,11 +115,23 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void OpenConnection() => OpenClaudePage(connection: true);
+    private void OpenConnection()
+    {
+        OpenClaudePage(connection: true);
+        Claude?.FocusOnAction();
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSearching), nameof(IsChoosing), nameof(IsNoInstance), nameof(IsLoading), nameof(IsError), nameof(IsReady), nameof(IsBusy))]
     private ShellState _state = ShellState.Searching;
+
+    /// <summary>Without the report on the screen there is no footer to say that Claude reads it: it stops. While the same one is read again, the desk is paused.</summary>
+    partial void OnStateChanged(ShellState value)
+    {
+        if (value is ShellState.Ready or ShellState.Loading) return;
+        _desk?.Pause();
+        Claude?.Leave();
+    }
 
     [ObservableProperty] private string _searchMessage = "";
     [ObservableProperty] private string? _searchWarning;
@@ -167,7 +179,12 @@ public sealed partial class MainViewModel : ObservableObject
     public event Action? ProposalsPageRequested;
 
     [RelayCommand]
-    private void OpenProposals() => OpenClaudePage(connection: false);
+    private void OpenProposals()
+    {
+        var isHere = _isClaudePageOpen;
+        OpenClaudePage(connection: false);
+        if (isHere) Proposals?.FocusOnRow(); // the button of the footer went away
+    }
 
     /// <summary>Raised to show "Colunas e tabelas", already on the right list.</summary>
     public event Action? StructurePageRequested;
@@ -563,17 +580,17 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception ex) { SnapshotWarning = $"Não foi possível abrir a pasta: {ex.Message}"; }
     }
 
-    /// <summary>The same Desktop, with the file name its window shows now; as it was when that cannot be known.</summary>
-    private async Task<PowerBiInstance> IdentifyAsync(PowerBiInstance instance)
+    /// <summary>The same Desktop, with the file name its window shows now; null when that cannot be known.</summary>
+    private async Task<PowerBiInstance?> IdentifyAsync(PowerBiInstance instance)
     {
         try
         {
             var now = await _models.DescribeAsync(new ToolArguments(instance.Server, null));
-            return now.FileName is null ? instance : now;
+            return now.FileName is null ? null : now;
         }
         catch (Exception)
         {
-            return instance; // the read that follows says what is wrong, if anything is
+            return null; // the read that follows says what is wrong, if anything is
         }
     }
 
@@ -593,16 +610,24 @@ public sealed partial class MainViewModel : ObservableObject
         _desk?.Pause();
 
         ModelViewModel model;
+        var isNameOld = false;
         try
         {
             if (identifyAgain)
             {
                 var now = await IdentifyAsync(instance).WaitAsync(cts.Token);
-                CurrentInstance = instance = now;
+                isNameOld = now is null;
+                CurrentInstance = instance = now ?? instance;
                 FileName = instance.DisplayName;
             }
             var snapshot = await _models.ReadAsync(instance, cts.Token);
             cts.Token.ThrowIfCancellationRequested(); // cancelled just as the read ended: keep what was on screen
+            if (isNameOld && Model is { } shown && shown.Instance.Port == instance.Port && shown.Snapshot.DatabaseId != snapshot.DatabaseId)
+            {
+                // Another file was opened there, and it is not known which: what is kept about the one of before is not of this one.
+                CurrentInstance = instance = instance with { FileName = null, FilePath = null };
+                FileName = instance.DisplayName;
+            }
             if (forgetWrites) Edits.ClearWrites();
             Edits.OpenModel(snapshot, instance);
             FormatViewModel? format = null;
@@ -664,7 +689,7 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 Proposals!.SetModel(snapshot); // first: the page asks for the numbers as soon as the desk has the new reading
                 _desk.SetModel(instance, snapshot, writes, () => model.Usage.Reports.ReadAgainAsync(snapshot));
-                _ = Claude!.OnModelReadAsync(snapshot.DatabaseId, instance.DisplayName, path); // another model closes the pipe right here
+                _ = Claude!.OnModelReadAsync(snapshot.DatabaseId, instance.FileName, path, instance.DisplayName); // another model closes the pipe right here
             }
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
@@ -677,6 +702,7 @@ public sealed partial class MainViewModel : ObservableObject
                 FileName = Model.Instance.DisplayName;
                 State = ShellState.Ready;
                 _desk?.Resume(isStale: ErrorAfterWrite);
+                _ = Claude?.ComeBackAsync();
                 if (ErrorAfterWrite)
                 {
                     Proposals?.OnModelStale();

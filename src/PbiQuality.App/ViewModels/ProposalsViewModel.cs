@@ -369,6 +369,9 @@ public sealed partial class ProposalsViewModel : ObservableObject
     /// <summary>Something of the page ended and the keyboard has to go somewhere.</summary>
     public event Action<ProposalFocus>? FocusRequested;
 
+    /// <summary>The user came here from the footer.</summary>
+    public void FocusOnRow() => FocusRequested?.Invoke(ProposalFocus.Row);
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanUndo))]
     private bool _isBusy;
