@@ -32,6 +32,8 @@ public sealed partial class VersionComparisonViewModel : ObservableObject
 
     public ComparedSide Before { get; }
     public ComparedSide After { get; }
+    /// <summary>The newer one is on the left: what is "new" here is what the older one had.</summary>
+    public string? OrderText => Before.At > After.At ? "Antes é o mais novo: isto é o que mudaria ao voltar para o mais antigo." : null;
     public string? NotComparedText { get; }
     public string? UpdatedText { get; }
     /// <summary>What is open in Power BI and not in the files that were compared.</summary>

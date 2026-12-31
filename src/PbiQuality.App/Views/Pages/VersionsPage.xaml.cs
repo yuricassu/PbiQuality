@@ -4,6 +4,7 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Threading;
 using PbiQuality.App.ViewModels;
+using PbiQuality.App.Views.Controls;
 
 namespace PbiQuality.App.Views.Pages;
 
@@ -30,6 +31,7 @@ public partial class VersionsPage : Page
             _versions.SavingStarted -= FocusComment;
             _versions.ComparisonShown -= FocusComparison;
             _versions.ReturnedToList -= FocusList;
+            _versions.ReturnedToPicker -= FocusPicker;
             if (_versions.Sharing is { } old) old.FocusRequested -= FocusSharing;
         }
         (_versions, _focusWanted) = (versions, null);
@@ -37,12 +39,15 @@ public partial class VersionsPage : Page
         _versions.SavingStarted += FocusComment;
         _versions.ComparisonShown += FocusComparison;
         _versions.ReturnedToList += FocusList;
+        _versions.ReturnedToPicker += FocusPicker;
         if (_versions.Sharing is { } sharing) sharing.FocusRequested += FocusSharing;
         if (!_versions.IsWorking) _ = _versions.OpenAsync(); // never throws: a failure shows on the page
     }
 
     private void FocusComment() => Later(() => CommentBox.Focus());
     private void FocusComparison() => Later(() => BackButton.Focus());
+
+    private void FocusPicker() => Later(() => { if (!CompareButton.Focus()) FocusList(); });
 
     private void FocusList() => Later(() =>
     {
@@ -96,6 +101,9 @@ public partial class VersionsPage : Page
         DifferenceDetail.ScrollToTop();
         Dispatcher.BeginInvoke(() => DifferenceList.ScrollIntoView(difference));
     }
+
+    private void OnFieldKeyDown(object sender, KeyEventArgs e) => FormatField.OpenWithArrows(sender, e);
+    private void OnFieldWheel(object sender, MouseWheelEventArgs e) => FormatField.LetScroll(sender, e);
 
     private void OnLiveTextUpdated(object? sender, DataTransferEventArgs e)
     {
