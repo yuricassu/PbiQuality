@@ -1,5 +1,7 @@
 using System.IO;
+using System.Text.RegularExpressions;
 using PbiQuality.Analysis.Versions;
+using PbiQuality.Core.Model;
 using PbiQuality.Files.Versions;
 using PbiQuality.PowerQuery;
 using PbiQuality.ReportLayout;
@@ -60,9 +62,9 @@ public interface ICodeReader
 /// The only place that takes the text of the files, with the queries, from where it is read to where the passwords are hidden. From here on there is only
 /// what may be shown, and only in the window.
 /// </summary>
-public sealed class CodeReader(IVersionCode code) : ICodeReader
+public sealed partial class CodeReader(IVersionCode code) : ICodeReader
 {
-    private const string LineEndsOnly = "Só mudou o jeito de marcar o fim das linhas. O texto é o mesmo.";
+    private const string LineEndsOnly = "Só mudou o fim das linhas ou a marca do começo do arquivo. O texto é o mesmo.";
 
     public Task<CodeComparison> CompareAsync(CodeSide before, CodeSide after, CancellationToken cancellationToken)
     {
@@ -84,7 +86,7 @@ public sealed class CodeReader(IVersionCode code) : ICodeReader
                 if (Compare(path, oldSide, nowSide, cancellationToken) is { } change) changes.Add(change);
                 else same++;
             }
-            return new CodeComparison(changes, same, old.LeftOut, now.LeftOut);
+            return new CodeComparison(Told(changes), same, old.LeftOut, now.LeftOut);
         }, cancellationToken);
     }
 
@@ -135,33 +137,72 @@ public sealed class CodeReader(IVersionCode code) : ICodeReader
         _ => shown.HiddenReason,
     };
 
+    [GeneratedRegex(@"\\(u(?<code>[0-9a-fA-F]{4})|(?<sign>[""\\/]))", RegexOptions.CultureInvariant)]
+    private static partial Regex Escape();
+
+    /// <summary>A line of JSON, as it is read: a name may be written there with \u00e7 or \".</summary>
+    private static string Plain(string line) => !line.Contains('\\') ? line
+        : Escape().Replace(line, m => m.Groups["code"] is { Success: true } code ? ((char)Convert.ToInt32(code.Value, 16)).ToString() : m.Groups["sign"].Value);
+
+    /// <summary>Many cards of one page may have no title: the folder of each one tells them apart.</summary>
+    private static List<CodeChange> Told(List<CodeChange> changes)
+    {
+        var twice = changes.CountBy(c => (c.Title, c.Caption)).Where(c => c.Value > 1).Select(c => c.Key).ToHashSet();
+        return changes.Select(c => c.Path?.Split('/') is [.., var folder, _] && twice.Contains((c.Title, c.Caption)) ? c with { Caption = $"{c.Caption} · {(folder.Length > 8 ? folder[..8] : folder)}" } : c).ToList();
+    }
+
     /// <summary>
     /// The name of a page, visual or bookmark comes from the snapshot, where nothing was hidden: it is only used when the file, with the passwords hidden,
     /// still shows it.
     /// </summary>
     private static string? NameOf(CodeId id, Side side)
     {
-        bool IsShown(string name) => side.Find(id.File) is { } file && file.Shown.Lines.Any(l => l.Text.Contains(name, StringComparison.Ordinal));
+        bool IsShown(string name) => side.Find(id.File) is { } file && file.Shown.Lines.Select(l => Plain(l.Text)).Any(l => l.Contains(name, StringComparison.Ordinal) || l.Contains(name.Replace("'", "''", StringComparison.Ordinal), StringComparison.Ordinal));
         if (id.Bookmark is { } bookmark) return side.Report?.Bookmarks.FirstOrDefault(b => b.Id == bookmark)?.Name is { } name && IsShown(name) ? name : null;
         var page = side.Report?.Pages.FirstOrDefault(p => p.Id == id.Page);
         if (id.Visual is null) return page is not null && IsShown(page.Name) ? page.Name : null;
         return page?.Visuals.FirstOrDefault(v => v.Id == id.Visual) is not { } visual ? null : visual.Title is { } title && IsShown(title) ? $"{title} ({visual.Type})" : visual.Type;
     }
 
-    /// <summary>Without the files of one side, only the DAX, from the comparison itself.</summary>
-    public static CodeComparison OfDax(VersionDiff diff)
+    /// <summary>Without the files of one side, only the DAX, which is not hidden: the summary shows it too.</summary>
+    public static CodeComparison OfDax(VersionDiff diff, ModelSnapshot before, ModelSnapshot after, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(diff);
         var changes = new List<CodeChange>();
         foreach (var difference in diff.Differences)
-            foreach (var property in difference.Properties.Where(p => p.IsDax))
+            foreach (var property in difference.Properties.Where(p => p.IsDax).Concat(Whole(difference)))
             {
-                var (before, after) = (Lines(property.Before), Lines(property.After));
-                var kind = before.Count == 0 ? ChangeKind.New : after.Count == 0 ? ChangeKind.Removed : ChangeKind.Changed;
+                var (old, now) = (Lines(property.Before), Lines(property.After));
+                if (old.Count + now.Count == 0) continue;
+                var kind = old.Count == 0 ? ChangeKind.New : now.Count == 0 ? ChangeKind.Removed : ChangeKind.Changed;
                 var caption = string.Join(" · ", new[] { DifferenceTexts.TypeOf(difference.Object), difference.Where, property.Name }.OfType<string>());
-                changes.Add(new CodeChange(CodeGroup.Model, kind, difference.Name, caption, null, before, after, LineDiff.Of(before.Select(Key).ToList(), after.Select(Key).ToList()), null));
+                changes.Add(new CodeChange(CodeGroup.Model, kind, difference.Name, caption, null, old, now, LineDiff.Of(old.Select(Key).ToList(), now.Select(Key).ToList(), cancellationToken), null));
             }
         return new CodeComparison(changes, 0, 0, 0);
+
+        // The comparison only says that a table, a column or a role is new or gone.
+        IEnumerable<PropertyChange> Whole(Difference d)
+        {
+            if (d.Kind == ChangeKind.Changed || d.Object is not (ComparedObject.Table or ComparedObject.Column or ComparedObject.Role)) return [];
+            var model = d.Kind == ChangeKind.New ? after : before;
+            var table = model.Tables.FirstOrDefault(t => t.Name == (d.Object == ComparedObject.Table ? d.Name : d.Where));
+            var found = d.Object switch
+            {
+                ComparedObject.Table when table is not null => new (string, string?)[]
+                    {
+                        ("Expressão", table.Expression), ("Expressão sem seleção", table.NoSelectionExpression), ("Expressão com várias seleções", table.MultipleOrEmptySelectionExpression),
+                    }.Concat(table.CalculationItems.SelectMany(i => new (string, string?)[] { (i.Name, i.Expression), ($"Formato de {i.Name}", i.FormatStringExpression) }))
+                    .Concat(table.Columns.Select(c => ($"Coluna {c.Name}", c.Expression)))
+                    .Concat(table.Measures.Select(m => ($"Medida {m.Name}", (string?)m.Expression))),
+                ComparedObject.Column => [("Expressão", table?.Columns.FirstOrDefault(c => c.Name == d.Name)?.Expression)],
+                ComparedObject.Role => model.Roles.FirstOrDefault(r => r.Name == d.Name)?.TablePermissions.Select(p => ($"Filtro de {p.Table}", p.FilterExpression)) ?? [],
+                _ => [],
+            };
+            // What is also listed by itself, such as a measure of a new table, is not said twice.
+            var listed = diff.Differences.Where(x => x.Where == d.Name && x.Kind == d.Kind).Select(x => x.Name).ToHashSet();
+            return found.Where(f => d.Object != ComparedObject.Table || !listed.Contains(f.Item1.Replace("Coluna ", "", StringComparison.Ordinal).Replace("Medida ", "", StringComparison.Ordinal).Replace("Formato de ", "", StringComparison.Ordinal)))
+                .Select(f => d.Kind == ChangeKind.New ? new PropertyChange(f.Item1, null, f.Item2, IsDax: true) : new PropertyChange(f.Item1, f.Item2, null, IsDax: true));
+        }
 
         static List<MaskedLine> Lines(string? dax) => string.IsNullOrWhiteSpace(dax) ? [] : DifferenceTexts.Dax(dax).ReplaceLineEndings("\n").Split('\n').Select(l => new MaskedLine(l, null)).ToList();
     }

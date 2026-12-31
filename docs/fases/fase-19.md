@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Desenvolvimento. O usuário aprovou o quadro e os textos das regras em 31/12/2026
-- **Em andamento agora:** T3a (pull request) e T4 (testes e ajustes)
-- **Próximo passo:** T4 e T7
+- **Em andamento agora:** T4 (pull request) e T7
+- **Próximo passo:** T7: pacote e validação com o usuário
 
 ## Objetivo
 
@@ -186,7 +186,7 @@ título, `annotation SenhasAtendidas`, e o arquivo TMDL inteiro quando há uma p
 | T2 | Escolher as duas versões | `VersionsViewModel`, `VersionPickerViewModel` novo, `VersionsPage.xaml` | T1 | esteira: mesma página da T4 | M | `fase-19/t2-escolher-versoes` | Integrada em 31/12/2026 | [33](https://github.com/yuricassu/PbiQuality/pull/33) |
 | T3a | Esconder as senhas | `PowerQuery/`, `ArchitectureTests` | T0 | sessão | G | t3a-senhas | Integração | neste |
 | T3b | Ler os arquivos dos dois lados e comparar linhas | `Analysis/Versions/LineDiff` novo, `Files/Versions/` | ⛳ quadro | esteira: o cartão da sessão não foi aberto | M | `fase-19/t3b-linhas` | Integrada em 31/12/2026 | [36](https://github.com/yuricassu/PbiQuality/pull/36) |
-| T4 | Vista Código | `CodeReader` e `CodeViewModel` novos, `VersionComparisonViewModel`, `VersionsPage.xaml` | T2, T3a, T3b | esteira: junta as três | G | `fase-19/t4-vista-codigo` | Desenvolvimento | |
+| T4 | Vista Código | `CodeReader` e `CodeViewModel` novos, `VersionComparisonViewModel`, `VersionsPage.xaml` | T2, T3a, T3b | esteira: junta as três | G | `fase-19/t4-vista-codigo` | Integração | neste |
 | T5 | Página Claude, autorização guardada, desligar por relatório e ligar sozinho | `ClaudeViewModel`, `ClaudeLink`, `ClaudeCard`, `Assist`, `Files` (classe nova), `WindowAnswer`, `MainViewModel`, `MainWindow`, `SettingsPage`, `ProposalsPage`, `App.xaml.cs` | T0, T1 | esteira: arquivos de uso comum | G | `fase-19/t5-pagina-claude` | Integrada em 31/12/2026 | [34](https://github.com/yuricassu/PbiQuality/pull/34) |
 | T6 | Instalar ao abrir, trava, e apagar a autorização ao remover | `Installing/`, `InstallViewModel`, `InstallWindow` | ⛳ quadro | sessão | M | t6-instalar | Integração | [35](https://github.com/yuricassu/PbiQuality/pull/35) |
 | T7 | Textos, documentos, pacote, página de download, 3.1.0 e validação | `README.md`, `CHANGELOG.md`, `package.ps1`, skills | todas | esteira | M | | Pendente | |
@@ -224,6 +224,18 @@ título, `annotation SenhasAtendidas`, e o arquivo TMDL inteiro quando há uma p
 | D22 | T3a | qa-tester | IMPORTANTE | Três rodadas de ataque com 201 entradas: senhas em blocos TMDL, JSON dentro de texto, nomes compostos, SQL e comentários ainda apareciam | Corrigido; o que resta está em "Limites das senhas" |
 | D23 | T3a | qa-tester | IMPORTANTE | A PQ001 acusava a chave de acesso de nota fiscal e marcadores comuns (`$(senha)`, `:1`, `<<senha>>`); a máscara escondia nomes de colunas do esquema linguístico | Corrigido |
 | D24 | T3a | qa-tester | MENOR | Um texto feito para isso deixava a PQ001 lenta (18 s com 400 mil letras); a senha de um `OPENROWSET` não era procurada | Corrigido, com teste de tempo |
+| D30 | T4 | qa-tester, dev-senior, designer-ui | IMPORTANTE | F8 não respondia logo depois de comparar, porque o foco fica em Voltar | Corrigido: vale na página toda |
+| D31 | T4 | qa-tester, dev-senior | IMPORTANTE | "A senha desta linha mudou" sumia se outra linha entrasse acima, e aparecia quando só o servidor de uma fonte antiga mudava | Corrigido |
+| D32 | T4 | dev-senior, designer-ui | IMPORTANTE | Só com mudanças sem efeito, a tela ficava vazia e o total de linhas as contava | Corrigido |
+| D33 | T4 | dev-senior | IMPORTANTE | Andar entre as mudanças de um arquivo enorme era lento; fechar durante "Comparar de novo" reabria a comparação; sem a cópia, o DAX de tabela, coluna e função de segurança novas ou removidas não aparecia | Corrigido |
+| D34 | T4 | designer-ui | IMPORTANTE | Em 960x640 a lista mostrava um arquivo e meio, e a dobra tinha a cor do que saiu | Corrigido |
+| D35 | T4 | qa-tester | MENOR | Nome com aspas ou acento escapado, visuais iguais na lista, linha em que só mudaram os espaços, abrir 50 mil linhas de uma vez | Corrigido: abre de 1.000 em 1.000 |
+
+## Limites da vista Código (T4)
+
+- Um arquivo que mudou de nome aparece como removido e novo.
+- O CA10 conta a partir da abertura da vista (3,5 a 4,3 s com 2.047 arquivos, parada de até 0,11 s). Antes dela vem a comparação do resumo, que já existia: cerca de 10 s no teste, com paradas de até 0,26 s.
+- Só a vista Código esconde senhas. No Resumo, no `pbiq comparar` e no HTML, um nome de tabela, página ou visual com senha aparece, e o DAX com senha num comentário vai ao Claude. Já era assim.
 
 ## Validação no modelo real
 

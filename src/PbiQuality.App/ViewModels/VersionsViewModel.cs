@@ -200,6 +200,7 @@ public sealed partial class VersionsViewModel : ObservableObject
     {
         Sharing?.Stop(); // first: what goes on inside Cancel must already know
         _work?.Cancel();
+        Comparison?.Code?.Cancel();
     }
 
     /// <returns>False when it failed or was cancelled; the page already says so.</returns>
@@ -477,7 +478,7 @@ public sealed partial class VersionsViewModel : ObservableObject
         if (outcome.Error is { } error) Fail("Não foi possível comparar", error);
         if (!outcome.IsDone)
         {
-            goBack();
+            if (Comparison is null) goBack(); // the one before is still on the page
             return;
         }
         Comparison?.Code?.Cancel();
@@ -494,13 +495,14 @@ public sealed partial class VersionsViewModel : ObservableObject
         var (old, now) = (Of(before), Of(after));
         var missing = new[] { old.Missing is { } o ? $"Antes {o}" : null, now.Missing is { } n ? $"Depois {n}" : null }.OfType<string>().ToList();
         return missing.Count > 0
-            ? new CodeViewModel(token => Task.Run(() => CodeReader.OfDax(diff), token), $"{string.Join(", e ", missing.Select((m, i) => i == 0 ? m : char.ToLowerInvariant(m[0]) + m[1..]))}.")
+            ? new CodeViewModel(token => Task.Run(() => CodeReader.OfDax(diff, before.Content.Model, after.Content.Model, token), token), $"{string.Join(", e ", missing.Select((m, i) => i == 0 ? m : char.ToLowerInvariant(m[0]) + m[1..]))}.")
             : new CodeViewModel(token => reader.CompareAsync(old, now, token), compareAgain: new AsyncRelayCommand(() => CompareAsync(first, second, goBack)));
     }
 
     [RelayCommand]
     private void CloseComparison()
     {
+        _work?.Cancel(); // comparing again would open it once more
         Comparison?.Code?.Cancel();
         Comparison = null;
         Say(InfoBarSeverity.Informational, null);

@@ -2,6 +2,7 @@ using System.IO;
 using PbiQuality.Analysis.Versions;
 using PbiQuality.App.Services;
 using PbiQuality.App.ViewModels;
+using PbiQuality.Core.Model;
 using PbiQuality.Files.Versions;
 using PbiQuality.ReportLayout;
 using PbiQuality.Tests.Files;
@@ -57,6 +58,27 @@ public sealed class CodeReaderTests : IDisposable
     {
         var change = Assert.Single((await Compare(SampleProject.New(), SampleProject.New().With(Visual, """{ "name": "v1" }"""))).Changes);
         Assert.Equal(("Cartão", "Visual · Resumo", Visual), (change.Title, change.Caption, change.Path));
+    }
+
+    [Theory]
+    [InlineData("Resumo \"A\"", "Resumo \\\"A\\\"")]
+    [InlineData("Ação", "A\\u00e7\\u00E3o")]
+    public async Task A_name_written_with_escapes_is_the_name(string name, string written)
+    {
+        var report = Report with { Pages = [new PageSnapshot("p1", name)] };
+        var before = Side(SampleProject.New()) with { Report = report };
+        var after = Side(SampleProject.New().With(Page, $"{{ \"name\": \"p1\", \"displayName\": \"{written}\" }}")) with { Report = report };
+        Assert.Equal(name, Assert.Single((await _reader.CompareAsync(before, after, default)).Changes).Title);
+    }
+
+    [Fact]
+    public async Task Two_visuals_without_a_title_are_told_apart()
+    {
+        const string other = "vendas.Report/definition/pages/p1/visuals/v2/visual.json";
+        var report = Report with { Pages = [new PageSnapshot("p1", "Resumo") { Visuals = [new VisualSnapshot("v1", "Cartão", null), new VisualSnapshot("v2", "Cartão", null)] }] };
+        var before = Side(SampleProject.New().With(other)) with { Report = report };
+        var after = Side(SampleProject.New().With(Visual, "{ \"a\": 1 }").With(other, "{ \"a\": 1 }")) with { Report = report };
+        Assert.Equal(["Visual · Resumo · v1", "Visual · Resumo · v2"], (await _reader.CompareAsync(before, after, default)).Changes.Select(c => c.Caption).Order());
     }
 
     [Fact]
@@ -125,10 +147,22 @@ public sealed class CodeReaderTests : IDisposable
         var read = CodeReader.OfDax(new VersionDiff([
             new(ChangeImpact.Numbers, ChangeKind.Changed, ComparedObject.Measure, "Total", "Vendas") { Properties = [new("Expressão", "SUM(a)\n+ 1", "SUM(a)\r\n+ 2", IsDax: true), new("Pasta", "x", "y")] },
             new(ChangeImpact.Structure, ChangeKind.New, ComparedObject.Page, "Resumo"),
-        ]));
+        ]), new ModelSnapshot { DatabaseId = "a", DatabaseName = "a" }, new ModelSnapshot { DatabaseId = "a", DatabaseName = "a" }, default);
         var change = Assert.Single(read.Changes);
         Assert.Equal(("Total", "Medida · Vendas · Expressão", null, ChangeKind.Changed), (change.Title, change.Caption, change.Path, change.Kind));
         Assert.Equal(["Linha 1: SUM(a)", "Linha 2 de antes, saiu: + 1", "Linha 2, entrou: + 2"], Rows(change).Select(r => r.AccessibleName));
+    }
+
+    [Fact]
+    public void Without_files_the_DAX_of_what_is_new_or_gone_is_there_too()
+    {
+        static ModelSnapshot Model(params TableSnapshot[] tables) => new() { DatabaseId = "a", DatabaseName = "a", Tables = tables };
+        static ColumnSnapshot Column(string name) => new() { Table = "V", Name = name, DataType = "Int64", Kind = ColumnKind.Calculated, Expression = name + "()" };
+        var before = Model(new TableSnapshot { Name = "V", Columns = [Column("Velha")] }) with { Roles = [new RoleSnapshot { Name = "Loja", TablePermissions = [new("V", "V[a] = 1")] }] };
+        var after = Model(new TableSnapshot { Name = "V", Columns = [Column("Nova")] }, new TableSnapshot { Name = "Calculada", Kind = TableKind.Calculated, Expression = "ROW()" });
+        var diff = VersionComparer.Compare(new VersionContent("k", before, null, null), new VersionContent("k", after, null, null));
+        Assert.Equal(["Calculada|New|ROW()", "Loja|Removed|V[a] = 1", "Nova|New|Nova()", "Velha|Removed|Velha()"],
+            CodeReader.OfDax(diff, before, after, default).Changes.Select(c => $"{c.Title}|{c.Kind}|{c.Before.Concat(c.After).Single().Text}").Order(StringComparer.Ordinal));
     }
 
     [Theory]

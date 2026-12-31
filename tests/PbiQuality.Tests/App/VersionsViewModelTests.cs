@@ -337,6 +337,31 @@ public class VersionsViewModelTests
     });
 
     [Fact]
+    public Task Another_report_stops_the_reading_of_the_code() => UiThread.Run(async () =>
+    {
+        var token = CancellationToken.None;
+        var (vm, _) = await WithCode(async t => { token = t; await Task.Delay(Timeout.Infinite, t); return null!; }, Reading(Model("2")), new CopyInfo(CopyKind.Project, 3, 2048, false));
+        await vm.Picker.CompareCommand.ExecuteAsync(null);
+        vm.Stop();
+        Assert.True(token.IsCancellationRequested);
+    });
+
+    [Fact]
+    public Task Going_back_while_it_compares_again_does_not_open_it_once_more() => UiThread.Run(async () =>
+    {
+        var (vm, _) = await WithCode(_ => Task.FromException<CodeComparison>(new FilesChangedException()), Reading(Model("2")), new CopyInfo(CopyKind.Project, 3, 2048, false));
+        await vm.Picker.CompareCommand.ExecuteAsync(null);
+        var code = vm.Comparison!.Code!;
+        await UiThread.Until(() => code.IsOutdated);
+        code.CompareAgainCommand!.Execute(null);
+        Assert.True(vm.IsWorking);
+        vm.CloseComparisonCommand.Execute(null);
+        await UiThread.Until(() => !vm.IsWorking);
+        await Task.Delay(50);
+        Assert.Null(vm.Comparison);
+    });
+
+    [Fact]
     public Task A_report_saved_meanwhile_is_compared_again_from_there() => UiThread.Run(async () =>
     {
         var isSaved = true;

@@ -24,6 +24,8 @@ public sealed class CodeFileItem(CodeChange change)
     };
 
     public string KindText => Change.Kind switch { ChangeKind.New => "Novo", ChangeKind.Removed => "Removido", _ => "Alterado" };
+    /// <summary>What most files are is not said on the screen, only to a screen reader.</summary>
+    public string Detail => Change.Kind == ChangeKind.Changed ? Caption : $"{KindText} · {Caption}";
     public string AddedText => Change.Diff is { IsWhole: false, Added: > 0 } ? $"+{Change.Diff.Added:N0}" : "";
     public string RemovedText => Change.Diff is { IsWhole: false, Removed: > 0 } ? $"−{Change.Diff.Removed:N0}" : "";
 
@@ -58,12 +60,12 @@ public sealed partial class CodeViewModel : ObservableObject
     // ---- Reading ----
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasFiles), nameof(EmptyTitle))]
+    [NotifyPropertyChangedFor(nameof(HasFiles), nameof(EmptyTitle), nameof(IsEmpty))]
     private bool _isLoading;
 
     /// <summary>Why there is no code (pt-BR, whole sentences).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasFiles), nameof(EmptyTitle))]
+    [NotifyPropertyChangedFor(nameof(HasFiles), nameof(EmptyTitle), nameof(IsEmpty))]
     private string? _problem;
 
     /// <summary>The report was saved: reading again would show other files than the ones in the summary.</summary>
@@ -82,6 +84,7 @@ public sealed partial class CodeViewModel : ObservableObject
         using var work = new CancellationTokenSource();
         _work = work;
         (IsLoading, Problem, IsOutdated) = (true, null, false);
+        SpokenText = "Lendo os arquivos…";
         try
         {
             var read = await _read(work.Token);
@@ -92,7 +95,11 @@ public sealed partial class CodeViewModel : ObservableObject
         catch (FilesChangedException) { (Problem, IsOutdated) = ("O relatório foi salvo no Power BI depois desta comparação. Compare de novo para ver o código do mesmo momento que o resumo.", CompareAgainCommand is not null); }
         // The message of any other could have a part of the text.
         catch (Exception ex) { Problem = ex is VersionException ? ex.Message : "O código não pôde ser lido. O resumo continua valendo."; }
-        finally { (_work, IsLoading) = (null, false); }
+        finally 
+        {
+            (_work, IsLoading) = (null, false);
+            SpokenText = Problem is null ? SummaryName ?? EmptyTitle : null; // a problem says itself
+        }
     }
 
     /// <summary>Also when the comparison is closed.</summary>
@@ -102,10 +109,13 @@ public sealed partial class CodeViewModel : ObservableObject
     private void Show(CodeComparison read)
     {
         _all = read.Changes.Select(c => new CodeFileItem(c)).OrderBy(f => f.Change.IsMinor).ThenBy(f => f.Change.Group).ToList();
-        var shown = _all.Count(f => !f.Change.IsMinor);
-        Summary = _all.Count == 0 ? null : $"{TableItem.Plural(shown, DaxOnlyText is null ? "arquivo mudou" : "fórmula mudou", DaxOnlyText is null ? "arquivos mudaram" : "fórmulas mudaram")}: +{_all.Sum(f => f.Change.Diff.Added):N0} −{_all.Sum(f => f.Change.Diff.Removed):N0} linhas{(_all.Any(f => f.Change.Diff.IsWhole) ? ", no máximo" : "")}";
-        var minor = _all.Count - shown;
-        MinorText = minor == 0 ? null : $"Mostrar {minor} sem efeito no relatório";
+        var shown = _all.Where(f => !f.Change.IsMinor).Select(f => f.Change.Diff).ToList();
+        var (added, removed, most) = (shown.Sum(d => d.Added), shown.Sum(d => d.Removed), shown.Any(d => d.IsWhole) ? ", no máximo" : "");
+        Summary = _all.Count == 0 ? null : shown.Count == 0 ? "Nenhuma mudança com efeito" : $"{(DaxOnlyText is null ? TableItem.Plural(shown.Count, "arquivo", "arquivos") : TableItem.Plural(shown.Count, "fórmula", "fórmulas"))}: +{added:N0} −{removed:N0}{most}";
+        SummaryName = _all.Count == 0 ? null : shown.Count == 0 ? "Nenhuma mudança com efeito no relatório"
+            : $"{(DaxOnlyText is null ? TableItem.Plural(shown.Count, "arquivo mudou", "arquivos mudaram") : TableItem.Plural(shown.Count, "fórmula mudou", "fórmulas mudaram"))}: {TableItem.Plural(added, "linha entrou", "linhas entraram")} e {TableItem.Plural(removed, "saiu", "saíram")}{most}";
+        var minor = _all.Count - shown.Count;
+        MinorText = minor == 0 ? null : $"Mostrar {minor} sem efeito";
         MinorHelp = minor == 0 ? null : $"{TableItem.Plural(minor, "arquivo em que só mudou", "arquivos em que só mudou")} o fim das linhas ou a página que estava aberta.";
         var leftOut = Math.Max(read.LeftOutBefore, read.LeftOutAfter);
         CountsText = read.Same + leftOut == 0 ? null : string.Join(" · ", new[] { read.Same > 0 ? TableItem.Plural(read.Same, "igual", "iguais") : null, leftOut > 0 ? $"{leftOut} fora da comparação" : null }.OfType<string>());
@@ -119,6 +129,7 @@ public sealed partial class CodeViewModel : ObservableObject
     // ---- The list of files ----
 
     [ObservableProperty] private string? _summary;
+    [ObservableProperty] private string? _summaryName;
     [ObservableProperty] private string? _countsText;
     [ObservableProperty] private string? _countsHelp;
     [ObservableProperty] private string? _minorText;
@@ -128,13 +139,23 @@ public sealed partial class CodeViewModel : ObservableObject
     partial void OnShowsMinorChanged(bool value) => Apply();
 
     [ObservableProperty] private string _searchText = "";
-    partial void OnSearchTextChanged(string value) => Apply();
+    partial void OnSearchTextChanged(string value)
+    {
+        Apply();
+        SpokenText = IsEmpty ? NoneText : null;
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmpty))]
     private IReadOnlyList<CodeFileItem> _files = [];
     public bool IsEmpty => HasFiles && Files.Count == 0;
-    public string NoneText => SearchText.Trim().Length > 0 ? "Nenhum arquivo encontrado com essa busca." : "Nenhum outro arquivo mudou.";
+    public string NoneText => SearchText.Trim().Length > 0 ? (DaxOnlyText is null ? "Nenhum arquivo encontrado com essa busca." : "Nenhuma fórmula encontrada com essa busca.")
+        : "Só mudou o que não tem efeito no relatório. Para ver, marque a opção abaixo.";
+    public string SearchHint => DaxOnlyText is null ? "Buscar arquivo" : "Buscar fórmula";
+    public string ListName => DaxOnlyText is null ? "Arquivos que mudaram" : "Fórmulas que mudaram";
+
+    /// <summary>Said by a screen reader, and not on the screen: what the eye sees change by itself.</summary>
+    [ObservableProperty] private string? _spokenText;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TooDifferentText))]
@@ -171,8 +192,8 @@ public sealed partial class CodeViewModel : ObservableObject
 
     partial void OnSelectedChanged(CodeFileItem? value)
     {
+        _starts = [];
         Rows = value is null or { Change.Reason: not null } ? [] : CodeRow.Of(value.Change, out _starts);
-        if (Rows.Count == 0) _starts = [];
         Row = _starts.FirstOrDefault();
         OnPropertyChanged(nameof(PositionText));
         NextChangeCommand.NotifyCanExecuteChanged();
@@ -189,17 +210,19 @@ public sealed partial class CodeViewModel : ObservableObject
     /// <summary>The change the row is in, or the last one above it; -1 before the first.</summary>
     private int Current()
     {
-        if (Row is not { } row) return -1;
-        var at = IndexOf(row);
-        var current = -1;
-        while (current + 1 < _starts.Count && IndexOf(_starts[current + 1]) <= at) current++;
-        return current;
+        if (Row is not { } row || !_at.TryGetValue(row, out var at)) return -1;
+        var found = Array.BinarySearch(_startsAt, at);
+        return found >= 0 ? found : ~found - 1;
     }
 
-    private int IndexOf(CodeRow row)
+    /// <summary>Asked for many times at each key, and a file may have 100 thousand lines.</summary>
+    private Dictionary<CodeRow, int> _at = [];
+    private int[] _startsAt = [];
+    partial void OnRowsChanged(IReadOnlyList<CodeRow> value)
     {
-        for (var i = 0; i < Rows.Count; i++) if (ReferenceEquals(Rows[i], row)) return i;
-        return -1;
+        _at = new Dictionary<CodeRow, int>(value.Count);
+        for (var i = 0; i < value.Count; i++) _at.Add(value[i], i);
+        _startsAt = _starts.Select(s => _at[s]).ToArray();
     }
 
     private CodeFileItem? Beside(int step)
@@ -218,7 +241,11 @@ public sealed partial class CodeViewModel : ObservableObject
     {
         var next = Current() + 1;
         if (next < _starts.Count) Row = _starts[next];
-        else if (Beside(1) is { } file) Selected = file; // which goes to its first change
+        else if (Beside(1) is { } file)
+        {
+            Selected = file; // which goes to its first change
+            SayFile();
+        }
         else return;
         RowWanted?.Invoke(Row!, true);
     }
@@ -232,16 +259,19 @@ public sealed partial class CodeViewModel : ObservableObject
         {
             Selected = file; // the changes are of this one from here on
             Row = _starts[^1];
+            SayFile();
         }
         else return;
         RowWanted?.Invoke(Row!, true);
     }
 
+    private void SayFile() => SpokenText = $"{Selected!.Title}, {PositionText?.ToLowerInvariant()}";
+
     /// <summary>Shows the equal lines in the place of the fold.</summary>
     [RelayCommand]
     private void Unfold(CodeRow? fold)
     {
-        if (fold is not { IsFold: true } || Selected is null || IndexOf(fold) is var at && at < 0) return;
+        if (fold is not { IsFold: true } || Selected is null || !_at.TryGetValue(fold, out var at)) return;
         var lines = CodeRow.Unfold(Selected.Change, fold).ToList();
         Rows = [.. Rows.Take(at), .. lines, .. Rows.Skip(at + 1)];
         Row = lines[0];

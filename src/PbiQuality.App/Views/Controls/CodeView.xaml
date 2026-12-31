@@ -9,10 +9,6 @@
     mc:Ignorable="d"
     d:DataContext="{d:DesignInstance vm:CodeViewModel}"
     x:Name="Self" Focusable="False" IsTabStop="False">
-    <UserControl.InputBindings>
-        <KeyBinding Key="F8" Command="{Binding NextChangeCommand}" />
-        <KeyBinding Key="F8" Modifiers="Shift" Command="{Binding PreviousChangeCommand}" />
-    </UserControl.InputBindings>
     <UserControl.Resources>
         <CollectionViewSource x:Key="GroupedFiles" Source="{Binding Files}">
             <CollectionViewSource.GroupDescriptions>
@@ -80,6 +76,7 @@
         </Grid.RowDefinitions>
         <ui:InfoBar Severity="Informational" IsOpen="True" IsClosable="False" Margin="0,0,0,8" Title="Só o DAX pode ser mostrado" Message="{Binding DaxOnlyText}"
                     Visibility="{Binding DaxOnlyText, Converter={StaticResource EmptyToCollapsed}}" />
+        <ui:TextBlock Height="0" Text="{Binding SpokenText, NotifyOnTargetUpdated=True}" AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="OnLiveTextUpdated" />
 
         <!-- Reading -->
         <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}">
@@ -106,17 +103,17 @@
                 <ColumnDefinition Width="16" />
                 <ColumnDefinition Width="5*" />
             </Grid.ColumnDefinitions>
-            <DockPanel>
-                <ui:TextBlock DockPanel.Dock="Top" FontTypography="BodyStrong" TextWrapping="Wrap" Margin="0,0,0,8" Text="{Binding Summary}" />
-                <ui:TextBox DockPanel.Dock="Top" Margin="0,0,0,8" PlaceholderText="Buscar arquivo" Icon="{ui:SymbolIcon Search24}" ClearButtonEnabled="True"
-                            Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" AutomationProperties.Name="Buscar tabela, página ou arquivo" />
+            <DockPanel KeyboardNavigation.TabNavigation="Local">
+                <ui:TextBlock DockPanel.Dock="Top" FontTypography="BodyStrong" TextWrapping="Wrap" Margin="0,0,0,8" Text="{Binding Summary}" AutomationProperties.Name="{Binding SummaryName}" />
+                <ui:TextBox DockPanel.Dock="Top" Margin="0,0,0,8" TabIndex="1" PlaceholderText="{Binding SearchHint}" Icon="{ui:SymbolIcon Search24}" ClearButtonEnabled="True"
+                            Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" AutomationProperties.Name="{Binding SearchHint}" />
                 <ui:TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Caption}" Margin="0,8,0,0" Text="{Binding CountsText}" ToolTip="{Binding CountsHelp}" AutomationProperties.HelpText="{Binding CountsHelp}" Visibility="{Binding CountsText, Converter={StaticResource EmptyToCollapsed}}" />
-                <CheckBox DockPanel.Dock="Bottom" Margin="0,4,0,0" IsChecked="{Binding ShowsMinor}" Visibility="{Binding MinorText, Converter={StaticResource EmptyToCollapsed}}" ToolTip="{Binding MinorHelp}" AutomationProperties.Name="{Binding MinorText}" AutomationProperties.HelpText="{Binding MinorHelp}">
+                <CheckBox TabIndex="3" DockPanel.Dock="Bottom" Margin="0,4,0,0" IsChecked="{Binding ShowsMinor}" Visibility="{Binding MinorText, Converter={StaticResource EmptyToCollapsed}}" ToolTip="{Binding MinorHelp}" AutomationProperties.Name="{Binding MinorText}" AutomationProperties.HelpText="{Binding MinorHelp}">
                     <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding MinorText}" />
                 </CheckBox>
                 <ui:TextBlock DockPanel.Dock="Top" FontTypography="Body" TextWrapping="Wrap" Margin="0,8" Text="{Binding NoneText}" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" />
-                <ui:ListView x:Name="FileList" ItemsSource="{Binding Source={StaticResource GroupedFiles}}" SelectedItem="{Binding Selected}" IsSynchronizedWithCurrentItem="False" SelectionMode="Single"
-                             SelectionChanged="OnFileChanged" AutomationProperties.Name="Arquivos que mudaram"
+                <ui:ListView x:Name="FileList" TabIndex="2" ItemsSource="{Binding Source={StaticResource GroupedFiles}}" SelectedItem="{Binding Selected}" IsSynchronizedWithCurrentItem="False" SelectionMode="Single"
+                             SelectionChanged="OnFileChanged" AutomationProperties.Name="{Binding ListName}"
                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.IsVirtualizingWhenGrouping="True"
                              VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ui:ListView.GroupStyle>
@@ -138,14 +135,15 @@
                     </ui:ListView.ItemContainerStyle>
                     <ui:ListView.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:CodeFileItem}">
-                            <StackPanel Margin="4,6,0,6">
-                                <ui:TextBlock FontTypography="BodyStrong" Text="{Binding Title}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                                <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding Caption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                                <StackPanel Orientation="Horizontal">
-                                    <ui:TextBlock Style="{StaticResource Caption}" Margin="0,0,8,0" Text="{Binding KindText}" />
-                                    <ui:TextBlock Style="{StaticResource Caption}" Margin="0,0,8,0" Foreground="{DynamicResource SystemFillColorSuccessBrush}" Text="{Binding AddedText}" />
-                                    <ui:TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{Binding RemovedText}" />
-                                </StackPanel>
+                            <StackPanel Margin="4,4,16,4">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <ui:TextBlock Style="{StaticResource Caption}" Margin="8,0,0,0" Foreground="{DynamicResource SystemFillColorSuccessBrush}" Text="{Binding AddedText}" />
+                                        <ui:TextBlock Style="{StaticResource Caption}" Margin="8,0,0,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{Binding RemovedText}" />
+                                    </StackPanel>
+                                    <ui:TextBlock FontTypography="BodyStrong" Text="{Binding Title}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                                <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding Detail}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
                         </DataTemplate>
                     </ui:ListView.ItemTemplate>
@@ -161,7 +159,7 @@
                     </StackPanel>
                     <StackPanel>
                         <ui:TextBlock FontTypography="BodyStrong" TextWrapping="Wrap" Text="{Binding Selected.Title}" />
-                        <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding Selected.Change.Path}" Visibility="{Binding Selected.Change.Path, Converter={StaticResource EmptyToCollapsed}}" />
+                        <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding Selected.Change.Path}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Selected.Change.Path}" Visibility="{Binding Selected.Change.Path, Converter={StaticResource EmptyToCollapsed}}" />
                         <ui:TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding TooDifferentText}" Visibility="{Binding TooDifferentText, Converter={StaticResource EmptyToCollapsed}}" />
                     </StackPanel>
                 </DockPanel>
@@ -183,6 +181,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="BeforeNumber" Style="{StaticResource LineNumber}" Text="{Binding Before}" />
                                 <TextBlock x:Name="AfterNumber" Grid.Column="1" Style="{StaticResource LineNumber}" Text="{Binding After}" />
+                                <ui:SymbolIcon x:Name="Open" Grid.Column="1" Symbol="ChevronDown16" FontSize="14" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" Visibility="Collapsed" />
                                 <TextBlock Grid.Column="2" FontFamily="{StaticResource DaxFont}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding Sign}" />
                                 <StackPanel Grid.Column="3" Margin="0,0,8,0">
                                     <TextBlock x:Name="Code" FontFamily="{StaticResource DaxFont}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding Text}" />
@@ -192,9 +191,9 @@
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsFold}" Value="True">
                                     <Setter TargetName="BeforeNumber" Property="Text" Value="" />
-                                    <Setter TargetName="AfterNumber" Property="Text" Value="⋯" />
+                                    <Setter TargetName="AfterNumber" Property="Text" Value="" />
                                     <Setter TargetName="Code" Property="FontFamily" Value="Segoe UI" />
-                                    <Setter TargetName="Code" Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                    <Setter TargetName="Open" Property="Visibility" Value="Visible" />
                                     <Setter TargetName="Code" Property="Margin" Value="0,4" />
                                 </DataTrigger>
                             </DataTemplate.Triggers>

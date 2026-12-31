@@ -18,6 +18,8 @@ public partial class CodeView : UserControl
         DataContextChanged += (_, _) => Follow(IsLoaded ? DataContext as CodeViewModel : null);
         Loaded += (_, _) => Follow(DataContext as CodeViewModel);
         Unloaded += (_, _) => Follow(null);
+        // Read while the summary was on the screen.
+        LineList.IsVisibleChanged += (_, e) => { if (e.NewValue is true && _wanted is null && _code?.Row is { } row) OnRowWanted(row, false); };
     }
 
     private void Follow(CodeViewModel? code)
@@ -30,8 +32,20 @@ public partial class CodeView : UserControl
     }
 
     /// <summary>After the lines are on the screen; some lines above it stay in sight.</summary>
-    private void OnRowWanted(CodeRow row, bool takesKeyboard) => Dispatcher.BeginInvoke(() =>
+    private void OnRowWanted(CodeRow row, bool takesKeyboard)
     {
+        // Only the last one counts: a key held down asks faster than the lines are drawn.
+        var isWaiting = _wanted is not null;
+        _wanted = (row, takesKeyboard);
+        if (!isWaiting) Dispatcher.BeginInvoke(ShowWanted, DispatcherPriority.Input);
+    }
+
+    private (CodeRow Row, bool TakesKeyboard)? _wanted;
+
+    private void ShowWanted()
+    {
+        var (row, takesKeyboard) = _wanted!.Value;
+        _wanted = null;
         if (!LineList.IsVisible || _code?.Rows is not { } rows) return;
         var at = 0;
         while (at < rows.Count && !ReferenceEquals(rows[at], row)) at++;
@@ -43,7 +57,7 @@ public partial class CodeView : UserControl
         LineList.ScrollIntoView(row);
         LineList.UpdateLayout();
         if (takesKeyboard) (LineList.ItemContainerGenerator.ContainerFromItem(row) as ListBoxItem)?.Focus();
-    }, DispatcherPriority.Input);
+    }
 
     private void OnFileChanged(object sender, SelectionChangedEventArgs e)
     {

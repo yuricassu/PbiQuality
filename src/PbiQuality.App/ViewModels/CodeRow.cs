@@ -44,8 +44,9 @@ public sealed class CodeRow(CodeRowKind kind, int? before, int? after, string te
             AddSame(part.BeforeStart - before, isFirst: before == 0 && after == 0, isLast: false);
             var start = rows.Count;
             var (old, now) = (Slice(change.Before, part.BeforeStart, part.BeforeCount), Slice(change.After, part.AfterStart, part.AfterCount));
-            for (var i = 0; i < old.Count; i++) rows.Add(Line(CodeRowKind.Removed, part.BeforeStart + i, old[i], i < now.Count ? now[i] : null));
-            for (var i = 0; i < now.Count; i++) rows.Add(Line(CodeRowKind.Added, part.AfterStart + i, now[i], i < old.Count ? old[i] : null));
+            var (hiddenBefore, hiddenAfter) = (Hidden(old), Hidden(now));
+            for (var i = 0; i < old.Count; i++) rows.Add(Line(CodeRowKind.Removed, part.BeforeStart + i, old[i], i < now.Count ? now[i] : null, hiddenAfter));
+            for (var i = 0; i < now.Count; i++) rows.Add(Line(CodeRowKind.Added, part.AfterStart + i, now[i], i < old.Count ? old[i] : null, hiddenBefore));
             first.Add(rows[start]);
             (before, after) = (part.BeforeStart + part.BeforeCount, part.AfterStart + part.AfterCount);
         }
@@ -58,13 +59,24 @@ public sealed class CodeRow(CodeRowKind kind, int? before, int? after, string te
             var (top, bottom) = (isFirst ? 0 : Context, isLast ? 0 : Context);
             if (count <= top + bottom + 1) (top, bottom) = (count, 0); // a fold of one line would take its place
             rows.AddRange(Equal(change, before, after, top));
-            if (count > top + bottom) rows.Add(new CodeRow(CodeRowKind.Fold, before + top, after + top, $"Mostrar {count - top - bottom} linhas iguais", count: count - top - bottom));
+            if (count > top + bottom) rows.Add(Fold(before + top, after + top, count - top - bottom));
             rows.AddRange(Equal(change, before + count - bottom, after + count - bottom, bottom));
         }
     }
 
-    /// <summary>The equal lines that a fold stands for.</summary>
-    internal static IEnumerable<CodeRow> Unfold(CodeChange change, CodeRow fold) => Equal(change, fold.Before!.Value, fold.After!.Value, fold.Count);
+    /// <summary>More at once would stop the window.</summary>
+    internal const int MaxUnfold = 1000;
+
+    private static CodeRow Fold(int before, int after, int count) =>
+        new(CodeRowKind.Fold, before, after, count > MaxUnfold ? $"Mostrar mais {MaxUnfold:N0} de {count:N0} linhas iguais" : $"Mostrar {count} linhas iguais", count: count);
+
+    /// <summary>The equal lines that a fold stands for; of a large one, the first ones and another fold.</summary>
+    internal static IEnumerable<CodeRow> Unfold(CodeChange change, CodeRow fold)
+    {
+        var (before, after, count) = (fold.Before!.Value, fold.After!.Value, Math.Min(fold.Count, MaxUnfold));
+        var lines = Equal(change, before, after, count);
+        return count == fold.Count ? lines : lines.Append(Fold(before + count, after + count, fold.Count - count));
+    }
 
     private static IEnumerable<CodeRow> Equal(CodeChange change, int before, int after, int count)
     {
@@ -75,12 +87,21 @@ public sealed class CodeRow(CodeRowKind kind, int? before, int? after, string te
         }
     }
 
-    private static CodeRow Line(CodeRowKind kind, int index, MaskedLine line, MaskedLine? other)
+    /// <summary>By text, what is hidden in the lines of one side of a change.</summary>
+    private static ILookup<string, string> Hidden(IEnumerable<MaskedLine> lines) => lines.Where(l => l.SecretMark is not null).ToLookup(l => l.Text, l => l.SecretMark!, StringComparer.Ordinal);
+
+    /// <param name="beside">The one in the same place of the other side, to cut both alike.</param>
+    /// <param name="hidden">Of the other side: the same line may be further up or down there.</param>
+    private static CodeRow Line(CodeRowKind kind, int index, MaskedLine line, MaskedLine? beside, ILookup<string, string> hidden)
     {
-        var (text, note) = Cut(line.Text, other?.Text);
-        if (other is not null && other.Text == line.Text && other.SecretMark != line.SecretMark) note = "A senha desta linha mudou.";
+        var (text, note) = Cut(line.Text, beside?.Text);
+        if (line.SecretMark is { } mark && hidden[line.Text] is var others && others.Any() && !others.Contains(mark))
+            note = line.Text.Contains("••••", StringComparison.Ordinal) ? "A senha desta linha mudou." : "O que está escondido nesta linha mudou.";
+        else if (beside is not null && beside.Text != line.Text && WithoutSpaces(beside.Text) == WithoutSpaces(line.Text)) note ??= "Nesta linha, só mudaram os espaços.";
         return new CodeRow(kind, kind == CodeRowKind.Removed ? index + 1 : null, kind == CodeRowKind.Added ? index + 1 : null, text, note);
     }
+
+    private static string WithoutSpaces(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c)));
 
     /// <summary>Of a long line, the part where it begins to be different.</summary>
     private static (string Text, string? Note) Cut(string text, string? other)

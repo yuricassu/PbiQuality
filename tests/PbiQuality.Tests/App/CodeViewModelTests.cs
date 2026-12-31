@@ -88,8 +88,8 @@ public class CodeViewModelTests
     {
         var vm = await Loaded(Change("ordem", ["a"], ["b"], CodeGroup.Pages, isMinor: true), Change("Página", ["a"], ["b", "c"], CodeGroup.Pages), Change("Vendas", ["a"], ["b"]));
         Assert.Equal(["Vendas", "Página"], vm.Files.Select(f => f.Title));
-        Assert.StartsWith("2 arquivos mudaram: ", vm.Summary);
-        Assert.Equal(("Mostrar 1 sem efeito no relatório", "5 iguais · 2 fora da comparação"), (vm.MinorText, vm.CountsText));
+        Assert.Equal(("2 arquivos: +3 −2", "2 arquivos mudaram: 3 linhas entraram e 2 saíram"), (vm.Summary, vm.SummaryName));
+        Assert.Equal(("Mostrar 1 sem efeito", "5 iguais · 2 fora da comparação"), (vm.MinorText, vm.CountsText));
         Assert.Contains("1 arquivo de Antes e 2 de Depois", vm.CountsHelp);
         vm.ShowsMinor = true;
         Assert.Equal("Sem efeito no relatório", vm.Files[^1].Group);
@@ -100,6 +100,59 @@ public class CodeViewModelTests
         Assert.True(vm.IsEmpty);
         Assert.Empty(vm.Rows);
         Assert.Null(vm.PositionText);
+    }
+
+    [Fact]
+    public async Task When_nothing_has_an_effect_the_page_says_so_as_soon_as_it_is_read()
+    {
+        var vm = new CodeViewModel(_ => Task.FromResult(new CodeComparison([Change("ordem", ["a"], ["b"], isMinor: true)], 0, 0, 0)));
+        bool? told = null;
+        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.IsEmpty)) told = vm.IsEmpty; };
+        await vm.LoadAsync();
+        Assert.True(told);
+        Assert.StartsWith("Só mudou o que não tem efeito", vm.NoneText);
+        Assert.Equal("Nenhuma mudança com efeito", vm.Summary);
+        Assert.Equal(vm.SummaryName, vm.SpokenText);
+    }
+
+    [Fact]
+    public async Task A_new_password_is_told_also_when_its_line_moved()
+    {
+        List<MaskedLine> before = [new("pwd=••••", "1"), new("bloco", "2")], after = [new("nova", null), new("pwd=••••", "9"), new("bloco", "8")];
+        static List<string> Keys(List<MaskedLine> lines) => lines.Select(l => l.Text + l.SecretMark).ToList();
+        var vm = await Loaded(new CodeChange(CodeGroup.Queries, ChangeKind.Changed, "A", "", null, before, after, LineDiff.Of(Keys(before), Keys(after)), null));
+        Assert.Equal(["A senha desta linha mudou.", "O que está escondido nesta linha mudou.", null, "A senha desta linha mudou.", "O que está escondido nesta linha mudou."], vm.Rows.Select(r => r.Note));
+    }
+
+    [Fact]
+    public async Task Goes_through_a_huge_file_without_stopping_the_window()
+    {
+        var vm = await Loaded(Change("A", Numbers(100_000), Numbers(100_000, Enumerable.Range(1, 900).Select(i => i * 100).ToArray())));
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (var i = 0; i < 890; i++) vm.NextChangeCommand.Execute(null);
+        Assert.Equal("Mudança 891 de 900", vm.PositionText);
+        Assert.True(clock.ElapsedMilliseconds < 2000, $"{clock.ElapsedMilliseconds} ms");
+    }
+
+    [Fact]
+    public async Task A_large_fold_opens_by_parts()
+    {
+        var vm = await Loaded(Change("A", Numbers(3000), Numbers(3000, 2990)));
+        var fold = vm.Rows[0];
+        Assert.Equal($"Mostrar mais {1000:N0} de {2986:N0} linhas iguais", fold.Text);
+        vm.UnfoldCommand.Execute(fold);
+        Assert.Equal(("1000", 1000), (vm.Rows[999].Text, vm.Rows[999].Before));
+        vm.UnfoldCommand.Execute(vm.Rows[1000]);
+        Assert.Equal("Mostrar 986 linhas iguais", vm.Rows[2000].Text);
+        vm.UnfoldCommand.Execute(vm.Rows[2000]);
+        Assert.Equal(2995, vm.Rows.Count); // the seven after the change are still folded
+    }
+
+    [Fact]
+    public async Task Only_spaces_is_said()
+    {
+        var vm = await Loaded(Change("A", ["\tcolumn a"], ["    column a"]));
+        Assert.All(vm.Rows, r => Assert.Equal("Nesta linha, só mudaram os espaços.", r.Note));
     }
 
     [Fact]
