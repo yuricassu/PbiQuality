@@ -41,6 +41,27 @@ public class ClaudeViewModelTests
     });
 
     [Fact]
+    public Task The_extension_is_shown_until_Claude_connects() => UiThread.Run(() =>
+    {
+        var (link, shown) = (new FakeLink(), 0);
+        var card = new ClaudeViewModel(link, () => null, () => shown++);
+        Assert.Contains("PbiQuality.mcpb", card.FirstTimeText);
+        card.ShowExtensionCommand.Execute(null);
+        Assert.Equal((true, 1), (card.ShowsExtension, shown));
+        link.Read(At, "Ler as medidas");
+        Assert.Equal((null, false), (card.FirstTimeText, card.ShowsExtension));
+
+        var broken = new ClaudeViewModel(new FakeLink(), () => null, () => throw new InvalidOperationException("sem o Explorer"));
+        broken.ShowExtensionCommand.Execute(null);
+        Assert.Equal(("Não foi possível abrir a pasta", "sem o Explorer"), (broken.ErrorTitle, broken.Error));
+
+        var (notInstalled, _, _) = Card();
+        Assert.False(notInstalled.ShowsExtension);
+        Assert.Contains("falta a extensão", notInstalled.FirstTimeText);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public void The_lists_are_the_ones_of_the_answers_whole()
     {
         Assert.Same(SharedWithClaude.Goes, ClaudeViewModel.Goes);

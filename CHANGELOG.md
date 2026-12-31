@@ -1,6 +1,17 @@
 # Changelog
 
-## [Não lançado]
+## [3.0.0] - 2026-12-31
+
+### Adicionado
+- **Claude conectado ao relatório**: o aplicativo do Claude, ou o Claude Code, lê o modelo aberto e propõe medidas novas, outro DAX, descrições, formatos e pastas. Vem
+  desligado. Você liga em **Configurações > Claude**, depois de ver o que vai e o que não vai; vale só para aquela janela e acaba ao fechá-la.
+- **Propostas do Claude**, uma página nova: o antes e o depois, quem usa a medida e em que páginas, e o motivo dado pelo Claude. No DAX, também os números dos dois lados,
+  calculados no seu Power BI e que não vão ao Claude. DAX e medida nova são gravados um por vez; textos, só os que você marcar.
+- Um DAX que não funciona, cita o que não existe ou criaria uma referência circular é recusado antes de virar proposta, e o Claude recebe o motivo.
+- O que mudou depois da proposta não é gravado, e a tela explica. Toda gravação tem confirmação, backup e Desfazer.
+- **Restaurar de um backup** traz de volta também o DAX de uma medida, e tira uma medida criada a partir de uma proposta, se ninguém a mudou e nada a usa.
+- O instalador põe junto o `pbiq-mcp.exe`, que só repassa os pedidos do Claude à janela, e a extensão `PbiQuality.mcpb`. Dá para atualizar com o Claude aberto; para remover,
+  a ferramenta pede para fechá-lo.
 
 ### Alterado
 - O programa e o `pbiq` agora levam o .NET 10, que recebe correções de segurança até novembro de 2028. O .NET 8 saiu de suporte em 10/11/2026.
@@ -12,6 +23,14 @@
 - Um visual com uma chave repetida, ou uma página com um emoji cortado no nome, fazia a leitura do relatório parar com uma mensagem em inglês (no `pbiq`, com o
   código 70). Agora esse arquivo conta como parte não lida, com aviso, e o resto do relatório é lido.
 - No formato antigo do relatório, filtros e consultas de um visual que não puderam ser lidos agora também contam como parte não lida.
+
+### Limitações conhecidas
+- O que o Claude lê vai para a Anthropic. O DAX e as descrições vão inteiros, com os valores escritos dentro deles. O Claude pode deduzir quais medidas e colunas os filtros de segurança usam.
+- As propostas não gravadas se perdem ao fechar a janela. Um DAX não pode citar uma medida que ainda é só proposta.
+- Não cria medidas em modelos abaixo do nível de compatibilidade 1540, nem do 1702 em diante. Trocar o DAX não tem esse limite.
+- Os números de antes e depois são uma amostra, e o efeito nas medidas que dependem da alterada não é calculado: a tela diz quais são.
+- As versões anteriores não leem os backups de medida desta.
+- Em empresas, o administrador pode bloquear extensões no Claude.
 
 ## [2.3.0] - 2026-12-30
 

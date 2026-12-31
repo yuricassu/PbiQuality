@@ -36,7 +36,7 @@ Depois de instalar, **reinicie o Power BI Desktop**: a aba Ferramentas Externas 
 
 ## Publicar
 
-`tools/package.ps1` gera `artifacts/pacote/PbiQuality-X.Y.Z`: `PbiQuality.exe` (um arquivo, self-contained, compactado, ~79 MB),
+`tools/package.ps1` gera `artifacts/pacote/PbiQuality-X.Y.Z`: `PbiQuality.exe` (um arquivo, self-contained, compactado, ~120 MB, com o `pbiq-mcp.exe` dentro),
 `pbiq.exe` (o comando sem janela, ~40 MB), o `.sha256` de cada um e `LEIA-ME.txt`. `IncludeNativeLibrariesForSelfExtract` é necessário por causa das bibliotecas nativas do TOM.
 Não há assinatura digital: o LEIA-ME e o README explicam o aviso do Windows e como conferir o SHA-256. Nunca ensine a contornar bloqueio.
 
@@ -48,6 +48,7 @@ O próprio `PbiQuality.exe` faz (`src/PbiQuality.App/Installing`); `tools/instal
 |---|---|
 | `InstallState.cs` | por que o programa abriu (analisar, instalar, remover) e em que situação está o computador; só lógica |
 | `ButtonFile.cs` | o `.pbitool.json` e os comandos de administrador que gravam e apagam esse arquivo |
+| `ClaudeBridge.cs` | o `pbiq-mcp.exe`, que vem dentro do `PbiQuality.exe`, e a extensão `PbiQuality.mcpb`, que só aponta para ele |
 | `Installer.cs` | a ordem dos passos e o que volta se um falhar |
 | `WindowsSteps.cs` | tudo o que mexe no Windows (administrador, registro, processos); os testes usam um falso |
 | `InstallScreens.cs` | os textos e botões de cada situação |
@@ -61,6 +62,13 @@ Regras que não podem se perder:
   Com eles saem as contas do GitHub que o PbiQuality usou (`IRemoteVersions.SignOutAsync`), antes da pasta `github`, e só se ele já foi conectado. Se não der, a tela
   avisa e a remoção continua. Pasta de dados nova entra em `Installer.DataFolders`.
 - Nunca fechar a janela do usuário: pedir.
+- **O Claude pode estar com o `pbiq-mcp.exe` aberto, em mais de uma cópia.** Ao atualizar, o antigo muda de nome (o Windows deixa) e some na instalação seguinte; a tela pede para
+  reabrir o Claude. Ao remover, a ponte sai do lugar **antes** do pedido de administrador, para o Claude não a abrir enquanto isso; se ela está aberta ou o pedido é
+  negado, volta, e nada mudou. O antigo leva a hora no nome (`pbiq-mcp.exe.<hora>.anterior`): as datas do arquivo não dizem qual é o último.
+- No Windows, o padrão `pbiq-mcp.exe.*` também acha o próprio `pbiq-mcp.exe`: para achar só as sobras, use `pbiq-mcp.exe.*.anterior`.
+- A extensão guarda o caminho do programa, não o programa: atualizar o PbiQuality não exige instalá-la de novo. O manifesto precisa de um `entry_point` que exista no zip.
+- Se a parte do Claude falhar, o resto continua instalado, com aviso. Uma compilação do projeto não leva o `pbiq-mcp.exe` (`-p:BridgeExe`, só no `package.ps1`).
+- O `pbiq-mcp.exe` não é cortado (`PublishTrimmed`): o corte simples compila e falha ao usar.
 - O programa não apaga a si mesmo aberto: um `cmd` do Windows espera ele fechar e apaga a pasta `app`.
 - Um botão que aponta para outra pasta pode ser de outra conta: avisar antes de trocar e nunca apagar ao remover.
 - Compilação do projeto (com a `PbiQuality.dll` ao lado) não oferece instalar.

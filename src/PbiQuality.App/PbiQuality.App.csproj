@@ -31,6 +31,11 @@
     <Resource Include="..\..\tools\icon.png" Link="Assets\icon-32.png" />
   </ItemGroup>
 
+  <!-- Only in the package (tools\package.ps1): the program that Claude opens goes inside this one, which installs it -->
+  <ItemGroup Condition="'$(BridgeExe)' != ''">
+    <EmbeddedResource Include="$(BridgeExe)" LogicalName="pbiq-mcp.exe" />
+  </ItemGroup>
+
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>

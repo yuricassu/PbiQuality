@@ -72,7 +72,7 @@ public sealed partial class MainViewModel : ObservableObject
         _desk.Written += OnProposalsWritten;
         _link = claude.Link(_desk, ui);
         Proposals = new ProposalsViewModel(_desk);
-        Claude = new ClaudeViewModel(_link, () => FileName);
+        Claude = new ClaudeViewModel(_link, () => FileName, claude.ShowExtension);
         Proposals.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ProposalsViewModel.IsNeeded)) OnPropertyChanged(nameof(ShowsProposals)); };
         Claude.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ClaudeViewModel.IsOn)) OnPropertyChanged(nameof(ShowsProposals)); };
     }

@@ -69,7 +69,8 @@ public partial class App : Application
         using var bytes = new MemoryStream();
         icon.CopyTo(bytes);
         var version = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
-        return _installer = new Installer(_paths, Environment.ProcessPath!, version, bytes.ToArray(), new WindowsSteps(), new GitVersions());
+        return _installer = new Installer(_paths, Environment.ProcessPath!, version, bytes.ToArray(), new WindowsSteps(), new GitVersions(),
+            new ClaudeBridge(_paths, version, () => Assembly.GetExecutingAssembly().GetManifestResourceStream(ClaudeBridge.ResourceName)));
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -87,8 +88,9 @@ public partial class App : Application
         {
             Sharing = new VersionSharing(new GitVersions(), store, store, new RemoteLinkStore(), keys), // git only starts when the user clicks
         };
+        var claude = ClaudeServices.Create() with { ShowExtension = File.Exists(_paths.ClaudeExtension) && File.Exists(_paths.Bridge) ? () => WindowsSteps.ShowInFolder(_paths.ClaudeExtension) : null };
         var vm = new MainViewModel(new ModelService(), new SnapshotStore(), text => Clipboard.SetText(text), reports, new UserFiles(),
-            new BackupStore(), confirm, new QualityReportStore(), new IgnoreStore(), new Narrator(), new HistoryStore(), new ReportListStore(), new StorageService(), versions, new ColumnService(), ClaudeServices.Create()) { IsInstalled = isInstalled };
+            new BackupStore(), confirm, new QualityReportStore(), new IgnoreStore(), new Narrator(), new HistoryStore(), new ReportListStore(), new StorageService(), versions, new ColumnService(), claude) { IsInstalled = isInstalled };
         var window = new MainWindow(vm);
         vm.RemoveRequested += () => { if (!window.WaitsForVersions()) OpenRemoval(window); };
         confirm.SetHost(window.DialogHost);

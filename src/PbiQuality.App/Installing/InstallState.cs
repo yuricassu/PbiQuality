@@ -7,6 +7,10 @@ public sealed record InstallPaths(string DataFolder, string ButtonFile)
 {
     public string AppFolder => Path.Combine(DataFolder, "app");
     public string Exe => Path.Combine(AppFolder, "PbiQuality.exe");
+    /// <summary>What Claude opens to talk to the window.</summary>
+    public string Bridge => Path.Combine(AppFolder, "pbiq-mcp.exe");
+    /// <summary>What the user installs in Claude.</summary>
+    public string ClaudeExtension => Path.Combine(AppFolder, "PbiQuality.mcpb");
 
     public static InstallPaths Default { get; } = new(
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PbiQuality"),

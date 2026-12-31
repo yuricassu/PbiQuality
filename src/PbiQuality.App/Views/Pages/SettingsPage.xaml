@@ -57,7 +57,7 @@
             <StackPanel>
                 <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Versões no GitHub" />
                 <ui:TextBlock FontTypography="Body" TextWrapping="Wrap"
-                              Text="Guarda versões num repositório seu. É a única parte do PbiQuality que usa a internet, e só quando você clica em conectar, atualizar a lista, enviar ou trazer. Conectar e desconectar abrem a página Versões." />
+                              Text="Guarda versões num repositório seu. Só usa a internet quando você clica em conectar, atualizar a lista, enviar ou trazer. Conectar e desconectar abrem a página Versões." />
                 <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,8,0,12"
                               Text="{Binding Versions.Sharing.SettingsText, FallbackValue='Não sabemos qual é o arquivo aberto. Salve-o no Power BI Desktop, feche e abra de novo a ferramenta pelo botão.', TargetNullValue='Não sabemos qual é o arquivo aberto. Salve-o no Power BI Desktop, feche e abra de novo a ferramenta pelo botão.'}" />
                 <ui:Button Content="{Binding Versions.Sharing.SettingsButton}" Icon="{ui:SymbolIcon Cloud24}" Command="{Binding ChangeSharingCommand}"
@@ -84,7 +84,7 @@
                 <ui:TextBlock Style="{StaticResource SectionTitle}" Text="Sobre" />
                 <ui:TextBlock FontTypography="Body" x:Name="VersionText" />
                 <ui:TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0"
-                              Text="Funciona sem internet, menos as versões no GitHub, que vêm desligadas. Só grava no modelo o que você confirma, sempre com prévia e backup: DAX formatado, formato, descrição e pasta das medidas; ocultar, não resumir, formato e descrição das colunas; descrição das tabelas; excluir colunas sem uso." />
+                              Text="Funciona sem internet, menos as versões no GitHub e a leitura pelo Claude, que vêm desligadas. Só grava no modelo o que você confirma, sempre com prévia e backup: DAX formatado, formato, descrição e pasta das medidas; ocultar, não resumir, formato e descrição das colunas; descrição das tabelas; excluir colunas sem uso; e a medida nova ou o DAX que o Claude propôs." />
             </StackPanel>
         </ui:Card>
     </StackPanel>

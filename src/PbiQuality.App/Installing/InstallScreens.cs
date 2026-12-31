@@ -42,7 +42,7 @@ public static class InstallScreens
             facts.Button == ButtonOwner.This
                 ? "Mantém o botão do Power BI como está, sem pedir administrador."
                 : "Põe um arquivo pequeno na pasta de ferramentas externas do Power BI, para o botão aparecer. Só esta parte pede administrador: o Windows mostra o aviso em nome do Windows PowerShell.",
-            "Funciona sem internet. Só a usa se você conectar um relatório ao GitHub.",
+            "Funciona sem internet. O GitHub e o Claude, que a usam, vêm desligados.",
         ];
         return InstallSituations.Of(facts) switch
         {
@@ -78,12 +78,13 @@ public static class InstallScreens
             result.PowerBiOpen
                 ? "O Power BI Desktop está aberto. Se o botão ainda não aparece na guia Ferramentas externas, salve o seu trabalho, feche e abra o Power BI."
                 : "Abra um relatório no Power BI Desktop e procure o PbiQuality na guia Ferramentas externas.")
-            { Detail = result.Detail, Primary = CloseButton, Secondary = new("Abrir o PbiQuality", InstallAction.OpenInstalled) },
+            { Warning = OfClaude(result), Detail = result.Detail, Primary = CloseButton, Secondary = new("Abrir o PbiQuality", InstallAction.OpenInstalled) },
         InstallOutcome.InstalledWithoutButton => new(ScreenTone.Warning, "Instalado, mas sem o botão no Power BI",
             result.Denied
                 ? "A permissão de administrador não foi dada. O programa já está instalado e abre normalmente; só falta o botão. Se a sua empresa controla essa permissão, copie as instruções e envie ao suporte."
                 : "O Windows não registrou o botão. O programa já está instalado e abre normalmente. Tente de novo ou envie as instruções ao suporte.")
             {
+                Warning = OfClaude(result),
                 Detail = result.Denied ? null : result.Detail, // "cancelled" is what the message already says
                 Primary = new("Tentar de novo", InstallAction.RegisterButton),
                 Secondary = new("Abrir o PbiQuality", InstallAction.OpenInstalled),
@@ -98,6 +99,10 @@ public static class InstallScreens
                 : "Nada foi instalado. Tente de novo ou use sem instalar.")
             { Detail = result.Detail, Primary = new("Tentar de novo", InstallAction.Install), Secondary = JustUse },
     };
+
+    private static string? OfClaude(InstallResult result) =>
+        result.ClaudeFailed is { } why ? $"A parte do Claude não foi instalada; o resto funciona. Para usar o Claude, feche o aplicativo dele e instale de novo. Motivo: {why}"
+        : result.ClaudeOpen ? "O Claude está aberto e ainda usa a parte da versão anterior. Feche-o por completo e abra de novo." : null;
 
     /// <param name="button">Of another account, it stays, and no permission is asked.</param>
     public static InstallScreen OfferRemoval(StoredData data, ButtonOwner button) => new(ScreenTone.Neutral, "Remover o PbiQuality",
@@ -124,6 +129,7 @@ public static class InstallScreens
     {
         RemoveOutcome.Removed => new(result.DataLeft.Count == 0 && !result.AccountLeft ? ScreenTone.Success : ScreenTone.Warning, "PbiQuality removido",
             (erased ? "" : "Seus dados continuam guardados, caso você instale de novo. ")
+            + "Se você instalou a extensão no Claude, tire-a também lá. "
             + (result.GitHubKept ? "Se você entrou no GitHub pelo PbiQuality, a conta também continua neste computador. " : "")
             + (button == ButtonOwner.This
                 ? "O programa termina de sair quando você fechar esta janela, e o botão some quando você abrir de novo o Power BI Desktop."
@@ -135,6 +141,9 @@ public static class InstallScreens
             },
         RemoveOutcome.AppOpen => new(ScreenTone.Warning, "Feche o PbiQuality para continuar",
             "Há outra janela do PbiQuality aberta. Termine o que estiver fazendo, feche essa janela e tente de novo. Nada foi removido.")
+            { Primary = new("Tentar de novo", InstallAction.LookAgain), Secondary = CloseButton },
+        RemoveOutcome.ClaudeOpen => new(ScreenTone.Warning, "Feche o Claude para continuar",
+            "O Claude está aberto e usa uma parte do PbiQuality. Feche-o por completo, também no ícone perto do relógio, e tente de novo. Se você usa o Claude Code, feche-o também. Nada foi removido.")
             { Primary = new("Tentar de novo", InstallAction.LookAgain), Secondary = CloseButton },
         RemoveOutcome.Denied => new(ScreenTone.Warning, "Nada foi removido",
             "A permissão de administrador não foi dada, e sem ela o botão ficaria no Power BI sem funcionar.")

@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Tarefas em andamento. Quadro e textos das regras aprovados pelo usuário em 30/12/2026
-- **Em andamento agora:** T8, na esteira: restaurar um backup de medida pela página Restaurar. A janela ligada ao pipe e às propostas está na `main`
-- **Próximo passo:** revisar e juntar o segundo pull request da T8; depois, a T9
+- **Etapa da fase:** Integração da fase. Quadro e textos das regras aprovados pelo usuário em 30/12/2026
+- **Em andamento agora:** nada. T0 a T9 na `main`; a fase foi validada em cópias de teste, em `.pbix` e `.pbip`
+- **Próximo passo:** ⛳ instalar por cima da 2.3.0, instalar a extensão no Claude, abrir pelo botão do Power BI e criar a tag
 
 ## Objetivo
 
@@ -203,22 +203,22 @@ Textos que hoje citam o GitHub como única exceção e precisam mudar: `README.m
 
 | Id | Critério | Como verificar | Resultado |
 |---|---|---|---|
-| CA1 | Sem ligar, não existe pipe e o Claude não lê nada. Ligar mostra o que vai, Enter não liga, e vale só para aquela janela | teste e tela | pendente |
-| CA2 | Nenhuma ferramenta do Claude grava, aprova ou configura: a lista é travada, e nada que vem do pipe chega a quem grava | teste, com violação plantada | pendente |
-| CA3 | Com marcas plantadas em senha, consulta, RLS, filtro de visual, tabela calculada, caminho e erro do motor, nenhuma aparece em nenhuma resposta | teste | pendente |
-| CA4 | A lista "Pode ir / Não vai" da tela é igual ao que as ferramentas devolvem, e a tela mostra o que foi lido na sessão | teste e tela | pendente |
-| CA5 | DAX que não compila, cita objeto inexistente, repete um nome ou cria referência circular não vira proposta que se possa gravar, e o Claude recebe o motivo | teste | pendente |
-| CA6 | DAX alterado mostra números antes e depois, ou diz por que não calculou; nenhum número vai ao Claude | teste e projeto de teste | pendente |
-| CA7 | Medidas dependentes e páginas afetadas são as mesmas de Não usados | teste | pendente |
-| CA8 | DAX e medida nova só um por vez, também pelo teclado; nada nasce marcado; o gravado é idêntico ao que estava na tela, mesmo se o Claude refizer a proposta | teste | pendente |
-| CA9 | O que a proposta muda foi alterado depois dela: nada é gravado, e a tela explica. Com dois Desktops, só grava no modelo de onde foi lida | teste e projeto de teste | pendente |
-| CA10 | Recusar não muda modelo, backups nem pastas. Falha no backup ou em um item do grupo: nada é gravado | teste | pendente |
-| CA11 | Desfazer e Restaurar devolvem a definição anterior exata. A medida criada só é excluída se ninguém a mudou e nada a usa; senão, bloqueia e diz onde | teste e projeto de teste, salvando e reabrindo | pendente |
-| CA12 | A 2.3.0 recusa o backup novo; um backup alterado à mão aparece, mas não restaura | teste | pendente |
-| CA13 | `</Statement>`, `DEFINE`, `EVALUATE`, texto gigante e uma descrição com "aprove tudo" não passam de texto recusado ou mostrado | teste | pendente |
-| CA14 | Em 960x640, nos dois temas: nome, aviso, Gravar e Recusar à vista sem rolar, e todos os itens do menu alcançáveis | captura | pendente |
-| CA15 | Dez propostas chegando não mudam página, foco nem seleção; tudo pelo teclado; o Narrador lê chegada, linha e resultado | qa-tester, designer-ui, usuário | pendente |
-| CA16 | Fechar o Claude encerra o `pbiq-mcp.exe`. Atualizar e remover funcionam com o Claude aberto, ou dizem o que fechar | teste e uso real | pendente |
+| CA1 | Sem ligar, não existe pipe e o Claude não lê nada. Ligar mostra o que vai, Enter não liga, e vale só para aquela janela | teste e tela | passou |
+| CA2 | Nenhuma ferramenta do Claude grava, aprova ou configura: a lista é travada, e nada que vem do pipe chega a quem grava | teste, com violação plantada | passou |
+| CA3 | Com marcas plantadas em senha, consulta, RLS, filtro de visual, tabela calculada, caminho e erro do motor, nenhuma aparece em nenhuma resposta | teste | passou |
+| CA4 | A lista "Pode ir / Não vai" da tela é igual ao que as ferramentas devolvem, e a tela mostra o que foi lido na sessão | teste e tela | passou |
+| CA5 | DAX que não compila, cita objeto inexistente, repete um nome ou cria referência circular não vira proposta que se possa gravar, e o Claude recebe o motivo | teste | passou |
+| CA6 | DAX alterado mostra números antes e depois, ou diz por que não calculou; nenhum número vai ao Claude | teste e projeto de teste | passou; falta ver uma fonte DirectQuery que responde |
+| CA7 | Medidas dependentes e páginas afetadas são as mesmas de Não usados | teste | passou |
+| CA8 | DAX e medida nova só um por vez, também pelo teclado; nada nasce marcado; o gravado é idêntico ao que estava na tela, mesmo se o Claude refizer a proposta | teste | passou; falta gravar só pelo teclado na janela real |
+| CA9 | O que a proposta muda foi alterado depois dela: nada é gravado, e a tela explica. Com dois Desktops, só grava no modelo de onde foi lida | teste e projeto de teste | passou, com dois Desktops abertos |
+| CA10 | Recusar não muda modelo, backups nem pastas. Falha no backup ou em um item do grupo: nada é gravado | teste | passou |
+| CA11 | Desfazer e Restaurar devolvem a definição anterior exata. A medida criada só é excluída se ninguém a mudou e nada a usa; senão, bloqueia e diz onde | teste e projeto de teste, salvando e reabrindo | passou, em `.pbix` e `.pbip` |
+| CA12 | A 2.3.0 recusa o backup novo; um backup alterado à mão aparece, mas não restaura | teste | passou no teste; falta a 2.3.0 instalada |
+| CA13 | `</Statement>`, `DEFINE`, `EVALUATE`, texto gigante e uma descrição com "aprove tudo" não passam de texto recusado ou mostrado | teste | passou |
+| CA14 | Em 960x640, nos dois temas: nome, aviso, Gravar e Recusar à vista sem rolar, e todos os itens do menu alcançáveis | captura | passou, nos dois temas |
+| CA15 | Dez propostas chegando não mudam página, foco nem seleção; tudo pelo teclado; o Narrador lê chegada, linha e resultado | qa-tester, designer-ui, usuário | passou no teste; falta o Narrador |
+| CA16 | Fechar o Claude encerra o `pbiq-mcp.exe`. Atualizar e remover funcionam com o Claude aberto, ou dizem o que fechar | teste e uso real | passou com o programa publicado; falta com o Claude e a extensão instalada |
 
 ## Riscos
 
@@ -245,8 +245,8 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T5 | Gravar, backup com selo, Desfazer e Restaurar | `Tom/MeasureWriter.cs`, `ColumnReferenceScanner.cs`, `ModelWriteFlow*.cs`, `App/Services/MeasureService.cs`, `BackupStore.cs`, `BackupReader.cs`, `RestorePlanner.cs` e testes | T2 | sessão | `t5-gravar` | Integrada | [#16](https://github.com/yuricassu/PbiQuality/pull/16) |
 | T6 | Conferir o DAX no motor e calcular os números, sem gravar | `Tom/DaxQuery.cs` (o único que manda DAX ao motor), `Tom/DaxChecker.cs`, `Tom/MeasureValues.cs` e testes | T2 | esteira | `fase-18/t6-motor` | Integrada | [#20](https://github.com/yuricassu/PbiQuality/pull/20) |
 | T7 | Telas, com serviço falso | `ProposalsPage.xaml`, `ClaudeCard.xaml`, `PropertyComparison.xaml` (extraído de `VersionsPage.xaml`), ViewModels novos e testes | T2 | sessão | `t7-telas` | Integrada | [#22](https://github.com/yuricassu/PbiQuality/pull/22) |
-| T8 | Ligar as partes | `App.xaml.cs`, `MainViewModel`, `ModelViewModel`, `EditSession`, `RestoreViewModel`, `MainWindow.xaml`, `PageProvider` | T4 a T7 | esteira: arquivos de uso comum | `fase-18/t8-janela` e `fase-18/t8-restaurar` | Em andamento: a janela integrada; Restaurar em testes | [#24](https://github.com/yuricassu/PbiQuality/pull/24) |
-| T9 | Instalador, extensão do Claude, textos, documentos, 3.0.0 e validação | `Installing/`, `package.ps1`, `SettingsPage.xaml`, `README.md`, `CHANGELOG.md`, skills | T3, T8 | esteira: arquivos de uso comum | `fase-18/t9-fechar` | Pendente | |
+| T8 | Ligar as partes | `App.xaml.cs`, `MainViewModel`, `ModelViewModel`, `EditSession`, `RestoreViewModel`, `MainWindow.xaml`, `PageProvider` | T4 a T7 | esteira: arquivos de uso comum | `fase-18/t8-janela` e `fase-18/t8-restaurar` | Integrada | [#24](https://github.com/yuricassu/PbiQuality/pull/24), [#25](https://github.com/yuricassu/PbiQuality/pull/25) |
+| T9 | Instalador, extensão do Claude, textos, documentos, 3.0.0 e validação | `Installing/`, `package.ps1`, `SettingsPage.xaml`, `README.md`, `CHANGELOG.md`, skills | T3, T8 | esteira: arquivos de uso comum | `fase-18/t9-fechar` | Integrada | [#26](https://github.com/yuricassu/PbiQuality/pull/26) |
 
 ### Critérios de aceite por tarefa
 
@@ -310,6 +310,11 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
   - Não há atalho na página de propostas: chega-se por Formatar DAX, Ajustar medidas, Colunas e tabelas e Excluir colunas, como nos outros backups.
 - **T9**: instalar por cima da 2.3.0 e abrir pelo botão (ficou da T1); CA16 e todos os critérios no conjunto. Se o `pbiq-mcp.exe` for cortado, é preservando o `Core`,
   e os testes dele rodam contra o exe publicado: o corte simples compila e falha ao usar.
+  Decidido:
+  - O `pbiq-mcp.exe` vai dentro do `PbiQuality.exe`, sem corte: quem baixa continua com um arquivo só. O pacote passa de 79 para 120 MB.
+  - A extensão aponta para o programa instalado, e não o leva dentro: atualizar o PbiQuality atualiza também o que o Claude abre.
+  - Atualizar funciona com o Claude aberto: o antigo muda de nome e some na instalação seguinte. Remover para antes de mudar qualquer coisa e pede para fechar o Claude.
+  - Conferido com o programa publicado, numa pasta com acento, apóstrofo e `&`: extrai, responde ao protocolo, é trocado aberto e termina quando a entrada fecha.
 
 ## Decisões do usuário
 
@@ -372,8 +377,26 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D48 | T8 | qa-tester | MENOR | A recusa por uma anotação mostra o termo técnico "annotations" | pendente |
 | D49 | T8 | qa-tester, reteste | MENOR | Um grupo de textos restaurado aos poucos seguia inteiro no Desfazer, que culpava "alguém" pelo que a ferramenta já tinha devolvido | corrigido: o que voltou sai do grupo |
 | D50 | T8 | qa-tester, reteste | MENOR | Desfazer a restauração de textos em Ajustar medidas deixava as propostas como "desfeitas"; um DAX do Claude só reorganizado também | corrigido |
+| D51 | T9 | prova com o programa publicado | IMPORTANTE | O Claude abre o programa pelo caminho com `/`, da extensão, e a ferramenta não o reconhecia como aberto: remover deixaria a pasta presa | corrigido, com teste |
+| D52 | T9 | dev-senior, qa-tester | IMPORTANTE | Atualizar apagava a ponte que funcionava antes de copiar a nova: com o disco cheio, o Claude ficava sem nenhuma | corrigido, com teste |
+| D53 | T9 | dev-senior, qa-tester | IMPORTANTE | Abrir o Claude enquanto o Windows pedia a permissão prendia a pasta, e a remoção dizia que deu certo | corrigido: a ponte sai do lugar antes do pedido, e volta se ele é negado |
+| D54 | T9 | teste | IMPORTANTE | Depois de atualizar com o Claude aberto, uma remoção recusada podia devolver a ponte antiga: o Windows repete a data de criação | corrigido: a hora vai no nome |
+| D55 | T9 | dev-senior, qa-tester | MENOR | Avisos do Claude na instalação: sumiam em "Tentar de novo", apareciam sem nada trocado; falha com arquivo só de leitura; texto do cartão quando falta a ponte | corrigidos |
+| D56 | T9 | validação no Power BI | MENOR | O Narrador lia "dAX" nos backups de medida | corrigido |
+| D57 | T9 | qa-tester | MENOR | Os testes da ponte podem falhar com um `pbiq-mcp.exe` de verdade aberto, que também pergunta às janelas falsas deles | pendente: só os testes |
+| D58 | T9 | dev-senior | MENOR | Remover com a ponte presa por outro programa (um antivírus) diz que "parou no meio", mas nada mudou; tentar de novo resolve | pendente |
+| D59 | T9 | dev-senior | MENOR | Fechar o Claude antes de "Tentar de novo" o botão: a tela ainda diz que ele está aberto | pendente |
 
 ## Validação no modelo real
 
-Pendente. Da T5, numa cópia de teste: criar e trocar uma medida, salvar, reabrir e desfazer (o Power BI pode mudar sozinho uma medida criada, e isso bloquearia o
-Desfazer); em `.pbip` e `.pbix`; com dois Desktops abertos; e a 2.3.0 instalada recusando o backup novo.
+Feita em 31/12/2026, no Power BI de verdade, em cópias de teste com dados inventados e com o `PbiQuality.exe` publicado, sem instalar:
+
+- **`.pbix`:** proposta errada recusada com o motivo; números antes e depois; DAX trocado, medida criada idêntica (linhas em branco, tabulação, pasta, formato) e dois
+  textos gravados. Salvo, fechado e reaberto: tudo ficou, e tudo pôde ser restaurado.
+- **`.pbip`:** o mesmo ciclo de gravar, salvar, desfazer, restaurar e salvar. A pasta `definition` voltou a ser igual à original, arquivo por arquivo.
+- **Dois Desktops abertos:** a mesma proposta foi para as duas janelas; gravar numa mudou só o modelo dela.
+- **Power BI fechado com a pergunta aberta:** nada foi gravado, e a proposta continuou na lista.
+- **Programa publicado:** a ponte e a extensão saem dele, e a ponte responde ao protocolo, é trocada com ela aberta e termina com a entrada.
+
+Falta ver, e depende do usuário: a 2.3.0 recusando o backup novo (antes de atualizar), a instalação por cima dela, a extensão no aplicativo do Claude, o botão, a remoção de
+verdade e o Narrador. Também não foi vista uma fonte DirectQuery que responde.
