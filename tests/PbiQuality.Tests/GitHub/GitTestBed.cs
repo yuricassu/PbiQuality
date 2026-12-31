@@ -106,10 +106,11 @@ public abstract class GitTestBed : IDisposable
     {
         var git = new GitRunner(Path.Combine(Root, "apoio"), GitLocator.Find, "file");
         // By the option, and not as a work repository, which gets a configuration of its own.
-        var result = git.RunAsync(new GitCommand(["--git-dir", Remote, .. arguments])
+        // Outside of the threads of xUnit: it has as many as the cores, and git could only go on in one of them. With all of them waiting here, none is left.
+        var result = Task.Run(() => git.RunAsync(new GitCommand(["--git-dir", Remote, .. arguments])
         {
             Input = input is null ? null : async (stream, token) => await stream.WriteAsync(input, token),
-        }, None).GetAwaiter().GetResult();
+        }, None)).GetAwaiter().GetResult();
         Assert.True(result.IsOk, result.Said);
         return result.Text.TrimEnd('\n');
     }

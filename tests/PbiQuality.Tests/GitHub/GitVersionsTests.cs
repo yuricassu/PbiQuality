@@ -8,6 +8,29 @@ namespace PbiQuality.Tests.GitHub;
 /// <summary>Sending and bringing, with the installed git and a folder in the place of GitHub.</summary>
 public sealed class GitVersionsTests : GitTestBed
 {
+    /// <summary>The tests stopped for ever in a computer with two cores, when two of them prepared a repository at the same time.</summary>
+    [Fact]
+    public void Preparing_a_repository_does_not_need_the_thread_that_waits_for_it()
+    {
+        string? commit = null;
+        Exception? error = null;
+        var thread = new Thread(() =>
+        {
+            SynchronizationContext.SetSynchronizationContext(new AllThreadsBusy());
+            error = Record.Exception(() => commit = Commit("main", "teste", ("100644", "a.txt", "a")));
+        }) { IsBackground = true };
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(60)), "git waits for the thread that waits for it");
+        Assert.Null(error);
+        Assert.Equal(40, commit!.Length);
+    }
+
+    /// <summary>What is sent to it never runs.</summary>
+    private sealed class AllThreadsBusy : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state) { }
+    }
+
     [Fact]
     public async Task What_is_sent_comes_back_to_the_byte_on_another_computer()
     {
