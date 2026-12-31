@@ -76,6 +76,7 @@ public sealed class VersionRow
 
     /// <summary>In the list of versions to compare with, and to a screen reader.</summary>
     public string Name => HasComment ? $"{When}, {Comment}" : When;
+    public string NameWithSeconds => CreatedAt.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture) + (HasComment ? $", {Comment}" : "");
     public string AccessibleName => $"{Name}, {string.Join(", ", SummaryParts(isSpoken: true))}";
     public override string ToString() => Name;
 

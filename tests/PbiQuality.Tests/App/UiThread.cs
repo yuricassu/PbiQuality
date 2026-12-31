@@ -8,7 +8,7 @@ internal static class UiThread
     public static Task Run(Func<Task> test)
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        new Thread(() =>
+        var thread = new Thread(() =>
         {
             var context = new OneThread();
             SynchronizationContext.SetSynchronizationContext(context);
@@ -23,7 +23,9 @@ internal static class UiThread
             if (running.Exception is { } error) done.SetException(error.InnerExceptions);
             else if (running.IsCanceled) done.SetCanceled();
             else done.SetResult();
-        }) { IsBackground = true }.Start();
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA); // as the window: a control can be made in a test
+        thread.Start();
         return done.Task.WaitAsync(TimeSpan.FromSeconds(60)); // an await that never comes back must fail, not hang
     }
 

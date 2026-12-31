@@ -56,6 +56,7 @@ public sealed partial class VersionsViewModel : ObservableObject
     public VersionsViewModel(VersionServices services, string? file)
     {
         (_services, File) = (services, file);
+        Picker = new VersionPickerViewModel((before, after) => CompareAsync(before, after, ReturnToPicker));
         if (services.Sharing is not { } sharing || file is null) return;
         Sharing = new SharingViewModel(sharing, services.Confirm, this, file);
         Sharing.PropertyChanged += (_, e) =>
@@ -71,6 +72,9 @@ public sealed partial class VersionsViewModel : ObservableObject
     public string? File { get; }
     public bool HasFile => File is not null;
 
+    /// <summary>"Antes" and "Depois".</summary>
+    public VersionPickerViewModel Picker { get; }
+
     /// <summary>GitHub; null when there is nothing to show about it.</summary>
     public SharingViewModel? Sharing { get; }
 
@@ -84,15 +88,13 @@ public sealed partial class VersionsViewModel : ObservableObject
     // ---- List ----
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasVersions), nameof(ShowEmpty), nameof(ShowList), nameof(TotalText))]
+    [NotifyPropertyChangedFor(nameof(HasVersions), nameof(ShowEmpty), nameof(ShowList), nameof(ShowPicker), nameof(TotalText))]
     private IReadOnlyList<VersionRow> _versions = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowDetail), nameof(Others), nameof(HasOthers), nameof(CanCompare))]
-    [NotifyCanExecuteChangedFor(nameof(CompareWithCurrentCommand), nameof(CompareWithOtherCommand), nameof(DeleteCommand), nameof(ExportCommand))]
+    [NotifyPropertyChangedFor(nameof(ShowDetail), nameof(CanCompare))]
+    [NotifyCanExecuteChangedFor(nameof(CompareWithCurrentCommand), nameof(DeleteCommand), nameof(ExportCommand))]
     private VersionRow? _selected;
-
-    partial void OnSelectedChanged(VersionRow? value) => Other = Others.FirstOrDefault();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowEmpty))]
@@ -103,6 +105,7 @@ public sealed partial class VersionsViewModel : ObservableObject
     public bool IsCardOpen => IsSaving || Sharing?.HasCard == true;
     public bool ShowEmpty => HasFile && IsListed && !HasVersions && !IsCardOpen && Comparison is null;
     public bool ShowList => HasVersions && !IsCardOpen && Comparison is null;
+    public bool ShowPicker => ShowList && Picker.HasChoices;
     /// <summary>On another computer, the versions may be only on GitHub.</summary>
     public string EmptyNote => Sharing is { IsLinked: true, ListedAt: null } ? "Se este relatório já tem versões no GitHub, clique em Atualizar lista para trazer uma. Ou guarde a primeira deste computador."
         : "Guarde uma antes de uma mudança grande. Depois, compare com o relatório atual para ver o que mudou no modelo, nas consultas e nas páginas.";
@@ -118,7 +121,7 @@ public sealed partial class VersionsViewModel : ObservableObject
 
     private void OnCardChanged()
     {
-        foreach (var name in new[] { nameof(IsCardOpen), nameof(ShowEmpty), nameof(ShowList), nameof(ShowDetail), nameof(ShowKeep) }) OnPropertyChanged(name);
+        foreach (var name in new[] { nameof(IsCardOpen), nameof(ShowEmpty), nameof(ShowList), nameof(ShowPicker), nameof(ShowDetail), nameof(ShowKeep) }) OnPropertyChanged(name);
         StartSavingCommand.NotifyCanExecuteChanged();
     }
 
@@ -143,6 +146,7 @@ public sealed partial class VersionsViewModel : ObservableObject
             if (load != _loads) return;
             var rows = Sharing?.Merge(entries) ?? entries.Select(v => new VersionRow(v)).ToList();
             var current = Selected; // the user may have chosen another meanwhile
+            Picker.Update(rows);
             Versions = rows;
             Selected = rows.FirstOrDefault(r => select is null ? r.IsSameAs(current) : r.Entry?.Folder == select) ?? rows.FirstOrDefault();
             IsListed = true;
@@ -155,9 +159,10 @@ public sealed partial class VersionsViewModel : ObservableObject
     /// <summary>Reading, keeping, comparing or copying: one thing at a time.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsWorking), nameof(CanEdit), nameof(CanCompare))]
-    [NotifyCanExecuteChangedFor(nameof(StartSavingCommand), nameof(SaveCommand), nameof(CancelSavingCommand), nameof(CompareWithCurrentCommand), nameof(CompareWithOtherCommand),
+    [NotifyCanExecuteChangedFor(nameof(StartSavingCommand), nameof(SaveCommand), nameof(CancelSavingCommand), nameof(CompareWithCurrentCommand),
         nameof(DeleteCommand), nameof(ExportCommand))]
     private string? _workText;
+    partial void OnWorkTextChanged(string? value) => Picker.SetFree(value is null);
 
     public bool IsWorking => WorkText is not null;
     public bool CanEdit => !IsWorking;
@@ -233,7 +238,7 @@ public sealed partial class VersionsViewModel : ObservableObject
     // ---- Keeping ----
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsCardOpen), nameof(ShowDetail), nameof(ShowEmpty), nameof(ShowList), nameof(ShowKeep))]
+    [NotifyPropertyChangedFor(nameof(IsCardOpen), nameof(ShowDetail), nameof(ShowEmpty), nameof(ShowList), nameof(ShowPicker), nameof(ShowKeep))]
     [NotifyCanExecuteChangedFor(nameof(StartSavingCommand))]
     private bool _isSaving;
 
@@ -256,6 +261,9 @@ public sealed partial class VersionsViewModel : ObservableObject
 
     /// <summary>The list or the detail is back.</summary>
     public event Action? ReturnedToList;
+
+    /// <summary>The comparison that began above the list is over.</summary>
+    public event Action? ReturnedToPicker;
 
     private bool CanStartSaving() => HasFile && !IsWorking && !IsCardOpen;
 
@@ -422,55 +430,54 @@ public sealed partial class VersionsViewModel : ObservableObject
     // ---- Comparing ----
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsComparing), nameof(ShowEmpty), nameof(ShowList))]
+    [NotifyPropertyChangedFor(nameof(IsComparing), nameof(ShowEmpty), nameof(ShowList), nameof(ShowPicker))]
     private VersionComparisonViewModel? _comparison;
     public bool IsComparing => Comparison is not null;
-
-    /// <summary>The other versions that can be read, to compare with the selected one.</summary>
-    public IReadOnlyList<VersionRow> Others => Selected is null ? [] : Versions.Where(v => v != Selected && v.IsReadable).ToList();
-    public bool HasOthers => Others.Count > 0 && Selected?.IsReadable == true;
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(CompareWithOtherCommand))]
-    private VersionRow? _other;
 
     public event Action? ComparisonShown;
 
     public bool CanCompare => CanEdit && Selected?.IsReadable == true;
-    private bool CanCompareWithOther() => CanCompare && Other is not null;
 
     [RelayCommand(CanExecute = nameof(CanCompare))]
-    private Task CompareWithCurrentAsync() => CompareAsync(Selected!, async token =>
-    {
-        var reading = await ReadAsync(token);
-        var what = reading.IsProject ? "Relatório atual, dos arquivos salvos" : "Relatório atual";
-        return (reading.Content, new ComparedSide(what, DateTime.MaxValue, await ScoreOfAsync(reading), ScoreRules.Version), reading);
-    });
+    private Task CompareWithCurrentAsync() => Picker.WithCurrent(Selected!) is var (before, after) ? CompareAsync(before, after, ReturnToList) : Task.CompletedTask;
 
-    [RelayCommand(CanExecute = nameof(CanCompareWithOther))]
-    private Task CompareWithOtherAsync()
+    /// <summary>One side as it was read. With another list, the picker may already show something else.</summary>
+    /// <param name="Entry">Null for the report of now, which has a reading instead.</param>
+    private sealed record LoadedSide(ComparedSide Side, VersionContent Content, VersionEntry? Entry, VersionReading? Reading);
+
+    private async Task<LoadedSide> ReadSideAsync(CompareChoice choice, CancellationToken token)
     {
-        var other = Other!;
-        return CompareAsync(Selected!, async _ => (await _services.Store.LoadAsync(other.Entry!), SideOf(other), null));
+        if (choice.Row?.Entry is { } entry)
+            return new(new ComparedSide(choice.Name, choice.At, entry.Manifest?.Score, entry.Manifest?.ScoreVersion ?? 0), await _services.Store.LoadAsync(entry).WaitAsync(token), entry, null);
+        var reading = await ReadAsync(token);
+        var what = reading.IsProject ? $"{CompareChoice.Current}, dos arquivos salvos" : CompareChoice.Current;
+        return new(new ComparedSide(what, choice.At, await ScoreOfAsync(reading), ScoreRules.Version), reading.Content, null, reading);
     }
 
-    private static ComparedSide SideOf(VersionRow row) => new(row.Name, row.CreatedAt, row.Entry?.Manifest?.Score, row.Entry?.Manifest?.ScoreVersion ?? 0);
+    private void ReturnToList() => ReturnedToList?.Invoke();
+    private void ReturnToPicker() => ReturnedToPicker?.Invoke();
+    private Action? _return;
 
-    private async Task CompareAsync(VersionRow row, Func<CancellationToken, Task<(VersionContent, ComparedSide, VersionReading?)>> readOther)
+    /// <param name="goBack">Where the keyboard was: it goes there when the comparison closes, or does not happen.</param>
+    private async Task CompareAsync(CompareChoice first, CompareChoice second, Action goBack)
     {
         VersionComparisonViewModel? result = null;
-        var done = await WorkAsync("Comparando…", "Não foi possível comparar", "Comparação cancelada.", async token =>
+        var outcome = await TryWorkAsync("Comparando…", async token =>
         {
-            var (content, side) = (await _services.Store.LoadAsync(row.Entry!), SideOf(row));
-            var (otherContent, otherSide, reading) = await readOther(token);
-            var isFirst = side.At <= otherSide.At;
-            var ((a, before), (b, after)) = isFirst ? ((content, side), (otherContent, otherSide)) : ((otherContent, otherSide), (content, side));
-            var diff = await Task.Run(() => VersionComparer.Compare(a, b), token);
+            var (before, after) = (await ReadSideAsync(first, token), await ReadSideAsync(second, token));
+            var diff = await Task.Run(() => VersionComparer.Compare(before.Content, after.Content), token);
             token.ThrowIfCancellationRequested();
-            result = new VersionComparisonViewModel(diff, before, after, reading is { IsProject: true } ? reading.UnsavedChanges : 0);
-        });
-        if (!done) return;
-        Comparison = result;
+            result = new VersionComparisonViewModel(diff, before.Side, after.Side, (before.Reading ?? after.Reading) is { IsProject: true } reading ? reading.UnsavedChanges : 0);
+        }, outcome => outcome.Error is null ? Task.CompletedTask : LoadAsync()); // another window may have deleted it
+        if (outcome.IsBusy) return;
+        if (outcome.WasCancelled) Say(InfoBarSeverity.Informational, "Comparação cancelada.");
+        if (outcome.Error is { } error) Fail("Não foi possível comparar", error);
+        if (!outcome.IsDone)
+        {
+            goBack();
+            return;
+        }
+        (Comparison, _return) = (result, goBack);
         ComparisonShown?.Invoke();
     }
 
@@ -479,7 +486,7 @@ public sealed partial class VersionsViewModel : ObservableObject
     {
         Comparison = null;
         Say(InfoBarSeverity.Informational, null);
-        ReturnedToList?.Invoke();
+        _return?.Invoke();
     }
 
     // ---- Deleting and copying out ----
@@ -495,8 +502,11 @@ public sealed partial class VersionsViewModel : ObservableObject
         if (row.IsUncertain) what += " Se o envio terminou, a que está no GitHub continua lá.";
         if (!await _services.Confirm.ConfirmAsync("Excluir esta versão?", $"{row.Name}\n\n{what} O relatório aberto não muda. Não dá para desfazer.", "Excluir versão", "Cancelar") || IsWorking) return;
         var index = Versions.TakeWhile(v => v != row).Count();
-        if (!await WorkAsync("Excluindo…", "A versão não foi excluída", "Cancelado.", _ => _services.Store.DeleteAsync(row.Entry!))) return;
-        await LoadAsync();
+        if (!await WorkAsync("Excluindo…", "A versão não foi excluída", "Cancelado.", async _ =>
+        {
+            await _services.Store.DeleteAsync(row.Entry!);
+            await LoadAsync(); // before anything else can start with the one that is gone
+        })) return;
         if (HasVersions) Selected = Versions[Math.Min(index, Versions.Count - 1)];
         Say(InfoBarSeverity.Success, "Versão excluída", row.Name);
         ReturnedToList?.Invoke();

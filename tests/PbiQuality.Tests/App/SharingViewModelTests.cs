@@ -491,7 +491,7 @@ public class SharingViewModelTests
         rig.GitHub.There.Add(FakeSharing.Remote("r1", Saved));
         await rig.Sharing.RefreshCommand.ExecuteAsync(null);
         Assert.True(rig.Page is { ShowEmpty: false, ShowList: true, TotalText: "0 versões · 0 KB neste computador · 1 só no GitHub" });
-        Assert.False(rig.Page.CompareWithCurrentCommand.CanExecute(null) || rig.Page.DeleteCommand.CanExecute(null) || rig.Page.ExportCommand.CanExecute(null) || rig.Page.HasOthers);
+        Assert.False(rig.Page.CompareWithCurrentCommand.CanExecute(null) || rig.Page.DeleteCommand.CanExecute(null) || rig.Page.ExportCommand.CanExecute(null) || rig.Page.ShowPicker);
         Assert.False(rig.Sharing.ShowSend);
         Assert.True(rig.Sharing.BringCommand.CanExecute(null));
     });
