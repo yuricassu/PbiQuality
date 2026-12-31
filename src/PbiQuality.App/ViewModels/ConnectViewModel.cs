@@ -80,18 +80,22 @@ public sealed partial class ConnectViewModel(IVersionSharing sharing, SharingVie
         foreach (var name in new[] { nameof(HasManyAccounts), nameof(HasOneAccount) }) OnPropertyChanged(name);
     }
 
+    // The program that signs in closes the connection too soon, and the browser may lose its last page.
+    internal const string SigningInText = "Continue no navegador, na página do GitHub. No fim, a página pode ficar em branco: é normal, volte para cá. Se você fechou o navegador, use Cancelar.";
+    internal const string CancelledNote = "Se você já tinha confirmado no navegador, a conta pode ter entrado mesmo assim.";
+
     /// <summary>The first time, or to use another account. The browser may finish by itself with the one it already had.</summary>
     [RelayCommand]
     private async Task SignInAsync()
     {
         if (page.IsWorking) return;
         var (before, account) = (Account, "");
-        var outcome = await owner.RunAsync("Continue no navegador, na página de entrada do GitHub.", async token =>
+        var outcome = await owner.RunAsync(SigningInText, async token =>
         {
             owner.HasUnusedAccount = true; // from here on: cancelled or failed in the last moment, it may have signed in
             account = await sharing.SignInAsync(token);
         });
-        owner.Report(outcome, "Não foi possível entrar", "Entrada cancelada.", SignInAsync);
+        owner.Report(outcome, "Não foi possível entrar", "Entrada cancelada", SignInAsync, CancelledNote);
         if (outcome.IsDone)
         {
             Show(Accounts.Any(a => IsSame(a, account)) ? Accounts : [.. Accounts, account], Accounts.FirstOrDefault(a => IsSame(a, account)) ?? account);
@@ -99,6 +103,7 @@ public sealed partial class ConnectViewModel(IVersionSharing sharing, SharingVie
                 page.Say(InfoBarSeverity.Warning, $"O navegador entrou de novo com {account}", "Para usar outra conta, saia dessa no site do GitHub, no navegador, e clique em Trocar de conta outra vez.");
             else page.Say(InfoBarSeverity.Success, $"Conectado como {account}", "Confira se é a conta certa: o navegador pode ter entrado sozinho.");
         }
+        if (outcome.IsDone || outcome.Error is not null) page.CallAttention(); // the user is looking at the browser; who cancelled is here
         owner.Focus(SharingFocus.Next);
     }
 

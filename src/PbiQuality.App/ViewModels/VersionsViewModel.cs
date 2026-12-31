@@ -25,6 +25,9 @@ public sealed record VersionServices(IVersionReader Reader, IVersionStore Store,
 
     /// <summary>Versions on GitHub; without it, the page only has those of this computer.</summary>
     public IVersionSharing? Sharing { get; init; }
+
+    /// <summary>What the user went to do in the browser ended: the window asks to be looked at.</summary>
+    public Action? CallAttention { get; init; }
 }
 
 /// <summary>What the user can do about what the page just said.</summary>
@@ -62,6 +65,8 @@ public sealed partial class VersionsViewModel : ObservableObject
             if (e.PropertyName is nameof(SharingViewModel.IsLinked) or nameof(SharingViewModel.ListedAt)) OnPropertyChanged(nameof(EmptyNote));
         };
     }
+
+    internal void CallAttention() => _services.CallAttention?.Invoke();
 
     public string? File { get; }
     public bool HasFile => File is not null;

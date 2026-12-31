@@ -193,9 +193,9 @@ public sealed partial class SharingViewModel : ObservableObject
     /// <summary>Says how it went wrong and what can be done now; nothing when it went well.</summary>
     /// <param name="failure">The title for a problem without a name of its own.</param>
     /// <param name="retry">The same thing again.</param>
-    internal void Report(WorkOutcome outcome, string failure, string cancelled, Func<Task> retry)
+    internal void Report(WorkOutcome outcome, string failure, string cancelled, Func<Task> retry, string? cancelledNote = null)
     {
-        if (outcome.WasCancelled) _page.Say(InfoBarSeverity.Informational, cancelled);
+        if (outcome.WasCancelled) _page.Say(InfoBarSeverity.Informational, cancelled, cancelledNote);
         switch (outcome.Error)
         {
             case null: break;

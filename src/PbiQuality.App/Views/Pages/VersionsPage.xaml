@@ -95,7 +95,7 @@
 
             <DockPanel Margin="0,0,0,12" Visibility="{Binding IsWorking, Converter={StaticResource BoolToVisibility}}">
                 <ui:Button x:Name="CancelButton" DockPanel.Dock="Right" Margin="12,0,0,0" Content="Cancelar" Command="{Binding CancelWorkCommand}" />
-                <ui:TextBlock DockPanel.Dock="Top" FontTypography="Body" Margin="0,0,0,6" Text="{Binding WorkText, NotifyOnTargetUpdated=True}"
+                <ui:TextBlock DockPanel.Dock="Top" FontTypography="Body" TextWrapping="Wrap" Margin="0,0,0,6" Text="{Binding WorkText, NotifyOnTargetUpdated=True}"
                               AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="OnLiveTextUpdated" />
                 <Grid>
                     <ProgressBar IsIndeterminate="True" Visibility="{Binding HasProgress, Converter={StaticResource InverseBoolToVisibility}}" AutomationProperties.Name="Trabalhando" />

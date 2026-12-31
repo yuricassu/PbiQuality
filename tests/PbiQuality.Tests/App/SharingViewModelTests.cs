@@ -22,6 +22,9 @@ public class SharingViewModelTests
         public VersionsViewModel Page { get; }
         public SharingViewModel Sharing => Page.Sharing!;
         public List<SharingFocus> Focus { get; } = [];
+        public int Attention { get; private set; }
+        /// <summary>What the page said when the window asked to be looked at.</summary>
+        public string? Seen { get; private set; }
         public VersionReading Now { get; set; } = Reading();
 
         /// <param name="versions">Kept on this computer, one a day, with a copy.</param>
@@ -31,7 +34,7 @@ public class SharingViewModelTests
             GitHub = new FakeSharing(Store) { Link = linked ? FakeSharing.LinkTo() : null };
             if (linked) GitHub.Accounts.Add("ana-lima");
             Confirm = new Confirm(confirms);
-            Page = new VersionsViewModel(new VersionServices(new Reader(() => Task.FromResult(Now)), Store, Confirm, () => @"C:\saida") { RetryDelay = TimeSpan.Zero, Sharing = GitHub }, File);
+            Page = new VersionsViewModel(new VersionServices(new Reader(() => Task.FromResult(Now)), Store, Confirm, () => @"C:\saida") { RetryDelay = TimeSpan.Zero, Sharing = GitHub, CallAttention = () => { Attention++; Seen = Page!.StatusTitle; } }, File);
             Attach();
             Sharing.FocusRequested += Focus.Add;
         }
@@ -224,6 +227,27 @@ public class SharingViewModelTests
         Assert.Equal("Vendas", rig.GitHub.Link!.Report);
     });
 
+    /// <summary>The last page of the browser may be blank: the window says how it ended, the first time, with another account and when it fails.</summary>
+    [Fact]
+    public Task The_window_asks_to_be_looked_at_when_the_browser_ends() => UiThread.Run(async () =>
+    {
+        var rig = await Open(linked: false);
+        await rig.Sharing.StartCommand.ExecuteAsync(null);
+        var card = rig.Sharing.Connection!;
+        Assert.Equal(0, rig.Attention);
+
+        await card.SignInCommand.ExecuteAsync(null);
+        Assert.Equal((1, "Conectado como ana-lima"), (rig.Attention, rig.Seen));
+
+        rig.GitHub.BrowserAccount = "bia-souza";
+        await card.SignInCommand.ExecuteAsync(null);
+        Assert.Equal((2, "Conectado como bia-souza"), (rig.Attention, rig.Seen));
+
+        rig.GitHub.Before[nameof(IVersionSharing.SignInAsync)] = FakeSharing.Fails(RemoteProblem.SignInFailed);
+        await card.SignInCommand.ExecuteAsync(null);
+        Assert.Equal((3, "Entrada não concluída"), (rig.Attention, rig.Seen));
+    });
+
     /// <summary>What was signed in from the card, and only that, is signed out when the user gives up.</summary>
     [Fact]
     public Task Giving_up_signs_out_what_signed_in() => UiThread.Run(async () =>
@@ -360,11 +384,13 @@ public class SharingViewModelTests
         card.Address = "ana/vendas";
         await rig.During(nameof(IVersionSharing.SignInAsync), card.SignInCommand, () =>
         {
-            Assert.Equal("Continue no navegador, na página de entrada do GitHub.", rig.Page.WorkText);
+            Assert.Contains("a página pode ficar em branco: é normal, volte para cá", rig.Page.WorkText);
             Assert.Equal(SharingFocus.CancelWork, rig.Focus[^1]);
             rig.Page.CancelWorkCommand.Execute(null);
         });
-        Assert.Equal(("Entrada cancelada.", null), (rig.Page.StatusTitle, card.Account));
+        Assert.Equal(("Entrada cancelada", ConnectViewModel.CancelledNote), (rig.Page.StatusTitle, rig.Page.StatusMessage));
+        Assert.Null(card.Account);
+        Assert.Equal(0, rig.Attention); // who cancelled is looking at the window
         Assert.True(rig.Sharing.HasUnusedAccount); // it may have arrived in the last moment: giving up signs out
 
         await card.SignInCommand.ExecuteAsync(null);
