@@ -198,6 +198,10 @@ internal static class ProposalText
 
     public static string Left(int left) => left == 0 ? "" : left == 1 ? "1 ficou na lista, com o motivo. " : $"{left} ficaram na lista, com o motivo. ";
 
+    /// <summary>Another DAX may break what uses the measure.</summary>
+    public static string NewErrors(IReadOnlyList<ModelError> errors) => errors.Count == 0 ? ""
+        : $"{(errors.Count == 1 ? "Passou a dar erro" : "Passaram a dar erro")} no modelo: {string.Join(", ", errors.Take(3).Select(e => ValueRow.OneLine(e.Where, 200)))}{(errors.Count > 3 ? $" e mais {errors.Count - 3}" : "")}. ";
+
     public static string WrittenMessage(int left) => $"{Left(left)}{Keep}";
 
     /// <summary>Not said that all of a group came back: what changed since the write stays.</summary>

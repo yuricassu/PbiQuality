@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows.Threading;
 using PbiQuality.Analysis.Overview;
 using PbiQuality.App.ViewModels;
+using PbiQuality.App.Views.Controls;
 using PbiQuality.App.Views.Pages;
 using Wpf.Ui.Appearance;
 using Wpf.Ui.Controls;
@@ -26,6 +27,7 @@ public partial class MainWindow : FluentWindow
         vm.NavigateRequested += area => RootNavigation.Navigate(PageFor(area));
         vm.FormatPageRequested += () => RootNavigation.Navigate(typeof(FormatPage));
         vm.DetailsPageRequested += () => RootNavigation.Navigate(typeof(MeasureDetailsPage));
+        vm.ProposalsPageRequested += () => RootNavigation.Navigate(typeof(ProposalsPage));
         vm.StructurePageRequested += () => RootNavigation.Navigate(typeof(StructurePage));
         // Not in the menu: the item of the page the user came from stays marked.
         vm.RestorePageRequested += () => RootNavigation.NavigateWithHierarchy(typeof(RestorePage));
@@ -40,11 +42,16 @@ public partial class MainWindow : FluentWindow
         RootNavigation.PaneOpened += (_, _) => ShowMenuTitles();
         RootNavigation.PaneClosed += (_, _) => ShowMenuTitles();
         Closing += OnClosing;
-        Closed += (_, _) => vm.PropertyChanged -= OnViewModelPropertyChanged;
+        Closed += (_, _) =>
+        {
+            vm.PropertyChanged -= OnViewModelPropertyChanged;
+            vm.Close();
+        };
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(MainViewModel.ShowsProposals)) ShowMenuTitles();
         if (e.PropertyName != nameof(MainViewModel.IsReady) || !_vm.IsReady || _navigated) return;
 
         // The navigation view was collapsed until now; navigate once it has been laid out.
@@ -72,18 +79,28 @@ public partial class MainWindow : FluentWindow
     private const double ClosePacked = 700;
     private const double PackedItem = 35;
 
+    /// <summary>"Propostas do Claude" is one more item, and only some of the time: then the limits come sooner.</summary>
+    private const double OneMoreItem = 40;
+    private const double PackedWithOneMore = 33;
+
     /// <summary>The titles of the groups do not fit beside the icons, and give way to the items in a low window.</summary>
     private void ShowMenuTitles()
     {
-        var visible = RootNavigation.IsPaneOpen && ActualHeight >= TallWindow;
+        var more = _vm.ShowsProposals ? OneMoreItem : 0;
+        var visible = RootNavigation.IsPaneOpen && ActualHeight >= TallWindow + more;
         foreach (var title in RootNavigation.MenuItems.OfType<NavigationViewItemHeader>())
             title.Visibility = visible ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
         // With only the icon on screen, the name comes with the mouse.
         foreach (var item in RootNavigation.MenuItems.OfType<NavigationViewItem>().Concat(RootNavigation.FooterMenuItems.OfType<NavigationViewItem>()))
         {
             item.ToolTip = RootNavigation.IsPaneOpen ? null : item.Content;
-            item.Height = ActualHeight < ClosePacked ? PackedItem : double.NaN;
+            item.Height = ActualHeight >= ClosePacked + more ? double.NaN : more > 0 ? PackedWithOneMore : PackedItem;
         }
+    }
+
+    private void OnWindowNews(object? sender, System.Windows.Data.DataTransferEventArgs e)
+    {
+        if (sender is System.Windows.Controls.TextBlock text) LiveText.Announce(text);
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)
@@ -103,7 +120,7 @@ public partial class MainWindow : FluentWindow
             return;
         }
 
-        if (_vm.Edits.CloseQuestion is { } question)
+        if (_vm.CloseQuestion is { } question)
             e.Cancel = System.Windows.MessageBox.Show(this, question, "PbiQuality", System.Windows.MessageBoxButton.YesNo,
                 System.Windows.MessageBoxImage.Warning, System.Windows.MessageBoxResult.No) != System.Windows.MessageBoxResult.Yes;
     }

@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PbiQuality.Analysis.Usage;
 using PbiQuality.App.Services;
 using PbiQuality.Core;
+using PbiQuality.ReportLayout;
 using PbiQuality.Tom;
 
 namespace PbiQuality.App.ViewModels;
@@ -34,6 +36,9 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IStorageService? _storage;
     private readonly VersionServices? _versionServices;
     private readonly IColumnService? _columns;
+    private readonly ClaudeServices? _claudeServices;
+    private readonly ProposalDesk? _desk;
+    private readonly IClaudeLink? _link;
     private Task _sizes = Task.CompletedTask;
     private CancellationTokenSource? _loadCts;
 
@@ -42,7 +47,7 @@ public sealed partial class MainViewModel : ObservableObject
         IBackupStore? backups = null, IConfirmationService? confirm = null, IQualityReportStore? reportStore = null,
         IIgnoreStore? ignoreStore = null, INarrator? narrator = null, IHistoryStore? historyStore = null,
         IReportListStore? reportLists = null, IStorageService? storage = null, VersionServices? versions = null,
-        IColumnService? columns = null)
+        IColumnService? columns = null, ClaudeServices? claude = null)
     {
         _columns = columns;
         _versionServices = versions;
@@ -59,12 +64,32 @@ public sealed partial class MainViewModel : ObservableObject
         _copy = copyToClipboard;
         _reports = reports;
         _files = files;
+        if (claude is null || backups is null || confirm is null) return;
+        // One of each for the whole life of the window: what Claude proposed goes on after the model is read again.
+        var ui = SynchronizationContext.Current ?? throw new InvalidOperationException("Create it on the thread of the window.");
+        _claudeServices = claude;
+        _desk = new ProposalDesk(claude, ui);
+        _desk.Written += OnProposalsWritten;
+        _link = claude.Link(_desk, ui);
+        Proposals = new ProposalsViewModel(_desk);
+        Claude = new ClaudeViewModel(_link, () => FileName);
+        Proposals.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ProposalsViewModel.IsNeeded)) OnPropertyChanged(nameof(ShowsProposals)); };
+        Claude.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ClaudeViewModel.IsOn)) OnPropertyChanged(nameof(ShowsProposals)); };
     }
 
     public ObservableCollection<PowerBiInstance> Instances { get; } = [];
 
     /// <summary>Settings page: the screen reader of Windows.</summary>
     public NarratorViewModel? Narrator { get; }
+
+    /// <summary>"Propostas do Claude"; null when the window was built without the services for it (tests).</summary>
+    public ProposalsViewModel? Proposals { get; }
+
+    /// <summary>The card of Configurações; null as above.</summary>
+    public ClaudeViewModel? Claude { get; }
+
+    /// <summary>The page is in the menu only while there is a reason: most people never turn Claude on.</summary>
+    public bool ShowsProposals => Claude?.IsOn == true || Proposals?.IsNeeded == true;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSearching), nameof(IsChoosing), nameof(IsNoInstance), nameof(IsLoading), nameof(IsError), nameof(IsReady), nameof(IsBusy))]
@@ -112,6 +137,12 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>The window should open "Ajustar medidas" (from a rule it can fix).</summary>
     public event Action? DetailsPageRequested;
+
+    /// <summary>From the footer.</summary>
+    public event Action? ProposalsPageRequested;
+
+    [RelayCommand]
+    private void OpenProposals() => ProposalsPageRequested?.Invoke();
 
     /// <summary>Raised to show "Colunas e tabelas", already on the right list.</summary>
     public event Action? StructurePageRequested;
@@ -275,6 +306,51 @@ public sealed partial class MainViewModel : ObservableObject
         if (batch.Columns.Count > 0) ModelChanged = ErrorAfterWrite = true;
         await ReadAgainAsync();
     }
+
+    private async void OnProposalsWritten(ProposalBatch batch)
+    {
+        ModelChanged = ErrorAfterWrite = true;
+        await ReadAgainAsync();
+    }
+
+    /// <summary>What Claude reads: only of the model on the screen, and with the pages already done.</summary>
+    private void PublishFacts(ModelViewModel model)
+    {
+        if (Model != model || State != ShellState.Ready || model.Usage.IsLoading) return;
+        // While the rules have not run with this usage, or when they could not, nothing is said of them.
+        var run = ReferenceEquals(model.Rules.LastRunUsage, model.Usage.Analysis) ? model.Rules.LastRun : null;
+        _desk?.Publish(model.Usage.Analysis, run?.Findings, run is null ? null : model.Report.Score);
+    }
+
+    /// <summary>The files may have been saved since they were read: a measure that a visual shows is not deleted.</summary>
+    private async Task<UsageAnalysis?> ReadReportsAgainAsync(ModelViewModel model)
+    {
+        if (model.Usage.Analysis is not { } shown) return null;
+        var (read, failed) = (new List<ReportUsage>(), new List<ReportFailure>());
+        foreach (var path in shown.Reports.Select(r => r.Path).Concat(shown.Failed.Select(f => f.Path)))
+        {
+            try { read.Add(await _reports.ReadAsync(path)); }
+            catch (Exception ex) { failed.Add(new(path, ex.Message)); }
+        }
+        return await Task.Run(() => UsageAnalyzer.Analyze(model.Snapshot, read, failed));
+    }
+
+    /// <summary>Asked before the window closes; null when nothing would be lost.</summary>
+    public string? CloseQuestion
+    {
+        get
+        {
+            const string anyway = "Fechar mesmo assim?";
+            return (Edits.CloseQuestion, Proposals?.CloseQuestion) switch
+            {
+                ({ } edits, { } proposals) => (edits.EndsWith(anyway, StringComparison.Ordinal) ? edits[..^anyway.Length] : edits + "\n\n") + proposals,
+                var (edits, proposals) => edits ?? proposals,
+            };
+        }
+    }
+
+    /// <summary>The window closed: Claude cannot read anything any more.</summary>
+    public void Close() => _link?.Close();
 
     /// <summary>For the "async void" handlers of a write: nothing may escape, or the dispatcher would take the app down.</summary>
     private async Task ReadAgainAsync()
@@ -490,6 +566,7 @@ public sealed partial class MainViewModel : ObservableObject
         LoadingStep = "Lendo o modelo…";
         SnapshotWarning = null;
         SnapshotSaved = false;
+        _desk?.Pause();
 
         ModelViewModel model;
         try
@@ -512,7 +589,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (_backups is not null && _confirm is not null)
             {
                 // One per loaded model: every page that writes shares it.
-                writes = new ModelWriteFlow(snapshot, instance, _models, _backups, _confirm, _columns) { HasPendingQueries = () => ProjectFiles.HasPendingQueries(ModelIdentity.PathOf(instance)) };
+                writes = new ModelWriteFlow(snapshot, instance, _models, _backups, _confirm, _columns, _claudeServices?.Measures) { HasPendingQueries = () => ProjectFiles.HasPendingQueries(ModelIdentity.PathOf(instance)) };
                 writes.Written += OnWritten;
                 writes.ColumnsWritten += OnColumnsWritten;
                 writes.WritingChanged += writing => IsWriting = writing;
@@ -558,6 +635,12 @@ public sealed partial class MainViewModel : ObservableObject
             Model = model;
             State = ShellState.Ready;
             ErrorAfterWrite = false;
+            if (_desk is not null && writes is not null)
+            {
+                Proposals!.SetModel(snapshot); // first: the page asks for the numbers as soon as the desk has the new reading
+                // The person let Claude read the other one, by its name.
+                if (!_desk.SetModel(instance, snapshot, writes, () => ReadReportsAgainAsync(model))) _ = TurnOffAsync();
+            }
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
@@ -568,6 +651,8 @@ public sealed partial class MainViewModel : ObservableObject
                 CurrentInstance = Model.Instance;
                 FileName = Model.Instance.DisplayName;
                 State = ShellState.Ready;
+                _desk?.Resume();
+                PublishFacts(Model); // something may have changed meanwhile
             }
             else await FindAsync(autoLoad: false); // never reload on its own after the user cancels
             return;
@@ -623,7 +708,19 @@ public sealed partial class MainViewModel : ObservableObject
         await rules;
         await formatting;
         await findingDetails;
+        if (_desk is not null)
+        {
+            model.Rules.Completed += _ => PublishFacts(model);
+            model.Rules.ShowFailed += () => PublishFacts(model);
+            PublishFacts(model);
+        }
         if (Model == model) await model.StartTrackingAsync(); // last: another window may be holding the history
+    }
+
+    private async Task TurnOffAsync()
+    {
+        try { await _link!.TurnOffAsync(); }
+        catch (Exception) { } // the pipe closed before anything that could fail
     }
 
     /// <summary>Beside everything else: nothing waits for the sizes. One at a time, since a query that is running cannot be stopped.</summary>

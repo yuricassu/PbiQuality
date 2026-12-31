@@ -184,6 +184,14 @@
                                       AutomationProperties.Name="{Binding Model.Structure.PendingText}" />
                     </ui:NavigationViewItem.InfoBadge>
                 </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="Propostas do Claude" Icon="{ui:SymbolIcon Sparkle24}" TargetPageType="{x:Type pages:ProposalsPage}"
+                                       Visibility="{Binding ShowsProposals, Converter={StaticResource BoolToVisibility}}">
+                    <ui:NavigationViewItem.InfoBadge>
+                        <ui:InfoBadge Severity="Informational" Value="{Binding Proposals.WaitingCount}"
+                                      Visibility="{Binding Proposals.HasWaiting, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"
+                                      AutomationProperties.Name="{Binding Proposals.WaitingText}" />
+                    </ui:NavigationViewItem.InfoBadge>
+                </ui:NavigationViewItem>
                 <ui:NavigationViewItemHeader Text="HISTÓRICO" AutomationProperties.Name="Histórico" Margin="12,2,0,0" />
                 <ui:NavigationViewItem Content="Versões" Icon="{ui:SymbolIcon BranchCompare24}" TargetPageType="{x:Type pages:VersionsPage}" />
             </ui:NavigationView.MenuItems>
@@ -212,6 +220,11 @@
                                   Text="Modelo alterado nesta sessão. Salve no Power BI Desktop para manter; fechar sem salvar descarta." />
                 </DockPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <!-- Read out when a proposal comes and its page is not open; never on the screen -->
+                    <TextBlock Width="0" Height="0" Text="{Binding Proposals.WindowNews, NotifyOnTargetUpdated=True, FallbackValue=''}"
+                               AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="OnWindowNews" />
+                    <ui:Button Content="{Binding Proposals.FooterText}" Icon="{ui:SymbolIcon Sparkle24}" Command="{Binding OpenProposalsCommand}" Margin="0,0,16,0"
+                               Visibility="{Binding Proposals.FooterText, Converter={StaticResource EmptyToCollapsed}, FallbackValue=Collapsed}" />
                     <ui:TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,4,0" Text="Retrato do modelo salvo."
                                   Visibility="{Binding SnapshotSaved, Converter={StaticResource BoolToVisibility}}" />
                     <ui:Button Appearance="Transparent" Content="Abrir pasta" Icon="{ui:SymbolIcon FolderOpen24}"

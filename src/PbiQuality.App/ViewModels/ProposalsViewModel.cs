@@ -407,7 +407,8 @@ public sealed partial class ProposalsViewModel : ObservableObject
         var notes = TakeNotes();
         var count = result.Left.Count;
         if (result.Written.Count > 0)
-            SetNotice(null, new(count == 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning, ProposalText.Written(result.Written, count), ProposalText.WrittenMessage(count)));
+            SetNotice(null, new(count == 0 && result.NewErrors.Count == 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning, ProposalText.Written(result.Written, count),
+                ProposalText.NewErrors(result.NewErrors) + ProposalText.WrittenMessage(count)));
         else if (result.Failure is { } failure) SetNotice(Failed(failure, asked), _last);
         else if (count > 0) SetNotice(new(InfoBarSeverity.Warning, NothingWritten, $"O modelo mudou depois da proposta. {ProposalText.Left(count)}".Trim(), IsProblem: true), _last);
 

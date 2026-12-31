@@ -12,6 +12,9 @@ public sealed record ProposalLeft(Proposal Proposal, string Problem);
 public sealed record ProposalWriteResult(IReadOnlyList<Proposal> Written, IReadOnlyList<ProposalLeft> Left, WriteFailure? Failure)
 {
     public static ProposalWriteResult Cancelled { get; } = new([], [], null);
+
+    /// <summary>What had no error in the model before the write and has one now.</summary>
+    public IReadOnlyList<ModelError> NewErrors { get; init; } = [];
 }
 
 /// <summary>What the page says of a proposal that is open, and that Claude is never told.</summary>

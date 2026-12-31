@@ -30,4 +30,7 @@ public interface IClaudeLink
 
     /// <summary>When it ends there is no pipe any more. The proposals already here stay.</summary>
     Task TurnOffAsync();
+
+    /// <summary>The window closed: it ends without waiting, and does not go on again.</summary>
+    void Close();
 }

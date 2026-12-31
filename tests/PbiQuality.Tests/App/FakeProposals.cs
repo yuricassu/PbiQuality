@@ -197,6 +197,9 @@ internal sealed class FakeLink : IClaudeLink
         Changed?.Invoke();
     }
 
+    public bool IsClosed { get; private set; }
+    public void Close() => IsClosed = true;
+
     public void Read(DateTimeOffset at, string what)
     {
         State = ClaudeLinkState.Connected;
