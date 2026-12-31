@@ -3,7 +3,7 @@
 ## Status
 
 - **Etapa da fase:** Desenvolvimento. O usuário aprovou o quadro e os textos das regras em 31/12/2026
-- **Em andamento agora:** T5 (pull request), T3a e T6 (sessões paralelas, corrigindo o que os testes acharam)
+- **Em andamento agora:** T3b (pull request), T4 (tela) e T3a (última rodada de ajustes)
 - **Próximo passo:** T3b e T4
 
 ## Objetivo
@@ -157,6 +157,8 @@ texto das versões" (nenhuma dependência nova); em `revisor-pbi.md`, "Ligar nã
   aviso à vista, o que foi lido e o desligar por relatório são a defesa. A lista do que nunca vai não muda.
 - **Dois arquivos com o mesmo nome.** Se o Desktop começou com um arquivo e depois abriu pelo menu outro de mesmo nome, em outra pasta, a ferramenta não sabe a diferença e toma o
   segundo pelo primeiro. Se só o segundo estava desligado sempre, o Claude liga nele. O aviso do rodapé continua à vista.
+- **Remover e instalar em seguida.** Ao remover pelo programa instalado, a pasta dele é apagada ao fechar a janela, já sem a trava: instalar de novo no segundo seguinte pode perder a cópia (já era
+  assim). E se outra conta registrar o botão entre a leitura e a permissão, ele é trocado sem perguntar.
 - **Senha na tela.** Ver "Limite que fica". Na dúvida, o trecho é trocado por um aviso.
 - **Instalar sem querer.** Um duplo clique passa a instalar. Só pede administrador quando precisa, nunca troca uma versão mais nova e pode ser removido por Configurações.
 - **Trazer a janela para a frente.** O Windows pode só piscar o botão na barra de tarefas. O texto precisa bastar.
@@ -170,10 +172,10 @@ texto das versões" (nenhuma dependência nova); em `revisor-pbi.md`, "Ligar nã
 | T1 | Fim da entrada no GitHub | `ConnectViewModel`, `VersionServices`, `App.xaml.cs`, classe nova em `Views` | ⛳ quadro | esteira: pequena | P | `fase-19/t1-entrada-github` | Integrada em 31/12/2026 | [32](https://github.com/yuricassu/PbiQuality/pull/32) |
 | T2 | Escolher as duas versões | `VersionsViewModel`, `VersionPickerViewModel` novo, `VersionsPage.xaml` | T1 | esteira: mesma página da T4 | M | `fase-19/t2-escolher-versoes` | Integrada em 31/12/2026 | [33](https://github.com/yuricassu/PbiQuality/pull/33) |
 | T3a | Esconder as senhas | `PowerQuery/`, `ArchitectureTests` | T0 | sessão | G | t3a-senhas | Ajustes | |
-| T3b | Ler os arquivos dos dois lados e comparar linhas | `Analysis/Versions/LineDiff` novo, `Files/Versions/` | ⛳ quadro | sessão | M | | Pendente | |
-| T4 | Vista Código | `CodeReader` e `CodeViewModel` novos, `VersionComparisonViewModel`, `VersionsPage.xaml` | T2, T3a, T3b | esteira: junta as três | G | | Pendente | |
-| T5 | Página Claude, autorização guardada, desligar por relatório e ligar sozinho | `ClaudeViewModel`, `ClaudeLink`, `ClaudeCard`, `Assist`, `Files` (classe nova), `WindowAnswer`, `MainViewModel`, `MainWindow`, `SettingsPage`, `ProposalsPage`, `App.xaml.cs` | T0, T1 | esteira: arquivos de uso comum | G | `fase-19/t5-pagina-claude` | Integração | neste |
-| T6 | Instalar ao abrir, trava, e apagar a autorização ao remover | `Installing/`, `InstallViewModel`, `InstallWindow` | ⛳ quadro | sessão | M | t6-instalar | Ajustes | |
+| T3b | Ler os arquivos dos dois lados e comparar linhas | `Analysis/Versions/LineDiff` novo, `Files/Versions/` | ⛳ quadro | esteira: o cartão da sessão não foi aberto | M | `fase-19/t3b-linhas` | Integração | neste |
+| T4 | Vista Código | `CodeReader` e `CodeViewModel` novos, `VersionComparisonViewModel`, `VersionsPage.xaml` | T2, T3a, T3b | esteira: junta as três | G | `fase-19/t4-vista-codigo` | Desenvolvimento | |
+| T5 | Página Claude, autorização guardada, desligar por relatório e ligar sozinho | `ClaudeViewModel`, `ClaudeLink`, `ClaudeCard`, `Assist`, `Files` (classe nova), `WindowAnswer`, `MainViewModel`, `MainWindow`, `SettingsPage`, `ProposalsPage`, `App.xaml.cs` | T0, T1 | esteira: arquivos de uso comum | G | `fase-19/t5-pagina-claude` | Integrada em 31/12/2026 | [34](https://github.com/yuricassu/PbiQuality/pull/34) |
+| T6 | Instalar ao abrir, trava, e apagar a autorização ao remover | `Installing/`, `InstallViewModel`, `InstallWindow` | ⛳ quadro | sessão | M | t6-instalar | Integração | [35](https://github.com/yuricassu/PbiQuality/pull/35) |
 | T7 | Textos, documentos, pacote, página de download, 3.1.0 e validação | `README.md`, `CHANGELOG.md`, `package.ps1`, skills | todas | esteira | M | | Pendente | |
 
 **Ordem, no máximo três ao mesmo tempo:** T0, T1 e T6; depois T2, T3a e T3b; depois T5 e T4. A T5 e a T6 combinam só os nomes das pastas em `%LOCALAPPDATA%\PbiQuality`:
@@ -201,6 +203,11 @@ texto das versões" (nenhuma dependência nova); em `revisor-pbi.md`, "Ligar nã
 | D14 | T5 | dev-senior | IMPORTANTE | A cópia de um relatório desligado só pelo nome ligava sozinha | Corrigido |
 | D15 | T5 | designer-ui | IMPORTANTE | "Desligar sempre", depois de desligar na janela, não mudava o texto; os três jeitos de desligar se confundiam; o estado não era o principal da tela; as vistas podiam ficar sem nome no Narrador | Corrigido: explicação ao lado de cada botão e estado no topo |
 | D16 | T5 | todos | MENOR | Erro antigo junto com "Ligado", "Desligado neste relatório" sem ninguém desligar, foco perdido e leituras fora de lugar | Corrigido |
+| D17 | T6 | dev-senior, qa-tester | IMPORTANTE | Com o botão do Power BI de outra conta do Windows, Enter o tomava | Corrigido, também quando o botão não pode ser lido |
+| D18 | T6 | dev-senior, qa-tester | MENOR | Versão mais nova posta de lado por uma queda de energia era trocada; textos de falha diziam o que não era; a segunda janela não via a primeira durante a permissão | Corrigido |
+| D19 | 2.3.0 e 3.0.0 | sessão da fase 18, na T3a | IMPORTANTE | Uma senha que começa com `@`, `$`, `:`, `?`, `<` ou `[` era tomada por marcador: a PQ001 não acusava e o envio ao GitHub não era bloqueado | Em correção na T3a |
+| D20 | T3b | dev-senior | IMPORTANTE | O código do relatório atual era lido de novo, e podia ser de outro momento que o do resumo | Corrigido: parte dos mesmos arquivos, e avisa se algo foi salvo |
+| D21 | T3b | qa-tester, dev-senior | MENOR | Cópia alterada com nomes repetidos; modelo fora de `.SemanticModel` parecia removido; arquivo novo durante a leitura não era visto | Corrigido |
 
 ## Validação no modelo real
 
