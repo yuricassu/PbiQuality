@@ -261,30 +261,132 @@ public class VersionsViewModelTests
         Assert.False(vm.IsWorking);
     });
 
-    [Fact]
-    public Task The_older_one_is_always_before() => UiThread.Run(async () =>
+    private static async Task<(VersionsViewModel Page, Store Store)> TwoVersions()
     {
         var store = new Store();
         store.Add(Manifest(new DateTime(2026, 1, 1), "velha", 70), Reading(Model("1")).Content);
         store.Add(Manifest(new DateTime(2026, 2, 1), "nova", 90), Reading(Model("2")).Content);
         var vm = Page(store, Reading(Model("3")));
         await vm.LoadAsync();
-        foreach (var name in new[] { "velha", "nova" })
-        {
-            vm.Selected = vm.Versions.Single(v => v.Comment == name);
-            await vm.CompareWithOtherCommand.ExecuteAsync(null);
-            Assert.True(vm.IsComparing);
-            Assert.Contains("velha", vm.Comparison!.Before.Name);
-            Assert.Equal("Nota 70 → 90", vm.Comparison.ScoreText);
-            var change = Assert.Single(vm.Comparison.Items);
-            Assert.Equal(("Pode mudar números", "Medida alterada · Vendas"), (change.Group, change.Caption));
-            Assert.Equal(("1", "2"), (change.Properties[0].Before, change.Properties[0].After));
-            vm.CloseComparisonCommand.Execute(null);
-        }
-        await vm.CompareWithCurrentCommand.ExecuteAsync(null);
+        return (vm, store);
+    }
+
+    private static CompareChoice Choice(VersionsViewModel vm, string name) => vm.Picker.Choices.Single(c => c.Name.EndsWith(name));
+
+    [Fact]
+    public Task The_comparison_follows_the_order_of_the_user() => UiThread.Run(async () =>
+    {
+        var (vm, _) = await TwoVersions();
+        var picker = vm.Picker;
+        Assert.True(vm.ShowPicker);
+        Assert.Equal([CompareChoice.Current, "01/02/2026 00:00, nova", "01/01/2026 00:00, velha"], picker.Choices.Select(c => c.Name));
+        Assert.Equal(("01/02/2026 00:00, nova", CompareChoice.Current, null), (picker.Before!.Name, picker.After!.Name, picker.Note));
+
+        (picker.Before, picker.After) = (Choice(vm, "velha"), Choice(vm, "nova"));
+        await picker.CompareCommand.ExecuteAsync(null);
+        Assert.False(vm.ShowPicker);
+        Assert.Equal("Nota 70 → 90", vm.Comparison!.ScoreText);
+        var change = Assert.Single(vm.Comparison.Items);
+        Assert.Equal(("Pode mudar números", "Medida alterada · Vendas"), (change.Group, change.Caption));
+        Assert.Equal(("1", "2"), (change.Properties[0].Before, change.Properties[0].After));
+        vm.CloseComparisonCommand.Execute(null);
+
+        picker.SwapCommand.Execute(null); // the newer one first: what going back would do
+        Assert.StartsWith("Antes é mais nova que Depois", picker.Note);
+        await picker.CompareCommand.ExecuteAsync(null);
+        Assert.Contains("nova", vm.Comparison!.Before.Name);
+        Assert.Equal("Nota 90 → 70", vm.Comparison.ScoreText);
+        Assert.Equal(("2", "1"), (vm.Comparison.Items[0].Properties[0].Before, vm.Comparison.Items[0].Properties[0].After));
+    });
+
+    [Fact]
+    public Task The_report_of_now_can_be_on_either_side() => UiThread.Run(async () =>
+    {
+        var (vm, _) = await TwoVersions();
+        await vm.Picker.CompareCommand.ExecuteAsync(null);
         Assert.StartsWith("Relatório atual", vm.Comparison!.After.Name);
         Assert.Equal("Nota 90 antes; sem nota depois", vm.Comparison.ScoreText);
+        vm.CloseComparisonCommand.Execute(null);
+        vm.Picker.SwapCommand.Execute(null);
+        Assert.True(vm.Picker.IsBackwards);
+        await vm.Picker.CompareCommand.ExecuteAsync(null);
+        Assert.StartsWith("Relatório atual", vm.Comparison!.Before.Name);
+        Assert.Equal(("3", "2"), (vm.Comparison.Items[0].Properties[0].Before, vm.Comparison.Items[0].Properties[0].After));
     });
+
+    [Fact]
+    public Task The_same_one_on_both_sides_is_not_compared() => UiThread.Run(async () =>
+    {
+        var (vm, _) = await TwoVersions();
+        vm.Picker.After = vm.Picker.Before;
+        Assert.Equal("Escolha duas versões diferentes.", vm.Picker.Note);
+        Assert.False(vm.Picker.CompareCommand.CanExecute(null) || vm.Picker.SwapCommand.CanExecute(null));
+        vm.Picker.After = null; // what a list on the screen asks for when its items change
+        Assert.NotNull(vm.Picker.After);
+        vm.Picker.After = Choice(vm, "velha");
+        Assert.True(vm.Picker.CompareCommand.CanExecute(null));
+    });
+
+    [Fact]
+    public Task What_was_chosen_stays_when_the_list_is_read_again() => UiThread.Run(async () =>
+    {
+        var (vm, store) = await TwoVersions();
+        store.Add(Manifest(new DateTime(2026, 3, 1), "terceira"), Reading().Content);
+        await vm.LoadAsync();
+        Assert.EndsWith("terceira", vm.Picker.Before!.Name); // nothing was chosen: the newest one
+
+        (vm.Picker.Before, vm.Picker.After) = (Choice(vm, "velha"), Choice(vm, "nova"));
+        store.Add(Manifest(new DateTime(2026, 4, 1), "quarta"), Reading().Content);
+        await vm.LoadAsync();
+        Assert.True(vm.Picker.Before!.Name.EndsWith("velha") && vm.Picker.After!.Name.EndsWith("nova"));
+        Assert.Contains(vm.Picker.Before, vm.Picker.Choices);
+
+        store.Kept.Remove(vm.Picker.Before.Row!.Entry!);
+        await vm.LoadAsync();
+        Assert.True(vm.Picker.Before!.Name.EndsWith("quarta") && vm.Picker.After!.Name.EndsWith("nova"));
+
+        foreach (var entry in store.Kept.Keys.ToList()) store.Kept.Remove(entry);
+        await vm.LoadAsync();
+        Assert.False(vm.ShowPicker || vm.Picker.CompareCommand.CanExecute(null));
+    });
+
+    [Fact]
+    public Task The_detail_compares_its_version_with_the_report_of_now() => UiThread.Run(async () =>
+    {
+        var (vm, _) = await TwoVersions();
+        (vm.Picker.Before, vm.Picker.After) = (Choice(vm, "nova"), Choice(vm, "velha"));
+        vm.Selected = vm.Versions.Single(v => v.Comment == "velha");
+        await vm.CompareWithCurrentCommand.ExecuteAsync(null);
+        Assert.Contains("velha", vm.Comparison!.Before.Name);
+        Assert.StartsWith("Relatório atual", vm.Comparison.After.Name);
+        Assert.True(vm.Picker.Before!.Name.EndsWith("velha") && vm.Picker.After!.Name == CompareChoice.Current);
+    });
+
+    [Fact]
+    public Task Nothing_can_be_compared_in_the_middle_of_something_else() => UiThread.Run(async () =>
+    {
+        var (vm, _) = await TwoVersions();
+        var other = vm.TryWorkAsync("Outra coisa…", token => Task.Delay(Timeout.Infinite, token));
+        Assert.False(vm.Picker.CompareCommand.CanExecute(null) || vm.Picker.SwapCommand.CanExecute(null));
+        vm.CancelWorkCommand.Execute(null);
+        await other;
+        Assert.True(vm.Picker.CompareCommand.CanExecute(null));
+    });
+
+    [Fact]
+    public void What_cannot_be_chosen_is_said()
+    {
+        var picker = new VersionPickerViewModel((_, _) => Task.CompletedTask);
+        VersionRow Bad(string folder) => new(new VersionEntry(folder, null, "estragada", 1024) { CreatedAt = Saved });
+        VersionRow There(string id) => new(FakeSharing.Remote(id, Saved));
+        picker.Update([There("r1"), Bad("a")]);
+        Assert.False(picker.HasChoices);
+        Assert.Equal("1 versão só no GitHub: traga-a para comparar. 1 não pôde ser lida.", picker.LeftOutText);
+        picker.Update([There("r1"), There("r2"), Bad("a"), Bad("b")]);
+        Assert.Equal("2 versões só no GitHub: traga-as para comparar. 2 não puderam ser lidas.", picker.LeftOutText);
+        picker.Update([]);
+        Assert.Null(picker.LeftOutText);
+    }
 
     [Fact]
     public Task Nothing_changed_is_said() => UiThread.Run(async () =>
@@ -293,7 +395,6 @@ public class VersionsViewModelTests
         store.Add(Manifest(Saved), Reading().Content);
         var vm = Page(store, Reading());
         await vm.LoadAsync();
-        Assert.False(vm.CompareWithOtherCommand.CanExecute(null)); // there is no other
         await vm.CompareWithCurrentCommand.ExecuteAsync(null);
         Assert.False(vm.Comparison!.HasDifferences);
     });

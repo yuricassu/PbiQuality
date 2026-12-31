@@ -61,6 +61,28 @@
                 <StackPanel Visibility="{Binding IsCardOpen, Converter={StaticResource InverseBoolToVisibility}}">
                     <controls:SharingBar x:Name="SharingBar" Margin="0,-8,0,12" DataContext="{Binding Sharing}" Visibility="{Binding Converter={StaticResource EmptyToCollapsed}}" />
                 </StackPanel>
+                <!-- What to compare: always in sight, and not in the detail of one version -->
+                <StackPanel Margin="0,0,0,12" DataContext="{Binding Picker}" Visibility="{Binding DataContext.ShowPicker, ElementName=Root, Converter={StaticResource BoolToVisibility}}">
+                    <Grid MaxWidth="1108" HorizontalAlignment="Stretch" IsEnabled="{Binding DataContext.CanEdit, ElementName=Root}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Label Padding="0" Margin="0,0,8,0" VerticalAlignment="Center" Content="Antes" Target="{Binding ElementName=BeforeBox}" />
+                        <ComboBox x:Name="BeforeBox" Grid.Column="1" ItemsSource="{Binding Choices}" SelectedItem="{Binding Before}" DisplayMemberPath="Name" ToolTip="{Binding Before.Name}" AutomationProperties.Name="Antes" />
+                        <ui:Button Grid.Column="2" Margin="8,0" Icon="{ui:SymbolIcon ArrowSwap20}" Command="{Binding SwapCommand}" ToolTip="Inverter" AutomationProperties.Name="Inverter Antes e Depois" />
+                        <Label Grid.Column="3" Padding="0" Margin="0,0,8,0" VerticalAlignment="Center" Content="Depois" Target="{Binding ElementName=AfterBox}" />
+                        <ComboBox x:Name="AfterBox" Grid.Column="4" ItemsSource="{Binding Choices}" SelectedItem="{Binding After}" DisplayMemberPath="Name" ToolTip="{Binding After.Name}" AutomationProperties.Name="Depois" />
+                        <ui:Button x:Name="CompareButton" Grid.Column="5" Margin="12,0,0,0" Appearance="Primary" Content="Comparar" Icon="{ui:SymbolIcon BranchCompare24}" Command="{Binding CompareCommand}" />
+                    </Grid>
+                    <ui:TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding Note, NotifyOnTargetUpdated=True}"
+                                  Visibility="{Binding Note, Converter={StaticResource EmptyToCollapsed}}" AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="OnLiveTextUpdated" />
+                    <ui:TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" Text="{Binding LeftOutText}" Visibility="{Binding LeftOutText, Converter={StaticResource EmptyToCollapsed}}" />
+                </StackPanel>
             </StackPanel>
             <!-- A comparison -->
             <StackPanel Visibility="{Binding IsComparing, Converter={StaticResource BoolToVisibility}}">
@@ -224,15 +246,7 @@
                         <ui:TextBlock Style="{StaticResource PageSubtitle}" Margin="0,2,0,0" Text="{Binding Selected.ScoreLine}" />
                         <ui:TextBlock Style="{StaticResource PageSubtitle}" Margin="0,2,0,0" Text="{Binding Selected.SourceText}" />
 
-                        <ui:TextBlock Style="{StaticResource SectionTitle}" Margin="0,20,0,8" Text="Comparar" />
-                        <ui:Button Appearance="Primary" Content="Comparar com o relatório atual" Icon="{ui:SymbolIcon BranchCompare24}" Command="{Binding CompareWithCurrentCommand}" />
-                        <StackPanel Margin="0,12,0,0" Visibility="{Binding HasOthers, Converter={StaticResource BoolToVisibility}}">
-                            <ui:TextBlock Style="{StaticResource Caption}" Margin="0,0,0,4" Text="Ou com outra versão guardada" />
-                            <DockPanel>
-                                <ui:Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="Comparar" Command="{Binding CompareWithOtherCommand}" AutomationProperties.Name="Comparar com a versão escolhida" />
-                                <ComboBox ItemsSource="{Binding Others}" SelectedItem="{Binding Other}" DisplayMemberPath="Name" AutomationProperties.Name="Outra versão guardada" />
-                            </DockPanel>
-                        </StackPanel>
+                        <ui:Button Margin="0,16,0,0" Content="Comparar com o relatório atual" Icon="{ui:SymbolIcon BranchCompare24}" Command="{Binding CompareWithCurrentCommand}" />
 
                         <ui:TextBlock Style="{StaticResource SectionTitle}" Margin="0,20,0,4" Text="Cópia dos arquivos" />
                         <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Text="{Binding Selected.CopyText}" />
