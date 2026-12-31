@@ -6,7 +6,6 @@
     xmlns:controls="clr-namespace:PbiQuality.App.Views.Controls"
     Title="Configurações">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="{StaticResource PageMargin}" MaxWidth="720" HorizontalAlignment="Left">
         <ui:TextBlock Style="{StaticResource PageTitle}" Text="Configurações" />
         <ui:TextBlock Style="{StaticResource PageSubtitle}" Text="Aparência, acessibilidade e informações da ferramenta." />
@@ -88,5 +87,4 @@
             </StackPanel>
         </ui:Card>
     </StackPanel>
-    </ScrollViewer>
 </Page>

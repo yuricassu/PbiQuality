@@ -38,6 +38,8 @@ public partial class MainWindow : FluentWindow
             RootNavigation.Navigate(typeof(VersionsPage));
             Dispatcher.BeginInvoke(then, DispatcherPriority.ContextIdle); // the page is there, and hears where the keyboard goes
         };
+        // The pages scroll in the same area, which would keep the height of the last one.
+        RootNavigation.Navigated += (_, _) => (FormatField.Find<NavigationViewContentPresenter>(RootNavigation) is { } pages ? FormatField.Find<DynamicScrollViewer>(pages) : null)?.ScrollToTop();
         SizeChanged += OnSizeChanged;
         RootNavigation.PaneOpened += (_, _) => ShowMenuTitles();
         RootNavigation.PaneClosed += (_, _) => ShowMenuTitles();

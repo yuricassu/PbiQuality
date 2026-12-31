@@ -65,7 +65,7 @@
                     <ColumnDefinition Width="2*" />
                 </Grid.ColumnDefinitions>
                 <!-- It takes the focus so that the arrows scroll it -->
-                <ScrollViewer x:Name="Explanation" VerticalScrollBarVisibility="Auto" Focusable="True" IsTabStop="True" FocusVisualStyle="{DynamicResource DefaultControlFocusVisualStyle}"
+                <ui:PassiveScrollViewer x:Name="Explanation" VerticalScrollBarVisibility="Auto" Focusable="True" IsTabStop="True" FocusVisualStyle="{DynamicResource DefaultControlFocusVisualStyle}"
                               AutomationProperties.Name="O que vai junto e os avisos">
                     <StackPanel Margin="0,0,16,0">
                         <DockPanel Margin="0,0,0,8" Visibility="{Binding PlacesText, Converter={StaticResource EmptyToCollapsed}}">
@@ -90,7 +90,7 @@
                         <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,8,0,0" Text="{Binding PasswordText}" />
                         <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,8,0,0" Text="{Binding WhoText}" />
                     </StackPanel>
-                </ScrollViewer>
+                </ui:PassiveScrollViewer>
                 <ui:ListView x:Name="FileList" Grid.Column="2" ItemsSource="{Binding Files}" SelectionMode="Single" IsSynchronizedWithCurrentItem="False" AutomationProperties.Name="Arquivos que vão"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                     <ui:ListView.ItemContainerStyle>

@@ -46,9 +46,9 @@
                     <ItemsControl x:Name="ReportItems" ItemsSource="{Binding Reports.Items}" Focusable="False" MaxHeight="168" AutomationProperties.Name="Relatórios da lista">
                         <ItemsControl.Template>
                             <ControlTemplate TargetType="ItemsControl">
-                                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                                <ui:PassiveScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                                     <ItemsPresenter />
-                                </ScrollViewer>
+                                </ui:PassiveScrollViewer>
                             </ControlTemplate>
                         </ItemsControl.Template>
                         <ItemsControl.ItemTemplate>

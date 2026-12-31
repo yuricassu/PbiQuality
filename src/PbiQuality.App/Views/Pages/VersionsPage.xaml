@@ -136,7 +136,7 @@
                     <ui:Button Appearance="Primary" Content="Guardar" Icon="{ui:SymbolIcon Save24}" Command="{Binding SaveCommand}" />
                     <ui:Button Margin="8,0,0,0" Content="Desistir" Command="{Binding CancelSavingCommand}" />
                 </StackPanel>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" KeyboardNavigation.TabNavigation="Local" TabIndex="0">
+                <ui:PassiveScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" KeyboardNavigation.TabNavigation="Local" TabIndex="0">
                 <StackPanel Margin="0,0,16,0">
                     <ui:TextBlock FontTypography="Subtitle" Text="Guardar versão" />
                     <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,8,0,0" Text="{Binding SourceNote}" />
@@ -158,7 +158,7 @@
                     <ui:InfoBar Severity="Warning" IsOpen="True" IsClosable="False" Margin="0,12,0,0" Title="Senha nas consultas" Message="{Binding CopyWarning}"
                                 Visibility="{Binding CopyWarning, Converter={StaticResource EmptyToCollapsed}}" />
                 </StackPanel>
-                </ScrollViewer>
+                </ui:PassiveScrollViewer>
             </DockPanel>
         </ui:Card>
 
@@ -206,7 +206,7 @@
                 </ui:ListView>
             </DockPanel>
 
-            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="{Binding ShowDetail, Converter={StaticResource BoolToVisibility}}">
+            <ui:PassiveScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="{Binding ShowDetail, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel Margin="0,0,16,0" IsEnabled="{Binding CanEdit}">
                     <ui:TextBlock FontTypography="Subtitle" Typography.NumeralAlignment="Tabular" Text="{Binding Selected.When}" />
                     <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,2,0,0" Text="{Binding Selected.Comment}" Tag="{Binding Selected.HasComment}" Style="{StaticResource CommentText}" />
@@ -256,7 +256,7 @@
                         </DockPanel>
                     </StackPanel>
                 </StackPanel>
-            </ScrollViewer>
+            </ui:PassiveScrollViewer>
         </Grid>
 
         <!-- Comparison -->
@@ -341,7 +341,7 @@
                     </ui:ListView>
                 </DockPanel>
 
-                <ScrollViewer x:Name="DifferenceDetail" Grid.Column="2" VerticalScrollBarVisibility="Auto" Focusable="False" DataContext="{Binding Selected}"
+                <ui:PassiveScrollViewer x:Name="DifferenceDetail" Grid.Column="2" VerticalScrollBarVisibility="Auto" Focusable="False" DataContext="{Binding Selected}"
                               Visibility="{Binding Converter={StaticResource EmptyToCollapsed}}">
                     <StackPanel Margin="0,0,16,0">
                         <ui:TextBlock FontTypography="Subtitle" TextWrapping="Wrap" Text="{Binding Name}" />
@@ -353,7 +353,7 @@
                         <ui:TextBlock Style="{StaticResource Caption}" Margin="0,12,0,0" Text="{Binding NoIdText}" Visibility="{Binding NoIdText, Converter={StaticResource EmptyToCollapsed}}" />
                         <ui:TextBlock FontTypography="Body" Margin="0,8,0,0" Text="{Binding NothingMoreText}" Visibility="{Binding NothingMoreText, Converter={StaticResource EmptyToCollapsed}}" />
                     </StackPanel>
-                </ScrollViewer>
+                </ui:PassiveScrollViewer>
             </Grid>
         </Grid>
     </Grid>

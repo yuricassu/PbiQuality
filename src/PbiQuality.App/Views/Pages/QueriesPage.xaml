@@ -125,7 +125,7 @@
         </DockPanel>
 
         <!-- Detail: selected query -->
-        <ScrollViewer x:Name="Detail" Grid.Row="1" Grid.Column="2" VerticalScrollBarVisibility="Auto" Focusable="False" DataContext="{Binding SelectedQuery}"
+        <ui:PassiveScrollViewer x:Name="Detail" Grid.Row="1" Grid.Column="2" VerticalScrollBarVisibility="Auto" Focusable="False" DataContext="{Binding SelectedQuery}"
                       Visibility="{Binding Converter={StaticResource EmptyToCollapsed}}">
             <StackPanel Margin="0,0,16,0">
                 <ui:TextBlock FontTypography="Subtitle" Text="{Binding Name}" TextWrapping="Wrap" />
@@ -175,6 +175,6 @@
                     </ItemsControl>
                 </StackPanel>
             </StackPanel>
-        </ScrollViewer>
+        </ui:PassiveScrollViewer>
     </Grid>
 </Page>
