@@ -40,7 +40,7 @@ public interface IVersionStore
 /// <summary>
 /// One folder per file and, in it, one per version. A version is written aside and renamed at the end: it is whole or it is not there.
 /// </summary>
-public sealed class VersionStore(string? folder = null) : IVersionStore, IVersionPackages
+public sealed class VersionStore(string? folder = null) : IVersionStore, IVersionPackages, IVersionCode
 {
     private const string ManifestName = "manifest.json";
     private const string ModelName = "model.json";
@@ -52,6 +52,7 @@ public sealed class VersionStore(string? folder = null) : IVersionStore, IVersio
     private const int MaxNameLength = 60;
     private const string Damaged = "Os arquivos desta versão estão incompletos ou danificados.";
     private const string NoCopy = "Esta versão foi guardada sem a cópia dos arquivos.";
+    private const string NoCode = "Um arquivo .pbix não tem código em texto: só um projeto (.pbip) tem.";
     private const int DiskFull = unchecked((int)0x80070070);
     private static readonly TimeSpan Abandoned = TimeSpan.FromHours(24);
 
@@ -140,6 +141,30 @@ public sealed class VersionStore(string? folder = null) : IVersionStore, IVersio
             if (copy.Kind != CopyKind.Project) throw new VersionException("Só projetos (.pbip) podem ser enviados: o .pbix leva os dados das tabelas.");
             try { return ProjectArchive.Pack(Path.Combine(FolderOf(version), CopyName), refusal, cancellationToken); }
             catch (Exception ex) when (ex is not VersionException && Explain(ex) is { } why) { throw new VersionException($"{refusal}: {why.TrimEnd('.')}. Guarde outra versão.", ex); }
+        }, cancellationToken);
+    }
+
+    public Task<ProjectCode> ReadCodeAsync(VersionEntry version, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        return Task.Run(() =>
+        {
+            if (version.Manifest is null) throw new VersionException(version.Problem ?? "Esta versão não pôde ser lida.");
+            if (version.Manifest.Copy is not { } copy) throw new VersionException(NoCopy);
+            if (copy.Kind != CopyKind.Project) throw new VersionException(NoCode);
+            try { return ProjectArchive.ReadCode(Path.Combine(FolderOf(version), CopyName), cancellationToken); }
+            catch (Exception ex) when (ex is not VersionException && Explain(ex) is { } why) { throw new VersionException($"O código desta versão não pôde ser lido: {why}", ex); }
+        }, cancellationToken);
+    }
+
+    public Task<ProjectCode> ReadCodeAsync(CopySource copy, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(copy);
+        return Task.Run(() =>
+        {
+            if (copy.Kind != CopyKind.Project) throw new VersionException(NoCode);
+            try { return ProjectArchive.ReadCode(copy, cancellationToken); }
+            catch (Exception ex) when (ex is not (VersionException or FilesChangedException) && Explain(ex) is { } why) { throw new VersionException($"O código do projeto não pôde ser lido: {why}", ex); }
         }, cancellationToken);
     }
 

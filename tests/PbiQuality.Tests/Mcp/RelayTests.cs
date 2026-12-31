@@ -8,7 +8,7 @@ namespace PbiQuality.Tests.Mcp;
 /// <summary>What pbiq-mcp.exe does with a request, with windows that are only a pipe of the test.</summary>
 public class RelayTests
 {
-    private const string ClosedText = "O PbiQuality está fechado, ou o Claude não está ligado a nenhum relatório. Abra-o pelo Power BI e ligue em Configurações.";
+    private const string ClosedText = "O PbiQuality está fechado, ou o Claude não está ligado a nenhum relatório. Abra-o pelo Power BI e veja a página Claude dele.";
 
     private static JsonElement Json(string text) => JsonDocument.Parse(text).RootElement.Clone();
 

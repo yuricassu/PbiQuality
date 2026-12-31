@@ -11,6 +11,8 @@ public sealed record InstallPaths(string DataFolder, string ButtonFile)
     public string Bridge => Path.Combine(AppFolder, "pbiq-mcp.exe");
     /// <summary>What the user installs in Claude.</summary>
     public string ClaudeExtension => Path.Combine(AppFolder, "PbiQuality.mcpb");
+    /// <summary>There only while a window installs or removes.</summary>
+    public string Lock => Path.Combine(DataFolder, "install.lock");
 
     public static InstallPaths Default { get; } = new(
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PbiQuality"),
@@ -30,7 +32,7 @@ public static class StartupModes
 
     /// <summary>
     /// Power BI always passes the server. A double click passes nothing: from the installed program it looks for an open
-    /// Power BI; from anywhere else (Downloads) it offers to install. A build of the project is not one file and cannot be installed.
+    /// Power BI; from anywhere else (Downloads) it installs. A build of the project is not one file and cannot be installed.
     /// </summary>
     public static StartupMode Of(IReadOnlyList<string> args, bool isSingleFile, bool isInstalled)
     {
@@ -41,7 +43,8 @@ public static class StartupModes
 }
 
 /// <summary>Whose program the button of Power BI opens. There is one button for the whole computer.</summary>
-public enum ButtonOwner { Nobody, This, Another }
+/// <remarks>Unknown: the file is there and could not be read. It may be of another account, so it is only replaced when the user says so.</remarks>
+public enum ButtonOwner { Nobody, This, Another, Unknown }
 
 /// <param name="Installed">Version of the installed program; null when there is none or it cannot be read.</param>
 /// <param name="IsElevated">Opened with "Executar como administrador".</param>
@@ -51,6 +54,9 @@ public enum InstallSituation { FirstTime, Update, Same, SameWithoutButton, Newer
 
 public static class InstallSituations
 {
+    /// <summary>Opening the downloaded file is enough. In the others there is something to say or to choose first, or nothing to do.</summary>
+    public static bool InstallsAtOnce(InstallFacts facts) => Of(facts) is InstallSituation.FirstTime or InstallSituation.Update;
+
     public static InstallSituation Of(InstallFacts facts)
     {
         if (facts.IsElevated) return InstallSituation.Elevated;

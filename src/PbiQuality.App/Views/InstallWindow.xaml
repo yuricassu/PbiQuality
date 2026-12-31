@@ -65,8 +65,15 @@
                 <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,8,0,16" Text="{Binding Screen.Message, NotifyOnTargetUpdated=True}"
                               AutomationProperties.LiveSetting="Polite" TargetUpdated="OnLiveTextUpdated" />
 
+                <DockPanel Margin="0,0,0,12" Visibility="{Binding Screen.Explanation, Converter={StaticResource EmptyToCollapsed}}">
+                    <ui:SymbolIcon DockPanel.Dock="Left" Symbol="Info24" FontSize="20" Margin="0,0,12,0" VerticalAlignment="Top"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <ui:TextBlock FontTypography="BodyStrong" TextWrapping="Wrap" Text="{Binding Screen.Explanation, NotifyOnTargetUpdated=True}"
+                                  AutomationProperties.LiveSetting="Polite" TargetUpdated="OnLiveTextUpdated" />
+                </DockPanel>
                 <ui:InfoBar Severity="Warning" IsOpen="True" IsClosable="False" Margin="0,0,0,12" Message="{Binding Screen.Warning}"
                             Visibility="{Binding Screen.Warning, Converter={StaticResource EmptyToCollapsed}}" />
+                <ui:TextBlock Height="0" Text="{Binding Screen.Warning, NotifyOnTargetUpdated=True}" AutomationProperties.LiveSetting="Polite" TargetUpdated="OnLiveTextUpdated" />
                 <ItemsControl ItemsSource="{Binding Screen.Items}" Focusable="False">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type sys:String}">
@@ -86,6 +93,7 @@
                 </CheckBox>
                 <ui:InfoBar Severity="Warning" IsOpen="True" IsClosable="False" Margin="0,0,0,12" Message="{Binding ErasingWarning, Mode=OneWay}"
                             Visibility="{Binding ErasingWarning, Mode=OneWay, Converter={StaticResource EmptyToCollapsed}}" />
+                <ui:TextBlock Height="0" Text="{Binding ErasingWarning, Mode=OneWay, NotifyOnTargetUpdated=True}" AutomationProperties.LiveSetting="Polite" TargetUpdated="OnLiveTextUpdated" />
 
                 <Expander Header="Detalhe técnico" Margin="0,0,0,12" Visibility="{Binding Screen.Detail, Converter={StaticResource EmptyToCollapsed}}">
                     <TextBox Style="{StaticResource DaxBox}" TextWrapping="Wrap" MaxHeight="120" Text="{Binding Screen.Detail, Mode=OneWay}"
