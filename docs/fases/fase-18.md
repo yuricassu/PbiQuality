@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento. Quadro e textos das regras aprovados pelo usuário em 30/12/2026
-- **Em andamento agora:** T8, na esteira: a janela ligada ao pipe e às propostas
-- **Próximo passo:** o segundo pull request da T8, que restaura um backup de medida pela página Restaurar; depois, a T9
+- **Em andamento agora:** T8, na esteira: restaurar um backup de medida pela página Restaurar. A janela ligada ao pipe e às propostas está na `main`
+- **Próximo passo:** revisar e juntar o segundo pull request da T8; depois, a T9
 
 ## Objetivo
 
@@ -245,7 +245,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T5 | Gravar, backup com selo, Desfazer e Restaurar | `Tom/MeasureWriter.cs`, `ColumnReferenceScanner.cs`, `ModelWriteFlow*.cs`, `App/Services/MeasureService.cs`, `BackupStore.cs`, `BackupReader.cs`, `RestorePlanner.cs` e testes | T2 | sessão | `t5-gravar` | Integrada | [#16](https://github.com/yuricassu/PbiQuality/pull/16) |
 | T6 | Conferir o DAX no motor e calcular os números, sem gravar | `Tom/DaxQuery.cs` (o único que manda DAX ao motor), `Tom/DaxChecker.cs`, `Tom/MeasureValues.cs` e testes | T2 | esteira | `fase-18/t6-motor` | Integrada | [#20](https://github.com/yuricassu/PbiQuality/pull/20) |
 | T7 | Telas, com serviço falso | `ProposalsPage.xaml`, `ClaudeCard.xaml`, `PropertyComparison.xaml` (extraído de `VersionsPage.xaml`), ViewModels novos e testes | T2 | sessão | `t7-telas` | Integrada | [#22](https://github.com/yuricassu/PbiQuality/pull/22) |
-| T8 | Ligar as partes | `App.xaml.cs`, `MainViewModel`, `ModelViewModel`, `EditSession`, `RestoreViewModel`, `MainWindow.xaml`, `PageProvider` | T4 a T7 | esteira: arquivos de uso comum | `fase-18/t8-janela` e `fase-18/t8-restaurar` | Em andamento: a janela em testes; falta Restaurar | |
+| T8 | Ligar as partes | `App.xaml.cs`, `MainViewModel`, `ModelViewModel`, `EditSession`, `RestoreViewModel`, `MainWindow.xaml`, `PageProvider` | T4 a T7 | esteira: arquivos de uso comum | `fase-18/t8-janela` e `fase-18/t8-restaurar` | Em andamento: a janela integrada; Restaurar em testes | [#24](https://github.com/yuricassu/PbiQuality/pull/24) |
 | T9 | Instalador, extensão do Claude, textos, documentos, 3.0.0 e validação | `Installing/`, `package.ps1`, `SettingsPage.xaml`, `README.md`, `CHANGELOG.md`, skills | T3, T8 | esteira: arquivos de uso comum | `fase-18/t9-fechar` | Pendente | |
 
 ### Critérios de aceite por tarefa
@@ -303,6 +303,11 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
   - Enquanto o modelo é lido, o Claude não lê nem propõe. Se a leitura é cancelada, volta a de antes.
   - Abrir outro modelo na mesma janela desliga o Claude: o que a pessoa permitiu foi o arquivo de antes, pelo nome. As propostas dele vencem.
   - Uma proposta que a janela não aceitou em 10 s nunca entra: o Claude não ouve que falhou para achá-la lá depois.
+  Decidido em Restaurar:
+  - O backup de uma medida entra na mesma lista, por data, com uma linha só. Passa pelo `ProposalDesk`, com as conferências do Desfazer: o Power BI aceita o DAX, e nenhum relatório usa a medida que sairia.
+  - O resultado aparece na própria página, uma vez. Não há Desfazer ali: o DAX que estava no lugar vira o backup mais novo da lista. Uma medida excluída não volta.
+  - Restaurar a medida da última gravação tira o Desfazer da página de propostas, e a proposta passa a "desfeita" para o Claude.
+  - Não há atalho na página de propostas: chega-se por Formatar DAX, Ajustar medidas, Colunas e tabelas e Excluir colunas, como nos outros backups.
 - **T9**: instalar por cima da 2.3.0 e abrir pelo botão (ficou da T1); CA16 e todos os critérios no conjunto. Se o `pbiq-mcp.exe` for cortado, é preservando o `Core`,
   e os testes dele rodam contra o exe publicado: o corte simples compila e falha ao usar.
 

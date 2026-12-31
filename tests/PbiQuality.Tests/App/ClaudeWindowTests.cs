@@ -435,7 +435,7 @@ public sealed class ClaudeWindowTests : IDisposable
 
         var page = await RestoreAsync(window);
         Assert.Null(page.RestoredName);
-        Assert.Equal(("DAX de [Total]", "Feito antes de gravar uma proposta do Claude", "Deste arquivo"), (page.Selected!.What, page.Selected.KindText, page.Selected.Group));
+        Assert.Equal(("DAX de [Total]", "Antes de uma proposta do Claude", "Deste arquivo"), (page.Selected!.What, page.Selected.KindText, page.Selected.Group));
         var row = Assert.IsType<MeasureBackupRow>(Assert.Single(page.Rows));
         Assert.Equal(("[Total]", "1", "SUM ( Vendas[Valor] )", true, false), (row.Reference, row.CurrentText, row.NewText, row.IsSelected, row.IsWarning));
         Assert.Equal(("Restaurar o DAX…", "1 de 1 medida marcada", null), (page.RestoreText, page.MarkedText, page.Hint));

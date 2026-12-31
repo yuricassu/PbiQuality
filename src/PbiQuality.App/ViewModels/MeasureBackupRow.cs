@@ -36,7 +36,7 @@ public sealed class MeasureBackupRow(RestoreMeasure plan, bool isTrusted, Action
         : !Plan.CanRestore ? ModelWriteFlow.WhyNot(Plan)
         : Deletes ? "Ainda está como a ferramenta criou. Antes deste backup ela não existia: restaurar exclui a medida."
         : IsWarning ? "Mudou depois deste backup. Restaurar descarta essa mudança."
-        : "Ainda está como a ferramenta gravou. Com o DAX de antes, os números de antes voltam.";
+        : "Ainda está como a ferramenta gravou. Os números mudam junto com o DAX.";
 
     public override string AccessibleName => $"{Reference}, tabela {Table}, {char.ToLowerInvariant(What[0])}{What[1..]}, {(HasCurrent ? $"atual {CurrentLine}, " : "")}no backup {NewLine}. {StateText}" + MarkText;
 }

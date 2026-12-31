@@ -35,7 +35,7 @@ public sealed class BackupRow(BackupEntry entry, int matches, int objects)
     /// <summary>These hold the values the other way around: what an undo or a restore replaced.</summary>
     public string? KindText => (Entry.Backup.TakenBackBy ?? Entry.Backup.Kind) switch
     {
-        WriteKind.Proposal => "Feito antes de gravar uma proposta do Claude",
+        WriteKind.Proposal => "Antes de uma proposta do Claude",
         WriteKind.Undo => "Feito antes de um Desfazer",
         WriteKind.Restore => "Feito antes de restaurar outro backup",
         _ => null,
