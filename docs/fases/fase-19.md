@@ -1,10 +1,10 @@
-# Fase 19: Claude automático, código lado a lado e instalador direto (3.1.0)
+# Fase 19: Claude automático, comparação no código e instalador direto (3.1.0)
 
 ## Status
 
-- **Etapa da fase:** Planejamento. As quatro escolhas do usuário estão em "Decisões"; falta aprovar o quadro e os textos das regras
+- **Etapa da fase:** Planejamento. Os três agentes leram o rascunho em 31/12/2026, e o quadro e os textos das regras foram ajustados
 - **Em andamento agora:** nada
-- **Próximo passo:** ouvir `analytics-engineer`, `designer-ui` e `dev-senior` sobre este rascunho, ajustar o quadro e pedir a aprovação (⛳)
+- **Próximo passo:** ⛳ o usuário aprova o quadro e as regras. Depois, começam a T0, a T1 e a T6
 
 ## Objetivo
 
@@ -30,7 +30,9 @@ quaisquer, em vermelho e verde, como no GitHub.
 - **Tirar o aviso azul do Windows ("O Windows protegeu o seu computador"):** aparece porque o programa não é assinado, e um certificado é pago. O texto da página de
   download explica.
 - **Código no HTML, no `pbiq` ou para o Claude:** a exceção é só da janela.
-- **Mesclar, reverter um trecho ou editar pelo código:** a tela só mostra.
+- **Mesclar, reverter um trecho, editar ou copiar pelo código:** a tela só mostra.
+- **Código lado a lado, em duas colunas:** em 960 px sobrariam menos de 30 letras por lado. É uma coluna só, com `−` e `+`, como a vista normal do GitHub.
+- **Abrir em linhas o JSON que vem dentro de um texto** (`report.json` antigo): a linha aparece como está, com o trecho em volta da mudança.
 
 ## O que já foi conferido (31/12/2026)
 
@@ -42,6 +44,10 @@ quaisquer, em vermelho e verde, como no GitHub.
 | Já dá para comparar duas versões guardadas? | Sim, desde a 2.1.0, mas a escolha fica no fim do detalhe da versão, abaixo de "Comparar com o relatório atual". O usuário não achou: é defeito de tela |
 | De onde vem o código? | Da cópia dos arquivos (`ProjectArchive`), nas versões de projeto PBIP guardadas com cópia, e dos arquivos salvos, no relatório atual. Um `.pbix` não tem arquivos de texto, e uma versão sem cópia só tem o retrato |
 | O executável já é um só? | Sim: o `PbiQuality.exe` traz a ponte e a extensão do Claude e se instala. Faltam um lugar para baixar e instalar sem perguntar |
+| Salvar sem mudar nada altera arquivos? | Quase nada (medido na T0 da fase 17): só `localSettings.json`, que não entra na comparação, e `activePageName`, ao trocar de página |
+| O Claude vê as outras janelas? | Sim: quando ele pede a lista, todas as janelas ligadas respondem com o nome do relatório (`Relay.ListAsync`). Com tudo ligado sozinho, isso inclui os de outros clientes |
+| Dá para saber onde a senha está no texto? | Hoje a ferramenta só diz em que etapa. O leitor não perde nenhum caractere, então a posição exata pode ser calculada |
+| O que vem do GitHub tem os mesmos arquivos que a cópia local? | Não: lá vão só os de uma lista fechada (`PackageRules.IsAllowed`). Comparar sem o mesmo filtro mostraria "removidos" que não foram |
 
 ## Decisões
 
@@ -51,74 +57,117 @@ quaisquer, em vermelho e verde, como no GitHub.
 | O código mostra **tudo, com as senhas escondidas** | "Assim como mostra no GitHub" | usuário, em 31/12/2026 |
 | Abrir o `.exe` baixado **já instala** | Pedido do usuário | usuário, em 31/12/2026 |
 | A 3.0.0 fecha com a tag, e isto é a 3.1.0. O Claude no Power Query passa para a 3.2.0, e nas páginas para a 3.3.0 | Marca o que já funciona | usuário, em 31/12/2026 |
-| Um item só no menu, **Claude**, sempre à vista, com a conexão e as propostas. "Propostas do Claude" deixa de ser um item à parte | Dois itens do Claude confundem, e o menu não tem altura para mais um em janela baixa | proposta; designer-ui confere |
-| A autorização guarda **o que** foi autorizado: se a lista do que vai aumentar numa versão nova, a pergunta volta | Senão a pessoa teria autorizado uma coisa e estaria enviando outra | proposta |
-| Dois botões diferentes: desligar nesta janela, e parar de ligar sozinho | Um relatório delicado não obriga a desfazer tudo | proposta |
-| O rodapé mostra, em qualquer página, que o Claude pode ler este relatório | Ligado sem clique tem de ser visível | proposta |
-| Ao terminar a entrada no GitHub, a janela volta para a frente com "Conectado como …", e o texto avisa antes que a página do navegador pode ficar em branco | O defeito não é nosso, mas a dúvida "deu certo?" é | proposta |
-| Duas escolhas à vista, **Antes** e **Depois**, cada uma com as versões e o relatório atual. A mais antiga continua sendo "Antes" | Resolve o pedido 5 sem criar outra tela | proposta; designer-ui confere |
-| A comparação ganha duas vistas, **Resumo** (a de hoje) e **Código** | Pedido do usuário | usuário |
-| No código, vermelho e verde vêm sempre com `−` e `+` e o número da linha | Quem não distingue as cores, e o Narrador | regra já usada em `DaxLines` |
-| Sem os arquivos dos dois lados, a vista Código mostra só o DAX, tirado do retrato, e diz por quê | Melhor que uma tela vazia para quem usa `.pbix` | proposta |
+
+**Claude**
+
+| Decisão | Por quê | Quem sugeriu |
+|---|---|---|
+| A pergunta diz o alcance: "Deixar o Claude ler os relatórios que você abrir?", para todos os relatórios desta conta do Windows, também os de outros clientes; com vários abertos, ele vê o nome de todos | A pergunta de hoje cita um arquivo só, e a autorização vale para todos | analytics-engineer e designer-ui |
+| Outro relatório na mesma janela: a ligação cai, volta depois da leitura, e o aviso troca de nome. As leituras ficam separadas por relatório | Hoje, outro modelo desliga o Claude | os três |
+| Três jeitos de desligar: **nesta janela** (vale até fechá-la, também depois de "Ler de novo"), **neste relatório** (guardado) e **parar de ligar sozinho** | Sem o segundo, o relatório de um cliente que não permite voltaria a ligar todo dia | analytics-engineer; ⛳ é um acréscimo ao pedido |
+| Parar de ligar sozinho desliga na hora todas as janelas: cada uma confere a autorização antes de responder | Quem revoga espera que pare tudo | analytics-engineer; o designer-ui preferia avisar das já abertas |
+| A lista do que vai tem um número. Ele sobe se algo entra ou se amplia em "vai", ou sai de "nunca vai"; corrigir um texto não conta. Um teste quebra quando a lista muda sem essa escolha | Senão a pessoa teria autorizado uma coisa e estaria enviando outra | dev-senior |
+| Autorização ausente, estragada ou de uma versão mais nova conta como não autorizado. Remover a ferramenta sempre a apaga, mesmo guardando os dados | Reinstalar não pode religar sozinho | dev-senior |
+| Um item só no menu, **Claude**, sempre à vista, no fim de Ações, com duas vistas: **Propostas** e **Conexão**. Abre em Propostas quando há alguma | A conexão não tira altura das propostas | designer-ui |
+| Rodapé em qualquer página: "O Claude pode ler este relatório", que abre Conexão. "Retrato do modelo salvo." e "Abrir pasta" saem do rodapé | Ligado sem clique tem de ser visível, e não cabe tudo em 960 px. Configurações já abre a pasta dos retratos | designer-ui |
+
+**GitHub e versões**
+
+| Decisão | Por quê | Quem sugeriu |
+|---|---|---|
+| Antes de entrar, o texto avisa que a página do navegador pode ficar em branco. No fim, a janela pede para vir à frente, ou pisca na barra de tarefas, e diz a conta | O Windows costuma recusar uma janela que passa à frente do navegador: não dá para prometer | dev-senior |
+| **Antes** e **Depois** acima da lista, já preenchidas com a versão legível mais nova e o relatório atual. A ordem escolhida é respeitada; se Depois é mais antiga, a tela diz e oferece **Inverter** | "O que perco se voltar?" é uma pergunta real | analytics-engineer; os outros dois preferiam trocar sozinho |
+| As que não dão para comparar são ditas abaixo das escolhas: só no GitHub, ou não puderam ser lidas | Senão parecem ter sumido | designer-ui |
+
+**Código**
+
+| Decisão | Por quê | Quem sugeriu |
+|---|---|---|
+| A comparação ganha duas vistas, **Código**, que abre primeiro, e **Resumo** (a de hoje) | O pedido foi trocar a simplificada; o resumo continua útil para ver o que pode mudar números | usuário; a ordem é proposta |
+| Vermelho e verde vêm sempre com `−` e `+` e o número da linha | Quem não distingue as cores, e o Narrador | regra já usada em `DaxLines` |
+| Entram os arquivos que a ferramenta aceita enviar ao GitHub, com o mesmo filtro nos dois lados. Os outros aparecem só contados, com o motivo | Nos outros (`DAXQueries`, `TMDLScripts`, `.pbi`) ninguém procura senhas | dev-senior e analytics-engineer |
+| A senha é escondida **antes** de o texto sair do `PowerQuery`, e cada trecho leva uma impressão temporária, só em memória. Se só a senha mudou, a linha aparece em `−` e `+` com "a senha desta linha mudou" | Escondida, ela pareceria igual | dev-senior |
+| De uma fonte de dados antiga, tudo é escondido. Consulta que não pôde ser lida vira aviso; arquivo que não pôde ser separado em partes não é mostrado | Na dúvida, não mostra | dev-senior |
+| Conferência final: o modelo já escondido é lido de novo, e se ainda houver uma senha reconhecida, nenhum arquivo dele aparece | Pega um erro nosso de posição | dev-senior |
+| Arquivos em grupos (modelo e medidas, consultas, páginas e visuais, outros), com o nome da página no lugar do código dela. O que só mudou no fim das linhas ou na página ativa vai num grupo final, recolhido e contado | Nada é escondido sem dizer | analytics-engineer |
+| Quando falta a cópia em **qualquer** dos dois lados, ou é `.pbix`, a vista mostra só o DAX, tirado do retrato, e diz por quê | Melhor que uma tela vazia | proposta |
+
+**Instalar**
+
+| Decisão | Por quê | Quem sugeriu |
+|---|---|---|
+| Instala sozinho na primeira vez, ao atualizar e quando o programa instalado está estragado. Desde o começo a tela explica que o Windows vai pedir permissão em nome do **Windows PowerShell**, com tempo de ler | Só a tela que deixa de existir dizia isso | designer-ui e analytics-engineer |
+| O botão do Power BI que é de outra conta do Windows não é tomado: o programa instala, e o fim pergunta "Usar o botão nesta conta" ou "Deixar como está" | Tomar o botão quebra o da outra conta | analytics-engineer; os outros dois perguntavam antes de instalar |
+| Continuam com a tela de hoje, sem instalar: mesma versão, versão mais nova instalada, aberto como administrador e PbiQuality aberto | Já estão certos | os três |
+| "Usar sem instalar" sai da primeira tela e fica só quando a instalação falha | Consequência de já instalar | ⛳ é um efeito do pedido |
+| Dois instaladores abertos ao mesmo tempo: o segundo diz que já está instalando | Hoje não há trava, e um pode desfazer a cópia do outro | dev-senior |
 
 ## Regras a aprovar (⛳)
 
 **Regra 1, exceção para o Claude.** Sai "Vem desligada, vale só para a janela em que o usuário ligou, depois de ler o que vai, e acaba ao fechá-la." Entra:
 
-> Vem desligada. O usuário autoriza uma vez neste computador, depois de ler o que vai; daí em diante cada janela liga sozinha, sempre com o aviso à vista e com um
-> botão para desligar só ali ou de vez. Se a lista do que vai aumentar, a autorização é pedida de novo.
+> Vem desligada. O usuário autoriza uma vez nesta conta do Windows, depois de ler o que vai e que vale para todos os relatórios que abrir; daí em diante cada janela
+> liga sozinha, com o aviso em qualquer página. Dá para desligar só naquela janela, sempre naquele relatório, ou de vez, e desligar de vez vale na hora para todas as
+> janelas. Se a lista do que vai aumentar, a autorização é pedida de novo. Remover a ferramenta apaga a autorização.
 
 O resto da exceção não muda: o que nunca vai continua igual, e o Claude só lê e propõe.
 
 **Arquitetura, "O texto das consultas do Power Query não sai da leitura", terceira exceção:**
 
-> **Terceira exceção (3.1.0):** a comparação em código mostra, só na janela, os arquivos das duas versões de um projeto, com o texto das consultas. As senhas que a
-> ferramenta reconhece aparecem como `••••`, e uma consulta que não pôde ser lida não é mostrada. Esse texto não vai para o HTML, o `pbiq`, o Claude nem um arquivo.
+> **Terceira exceção (3.1.0):** a comparação em código mostra, só na janela, os arquivos de texto das duas versões de um projeto que a ferramenta aceita enviar ao
+> GitHub, com o texto das consultas. As senhas que ela reconhece aparecem como `••••`. Fontes de dados antigas, e consultas e arquivos que não puderam ser conferidos,
+> são trocados por um aviso. A App só leva o texto do `Files` ao `PowerQuery` e mostra o que ele devolve. Esse texto não vai para o HTML, o `pbiq`, o Claude, a área
+> de transferência nem um arquivo.
 
-**Limite que fica:** só dá para esconder a senha que a ferramenta reconhece. Uma escrita de um jeito que ela não conhece aparece na tela de quem já tem o arquivo.
+**Mudam junto, na T0:** na tabela da arquitetura, `PowerQuery` passa a devolver também "o texto dos arquivos com as senhas escondidas", e `Files`, a "ler os arquivos de
+texto das versões" (nenhuma dependência nova); em `revisor-pbi.md`, "Ligar não é guardado: acaba ao fechar" e as linhas do texto das consultas.
+
+**Limite que fica:** só dá para esconder a senha que a ferramenta reconhece. Uma dentro de um SQL, ou montada com `&`, aparece na tela de quem já tem o arquivo.
 
 ## Critérios de aceite da fase
 
 | Id | Critério | Como verificar | Resultado |
 |---|---|---|---|
-| CA1 | Sem autorização neste computador, não existe pipe e o Claude não lê nada. A autorização mostra as duas listas, e Enter não autoriza | teste e tela | pendente |
-| CA2 | Autorizado, uma janela nova liga sozinha depois de ler o modelo, e o aviso aparece em qualquer página | teste e projeto de teste | pendente |
-| CA3 | Desligar só ali não muda as outras janelas nem a próxima; parar de ligar sozinho vale para as próximas. Lista maior pede autorização de novo. Arquivo da autorização estragado ou ilegível conta como não autorizado | teste | pendente |
-| CA4 | "Claude" é um item do menu, com a conexão e as propostas; Configurações não tem mais o cartão. Em 960x640 todos os itens do menu são alcançáveis, nos dois temas | captura | pendente |
-| CA5 | Ao terminar a entrada no GitHub, na primeira vez e ao trocar de conta, a janela volta à frente e diz a conta; cancelar e falhar também dizem o que houve | teste e uso real | pendente |
-| CA6 | Dá para comparar quaisquer duas versões legíveis, ou uma delas com o relatório atual, sem abrir o detalhe de nenhuma. A mesma dos dois lados não é aceita | teste e tela | pendente |
-| CA7 | O código mostra os arquivos novos, alterados e removidos, com `−` e `+`, número da linha e cor; o que não mudou fica recolhido. O resumo e o código falam das mesmas duas versões | teste e captura | pendente |
-| CA8 | Uma senha plantada em consulta, parâmetro, comentário e fonte antiga não aparece na vista Código; uma consulta que não pôde ser lida é trocada por um aviso | teste com marcas plantadas | pendente |
-| CA9 | O texto das consultas não aparece no HTML, no `pbiq`, no que o Claude recebe nem em arquivo novo | teste com marcas plantadas | pendente |
-| CA10 | Um projeto grande (2.000 arquivos, um de 5 MB) abre a vista Código sem travar a janela, e dá para cancelar | teste e projeto de teste | pendente |
-| CA11 | Abrir o `.exe` baixado instala sem outro clique na ferramenta, por cima ou do zero, com o andamento e o fim na tela. Aberto pelo Power BI ou já instalado, abre a análise. Uma versão mais nova instalada não é trocada sem perguntar | teste e uso real | pendente |
+| CA1 | Sem autorização nesta conta do Windows, não existe pipe e o Claude não lê nada. A autorização mostra as duas listas e diz que vale para todos os relatórios que a pessoa abrir. Enter não autoriza | teste e tela | pendente |
+| CA2 | Autorizado, cada relatório lido liga sozinho, menos onde foi desligado. O aviso aparece no rodapé de todas as páginas, também em 960x640. Outro relatório na mesma janela troca o aviso | teste e projeto de teste | pendente |
+| CA3 | Desligar na janela vale até fechá-la, também depois de "Ler de novo" e de trocar de relatório, e não muda as outras. Desligar no relatório vale sempre para aquele arquivo. Parar de ligar sozinho vale em todas as janelas antes da próxima resposta. Lista maior pede autorização de novo, com os itens novos marcados. Autorização ilegível conta como não autorizado. Remover a ferramenta a apaga | teste | pendente |
+| CA4 | "Claude" é um item do menu, com Propostas e Conexão; Configurações não tem mais o cartão. Em 960x640 todos os itens são alcançáveis, e em 1200x780 os títulos dos grupos continuam à vista, nos dois temas | captura | pendente |
+| CA5 | Ao terminar a entrada no GitHub, na primeira vez e ao trocar de conta, a janela pede para vir à frente (ou pisca) e a página já mostra a conta. Cancelar e falhar também dizem o que houve. O texto antes avisa da página em branco | teste e uso real | pendente |
+| CA6 | Antes e Depois ficam acima da lista, já preenchidas, e comparam quaisquer duas versões legíveis, ou uma com o relatório atual, na ordem escolhida. A mesma dos dois lados não é aceita, e a tela diz por quê. As que não dão para comparar aparecem com o motivo | teste e tela | pendente |
+| CA7 | O código mostra os arquivos novos, alterados e removidos, numa coluna, com `−` e `+`, número da linha e cor; o que não mudou fica recolhido. Todo arquivo deixado de fora ou recolhido é contado e dito. Resumo e Código falam das mesmas duas versões; se o relatório foi salvo no meio, a tela pede para comparar de novo. O Narrador diz número, tipo e texto da linha, e F8 vai à próxima mudança | teste e captura | pendente |
+| CA8 | Uma senha plantada em consulta, valor e opções de parâmetro, comentário, nome de etapa, descrição, anotação, atualização incremental e fonte antiga, em TMDL e em `model.bim`, também com duas no mesmo texto, não aparece na vista Código. Só a senha mudou: a linha diz isso. Consulta que não pôde ser lida vira aviso | teste com marcas plantadas | pendente |
+| CA9 | O texto das consultas não aparece no HTML, no `pbiq`, no que o Claude recebe, na área de transferência, num erro nem em arquivo novo, também temporário | teste com marcas plantadas | pendente |
+| CA10 | Um projeto grande (2.000 arquivos, um de 5 MB) abre a vista Código sem a janela parar mais de 0,2 s, com os primeiros arquivos em até 5 s, e cancelar responde em até 1 s. Acima do limite, o arquivo diz que mudou e que é grande demais. A T0 confere os números | teste e projeto de teste | pendente |
+| CA11 | Abrir o `.exe` baixado instala sem clique na ferramenta, na primeira vez ou ao atualizar, com o andamento e o fim na tela, e diz antes que o Windows vai pedir permissão em nome do Windows PowerShell. Mesma versão, mais nova instalada, administrador e PbiQuality aberto mostram a tela de hoje. Uma versão mais nova nunca é trocada, e o botão de outra conta não é tomado sem um clique. Sem a permissão, o programa fica instalado e abre. Dois ao mesmo tempo não estragam a instalação. O programa instalado, e o aberto pelo Power BI, abre a análise | teste e uso real | pendente |
 | CA12 | A página de download tem um arquivo para instalar, com o nome claro, e diz o que o Windows vai perguntar | leitura | pendente |
 
 ## Riscos
 
-- **Enviar o que não devia, sem perceber.** Ligado sozinho, um relatório de cliente pode ser lido porque o Claude perguntou dele. Aviso à vista, lista do que foi lido e
-  o botão de desligar são a defesa. A lista do que nunca vai não muda.
+- **Enviar o que não devia, sem perceber.** Ligado sozinho, o relatório de um cliente pode ser lido porque o Claude perguntou de outro. O alcance dito na pergunta, o
+  aviso à vista, o que foi lido e o desligar por relatório são a defesa. A lista do que nunca vai não muda.
 - **Senha na tela.** Ver "Limite que fica". Na dúvida, o trecho é trocado por um aviso.
 - **Instalar sem querer.** Um duplo clique passa a instalar. Só pede administrador quando precisa, nunca troca uma versão mais nova e pode ser removido por Configurações.
 - **Trazer a janela para a frente.** O Windows pode só piscar o botão na barra de tarefas. O texto precisa bastar.
-- **Diferença ruidosa.** O Power BI pode regravar arquivos sem mudança real. A T0 mede.
+- **Formatos que só vimos por documento.** `model.bim` com a consulta em várias linhas e os jeitos de o Desktop escrever um bloco em TMDL: a T0 confere em arquivos de teste.
 
-## Quadro de tarefas (rascunho)
+## Quadro de tarefas
 
-| Id | Tarefa | Arquivos / área | Depende de | Modo | Sessão / branch | Etapa | Pull request |
-|---|---|---|---|---|---|---|---|
-| T0 | Regras novas no papel e provas: esconder senhas em TMDL e `model.bim`, ruído de salvar sem mudar, tempo num projeto grande | este arquivo, `CLAUDE.md`, `revisor-pbi.md`; protótipo fora do repositório | ⛳ quadro | esteira; ⛳ o usuário vê o diff | | Pendente | |
-| T1 | Fim da entrada no GitHub | `ConnectViewModel`, janela | ⛳ quadro | esteira: pequena | | Pendente | |
-| T2 | Escolher as duas versões | `VersionsViewModel`, `VersionsPage.xaml` | T1 | esteira: mesma página da T1 e da T4 | | Pendente | |
-| T3 | Motor do código: ler os arquivos dos dois lados, esconder senhas, comparar linhas | tipos e classes novos em `Analysis/Versions`, `Files/Versions` e `PowerQuery`, com testes | T0 | sessão | | Pendente | |
-| T4 | Vista Código | `VersionComparisonViewModel`, controle novo, `VersionsPage.xaml` | T2, T3 | esteira | | Pendente | |
-| T5 | Página Claude, autorização guardada e ligar sozinho | `ClaudeViewModel`, `ClaudeLink`, `ClaudeCard`, `ProposalsPage`, `SettingsPage`, `MainWindow`, `MainViewModel` | T0 | esteira: arquivos de uso comum | | Pendente | |
-| T6 | Instalar ao abrir | `Installing/`, `InstallViewModel`, `App.xaml.cs` | ⛳ quadro | sessão | | Pendente | |
-| T7 | Textos, documentos, pacote, página de download, 3.1.0 e validação | `README.md`, `CHANGELOG.md`, `package.ps1`, skills | todas | esteira | | Pendente | |
+| Id | Tarefa | Arquivos / área | Depende de | Modo | Tam. | Sessão / branch | Etapa | Pull request |
+|---|---|---|---|---|---|---|---|---|
+| T0 | Regras novas no papel, e provas: esconder senhas em TMDL e `model.bim`, tempo e limites num projeto grande | este arquivo, `CLAUDE.md`, `revisor-pbi.md`; protótipo fora do repositório | ⛳ quadro | esteira; sem merge automático, ⛳ o usuário vê o diff | P | | Pendente | |
+| T1 | Fim da entrada no GitHub | `ConnectViewModel`, `VersionServices`, `App.xaml.cs`, classe nova em `Views` | ⛳ quadro | esteira: pequena | P | | Pendente | |
+| T2 | Escolher as duas versões | `VersionsViewModel`, `VersionPickerViewModel` novo, `VersionsPage.xaml` | T1 | esteira: mesma página da T4 | M | | Pendente | |
+| T3a | Esconder as senhas | `PowerQuery/`, `ArchitectureTests` | T0 | sessão | G | | Pendente | |
+| T3b | Ler os arquivos dos dois lados e comparar linhas | `Analysis/Versions/LineDiff` novo, `Files/Versions/` | ⛳ quadro | sessão | M | | Pendente | |
+| T4 | Vista Código | `CodeReader` e `CodeViewModel` novos, `VersionComparisonViewModel`, `VersionsPage.xaml` | T2, T3a, T3b | esteira: junta as três | G | | Pendente | |
+| T5 | Página Claude, autorização guardada, desligar por relatório e ligar sozinho | `ClaudeViewModel`, `ClaudeLink`, `ClaudeCard`, `Assist`, `Files` (classe nova), `WindowAnswer`, `MainViewModel`, `MainWindow`, `SettingsPage`, `ProposalsPage`, `App.xaml.cs` | T0, T1 | esteira: arquivos de uso comum | G | | Pendente | |
+| T6 | Instalar ao abrir, trava, e apagar a autorização ao remover | `Installing/`, `InstallViewModel`, `InstallWindow` | ⛳ quadro | sessão | M | | Pendente | |
+| T7 | Textos, documentos, pacote, página de download, 3.1.0 e validação | `README.md`, `CHANGELOG.md`, `package.ps1`, skills | todas | esteira | M | | Pendente | |
 
-T1, T3, T5 e T6 não tocam os mesmos arquivos, fora `App.xaml.cs`, que fica com a T6 até ela entrar. No máximo três ao mesmo tempo.
+**Ordem, no máximo três ao mesmo tempo:** T0, T1 e T6; depois T2, T3a e T3b; depois T5 e T4. A T5 e a T6 combinam só os nomes das pastas em `%LOCALAPPDATA%\PbiQuality`:
+`claude` (a autorização, sempre apagada ao remover) e `claude-blocked` (os relatórios em que o Claude não liga, apagados só com "Apagar também os meus dados").
 
-⛳ Ainda do usuário: o quadro e as regras; instalar; publicar a página de download (release) no GitHub; a tag `v3.1.0`.
+⛳ Ainda do usuário: o quadro e as regras; o diff da T0; instalar; gravar no modelo dele; publicar a página de download (release) no GitHub; a tag `v3.1.0`.
 
 ## Defeitos e ajustes
 
