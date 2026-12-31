@@ -247,16 +247,10 @@ public sealed partial class DeleteColumnsViewModel : ObservableObject
     private async Task<(string? Problem, IReadOnlyDictionary<ColumnRow, IReadOnlyList<string>> Uses)> LookAtReportsAsync(IReadOnlyList<ColumnRow> rows)
     {
         var none = new Dictionary<ColumnRow, IReadOnlyList<string>>();
-        if (_usage.Analysis is not { } shown || Problem is not null) return (Problem ?? "Os relatórios ainda não foram lidos.", none);
-        var (read, failed) = (new List<ReportUsage>(), new List<ReportFailure>());
-        foreach (var path in shown.Reports.Select(r => r.Path))
-        {
-            try { read.Add(await _reports.ReadAsync(path)); }
-            catch (Exception ex) { failed.Add(new(path, ex.Message)); }
-        }
-        var now = await Task.Run(() => UsageAnalyzer.Analyze(_snapshot, read, failed));
+        if (_usage.Analysis is null || Problem is not null) return (Problem ?? "Os relatórios ainda não foram lidos.", none);
+        var now = await _usage.Reports.ReadAgainAsync(_snapshot);
         if (RemovalCandidates.ProblemOf(now) is { } problem) return (problem, none);
-        ReadReports = now.Reports;
+        ReadReports = now!.Reports;
         return (null, rows.ToDictionary(r => r, r => now.Find(ObjectTypes.Column, r.Table, r.Name) is { IsUnused: false } use ? Where(use) : (IReadOnlyList<string>)[]));
     }
 

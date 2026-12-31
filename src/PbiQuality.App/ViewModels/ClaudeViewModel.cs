@@ -97,9 +97,25 @@ public sealed partial class ClaudeViewModel : ObservableObject
     {
         if (IsOn) return;
         (ErrorTitle, Error) = (null, null);
-        Question = $"Deixar o Claude ler {(_fileName() is { Length: > 0 } name ? name : "este relatório")}?";
+        SetQuestion();
         IsAsking = true;
         FocusRequested?.Invoke(ClaudeFocus.Cancel);
+    }
+
+    private void SetQuestion() => Question = $"Deixar o Claude ler {(_fileName() is { Length: > 0 } name ? name : "este relatório")}?";
+
+    /// <summary>The model was read again.</summary>
+    /// <param name="isAnother">What the person let Claude read, or was being asked about, is the one of before: it has to be asked again.</param>
+    public async Task OnModelReadAsync(bool isAnother)
+    {
+        if (!isAnother)
+        {
+            if (IsAsking) SetQuestion(); // "Salvar como" gives it another name
+            return;
+        }
+        IsAsking = false;
+        try { await _link.TurnOffAsync(); }
+        catch (Exception) { } // the pipe closed before anything that could fail
     }
 
     [RelayCommand(CanExecute = nameof(CanAct))]

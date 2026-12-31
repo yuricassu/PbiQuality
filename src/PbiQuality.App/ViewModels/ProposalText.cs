@@ -109,7 +109,8 @@ internal static class ProposalText
             facts.Add($"{(created is null ? "Também é usada" : "O nome dela já é usado")} fora dos visuais{(isLong ? $", em {outside.Count} lugares, listados no fim" : "")}. Em um filtro de segurança, {(created is null ? "outro DAX" : "ela")} pode mudar quem vê o quê{(isLong ? "." : $":\n{places}")}");
         if (!isCompared) facts.Add(created is null ? "Os números de antes e de depois não foram comparados." : "O valor dela não foi calculado.");
         facts.Add("O DAX foi escrito pelo Claude. O PbiQuality conferiu se ele funciona, não se o cálculo está certo.");
-        facts.Add((created is null ? "O DAX atual vai para um backup" : "A definição dela vai para um backup") + $", e dá para desfazer. {Keep}");
+        facts.Add((created is null ? "O DAX atual vai para um backup, e dá para desfazer."
+            : "A definição dela vai para um backup. Dá para desfazer enquanto nenhum relatório da lista de Não usados a usar; sem um relatório lido, não dá.") + $" {Keep}");
         if (isLong) facts.Add($"Usos fora dos visuais:\n{places}");
         return created is null
             ? new($"Gravar o DAX novo de {name}?", string.Join("\n\n", facts), "Gravar este DAX")

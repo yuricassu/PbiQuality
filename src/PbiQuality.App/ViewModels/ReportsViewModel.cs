@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PbiQuality.Analysis.Usage;
 using PbiQuality.App.Services;
+using PbiQuality.Core.Model;
 using PbiQuality.ReportLayout;
 
 namespace PbiQuality.App.ViewModels;
@@ -126,6 +127,24 @@ public sealed partial class ReportsViewModel : ObservableObject
     public event Action<ReportListChange, int>? FocusRequested;
 
     public ReportChoices Choices => _list.Choices;
+
+    /// <summary>
+    /// The files may have been saved since they were read: every report of the list again, before something is deleted because nothing uses it. Of the
+    /// list, and not of the last analysis, which does not have one that is still being read.
+    /// </summary>
+    /// <returns>Null when there is no list.</returns>
+    public async Task<UsageAnalysis?> ReadAgainAsync(ModelSnapshot model)
+    {
+        var paths = Items.Select(i => i.Path).ToList();
+        if (paths.Count == 0) return null;
+        var (read, failed) = (new List<ReportUsage>(), new List<ReportFailure>());
+        foreach (var path in paths)
+        {
+            try { read.Add(await _reports.ReadAsync(path)); }
+            catch (Exception ex) { failed.Add(new(path, ex.Message)); }
+        }
+        return await Task.Run(() => UsageAnalyzer.Analyze(model, read, failed));
+    }
     public bool HasItems => Items.Count > 0;
     public bool IsReading => Items.Any(i => i.IsReading);
     public bool HasProblems => FailedCount > 0;

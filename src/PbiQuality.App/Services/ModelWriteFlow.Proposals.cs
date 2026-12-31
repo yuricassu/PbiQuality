@@ -198,6 +198,7 @@ public sealed partial class ModelWriteFlow
     /// <returns>Why the measure cannot be deleted (pt-BR); null when no use was found and every report of the list was read whole.</returns>
     internal static string? UseInReports(UsageAnalysis? usage, NewMeasure created)
     {
+        if (usage is null or { Reports.Count: 0, Failed.Count: 0 }) return "Nenhum relatório foi lido. Sem os visuais, não dá para conferir se algum usa a medida. Adicione o relatório em Não usados e tente de novo.";
         if (usage is { Failed.Count: 0 } && usage.Reports.FirstOrDefault(r => r.UnreadableParts > 0 || r.MeasuresUnreadable) is { } partial)
             return $"Uma parte do relatório {usage.NameOf(partial.Path)} não pôde ser lida. A medida pode estar em uso nela.";
         if (RemovalCandidates.ProblemOf(usage) is { } problem) return problem;

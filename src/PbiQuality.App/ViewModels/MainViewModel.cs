@@ -318,21 +318,8 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (Model != model || State != ShellState.Ready || model.Usage.IsLoading) return;
         // While the rules have not run with this usage, or when they could not, nothing is said of them.
-        var run = ReferenceEquals(model.Rules.LastRunUsage, model.Usage.Analysis) ? model.Rules.LastRun : null;
+        var run = ReferenceEquals(model.Rules.LastRunUsage, model.Usage.Analysis) && model.Rules.LastRun is { } last && !last.Failures.Any(f => f.RuleId == RulesViewModel.EngineFailure) ? last : null;
         _desk?.Publish(model.Usage.Analysis, run?.Findings, run is null ? null : model.Report.Score);
-    }
-
-    /// <summary>The files may have been saved since they were read: a measure that a visual shows is not deleted.</summary>
-    private async Task<UsageAnalysis?> ReadReportsAgainAsync(ModelViewModel model)
-    {
-        if (model.Usage.Analysis is not { } shown) return null;
-        var (read, failed) = (new List<ReportUsage>(), new List<ReportFailure>());
-        foreach (var path in shown.Reports.Select(r => r.Path).Concat(shown.Failed.Select(f => f.Path)))
-        {
-            try { read.Add(await _reports.ReadAsync(path)); }
-            catch (Exception ex) { failed.Add(new(path, ex.Message)); }
-        }
-        return await Task.Run(() => UsageAnalyzer.Analyze(model.Snapshot, read, failed));
     }
 
     /// <summary>Asked before the window closes; null when nothing would be lost.</summary>
@@ -638,8 +625,8 @@ public sealed partial class MainViewModel : ObservableObject
             if (_desk is not null && writes is not null)
             {
                 Proposals!.SetModel(snapshot); // first: the page asks for the numbers as soon as the desk has the new reading
-                // The person let Claude read the other one, by its name.
-                if (!_desk.SetModel(instance, snapshot, writes, () => ReadReportsAgainAsync(model))) _ = TurnOffAsync();
+                var isAnother = !_desk.SetModel(instance, snapshot, writes, () => model.Usage.Reports.ReadAgainAsync(snapshot));
+                _ = Claude!.OnModelReadAsync(isAnother);
             }
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
@@ -651,7 +638,7 @@ public sealed partial class MainViewModel : ObservableObject
                 CurrentInstance = Model.Instance;
                 FileName = Model.Instance.DisplayName;
                 State = ShellState.Ready;
-                _desk?.Resume();
+                _desk?.Resume(isStale: ErrorAfterWrite);
                 PublishFacts(Model); // something may have changed meanwhile
             }
             else await FindAsync(autoLoad: false); // never reload on its own after the user cancels
@@ -715,12 +702,6 @@ public sealed partial class MainViewModel : ObservableObject
             PublishFacts(model);
         }
         if (Model == model) await model.StartTrackingAsync(); // last: another window may be holding the history
-    }
-
-    private async Task TurnOffAsync()
-    {
-        try { await _link!.TurnOffAsync(); }
-        catch (Exception) { } // the pipe closed before anything that could fail
     }
 
     /// <summary>Beside everything else: nothing waits for the sizes. One at a time, since a query that is running cannot be stopped.</summary>

@@ -346,6 +346,15 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D27 | T4 | verificação do GitHub | MENOR | Testes que travavam ou falhavam de vez em quando com poucos núcleos | corrigido no pull request 21; uma parada única de `A_bad_connection_loses_only_itself` ficou sem causa |
 | D28 | T4 | teste repetido | MENOR | Ligar o Claude logo depois de desligar podia ser recusado: o Windows ainda não tinha soltado o nome do pipe | corrigido no [pull request 23](https://github.com/yuricassu/PbiQuality/pull/23): espera até 1 s |
 | D29 | T8 | captura da janela | MENOR | O rodapé oferecia "Ver 4 propostas" dentro da própria página | corrigido |
+| D30 | T8 | qa-tester, dev-senior | IMPORTANTE | A pergunta "Deixar o Claude ler Vendas?", aberta enquanto a janela trocava de modelo, ligava o Claude no outro arquivo. O mesmo se a troca vinha enquanto ele ainda ligava | corrigido: trocar de modelo fecha a pergunta e desfaz o que estava ligando |
+| D31 | T8 | dev-senior | IMPORTANTE | Desfazer uma medida criada olhava os relatórios da última análise, e não os da lista: um relatório ainda em leitura ficava de fora, e a medida em uso nele seria excluída. A exclusão de colunas, publicada desde a 2.2.0, tinha o mesmo defeito | corrigido nas duas, com um leitor só |
+| D32 | T8 | dev-senior | IMPORTANTE | Cancelar a leitura que vem depois de uma gravação devolvia ao Claude o modelo de antes dela, e o Desfazer dizia que a medida já estava como no backup | corrigido: até uma leitura completa, o Claude não lê e a tela pede Ler de novo |
+| D33 | T8 | qa-tester | MENOR | O Claude mandar de novo a mesma proposta contava como outra versão: desmarcava textos e parava a gravação | corrigido |
+| D34 | T8 | dev-senior, qa-tester | MENOR | Ao trocar de modelo, ficavam o aviso da gravação e as propostas do anterior, que o Claude lia como se fossem do novo | corrigido |
+| D35 | T8 | dev-senior | MENOR | Uma proposta que chegava durante a troca de relatórios trazia o impacto dos de antes; uma falha das regras virava "0 achados"; uma falha ao refazer o impacto não aparecia | corrigido: outra lista de relatórios é outra leitura |
+| D36 | T8 | qa-tester | MENOR | A medida nova prometia "dá para desfazer" mesmo sem relatório lido; "Não dá para gravar agora" não dizia o que fazer | corrigido |
+| D37 | T8 | qa-tester | MENOR | Desfazer um texto falha se o nome da medida mudou só em maiúsculas | corrigido antes de gravar: a proposta de texto vence quando o nome muda. Se mudar depois de gravar, o Desfazer recusa, como nas outras páginas |
+| D38 | T8 | qa-tester | MENOR | A pergunta de um grupo conta também um texto que a conferência já deixou de fora: "Gravar 3 textos?" grava 2, e a tela explica depois | aceito: falha para o lado seguro |
 
 ## Validação no modelo real
 

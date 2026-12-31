@@ -50,8 +50,16 @@ public sealed class ClaudeWindowTests : IDisposable
         public List<string> Shown { get; } = ["Total"];
         public DaxProblem? DaxProblem { get; set; }
         public Func<Task>? BeforeRead { get; set; }
+        public Func<string, Task>? BeforeReport { get; set; }
+        public string File { get; set; } = "Vendas";
+        public string? Pick { get; set; }
+        public string? Report { get; set; } = "x.pbix";
+
+        /// <summary>By file, what a visual shows besides <see cref="Shown"/>.</summary>
+        public Dictionary<string, string> Others { get; } = [];
         public Func<Task>? Asking { get; set; }
         public bool Yes { get; set; } = true;
+        public string LastQuestion { get; private set; } = "";
         public IReadOnlyList<ModelError> Errors { get; set; } = [];
 
         public static Model NewModel(string id)
@@ -108,9 +116,9 @@ public sealed class ClaudeWindowTests : IDisposable
             [.. JsonNode.Parse((await AskAsync(AssistTools.ReadProposals, new() { ["report"] = "1" })).Text)!["proposals"]!.AsArray().Select(p => (string)p!["status"]!)];
 
         /// <summary>The page looked at the open one, and what was read again has reached the page.</summary>
-        public Task QuietAsync() => UiThread.Until(() => Vm.IsReady && !Page.IsBusy && !Page.IsLooking && !Page.Numbers.IsCalculating && !Vm.Model!.Rules.IsLoading && !Vm.Model.Usage.IsLoading && ((IReportFacts?)Desk)?.Current is not null);
+        public Task QuietAsync() => UiThread.Until(() => Vm.IsReady && !Page.IsBusy && !Page.IsLooking && !Page.Numbers.IsCalculating && !Vm.Model!.Rules.IsLoading && !Vm.Model.Usage.IsLoading && ((IReportFacts)Desk).Current is not null);
 
-        private ProposalDesk Desk => (ProposalDesk)typeof(MainViewModel).GetField("_desk", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(Vm)!;
+        public ProposalDesk Desk => (ProposalDesk)typeof(MainViewModel).GetField("_desk", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(Vm)!;
 
         public void Open(string name) => Page.Selected = Page.Rows.Single(r => r.Name == name);
 
@@ -137,7 +145,7 @@ public sealed class ClaudeWindowTests : IDisposable
             Task.FromResult(new MeasureWriteResult(MeasureStager.Stage(Model, approved.Measure!), Errors));
         public Task<ApplyResult> ApplyAsync(PowerBiInstance instance, string databaseId, IReadOnlyList<ModelChange> changes) => Task.FromResult(ModelChangeApplier.Stage(Model, changes));
         public Task<IReadOnlyList<PowerBiInstance>> FindInstancesAsync() => Task.FromResult<IReadOnlyList<PowerBiInstance>>([]);
-        public Task<PowerBiInstance> DescribeAsync(ToolArguments args) => Task.FromResult(new PowerBiInstance(5000, "Vendas", null));
+        public Task<PowerBiInstance> DescribeAsync(ToolArguments args) => Task.FromResult(new PowerBiInstance(5000, File, null));
         public async Task<ModelSnapshot> ReadAsync(PowerBiInstance instance, CancellationToken cancellationToken)
         {
             if (BeforeRead is not null) await BeforeRead().WaitAsync(cancellationToken);
@@ -146,16 +154,22 @@ public sealed class ClaudeWindowTests : IDisposable
 
         public async Task<bool> ConfirmAsync(string title, string message, string primary, string cancel)
         {
+            LastQuestion = message;
             if (Asking is not null) await Asking();
             return Yes;
         }
 
         // ---- The rest of the window ----
 
-        public string? Locate(PowerBiInstance instance) => "x.pbix";
+        public string? Locate(PowerBiInstance instance) => Report;
         public Task<ReportTarget> ResolveAsync(string path, string? own) => Task.FromResult(new ReportTarget(path));
-        public Task<ReportUsage> ReadAsync(string path, CancellationToken ct = default) => Task.FromResult(new ReportUsage(path, ReportFormat.PbixLegacy, DateTime.Now,
-            [.. Shown.Select(m => new FieldUse(new FieldRef("Vendas", m, FieldKind.Measure), new UsageLocation(UsageSource.Visual, "Resumo", "Cartão")))]) { PageCount = 1, VisualCount = Shown.Count });
+        public async Task<ReportUsage> ReadAsync(string path, CancellationToken ct = default)
+        {
+            if (BeforeReport is not null) await BeforeReport(path);
+            var shown = Others.TryGetValue(path, out var other) ? ["Total", other] : Shown;
+            return new ReportUsage(path, ReportFormat.PbixLegacy, DateTime.Now,
+                [.. shown.Select(m => new FieldUse(new FieldRef("Vendas", m, FieldKind.Measure), new UsageLocation(UsageSource.Visual, "Resumo", "Cartão")))]) { PageCount = 1, VisualCount = shown.Count };
+        }
         string ISnapshotStore.Folder => "";
         Task<string> ISnapshotStore.SaveAsync(ModelSnapshot snapshot, string? fileName) => Task.FromResult("");
         public void OpenFolder() { }
@@ -163,7 +177,7 @@ public sealed class ClaudeWindowTests : IDisposable
         public Task<string> SaveAsync(ModelBackup backup) => _backups.SaveAsync(backup);
         public Task<BackupList> ListAsync(string? modelPath, string databaseId) => _backups.ListAsync(modelPath, databaseId);
         public void OpenFolder(string? selectFile = null) { }
-        public string? PickReport() => null;
+        public string? PickReport() => Pick;
         public string? PickCsvDestination(string suggestedName) => null;
         public string? PickCsv() => null;
         public Task<byte[]> ReadBytesAsync(string path, int maxBytes) => throw new NotSupportedException();
@@ -397,6 +411,180 @@ public sealed class ClaudeWindowTests : IDisposable
         await window.QuietAsync();
         Assert.Equal(isUsed, window.Measures.Contains("Dobro"));
         if (isUsed) Assert.Contains("Resumo", window.Page.Notice!.Message);
+        window.Vm.Close();
+    });
+
+    // ---- From the reviews of T8 ----
+
+    [Fact]
+    public Task The_question_about_one_file_never_lets_Claude_read_another() => UiThread.Run(async () =>
+    {
+        var window = new Window(_folder);
+        await window.OpenAsync();
+        window.Vm.Claude!.AskCommand.Execute(null);
+        Assert.Equal("Deixar o Claude ler Vendas?", window.Vm.Claude.Question);
+        window.File = "Vendas 2"; // "Salvar como": the same model
+        await window.Vm.ReloadCommand.ExecuteAsync(null);
+        Assert.Equal((true, "Deixar o Claude ler Vendas 2?"), (window.Vm.Claude.IsAsking, window.Vm.Claude.Question));
+
+        (window.Model, window.File) = (Window.NewModel("outro"), "Salarios");
+        await window.Vm.ReloadCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        Assert.False(window.Vm.Claude.IsAsking);
+        await window.Vm.Claude.AllowCommand.ExecuteAsync(null); // the button is gone, and would do nothing
+        Assert.Equal((false, false), (window.Vm.Claude.IsOn, await window.HasPipeAsync()));
+        window.Vm.Close();
+    });
+
+    [Fact]
+    public Task Another_model_stops_what_is_still_turning_on() => UiThread.Run(async () =>
+    {
+        var window = new Window(_folder);
+        await window.OpenAsync();
+        await window.QuietAsync();
+        window.Vm.Claude!.AskCommand.Execute(null);
+        var allowing = window.Vm.Claude.AllowCommand.ExecuteAsync(null);
+        window.Model = Window.NewModel("outro");
+        await window.Vm.ReloadCommand.ExecuteAsync(null);
+        await allowing;
+        await window.QuietAsync();
+        Assert.Equal((false, false), (window.Vm.Claude.IsOn, await window.HasPipeAsync()));
+        window.Vm.Close();
+    });
+
+    [Fact]
+    public Task A_reread_cancelled_after_a_write_does_not_give_the_old_model_back() => UiThread.Run(async () =>
+    {
+        var window = await new Window(_folder).OnAsync();
+        await window.QuietAsync();
+        await window.ProposeAsync(Dax("Total", "1"), Dax("Meta", "11"));
+        window.BeforeRead = () => Task.Delay(Timeout.Infinite);
+        await window.ClickWriteAsync("Total");
+        await UiThread.Until(() => window.Vm.CancelCommand.CanExecute(null));
+        window.Vm.CancelCommand.Execute(null);
+        await UiThread.Until(() => window.Vm.IsReady);
+        Assert.True((await window.AskAsync(AssistTools.ReadModel, new() { ["report"] = "1" })).IsError);
+
+        await window.Page.UndoCommand.ExecuteAsync(null);
+        Assert.Contains("ainda não foi lido de novo", window.Page.Notice!.Message);
+        Assert.Equal("1", window.Measures["Total"].Expression);
+
+        window.BeforeRead = null;
+        await window.Vm.ReloadCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        await window.Page.UndoCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        Assert.Equal("SUM ( Vendas[Valor] )", window.Measures["Total"].Expression);
+        window.Vm.Close();
+    });
+
+    [Fact]
+    public Task A_report_that_is_still_being_read_counts_before_a_measure_is_deleted() => UiThread.Run(async () =>
+    {
+        var window = await new Window(_folder).OnAsync();
+        await window.QuietAsync();
+        await window.ProposeAsync(NewMeasure("Dobro", "[Total] * 2"));
+        await window.ClickWriteAsync("Dobro");
+        await window.QuietAsync();
+
+        var (reads, first) = (0, new TaskCompletionSource());
+        (window.Pick, window.Others["b.pbix"]) = ("b.pbix", "Dobro");
+        window.BeforeReport = path => path == "b.pbix" && reads++ == 0 ? first.Task : Task.CompletedTask;
+        var adding = window.Vm.Model!.Usage.Reports.AddCommand.ExecuteAsync(null);
+        await UiThread.Until(() => window.Vm.Model.Usage.Reports.IsReading);
+        await window.Page.UndoCommand.ExecuteAsync(null);
+        Assert.True(window.Measures.Contains("Dobro"));
+        Assert.Contains("Resumo", window.Page.Notice!.Message);
+        first.SetResult();
+        await adding;
+        window.Vm.Close();
+    });
+
+    [Fact]
+    public Task The_same_proposal_again_is_not_another_version() => UiThread.Run(async () =>
+    {
+        var window = await new Window(_folder).OnAsync();
+        await window.QuietAsync();
+        JsonObject[] Again() => [Dax("Total", "1"), NewMeasure("Nova", "[Total] * 2"), Description("Meta", "O que se espera vender.")];
+        await window.ProposeAsync(Again());
+        window.Page.Rows.Single(r => r.Name == "Meta").IsMarked = true;
+        window.Open("Total");
+        await window.QuietAsync();
+        window.Asking = async () => Assert.Equal([1, 1, 1], (await window.ProposeAsync(Again()))["changes"]!.AsArray().Select(c => (int)c!["revision"]!));
+        await window.Page.WriteCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        Assert.Equal(("1", 1), (window.Measures["Total"].Expression, window.Page.MarkedCount));
+
+        await window.ProposeAsync(NewMeasure("Nova", "[Total] * 3"));
+        Assert.Equal(2, window.Page.Rows.Count);
+        Assert.Contains((await window.AskAsync(AssistTools.ReadProposals, new() { ["report"] = "1" })).Text, t => t == '2');
+        window.Vm.Close();
+    });
+
+    [Fact]
+    public Task Of_another_model_neither_the_notice_nor_the_proposals_stay() => UiThread.Run(async () =>
+    {
+        var window = await new Window(_folder).OnAsync();
+        await window.QuietAsync();
+        await window.ProposeAsync(Dax("Total", "1"), Dax("Meta", "11"));
+        await window.ClickWriteAsync("Total");
+        await window.QuietAsync();
+        Assert.NotNull(window.Page.Notice);
+        window.Model = Window.NewModel("outro");
+        await window.Vm.ReloadCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        Assert.Null(window.Page.Notice);
+
+        window.Vm.Claude!.AskCommand.Execute(null);
+        await window.Vm.Claude.AllowCommand.ExecuteAsync(null);
+        var none = await window.AskAsync(AssistTools.ReadProposals, new() { ["report"] = "1" });
+        Assert.False(none.IsError, none.Text);
+        Assert.DoesNotContain("Meta", none.Text);
+        Assert.DoesNotContain("Total", none.Text);
+        window.Vm.Close();
+    });
+
+    [Fact]
+    public Task A_measure_created_without_a_report_is_said_to_stay() => UiThread.Run(async () =>
+    {
+        var window = new Window(_folder) { Report = null };
+        await window.OnAsync();
+        await window.QuietAsync();
+        await window.ProposeAsync(NewMeasure("Nova", "[Total] * 2"));
+        await window.ClickWriteAsync("Nova");
+        await window.QuietAsync();
+        Assert.Contains("sem um relatório lido, não dá", window.LastQuestion);
+        await window.Page.UndoCommand.ExecuteAsync(null);
+        Assert.True(window.Measures.Contains("Nova"));
+        Assert.Contains("Adicione o relatório em Não usados", window.Page.Notice!.Message);
+        window.Vm.Close();
+    });
+
+    [Fact]
+    public Task Other_reports_and_an_ignored_finding_change_what_Claude_reads() => UiThread.Run(async () =>
+    {
+        var window = await new Window(_folder).OnAsync();
+        await window.QuietAsync();
+        await window.ProposeAsync(Dax("Meta", "11"));
+        var reading = await window.ReadingAsync();
+        Assert.Equal(0, window.Page.Rows.Single().Shown.Impact!.Visuals);
+
+        (window.Pick, window.Others["b.pbix"]) = ("b.pbix", "Meta");
+        await window.Vm.Model!.Usage.Reports.AddCommand.ExecuteAsync(null);
+        await UiThread.Until(() => window.Page.Rows.Single().Shown.Impact!.Visuals == 1);
+        await window.QuietAsync();
+        Assert.NotEqual(reading, await window.ReadingAsync()); // what it was sending came from the other list
+
+        var facts = ((IReportFacts)window.Desk).Current!;
+        var rules = window.Vm.Model.Rules;
+        var rule = facts.Findings![0].RuleId;
+        rules.Select(rule);
+        rules.SetSelection(rules.SelectedObjects);
+        rules.StartIgnoreCommand.Execute(null);
+        rules.Reason = "motivo secreto";
+        await rules.ConfirmIgnoreCommand.ExecuteAsync(null);
+        await UiThread.Until(() => ((IReportFacts)window.Desk).Current!.Findings!.All(f => f.RuleId != rule));
+        Assert.DoesNotContain("motivo secreto", (await window.AskAsync(AssistTools.ReadFindings, new() { ["report"] = "1", ["reading"] = await window.ReadingAsync() })).Text);
         window.Vm.Close();
     });
 

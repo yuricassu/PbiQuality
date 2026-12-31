@@ -9,6 +9,7 @@ public sealed class ClaudeLink : IClaudeLink
     private readonly AssistLog _log = new(); // of the whole session: what was read does not come back
     private AssistServer? _server;
     private bool _hasRead, _isClosed;
+    private int _turnedOff; // counts, also what was not on yet
 
     /// <param name="create">A server that was turned off does not go on again: each time is another one.</param>
     public ClaudeLink(Func<AssistLog, AssistServer> create, SynchronizationContext ui)
@@ -29,9 +30,10 @@ public sealed class ClaudeLink : IClaudeLink
     {
         if (_server is not null || _isClosed) return null;
         _hasRead = false;
+        var asked = _turnedOff;
         var server = _create(_log);
         if (await Task.Run(server.Start) is { } problem) return problem; // it may wait a second for the name
-        if (_isClosed || _server is not null)
+        if (_isClosed || _server is not null || _turnedOff != asked)
         {
             server.Stop();
             return null;
@@ -43,6 +45,7 @@ public sealed class ClaudeLink : IClaudeLink
 
     public async Task TurnOffAsync()
     {
+        _turnedOff++;
         if (_server is not { } server) return;
         _server = null;
         server.Stop(); // at once: what follows only waits for what was being answered

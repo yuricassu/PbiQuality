@@ -65,7 +65,14 @@ public sealed partial class ProposalsViewModel : ObservableObject
     }
 
     /// <summary>After each reading of the model: the columns to split the numbers by, and whether asking for them reaches the source of the data.</summary>
-    public void SetModel(ModelSnapshot model) => Numbers.SetModel(model);
+    public void SetModel(ModelSnapshot model)
+    {
+        if (_databaseId is not null && _databaseId != model.DatabaseId) SetNotice(null, null); // what was written is in the other file
+        _databaseId = model.DatabaseId;
+        Numbers.SetModel(model);
+    }
+
+    private string? _databaseId;
 
     // ---- The list ----
 
