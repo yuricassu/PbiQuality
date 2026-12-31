@@ -15,7 +15,7 @@ public sealed record SplitColumn(string? Table, string? Name)
     public override string ToString() => Text;
 }
 
-/// <summary>One value before and after, in words: "Mudou" and "Igual" never only in color.</summary>
+/// <summary>One value before and after, in words: "Mudou" and "Igual" never only in color. Without the value of before, neither of them: it is not known.</summary>
 public sealed class ComparedLine(ComparedValue value, bool isNewMeasure)
 {
     public const string Blank = "(vazio)";
@@ -25,12 +25,13 @@ public sealed class ComparedLine(ComparedValue value, bool isNewMeasure)
     public string Before { get; } = string.IsNullOrEmpty(value.Before) ? Blank : value.Before;
     public string After { get; } = value.After.Length == 0 ? Blank : value.After;
     public bool IsSame => value.IsSame;
+    public bool IsCompared => isNewMeasure || value.IsCompared;
 
     /// <summary>Two different numbers that the format shows alike.</summary>
-    public bool LooksSame => HasBefore && !value.IsSame && Before == After;
+    public bool LooksSame => HasBefore && IsCompared && !value.IsSame && Before == After;
 
-    public string StateText => isNewMeasure ? "" : value.IsSame ? "Igual" : "Mudou";
-    public SymbolRegular Icon => value.IsSame ? SymbolRegular.Checkmark20 : SymbolRegular.ArrowSwap20;
+    public string StateText => isNewMeasure ? "" : !IsCompared ? "Não comparado" : value.IsSame ? "Igual" : "Mudou";
+    public SymbolRegular Icon => !IsCompared ? SymbolRegular.Info20 : value.IsSame ? SymbolRegular.Checkmark20 : SymbolRegular.ArrowSwap20;
 
     public string AccessibleName => isNewMeasure ? $"{Label}: {After}" : $"{Label}: antes {Before}, depois {After}, {StateText.ToLowerInvariant()}";
     public override string ToString() => AccessibleName;
@@ -59,7 +60,7 @@ public sealed partial class ProposalNumbersViewModel(
     [ObservableProperty] private SplitColumn _split = SplitColumn.None;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNumbers), nameof(HasBefore), nameof(IsNewMeasure), nameof(ProblemTitle))]
+    [NotifyPropertyChangedFor(nameof(HasNumbers), nameof(IsCompared), nameof(HasBefore), nameof(IsNewMeasure), nameof(ProblemTitle))]
     private ComparedLine? _total;
 
     [ObservableProperty]
@@ -90,6 +91,9 @@ public sealed partial class ProposalNumbersViewModel(
     /// <summary>A text changes no number.</summary>
     public bool IsOffered => _proposal is { Change.ChangesNumbers: true, Status: ProposalStatus.Waiting };
     public bool HasNumbers => Total is not null;
+
+    /// <summary>The person sees whether the numbers change; for a new measure, its value.</summary>
+    public bool IsCompared => Total?.IsCompared == true;
     public string Title => IsNewMeasure ? "Valor desta medida" : "Números antes e depois";
     public bool IsNewMeasure => _proposal?.Change is ProposedChange.Measure;
     public bool HasBefore => Total?.HasBefore == true;
@@ -228,6 +232,7 @@ public sealed partial class ProposalNumbersViewModel(
             var shown = TableItem.Plural(Rows.Count, "linha mostrada", "linhas mostradas"); // never as if it was of all of them
             RowsText = (isNew, found.HasMoreRows) switch
             {
+                (false, var hasMore) when Rows.All(r => !r.IsCompared) => $"Sem comparação: os valores de antes não foram calculados.{(hasMore ? $" {shown}. Há mais, e o total considera todas." : "")}",
                 (true, false) => "",
                 (true, true) => $"{shown}. Há mais, e o total considera todas.",
                 (false, false) => $"{(changed == 0 ? "Igual em" : $"{(changed == 1 ? "Mudou" : "Mudaram")} {changed} de")} {TableItem.Plural(Rows.Count, "linha", "linhas")}.",

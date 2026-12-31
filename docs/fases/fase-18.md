@@ -284,6 +284,12 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 - **T7**: CA8, CA14, CA15; cada estado com captura no claro e no escuro.
 - **T8**: CA1, CA2, CA9. O DAX é conferido de novo logo antes de gravar: duas propostas boas sozinhas podem ser circulares juntas. Gravar uma não vence as outras.
   O grupo de textos é recusado inteiro se um item muda números. `ReportFacts` é publicado pronto, e `Add` e `List` rodam na thread da tela.
+  Da T7 (detalhes na nota da sessão dela, `t7-telas.md`):
+  - Um `ProposalsViewModel` e um `ClaudeViewModel` por janela, e não por leitura. `Proposals.SetModel` depois de cada leitura, **antes** do `Changed` dela: é o que diz se o modelo é DirectQuery.
+  - Menu com o item e o contador (falta espaço: uns 40 px em `MainWindow.xaml.cs`), rodapé com `FooterText`, cartão em Configurações, `CloseQuestion` ao fechar, e não fechar durante uma gravação.
+  - `LookAsync` devolve `Problem` também para um texto cujo valor mudou no modelo.
+  - A confirmação com nome longo e muitos usos, em 960x640: o fim só aparece rolando com o mouse (`ConfirmationService`).
+  - Sem lugar na tela: quais textos o Desfazer não devolveu, e outra medida que passou a dar erro depois da gravação (`ProposalBatch.NewErrors`).
   Das revisões da T3 à T5:
   - `MeasureValues.CompareAsync` serve ao `IProposalReview.CompareAsync`, e `DaxChecker` ao `IDaxChecker`: um de cada por modelo lido.
   - `ProposalLook.OutsideReports` vem de `ProposalEffects.OutsideReportsOf`, só para a janela. `Problem` vem de `IMeasureService.CheckAsync`.
@@ -331,6 +337,8 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D23 | T6 | dev-senior, qa-tester | IMPORTANTE | Com o DAX atual lento demais, o novo não era calculado, e a tela não dizia qual dos dois travou | corrigido |
 | D24 | T6 | dev-senior | MENOR | A trava dos pipes ainda não vê um campo criado com `new(...)` longe de onde foi declarado, um pipe na mesma linha depois de um texto com `//`, nem um tipo com outro nome (`using P = …`) | aceito: não há nenhum no código |
 | D25 | T6 | qa-tester | MENOR | Com o DAX novo lento, a tela não dizia qual dos dois demorou | corrigido |
+| D26 | T7 | dev-senior, designer-ui | IMPORTANTE | Sem o valor de antes ("não deu tempo", "não calculado"), a tela dizia "Mudou": uma medida só mais rápida parecia dar outro resultado | corrigido na junção com a T6: "Não comparado", e a confirmação avisa |
+| D27 | T4 | verificação do GitHub | MENOR | Testes que travavam ou falhavam de vez em quando com poucos núcleos | corrigido no pull request 21; uma parada única de `A_bad_connection_loses_only_itself` ficou sem causa |
 
 ## Validação no modelo real
 

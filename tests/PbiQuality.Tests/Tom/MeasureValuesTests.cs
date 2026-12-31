@@ -105,7 +105,7 @@ public class MeasureValuesTests
         model.Tables["Vendas"].Measures["Total"].Expression = now;
         var result = MeasureValues.Compare(model, dax => { _asked.Add(dax); return Rows([null, "", 1L, "1"]); }, Dax("1", now), null, null);
 
-        Assert.Equal(MeasureValues.NotKnown, result.Total!.Before);
+        Assert.Equal((MeasureValues.NotKnown, false), (result.Total!.Before, result.Total.IsCompared));
         Assert.DoesNotContain("// a", Assert.Single(_asked));
     }
 
@@ -134,7 +134,7 @@ public class MeasureValuesTests
     {
         var result = Compare(Dax("1"), null, Failed(Slow), Rows([null, "", 1L, "1,00"]));
 
-        Assert.Equal(new ComparedValue("", MeasureValues.TooSlow, "1,00", IsSame: false), result.Total);
+        Assert.Equal(new ComparedValue("", MeasureValues.TooSlow, "1,00", IsSame: false) { IsCompared = false }, result.Total);
         Assert.DoesNotContain("antes", _asked[1]);
     }
 
@@ -167,8 +167,8 @@ public class MeasureValuesTests
     {
         var result = Compare(Dax("1"), "Mês", Rows([1.0, "1,00", 1L, "1,00"]), Failed(CannotCalculate), Rows(["jan", "", null, "", 1L, "1,00", 1L]));
 
-        Assert.Equal("1,00", result.Total!.Before);
-        Assert.Equal(new ComparedValue("jan", MeasureValues.NotKnown, "1,00", IsSame: false), Assert.Single(result.Rows));
+        Assert.Equal(("1,00", true), (result.Total!.Before, result.Total.IsCompared));
+        Assert.Equal(new ComparedValue("jan", MeasureValues.NotKnown, "1,00", IsSame: false) { IsCompared = false }, Assert.Single(result.Rows));
     }
 
     [Fact]

@@ -226,5 +226,5 @@ internal sealed record ValueQueries(
     public ComparedValue Read(object?[] row, int at, string label, string? missing) => new(label,
         missing ?? (Before is null ? null : MeasureValues.Show(row[at], row[at + 1] as string)),
         MeasureValues.Show(row[at + 2], row[at + 3] as string),
-        missing is null && Before is not null && MeasureValues.IsSame(row[at], row[at + 2]));
+        missing is null && Before is not null && MeasureValues.IsSame(row[at], row[at + 2])) { IsCompared = missing is null or MeasureValues.Broken };
 }

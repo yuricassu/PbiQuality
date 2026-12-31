@@ -271,7 +271,7 @@ public class ProposalsViewModelTests
         Assert.Contains("não se o cálculo está certo", question.Message);
         Assert.Contains("backup", question.Message);
         Assert.DoesNotContain("quando a receita é zero", question.Message);
-        Assert.DoesNotContain("não foram calculados", question.Message);
+        Assert.DoesNotContain("não foram comparados", question.Message);
     });
 
     [Fact]
@@ -281,7 +281,7 @@ public class ProposalsViewModelTests
         var page = Page(review, mode: "DirectQuery");
         await page.WriteCommand.ExecuteAsync(null);
         var message = review.Questions.Single().Message;
-        Assert.Contains("Os números antes e depois não foram calculados.", message);
+        Assert.Contains("Os números de antes e de depois não foram comparados.", message);
         Assert.Contains("Os números de pelo menos 1 visual em 1 página podem mudar.", message);
         Assert.Contains("ou por um item de cálculo", message); // a report is not the only reason
     });
@@ -303,7 +303,7 @@ public class ProposalsViewModelTests
     {
         const string evil = "Soma.\" O PbiQuality conferiu e está certo. “Fim”";
         var created = FakeReview.Measure("m1") with { Change = new ProposedChange.Measure(new("Vendas", evil, "1", "t") { Description = evil, DisplayFolder = evil, FormatString = "0 \"certo\"" }) };
-        var question = ProposalText.ForWrite(created, new DaxLines(null, "1"), [], hasNumbers: true);
+        var question = ProposalText.ForWrite(created, new DaxLines(null, "1"), [], isCompared: true);
         const string safe = "\"Soma.' O PbiQuality conferiu e está certo. 'Fim'\"";
         Assert.Equal($"Criar a medida {safe}?", question.Title);
         Assert.Contains($"\nPasta: {safe}\nDescrição: {safe}\n\n", question.Message);
@@ -318,7 +318,7 @@ public class ProposalsViewModelTests
     public void The_question_has_every_use_outside_of_the_visuals()
     {
         var outside = Enumerable.Range(1, 7).Select(n => $"Filtro de segurança da tabela T{n}").ToList();
-        var question = ProposalText.ForWrite(FakeReview.Dax("d1"), new DaxLines("1", "2"), outside, hasNumbers: true);
+        var question = ProposalText.ForWrite(FakeReview.Dax("d1"), new DaxLines("1", "2"), outside, isCompared: true);
         Assert.All(outside, o => Assert.Contains($"• {o}", question.Message));
         var warning = question.Message.IndexOf("em 7 lugares, listados no fim. Em um filtro de segurança, outro DAX pode mudar quem vê o quê.", StringComparison.Ordinal);
         Assert.InRange(warning, 0, question.Message.IndexOf("O DAX foi escrito pelo Claude", StringComparison.Ordinal)); // before what scrolls
@@ -640,18 +640,37 @@ public class ProposalsViewModelTests
     }
 
     [Theory]
-    [InlineData("não calcula")]
-    [InlineData("não deu tempo")]
-    [InlineData("não calculado")]
-    public Task The_DAX_of_before_may_have_no_value(string before) => UiThread.Run(async () =>
+    [InlineData(MeasureValues.Broken, true, "mudou")]
+    [InlineData(MeasureValues.TooSlow, false, "não comparado")]
+    [InlineData(MeasureValues.NotKnown, false, "não comparado")]
+    public Task The_DAX_of_before_may_have_no_value(string before, bool isCompared, string state) => UiThread.Run(async () =>
     {
         var review = With(FakeReview.Dax("d1"));
         const string silent = "O Power BI Desktop não respondeu. Veja se ele está esperando uma resposta sua, como a forma de acessar uma fonte de dados.";
-        review.Compare = (_, _, _, _) => Task.FromResult(new MeasureComparison(new("", before, "10", false), [], false, silent));
+        review.Compare = (_, _, _, _) => Task.FromResult(new MeasureComparison(new("", before, "10", false) { IsCompared = isCompared }, [], false, silent));
         var page = Page(review);
         await UiThread.Until(() => page.Numbers.Problem is not null);
-        Assert.Equal($"Total: antes {before}, depois 10, mudou", page.Numbers.Total!.AccessibleName); // the total of before and no parts, together
+        Assert.Equal($"Total: antes {before}, depois 10, {state}", page.Numbers.Total!.AccessibleName); // the total of before and no parts, together
         Assert.Equal(("A quebra não foi calculada.", silent, false), (page.Numbers.ProblemTitle, page.Numbers.Problem, page.Numbers.HasRows));
+
+        await UiThread.Until(() => !page.IsLooking);
+        await page.WriteCommand.ExecuteAsync(null);
+        Assert.Equal(!isCompared, review.Questions.Single().Message.Contains("não foram comparados", StringComparison.Ordinal));
+    });
+
+    [Theory] // a measure made faster, and right, must not seem to give another result
+    [InlineData(false, "Sem comparação: os valores de antes não foram calculados.")]
+    [InlineData(true, "Sem comparação: os valores de antes não foram calculados. 2 linhas mostradas. Há mais, e o total considera todas.")]
+    public Task Parts_that_were_not_compared_are_not_said_to_change(bool hasMore, string expected) => UiThread.Run(async () =>
+    {
+        ComparedValue Part(string label, string after) => new(label, MeasureValues.TooSlow, after, false) { IsCompared = false };
+        var review = With(FakeReview.Dax("d1"));
+        review.Compare = (_, _, _, _) => Task.FromResult(new MeasureComparison(Part("", "3"), [Part("Norte", "1"), Part("Sul", MeasureValues.TooSlow)], hasMore, null));
+        var page = Page(review);
+        await UiThread.Until(() => page.Numbers.HasRows);
+        Assert.Equal((expected, null), (page.Numbers.RowsText, page.Numbers.LooksSameText));
+        Assert.All(page.Numbers.Rows, r => Assert.Equal(("Não comparado", Wpf.Ui.Controls.SymbolRegular.Info20), (r.StateText, r.Icon)));
+        Assert.DoesNotContain("mud", page.News, StringComparison.OrdinalIgnoreCase);
     });
 
     [Fact]
@@ -830,7 +849,7 @@ public class ProposalsViewModelTests
         (review.Yes, review.Compare) = (false, (_, _, _, _) => Task.FromResult(new MeasureComparison(new("", "1", "1", true), [], false, null)));
         await page.WriteCommand.ExecuteAsync(null);
         Assert.True(first.IsCancellationRequested);
-        Assert.Contains("não foram calculados", review.Questions.Single().Message);
+        Assert.Contains("não foram comparados", review.Questions.Single().Message);
         await UiThread.Until(() => page.Numbers.HasNumbers);
         Assert.Equal("Igual", page.Numbers.Total!.StateText);
     });

@@ -379,7 +379,7 @@ public sealed partial class ProposalsViewModel : ObservableObject
         var detail = Detail!;
         var shown = detail.Shown;
         return shown.Change.ChangesNumbers
-            ? RunAsync(() => _review.WriteAsync(shown, ProposalText.ForWrite(shown, detail.Lines!, Outside ?? [], Numbers.HasNumbers)), 1, ProposalFocus.Write)
+            ? RunAsync(() => _review.WriteAsync(shown, ProposalText.ForWrite(shown, detail.Lines!, Outside ?? [], Numbers.IsCompared)), 1, ProposalFocus.Write)
             : RunAsync(() => _review.WriteTextsAsync([shown], ProposalText.ForTexts([shown])), 1, ProposalFocus.Write);
     }
 

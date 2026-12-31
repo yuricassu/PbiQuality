@@ -90,8 +90,8 @@ internal static class ProposalText
     // ---- Before writing ----
 
     /// <param name="lines">Of the DAX on the screen.</param>
-    /// <param name="hasNumbers">The numbers before and after are on the screen.</param>
-    public static WriteConfirmation ForWrite(Proposal shown, DaxLines lines, IReadOnlyList<string> outside, bool hasNumbers)
+    /// <param name="isCompared">The numbers before and after are on the screen; for a new measure, its value.</param>
+    public static WriteConfirmation ForWrite(Proposal shown, DaxLines lines, IReadOnlyList<string> outside, bool isCompared)
     {
         var (name, table) = (Name(shown.Change), ValueRow.OneLine(shown.Change.Table, 200));
         var created = (shown.Change as ProposedChange.Measure)?.Created;
@@ -107,7 +107,7 @@ internal static class ProposalText
         var isLong = outside.Count > 3;
         if (outside.Count > 0)
             facts.Add($"{(created is null ? "Também é usada" : "O nome dela já é usado")} fora dos visuais{(isLong ? $", em {outside.Count} lugares, listados no fim" : "")}. Em um filtro de segurança, {(created is null ? "outro DAX" : "ela")} pode mudar quem vê o quê{(isLong ? "." : $":\n{places}")}");
-        if (!hasNumbers) facts.Add(created is null ? "Os números antes e depois não foram calculados." : "O valor dela não foi calculado.");
+        if (!isCompared) facts.Add(created is null ? "Os números de antes e de depois não foram comparados." : "O valor dela não foi calculado.");
         facts.Add("O DAX foi escrito pelo Claude. O PbiQuality conferiu se ele funciona, não se o cálculo está certo.");
         facts.Add((created is null ? "O DAX atual vai para um backup" : "A definição dela vai para um backup") + $", e dá para desfazer. {Keep}");
         if (isLong) facts.Add($"Usos fora dos visuais:\n{places}");
