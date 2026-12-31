@@ -87,6 +87,7 @@ public partial class App : Application
         var versions = new VersionServices(new VersionReader(reports, keys), store, confirm, UserFiles.PickEmptyFolder)
         {
             Sharing = new VersionSharing(new GitVersions(), store, store, new RemoteLinkStore(), keys), // git only starts when the user clicks
+            Code = new CodeReader(store),
             CallAttention = () => (MainWindow as MainWindow)?.CallToVersions(),
         };
         var claude = ClaudeServices.Create() with { ShowExtension = File.Exists(_paths.ClaudeExtension) && File.Exists(_paths.Bridge) ? () => WindowsSteps.ShowInFolder(_paths.ClaudeExtension) : null };

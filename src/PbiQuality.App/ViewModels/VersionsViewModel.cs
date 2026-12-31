@@ -26,6 +26,9 @@ public sealed record VersionServices(IVersionReader Reader, IVersionStore Store,
     /// <summary>Versions on GitHub; without it, the page only has those of this computer.</summary>
     public IVersionSharing? Sharing { get; init; }
 
+    /// <summary>The code of two versions; without it, a comparison only has the summary.</summary>
+    public ICodeReader? Code { get; init; }
+
     /// <summary>What the user went to do in the browser ended: the window asks to be looked at.</summary>
     public Action? CallAttention { get; init; }
 }
@@ -467,7 +470,7 @@ public sealed partial class VersionsViewModel : ObservableObject
             var (before, after) = (await ReadSideAsync(first, token), await ReadSideAsync(second, token));
             var diff = await Task.Run(() => VersionComparer.Compare(before.Content, after.Content), token);
             token.ThrowIfCancellationRequested();
-            result = new VersionComparisonViewModel(diff, before.Side, after.Side, (before.Reading ?? after.Reading) is { IsProject: true } reading ? reading.UnsavedChanges : 0);
+            result = new VersionComparisonViewModel(diff, before.Side, after.Side, (before.Reading ?? after.Reading) is { IsProject: true } reading ? reading.UnsavedChanges : 0) { Code = CodeOf(before, after, diff, first, second, goBack) };
         }, outcome => outcome.Error is null ? Task.CompletedTask : LoadAsync()); // another window may have deleted it
         if (outcome.IsBusy) return;
         if (outcome.WasCancelled) Say(InfoBarSeverity.Informational, "Comparação cancelada.");
@@ -477,13 +480,28 @@ public sealed partial class VersionsViewModel : ObservableObject
             goBack();
             return;
         }
+        Comparison?.Code?.Cancel();
         (Comparison, _return) = (result, goBack);
         ComparisonShown?.Invoke();
+        _ = result!.Code?.LoadAsync(); // never throws: a failure is shown in its place
+    }
+
+    /// <summary>From the same reading as the summary: if the report was saved since, it says so.</summary>
+    private CodeViewModel? CodeOf(LoadedSide before, LoadedSide after, VersionDiff diff, CompareChoice first, CompareChoice second, Action goBack)
+    {
+        if (_services.Code is not { } reader) return null;
+        static CodeSide Of(LoadedSide side) => side.Entry is { } entry ? CodeSide.Of(entry, side.Content.Report) : CodeSide.Of(side.Reading!);
+        var (old, now) = (Of(before), Of(after));
+        var missing = new[] { old.Missing is { } o ? $"Antes {o}" : null, now.Missing is { } n ? $"Depois {n}" : null }.OfType<string>().ToList();
+        return missing.Count > 0
+            ? new CodeViewModel(token => Task.Run(() => CodeReader.OfDax(diff), token), $"{string.Join(", e ", missing.Select((m, i) => i == 0 ? m : char.ToLowerInvariant(m[0]) + m[1..]))}.")
+            : new CodeViewModel(token => reader.CompareAsync(old, now, token), compareAgain: new AsyncRelayCommand(() => CompareAsync(first, second, goBack)));
     }
 
     [RelayCommand]
     private void CloseComparison()
     {
+        Comparison?.Code?.Cancel();
         Comparison = null;
         Say(InfoBarSeverity.Informational, null);
         _return?.Invoke();

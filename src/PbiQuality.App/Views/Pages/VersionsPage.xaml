@@ -137,6 +137,14 @@
                                       AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="OnLiveTextUpdated" />
                     </StackPanel>
                 </WrapPanel>
+                <WrapPanel KeyboardNavigation.DirectionalNavigation="Contained" Margin="0,0,0,12" Visibility="{Binding Comparison.HasCode, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                    <RadioButton Style="{StaticResource FilterChip}" IsChecked="{Binding Comparison.ShowsCode}" AutomationProperties.Name="Código">
+                        <TextBlock Style="{StaticResource ChipText}" Text="Código" />
+                    </RadioButton>
+                    <RadioButton Style="{StaticResource FilterChip}" IsChecked="{Binding Comparison.ShowsSummary}" AutomationProperties.Name="Resumo">
+                        <TextBlock Style="{StaticResource ChipText}" Text="Resumo" />
+                    </RadioButton>
+                </WrapPanel>
             </StackPanel>
 
             <DockPanel Margin="0,0,0,12" Visibility="{Binding IsWorking, Converter={StaticResource BoolToVisibility}}">
@@ -297,8 +305,11 @@
             </ui:PassiveScrollViewer>
         </Grid>
 
-        <!-- Comparison -->
-        <Grid Grid.Row="1" DataContext="{Binding Comparison}" Visibility="{Binding Converter={StaticResource EmptyToCollapsed}}">
+        <!-- Comparison, line by line -->
+        <controls:CodeView Grid.Row="1" DataContext="{Binding Comparison.Code}" Visibility="{Binding DataContext.Comparison.ShowsCode, ElementName=Root, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
+
+        <!-- Comparison, in short -->
+        <Grid Grid.Row="1" DataContext="{Binding Comparison}" Visibility="{Binding ShowsSummary, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />

@@ -302,6 +302,68 @@ public class VersionsViewModelTests
         Assert.Equal(("2", "1"), (vm.Comparison.Items[0].Properties[0].Before, vm.Comparison.Items[0].Properties[0].After));
     });
 
+    private sealed class Code(Func<CancellationToken, Task<CodeComparison>> compare) : ICodeReader
+    {
+        public List<(CodeSide Before, CodeSide After)> Asked { get; } = [];
+        public Task<CodeComparison> CompareAsync(CodeSide before, CodeSide after, CancellationToken cancellationToken) { Asked.Add((before, after)); return compare(cancellationToken); }
+    }
+
+    private static async Task<(VersionsViewModel Page, Code Code)> WithCode(Func<CancellationToken, Task<CodeComparison>> compare, VersionReading reading, CopyInfo? copy)
+    {
+        var (store, code) = (new Store(), new Code(compare));
+        store.Add(Manifest(new DateTime(2026, 1, 1)) with { Copy = copy }, new VersionContent("k", Model("1"), [], null));
+        var vm = new VersionsViewModel(new VersionServices(new Reader(() => Task.FromResult(reading)), store, new Confirm(true), () => null) { Code = code }, File);
+        vm.Attach(new ModelViewModel(Model(), new PowerBiInstance(1, "vendas", File), DateTime.Now, _ => { }, new PbiQuality.Files.ReportService(), new UserFiles()));
+        await vm.LoadAsync();
+        return (vm, code);
+    }
+
+    [Fact]
+    public Task The_code_is_of_the_same_two_sides_and_stops_when_the_comparison_closes() => UiThread.Run(async () =>
+    {
+        var reading = Reading(Model("2"));
+        var token = CancellationToken.None;
+        var (vm, code) = await WithCode(async t => { token = t; await Task.Delay(Timeout.Infinite, t); return null!; }, reading, new CopyInfo(CopyKind.Project, 3, 2048, false));
+        await vm.Picker.CompareCommand.ExecuteAsync(null);
+        Assert.True(vm.Comparison!.ShowsCode);
+        Assert.True(vm.Comparison.Code!.IsLoading);
+        var (before, after) = Assert.Single(code.Asked);
+        Assert.NotNull(before.Version);
+        Assert.Same(reading.Copy, after.Files); // taken before the summary was read
+        vm.Comparison.ShowsSummary = true;
+        Assert.False(vm.Comparison.ShowsCode);
+        vm.CloseComparisonCommand.Execute(null);
+        Assert.True(token.IsCancellationRequested);
+    });
+
+    [Fact]
+    public Task A_report_saved_meanwhile_is_compared_again_from_there() => UiThread.Run(async () =>
+    {
+        var isSaved = true;
+        var (vm, code) = await WithCode(_ => isSaved ? Task.FromException<CodeComparison>(new FilesChangedException()) : Task.FromResult(new CodeComparison([], 1, 0, 0)), Reading(Model("2")), new CopyInfo(CopyKind.Project, 3, 2048, false));
+        await vm.Picker.CompareCommand.ExecuteAsync(null);
+        var first = vm.Comparison!;
+        await UiThread.Until(() => first.Code!.IsOutdated);
+        isSaved = false;
+        first.Code!.CompareAgainCommand!.Execute(null);
+        await UiThread.Until(() => vm.Comparison != first && !vm.Comparison!.Code!.IsLoading);
+        Assert.Equal(2, code.Asked.Count);
+        Assert.NotNull(vm.Comparison!.Code!.EmptyTitle);
+    });
+
+    [Theory]
+    [InlineData(null, CopyKind.Project, "Antes foi guardada sem a cópia dos arquivos.")]
+    [InlineData(CopyKind.Pbix, CopyKind.Pbix, "Antes é um arquivo .pbix, que não tem código em texto, e depois é um arquivo .pbix, que não tem código em texto.")]
+    public Task Without_the_files_of_both_sides_there_is_only_the_DAX(CopyKind? kept, CopyKind now, string why) => UiThread.Run(async () =>
+    {
+        var (vm, code) = await WithCode(_ => throw new InvalidOperationException(), Reading(Model("2"), now), kept is { } kind ? new CopyInfo(kind, 1, 1, false) : null);
+        await vm.Picker.CompareCommand.ExecuteAsync(null);
+        await UiThread.Until(() => !vm.Comparison!.Code!.IsLoading);
+        Assert.Empty(code.Asked);
+        Assert.Equal(why, vm.Comparison!.Code!.DaxOnlyText);
+        Assert.Equal(["1", "2"], vm.Comparison.Code.Rows.Select(r => r.Text));
+    });
+
     [Fact]
     public Task The_report_of_now_can_be_on_either_side() => UiThread.Run(async () =>
     {
