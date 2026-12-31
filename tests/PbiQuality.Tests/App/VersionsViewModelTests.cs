@@ -501,6 +501,8 @@ public class VersionsViewModelTests
         Assert.Equal("1 versão só no GitHub: traga-a para comparar. 1 versão não pôde ser lida e não dá para comparar.", picker.LeftOutText);
         picker.Update([There("r1"), There("r2"), Bad("a"), Bad("b")]);
         Assert.Equal("2 versões só no GitHub: traga-as para comparar. 2 versões não puderam ser lidas e não dá para comparar.", picker.LeftOutText);
+        picker.Update([new(new VersionEntry("n", null, "mais novo", 1024) { CreatedAt = Saved, IsNewer = true })]);
+        Assert.Equal("1 versão é de um PbiQuality mais novo: atualize o deste computador para comparar.", picker.LeftOutText);
         picker.Update([]);
         Assert.Null(picker.LeftOutText);
     }

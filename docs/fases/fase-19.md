@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Desenvolvimento. O usuário aprovou o quadro e os textos das regras em 31/12/2026
-- **Em andamento agora:** T1 (pull request), T3a e T6 (sessões paralelas)
-- **Próximo passo:** T2, T3b e T5
+- **Em andamento agora:** T2 (pull request), T5, T3a e T6 (sessões paralelas)
+- **Próximo passo:** T3b e T4
 
 ## Objetivo
 
@@ -165,8 +165,8 @@ texto das versões" (nenhuma dependência nova); em `revisor-pbi.md`, "Ligar nã
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Tam. | Sessão / branch | Etapa | Pull request |
 |---|---|---|---|---|---|---|---|---|
 | T0 | Regras novas no papel, e provas: esconder senhas em TMDL e `model.bim`, tempo e limites num projeto grande | este arquivo, `CLAUDE.md`, `revisor-pbi.md`; protótipo fora do repositório | ⛳ quadro | esteira; sem merge automático, ⛳ o usuário vê o diff | P | `fase-19/t0-regras` | Integrada em 31/12/2026 | [31](https://github.com/yuricassu/PbiQuality/pull/31) |
-| T1 | Fim da entrada no GitHub | `ConnectViewModel`, `VersionServices`, `App.xaml.cs`, classe nova em `Views` | ⛳ quadro | esteira: pequena | P | `fase-19/t1-entrada-github` | Integração | neste |
-| T2 | Escolher as duas versões | `VersionsViewModel`, `VersionPickerViewModel` novo, `VersionsPage.xaml` | T1 | esteira: mesma página da T4 | M | | Pendente | |
+| T1 | Fim da entrada no GitHub | `ConnectViewModel`, `VersionServices`, `App.xaml.cs`, classe nova em `Views` | ⛳ quadro | esteira: pequena | P | `fase-19/t1-entrada-github` | Integrada em 31/12/2026 | [32](https://github.com/yuricassu/PbiQuality/pull/32) |
+| T2 | Escolher as duas versões | `VersionsViewModel`, `VersionPickerViewModel` novo, `VersionsPage.xaml` | T1 | esteira: mesma página da T4 | M | `fase-19/t2-escolher-versoes` | Integração | neste |
 | T3a | Esconder as senhas | `PowerQuery/`, `ArchitectureTests` | T0 | sessão | G | t3a-senhas | Desenvolvimento | |
 | T3b | Ler os arquivos dos dois lados e comparar linhas | `Analysis/Versions/LineDiff` novo, `Files/Versions/` | ⛳ quadro | sessão | M | | Pendente | |
 | T4 | Vista Código | `CodeReader` e `CodeViewModel` novos, `VersionComparisonViewModel`, `VersionsPage.xaml` | T2, T3a, T3b | esteira: junta as três | G | | Pendente | |
@@ -188,8 +188,16 @@ texto das versões" (nenhuma dependência nova); em `revisor-pbi.md`, "Ligar nã
 | D3 | T1 | designer-ui | IMPORTANTE | Na volta, o Narrador podia não dizer a conta | Corrigido no botão que recebe o foco; falta ouvir |
 | D4 | T1 | dev-senior, qa-tester | MENOR | A janela era chamada com outra página à vista, ou depois de abrir outro arquivo | Corrigido: abre Versões, ou não chama |
 | D5 | T1 | qa-tester | MENOR | Com várias contas, "Entrada não concluída" dizia que a conta entrou (anterior à T1) | Corrigido: "Confira a conta" |
+| D6 | T2 | dev-senior, qa-tester | IMPORTANTE | Excluir uma de duas versões deixava Antes em branco e a comparação travada, sem dizer por quê | Corrigido: volta à versão mais nova e ao relatório atual |
+| D7 | T2 | designer-ui, qa-tester | IMPORTANTE | Sem nenhuma versão legível, sumia o motivo | Corrigido |
+| D8 | T2 | designer-ui | IMPORTANTE | Dois botões principais à vista, e a linha das escolhas fora do alinhamento em janela larga | Corrigido |
+| D9 | T2 | dev-senior | MENOR | O resultado não dizia que a ordem estava invertida; falhar ou cancelar deixava o teclado sem lugar | Corrigido |
+| D10 | T2 | qa-tester | MENOR | Duas versões do mesmo minuto e comentário: os segundos aparecem nas escolhas, mas não na lista nem na pergunta de excluir | Pendente: raro, e só a linha selecionada é excluída |
 
 ## Validação no modelo real
 
 **Entrada no GitHub (T1), com o usuário:** primeira entrada e trocar de conta (a mesma e outra); com a janela minimizada, antes normal e antes maximizada; piscar para ao abrir a janela; fechar o
 navegador e cancelar; tentar fechar o PbiQuality no meio e deixar a pergunta aberta; ouvir com o Narrador.
+
+**Escolher versões (T2), com o usuário:** janela no tamanho mínimo e em 125%; lista aberta com um comentário longo; Voltar devolve o teclado ao Comparar; a roda do mouse não troca a escolha;
+ouvir o Inverter com o Narrador.
