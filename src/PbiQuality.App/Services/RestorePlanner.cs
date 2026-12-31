@@ -49,6 +49,9 @@ public sealed record RestoreItem(string Table, string Name, ModelProperty Proper
 public sealed record RestoreMeasure(MeasureWrite Saved, RestoreState State, MeasureSnapshot? Current, MeasureWrite? Back)
 {
     public bool CanRestore => Back is not null;
+
+    /// <summary>What is not as the tool created it, in pt-BR ("o DAX"): why a created measure is not deleted.</summary>
+    public IReadOnlyList<string> Differences { get; init; } = [];
 }
 
 /// <summary>Compares a backup with the open model. Pure: what is chosen then goes through <see cref="ModelWriteFlow"/>, like any write.</summary>
@@ -81,19 +84,25 @@ public static class RestorePlanner
         var there = model.AllMeasures.FirstOrDefault(m => m.LineageTag == known.LineageTag);
         return there is null ? new(saved, RestoreState.Missing, null, null)
             : saved.Created is null ? new(saved, RestoreState.AlreadyThere, there, null)
-            : IsAsCreated(there, known) ? new(saved, RestoreState.AsWritten, there, new() { Deleted = known })
-            : new(saved, RestoreState.Changed, there, null);
+            : DifferencesOf(there, known).ToList() is { Count: > 0 } differences ? new(saved, RestoreState.Changed, there, null) { Differences = differences }
+            : new(saved, RestoreState.AsWritten, there, new() { Deleted = known });
     }
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>As far as a snapshot tells: <see cref="MeasureWriter"/> looks at every property.</summary>
-    private static bool IsAsCreated(MeasureSnapshot now, NewMeasure created) =>
-        now.Name == created.Name && Same(now.Table, created.Table) && !now.IsHidden
-        && ModelWriteFlow.SameValue(ModelProperty.Expression, now.Expression, created.Expression)
-        && ModelWriteFlow.SameValue(ModelProperty.Description, now.Description ?? "", created.Description)
-        && (now.FormatString ?? "") == created.FormatString && (now.DisplayFolder ?? "") == created.DisplayFolder
-        && (now.FormatStringExpression ?? now.DetailRowsExpression ?? now.KpiTargetExpression ?? now.KpiStatusExpression ?? now.KpiTrendExpression) is null;
+    private static IEnumerable<string> DifferencesOf(MeasureSnapshot now, NewMeasure created)
+    {
+        if (now.Name != created.Name) yield return "o nome";
+        if (!Same(now.Table, created.Table)) yield return "a tabela";
+        if (!ModelWriteFlow.SameValue(ModelProperty.Expression, now.Expression, created.Expression)) yield return "o DAX";
+        if ((now.FormatString ?? "") != created.FormatString || now.FormatStringExpression is not null) yield return "o formato";
+        if ((now.DisplayFolder ?? "") != created.DisplayFolder) yield return "a pasta";
+        if (!ModelWriteFlow.SameValue(ModelProperty.Description, now.Description ?? "", created.Description)) yield return "a descrição";
+        if (now.IsHidden) yield return "a visibilidade";
+        if (now.DetailRowsExpression is not null) yield return "as linhas de detalhes";
+        if ((now.KpiTargetExpression ?? now.KpiStatusExpression ?? now.KpiTrendExpression) is not null) yield return "o KPI";
+    }
 
     private static RestoreState StateOf(ModelChange c, FoundValue now)
     {

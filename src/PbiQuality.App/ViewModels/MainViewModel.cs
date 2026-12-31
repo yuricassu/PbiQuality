@@ -288,6 +288,11 @@ public sealed partial class MainViewModel : ObservableObject
     private async void OnWritten(WriteBatch batch)
     {
         Edits.AddWrite(batch);
+        if (batch.Kind is WriteKind.Restore or WriteKind.Undo && _desk is not null)
+        {
+            _desk.OnTakenBack(batch);
+            Proposals!.OnTakenBack();
+        }
         if (batch.Kind == WriteKind.Restore || Model?.Sheet?.IsImporting == true) // its result and Desfazer are on the page of what was restored
             ShowWritePage(PageOf(batch));
         if (batch.Changes.Count > 0)
@@ -307,8 +312,16 @@ public sealed partial class MainViewModel : ObservableObject
         await ReadAgainAsync();
     }
 
+    /// <summary>A measure that came back by a backup: the page "Restaurar", made again with the model, tells it.</summary>
+    private ProposalBatch? _restored;
+
     private async void OnProposalsWritten(ProposalBatch batch)
     {
+        if (batch.Kind == WriteKind.Restore)
+        {
+            _restored = batch;
+            Proposals!.OnTakenBack();
+        }
         ModelChanged = ErrorAfterWrite = true;
         await ReadAgainAsync();
     }
@@ -584,7 +597,7 @@ public sealed partial class MainViewModel : ObservableObject
                 details = new MeasureDetailsViewModel(snapshot, writes, Edits);
                 structure = new StructureViewModel(snapshot, writes, Edits);
                 structure.Load();
-                restore = new RestoreViewModel(snapshot, instance, writes, _backups);
+                restore = new RestoreViewModel(snapshot, instance, writes, _backups, _desk is null ? null : _desk.RestoreAsync, _restored?.DatabaseId == snapshot.DatabaseId ? _restored : null);
             }
             var path = ModelIdentity.PathOf(instance);
             // After "Salvar como" the path is no longer known: what was accepted and the reports stay, for this session.
@@ -620,6 +633,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (writes is { CanDeleteColumns: true })
                 model.Deletion = new DeleteColumnsViewModel(snapshot, writes, Edits, model.Usage, _reports, _copy, Versions is { HasFile: true } versions ? versions.KeepAsync : null);
             Model = model;
+            _restored = null; // told once
             State = ShellState.Ready;
             ErrorAfterWrite = false;
             if (_desk is not null && writes is not null)
@@ -639,7 +653,11 @@ public sealed partial class MainViewModel : ObservableObject
                 FileName = Model.Instance.DisplayName;
                 State = ShellState.Ready;
                 _desk?.Resume(isStale: ErrorAfterWrite);
-                if (ErrorAfterWrite) Proposals?.OnModelStale();
+                if (ErrorAfterWrite)
+                {
+                    Proposals?.OnModelStale();
+                    Model.Restore?.OnModelStale();
+                }
                 PublishFacts(Model); // something may have changed meanwhile
             }
             else await FindAsync(autoLoad: false); // never reload on its own after the user cancels

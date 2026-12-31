@@ -5,6 +5,7 @@ using PbiQuality.Assist;
 using PbiQuality.Core;
 using PbiQuality.Core.Model;
 using PbiQuality.Core.Proposals;
+using PbiQuality.Dax;
 using PbiQuality.Tom;
 
 namespace PbiQuality.App.Services;
@@ -21,7 +22,7 @@ public delegate Task<MeasureComparison> CompareNumbers(ProposedChange change, st
 public sealed class ProposalDesk(ClaudeServices services, SynchronizationContext ui) : IProposalReview, IProposalInbox, IReportFacts, IDaxChecker
 {
     private const string NothingWritten = "Nada foi gravado", NothingRestored = "Nada foi restaurado", StillReading = "O modelo ainda está sendo lido.",
-        NotReadAgain = "O modelo foi gravado e ainda não foi lido de novo. Clique em Ler de novo.", IfChanged = "Se algo mudou no Power BI, clique em Ler de novo.";
+        NotReadAgain = "O modelo foi gravado e ainda não foi lido de novo. Clique em Ler de novo.", ReadMeanwhile = "O modelo foi lido de novo enquanto a pergunta estava aberta.", IfChanged = "Se algo mudou no Power BI, clique em Ler de novo.";
 
     /// <summary>What Claude sends waits this long for the window, which may be busy.</summary>
     internal TimeSpan Patience { get; init; } = TimeSpan.FromSeconds(10);
@@ -265,7 +266,7 @@ public sealed class ProposalDesk(ClaudeServices services, SynchronizationContext
     /// <summary>What the person said yes to is what was on the screen, and not what Claude sent meanwhile.</summary>
     private WriteFailure? ChangedOf(IReadOnlyList<Proposal> shown, Opened opened)
     {
-        if (!ReferenceEquals(_opened?.Model, opened.Model)) return new(NothingWritten, "O modelo foi lido de novo enquanto a pergunta estava aberta.", null);
+        if (!ReferenceEquals(_opened?.Model, opened.Model)) return new(NothingWritten, ReadMeanwhile, null);
         foreach (var one in shown)
         {
             var now = Find(one.Id);
@@ -279,10 +280,21 @@ public sealed class ProposalDesk(ClaudeServices services, SynchronizationContext
     {
         if (NotReady is { } why) return new(NothingRestored, why, null);
         if (_opened is not { } opened || _last is not { CanUndo: true } last) return new(NothingRestored, "Não há uma gravação deste modelo para desfazer.", null);
-        return await opened.Writes.UndoProposalsAsync(last, question,
-            async write => write.Edit is { } edit && await DaxProblemOfAsync(opened, new ProposedChange.Dax(edit), CancellationToken.None) is { } problem ? new(NothingRestored, problem, null) : null,
-            opened.ReadReports);
+        return await opened.Writes.UndoProposalsAsync(last, question, write => LookAtAsync(opened, write), opened.ReadReports);
     }
+
+    /// <summary>"Restaurar de um backup": what a backup of one measure gives back, with the same checks as Desfazer.</summary>
+    /// <param name="from">Of this model: when the backup does not say so, the user did.</param>
+    public async Task<WriteFailure?> RestoreAsync(BackupEntry from, WriteConfirmation question)
+    {
+        if (NotReady is not null || _opened is not { } opened) return new(NothingRestored, NotReady ?? StillReading, null);
+        return await opened.Writes.RestoreMeasureAsync(from, question, write => LookAtAsync(opened, write), opened.ReadReports);
+    }
+
+    /// <summary>Power BI has to take the DAX of before too: it may use something that was renamed since.</summary>
+    private async Task<WriteFailure?> LookAtAsync(Opened opened, MeasureWrite write) =>
+        !ReferenceEquals(_opened?.Model, opened.Model) ? new(NothingRestored, ReadMeanwhile, null)
+        : write.Edit is { } edit && await DaxProblemOfAsync(opened, new ProposedChange.Dax(edit), CancellationToken.None) is { } problem ? new(NothingRestored, problem, null) : null;
 
     private void OnWritten(ProposalBatch batch)
     {
@@ -295,6 +307,48 @@ public sealed class ProposalDesk(ClaudeServices services, SynchronizationContext
             _last = batch.Kind == WriteKind.Undo ? null : batch;
             Changed?.Invoke();
         }
+        else if (batch.Measure is { } back)
+        {
+            Settle(batch.DatabaseId, change => change switch
+            {
+                ProposedChange.Dax { Edit: var edit } when IsSame(edit.Table, edit.Name, back.Table, back.Name) =>
+                    back.Edit is { } now && DaxFormatter.SameCode(now.After, edit.After), // formatted since, it is still the one of Claude
+                ProposedChange.Measure { Created: var created } when created.LineageTag == back.Deleted?.LineageTag => false,
+                _ => null,
+            });
+        }
         Written?.Invoke(batch);
+    }
+
+    /// <summary>Texts were restored or undone on their own page: they may be the ones that Claude proposed.</summary>
+    public void OnTakenBack(WriteBatch batch)
+    {
+        ArgumentNullException.ThrowIfNull(batch);
+        Settle(batch.DatabaseId, change => change is ProposedChange.Text { Change: var text } && batch.Changes.FirstOrDefault(c => IsSame(c, text)) is { } now
+            ? ModelWriteFlow.SameValue(text.Property, now.After, text.After) : null);
+    }
+
+    private static bool IsSame(ModelChange a, ModelChange b) => a.Property == b.Property && IsSame(a.Table, a.Name, b.Table, b.Name);
+
+    private static bool IsSame(string table, string name, string otherTable, string otherName) =>
+        string.Equals(table, otherTable, StringComparison.OrdinalIgnoreCase) && string.Equals(name, otherName, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>After something was taken back, "written" or "undone" is what the model has now, and not what was done last to that proposal.</summary>
+    /// <param name="isThere">Null: it was not touched.</param>
+    private void Settle(string databaseId, Func<ProposedChange, bool?> isThere)
+    {
+        _all = [.. _all.Select(p => p.Status is ProposalStatus.Written or ProposalStatus.Undone && p.DatabaseId == databaseId && isThere(p.Change) is { } there
+            ? p with { Status = there ? ProposalStatus.Written : ProposalStatus.Undone } : p)];
+        // What is not there any more leaves the last write: its Desfazer is about the rest.
+        if (_last is { } last && last.DatabaseId == databaseId && last.Proposals.Where(p => isThere(p.Change) != false).ToList() is var kept && kept.Count < last.Proposals.Count)
+        {
+            NotUndone = [];
+            _last = kept.Count == 0 ? null : last with
+            {
+                Proposals = kept,
+                Texts = last.Texts is { } texts ? texts with { Changes = [.. texts.Changes.Where(c => kept.Any(p => p.Change is ProposedChange.Text { Change: var text } && IsSame(c, text)))] } : null,
+            };
+        }
+        Changed?.Invoke();
     }
 }

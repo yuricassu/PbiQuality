@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento. Quadro e textos das regras aprovados pelo usuário em 30/12/2026
-- **Em andamento agora:** T8, na esteira: a janela ligada ao pipe e às propostas
-- **Próximo passo:** o segundo pull request da T8, que restaura um backup de medida pela página Restaurar; depois, a T9
+- **Em andamento agora:** T8, na esteira: restaurar um backup de medida pela página Restaurar. A janela ligada ao pipe e às propostas está na `main`
+- **Próximo passo:** revisar e juntar o segundo pull request da T8; depois, a T9
 
 ## Objetivo
 
@@ -245,7 +245,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T5 | Gravar, backup com selo, Desfazer e Restaurar | `Tom/MeasureWriter.cs`, `ColumnReferenceScanner.cs`, `ModelWriteFlow*.cs`, `App/Services/MeasureService.cs`, `BackupStore.cs`, `BackupReader.cs`, `RestorePlanner.cs` e testes | T2 | sessão | `t5-gravar` | Integrada | [#16](https://github.com/yuricassu/PbiQuality/pull/16) |
 | T6 | Conferir o DAX no motor e calcular os números, sem gravar | `Tom/DaxQuery.cs` (o único que manda DAX ao motor), `Tom/DaxChecker.cs`, `Tom/MeasureValues.cs` e testes | T2 | esteira | `fase-18/t6-motor` | Integrada | [#20](https://github.com/yuricassu/PbiQuality/pull/20) |
 | T7 | Telas, com serviço falso | `ProposalsPage.xaml`, `ClaudeCard.xaml`, `PropertyComparison.xaml` (extraído de `VersionsPage.xaml`), ViewModels novos e testes | T2 | sessão | `t7-telas` | Integrada | [#22](https://github.com/yuricassu/PbiQuality/pull/22) |
-| T8 | Ligar as partes | `App.xaml.cs`, `MainViewModel`, `ModelViewModel`, `EditSession`, `RestoreViewModel`, `MainWindow.xaml`, `PageProvider` | T4 a T7 | esteira: arquivos de uso comum | `fase-18/t8-janela` e `fase-18/t8-restaurar` | Em andamento: a janela em testes; falta Restaurar | |
+| T8 | Ligar as partes | `App.xaml.cs`, `MainViewModel`, `ModelViewModel`, `EditSession`, `RestoreViewModel`, `MainWindow.xaml`, `PageProvider` | T4 a T7 | esteira: arquivos de uso comum | `fase-18/t8-janela` e `fase-18/t8-restaurar` | Em andamento: a janela integrada; Restaurar em testes | [#24](https://github.com/yuricassu/PbiQuality/pull/24) |
 | T9 | Instalador, extensão do Claude, textos, documentos, 3.0.0 e validação | `Installing/`, `package.ps1`, `SettingsPage.xaml`, `README.md`, `CHANGELOG.md`, skills | T3, T8 | esteira: arquivos de uso comum | `fase-18/t9-fechar` | Pendente | |
 
 ### Critérios de aceite por tarefa
@@ -303,6 +303,11 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
   - Enquanto o modelo é lido, o Claude não lê nem propõe. Se a leitura é cancelada, volta a de antes.
   - Abrir outro modelo na mesma janela desliga o Claude: o que a pessoa permitiu foi o arquivo de antes, pelo nome. As propostas dele vencem.
   - Uma proposta que a janela não aceitou em 10 s nunca entra: o Claude não ouve que falhou para achá-la lá depois.
+  Decidido em Restaurar:
+  - O backup de uma medida entra na mesma lista, por data, com uma linha só. Passa pelo `ProposalDesk`, com as conferências do Desfazer: o Power BI aceita o DAX, e nenhum relatório usa a medida que sairia.
+  - O resultado aparece na própria página, uma vez. Não há Desfazer ali: o DAX que estava no lugar vira o backup mais novo da lista. Uma medida excluída não volta.
+  - Depois de restaurar, "gravada" ou "desfeita" diz o que ficou no modelo, em cada proposta que o backup alcança, e não só na última. Se era a última gravação, o Desfazer dela sai da página de propostas.
+  - Não há atalho na página de propostas: chega-se por Formatar DAX, Ajustar medidas, Colunas e tabelas e Excluir colunas, como nos outros backups.
 - **T9**: instalar por cima da 2.3.0 e abrir pelo botão (ficou da T1); CA16 e todos os critérios no conjunto. Se o `pbiq-mcp.exe` for cortado, é preservando o `Core`,
   e os testes dele rodam contra o exe publicado: o corte simples compila e falha ao usar.
 
@@ -357,6 +362,16 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D38 | T8 | qa-tester | MENOR | A pergunta de um grupo conta também um texto que a conferência já deixou de fora: "Gravar 3 textos?" grava 2, e a tela explica depois | aceito: falha para o lado seguro |
 | D39 | T8 | qa-tester, reteste | MENOR | Um relatório adicionado enquanto os outros eram relidos, já depois do sim, ficava fora da última conferência antes de excluir uma coluna ou uma medida criada | corrigido: a conferência só termina quando leu a lista inteira como ela está, e se repete se a lista mudou enquanto a versão era guardada |
 | D40 | T8 | qa-tester, reteste | MENOR | Cancelada a releitura depois de gravar, "Gravar" seguia ligado e o aviso velho escondia o Desfazer mesmo depois de reler | corrigido |
+| D41 | T8 | dev-senior, qa-tester | IMPORTANTE | Restaurar uma medida que não era a da última gravação deixava a proposta como "gravada" para o Claude. O mesmo com nome mudado só em maiúsculas, com um texto e ao trazer de volta o que foi desfeito | corrigido |
+| D42 | T8 | dev-senior, qa-tester | MENOR | O aviso de uma restauração continuava acima do erro da seguinte | corrigido |
+| D43 | T8 | qa-tester | MENOR | Cancelada a releitura depois de restaurar, o botão seguia ligado, como no D40 | corrigido: a página pede Ler de novo |
+| D44 | T8 | qa-tester | MENOR | Sem saber onde está o arquivo aberto, a página dizia que o do backup "não existe mais no mesmo lugar", o que podia levar a confirmar um backup de outro modelo. Já estava na 2.3.0 | corrigido |
+| D45 | T8 | qa-tester | MENOR | Uma medida movida de tabela era dita excluída ou renomeada | corrigido no texto |
+| D46 | T8 | dev-senior | MENOR | Desfazer e Restaurar não recusavam uma leitura nova feita com a pergunta aberta, como Gravar recusa | corrigido nas medidas; nos textos não precisa, porque cada valor é conferido de novo no modelo aberto |
+| D47 | T8 | dev-senior | MENOR | `RestoreViewModel` cuida de três tipos de backup, com os textos misturados | pendente: extrair um objeto por tipo antes de um quarto |
+| D48 | T8 | qa-tester | MENOR | A recusa por uma anotação mostra o termo técnico "annotations" | pendente |
+| D49 | T8 | qa-tester, reteste | MENOR | Um grupo de textos restaurado aos poucos seguia inteiro no Desfazer, que culpava "alguém" pelo que a ferramenta já tinha devolvido | corrigido: o que voltou sai do grupo |
+| D50 | T8 | qa-tester, reteste | MENOR | Desfazer a restauração de textos em Ajustar medidas deixava as propostas como "desfeitas"; um DAX do Claude só reorganizado também | corrigido |
 
 ## Validação no modelo real
 
