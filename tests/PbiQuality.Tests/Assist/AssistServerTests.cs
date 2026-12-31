@@ -14,7 +14,7 @@ public class AssistServerTests
     private readonly string _name = $"pbiquality-teste-{Guid.NewGuid():N}";
     private readonly AssistWindow _window = new(AssistWindow.Read(M.Model([M.Measure("a", "1")])));
 
-    private AssistServer Server(TimeSpan? limit = null, AssistWindow? window = null) => new((window ?? _window).Answers) { PipeName = _name, TransferLimit = limit ?? TimeSpan.FromSeconds(10) };
+    private AssistServer Server(TimeSpan? limit = null, AssistWindow? window = null) => new((window ?? _window).Answers) { PipeName = _name, TransferLimit = limit ?? TimeSpan.FromSeconds(60) };
 
     private async Task<NamedPipeClientStream> ConnectAsync(int milliseconds = 30_000)
     {
@@ -25,12 +25,13 @@ public class AssistServerTests
 
     private static AssistRequest Request(string tool = AssistTools.ListReports, string arguments = "{}", int version = AssistPipe.Version) => new(version, tool, JsonDocument.Parse(arguments).RootElement);
 
-    private async Task<AssistResponse> AskAsync(AssistRequest? request = null)
+    /// <summary>Outside of the threads of xUnit, as many as the cores: with all of them busy, the server would give up between the connection and the request.</summary>
+    private Task<AssistResponse> AskAsync(AssistRequest? request = null) => Task.Run(async () =>
     {
         await using var client = await ConnectAsync();
         await AssistPipe.WriteAsync(client, request ?? Request(), default);
         return await AssistPipe.ReadAsync<AssistResponse>(client, default).WaitAsync(TimeSpan.FromSeconds(20));
-    }
+    });
 
     [Fact]
     public async Task There_is_a_pipe_only_while_it_is_on()
@@ -88,40 +89,64 @@ public class AssistServerTests
         Assert.NotNull(JsonNode.Parse(answer.Text)!["next_cursor"]);
     }
 
-    /// <summary>Silent, closed in the middle, not of this protocol, too big, and one that asks and does not read.</summary>
+    /// <summary>
+    /// Silent, closed in the middle, not of this protocol, too big, and one that asks and does not read. It once stopped for good, in a whole run with two cores, and
+    /// it was not found why (it did not happen again in 15 runs): the limit makes it say where, instead of holding every other test.
+    /// </summary>
     [Fact]
     public async Task A_bad_connection_loses_only_itself()
     {
-        await using var server = Server(TimeSpan.FromSeconds(3));
-        server.Start();
-        var open = new List<NamedPipeClientStream>();
-        for (var round = 0; round < AssistServer.Places * 3 / 4; round++) // two of each stay: more than there are places
+        var step = "start";
+        var work = Task.Run(RunAsync);
+        if (await Task.WhenAny(work, Task.Delay(TimeSpan.FromMinutes(3))) != work) Assert.Fail($"It stopped at: {Volatile.Read(ref step)}");
+        await work;
+
+        async Task RunAsync()
         {
-            open.Add(await ConnectAsync());
-            await using (var closed = await ConnectAsync()) { }
-            await using (var half = await ConnectAsync()) await TryAsync(() => half.WriteAsync(new byte[] { 50, 0, 0, 0, 1 }).AsTask());
-            await using (var garbage = await ConnectAsync()) await TryAsync(() => garbage.WriteAsync("GET / HTTP/1.1\r\n\r\n"u8.ToArray()).AsTask());
-            await using (var huge = await ConnectAsync()) await TryAsync(() => huge.WriteAsync(BitConverter.GetBytes(int.MaxValue)).AsTask());
-            var deaf = await ConnectAsync();
-            await TryAsync(() => AssistPipe.WriteAsync(deaf, Request(), default));
-            open.Add(deaf);
+            await using var server = Server(TimeSpan.FromSeconds(3));
+            server.Start();
+            var open = new List<NamedPipeClientStream>();
+            for (var round = 0; round < AssistServer.Places * 3 / 4; round++) // two of each stay: more than there are places
+            {
+                At($"silent {round}");
+                open.Add(await ConnectAsync());
+                At($"closed {round}");
+                await using (var closed = await ConnectAsync()) { }
+                At($"half {round}");
+                await using (var half = await ConnectAsync()) await TryAsync(() => half.WriteAsync(new byte[] { 50, 0, 0, 0, 1 }).AsTask());
+                At($"garbage {round}");
+                await using (var garbage = await ConnectAsync()) await TryAsync(() => garbage.WriteAsync("GET / HTTP/1.1\r\n\r\n"u8.ToArray()).AsTask());
+                At($"huge {round}");
+                await using (var huge = await ConnectAsync()) await TryAsync(() => huge.WriteAsync(BitConverter.GetBytes(int.MaxValue)).AsTask());
+                At($"deaf, connecting {round}");
+                var deaf = await ConnectAsync();
+                At($"deaf, writing {round}");
+                await TryAsync(() => AssistPipe.WriteAsync(deaf, Request(), default));
+                open.Add(deaf);
+            }
+            At("a good one");
+            Assert.False((await AskAsync()).IsError);
+            At("closing the clients");
+            foreach (var client in open) await client.DisposeAsync();
+            At("every place");
+            await EveryPlaceAnswersAsync();
+            At("closing the server");
         }
-        Assert.False((await AskAsync()).IsError);
-        foreach (var client in open) await client.DisposeAsync();
-        await EveryPlaceAnswersAsync();
+
+        void At(string now) => Volatile.Write(ref step, now);
 
         // The server may cut it before it ends: that is what is expected of it.
         static async Task TryAsync(Func<Task> write) { try { await write(); } catch (IOException) { } }
     }
 
     /// <summary>All of them connected at the same time: a place that was lost would make the last ones wait for nothing.</summary>
-    private async Task EveryPlaceAnswersAsync()
+    private Task EveryPlaceAnswersAsync() => Task.Run(async () =>
     {
         var clients = await Task.WhenAll(Enumerable.Range(0, AssistServer.Places).Select(_ => ConnectAsync()));
         foreach (var client in clients) await AssistPipe.WriteAsync(client, Request(), default);
         foreach (var client in clients) Assert.False((await AssistPipe.ReadAsync<AssistResponse>(client, default).WaitAsync(TimeSpan.FromSeconds(30))).IsError);
         foreach (var client in clients) await client.DisposeAsync();
-    }
+    });
 
     /// <summary>Who comes and leaves before the server waits for it: that end of the pipe takes nobody else, and another has to be opened.</summary>
     [Fact]

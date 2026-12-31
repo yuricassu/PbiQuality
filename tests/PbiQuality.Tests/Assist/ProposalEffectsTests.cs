@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using PbiQuality.Analysis.Usage;
 using PbiQuality.Assist;
 using PbiQuality.Core;
@@ -198,8 +197,10 @@ public class ProposalEffectsTests
         var model = M.Model([.. Enumerable.Range(0, 6000).Select(i => M.Measure($"m{i}", $"CALCULATE ( SUM ( vendas[valor] ), FILTER ( vendas, vendas[qtd] > {i} ) ) / [m{Math.Max(0, i - 1)}]"))]);
         var effects = new ProposalEffects(Facts(model, null, Report("Vendas.pbix", [.. Enumerable.Range(0, 300).Select(i => Shows($"m{i}", $"Página {i % 20}", $"Cartão {i}"))])));
         effects.WarningsOf(Dax("m1", "1", model));
-        var clock = Stopwatch.StartNew();
-        for (var i = 1; i <= 5; i++) { effects.ImpactOf(Dax($"m{i}", "1", model)); effects.WarningsOf(Dax($"m{i}", "1", model)); }
-        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(20), $"{clock.Elapsed}"); // about 2 s; comparing every finding with all the others took more than 40
+        var time = ThreadTime.Of(() =>
+        {
+            for (var i = 1; i <= 5; i++) { effects.ImpactOf(Dax($"m{i}", "1", model)); effects.WarningsOf(Dax($"m{i}", "1", model)); }
+        });
+        Assert.True(time < TimeSpan.FromSeconds(20), $"{time}"); // about 2 s; comparing every finding with all the others took more than 40
     }
 }

@@ -130,8 +130,9 @@ public sealed class IgnoreStoreTests : IDisposable
         var held = new FileStream(SavedFile, FileMode.Open, FileAccess.Read, FileShare.Read);
 
         var change = Add(Model, Entry("b"));
-        await Task.Delay(150);
-        held.Dispose();
+        // In a thread of its own: after an await it would wait for one of xUnit, and with all of them busy the file could be held for longer than the tries.
+        var release = new Thread(() => { Thread.Sleep(150); held.Dispose(); });
+        release.Start();
         await change;
 
         Assert.Equal(2, (await _store.LoadAsync(Model)).Count);
