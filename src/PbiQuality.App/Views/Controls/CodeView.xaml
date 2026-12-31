@@ -38,12 +38,17 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border Background="{TemplateBinding Background}">
+                        <Grid>
+                            <!-- The ones of the theme for a ground are olive and brown in the dark -->
+                            <Rectangle x:Name="Tint" Fill="{TemplateBinding Background}" Opacity="0.2" />
                             <Border x:Name="Mark" BorderThickness="1" BorderBrush="Transparent">
                                 <ContentPresenter />
                             </Border>
-                        </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Kind}" Value="Fold">
+                                <Setter TargetName="Tint" Property="Opacity" Value="1" />
+                            </DataTrigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="Mark" Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
                             </Trigger>
@@ -56,10 +61,10 @@
             </Setter>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Kind}" Value="Removed">
-                    <Setter Property="Background" Value="{DynamicResource SystemFillColorCriticalBackgroundBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource SystemFillColorCriticalBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Kind}" Value="Added">
-                    <Setter Property="Background" Value="{DynamicResource SystemFillColorSuccessBackgroundBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource SystemFillColorSuccessBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Kind}" Value="Fold">
                     <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
@@ -92,7 +97,7 @@
         <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="480" Visibility="{Binding EmptyTitle, Converter={StaticResource EmptyToCollapsed}}">
             <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="40" HorizontalAlignment="Center" Margin="0,0,0,12" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
             <ui:TextBlock FontTypography="BodyStrong" HorizontalAlignment="Center" Text="{Binding EmptyTitle}" />
-            <ui:TextBlock FontTypography="Body" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0" Text="{Binding CountsText}" Visibility="{Binding CountsText, Converter={StaticResource EmptyToCollapsed}}" />
+            <ui:TextBlock FontTypography="Body" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0" Text="{Binding CountsHelp}" Visibility="{Binding CountsHelp, Converter={StaticResource EmptyToCollapsed}}" />
         </StackPanel>
 
         <Grid Grid.Row="1" Visibility="{Binding HasFiles, Converter={StaticResource BoolToVisibility}}">
@@ -105,8 +110,8 @@
                 <ui:TextBlock DockPanel.Dock="Top" FontTypography="BodyStrong" TextWrapping="Wrap" Margin="0,0,0,8" Text="{Binding Summary}" />
                 <ui:TextBox DockPanel.Dock="Top" Margin="0,0,0,8" PlaceholderText="Buscar arquivo" Icon="{ui:SymbolIcon Search24}" ClearButtonEnabled="True"
                             Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" AutomationProperties.Name="Buscar tabela, página ou arquivo" />
-                <ui:TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Caption}" Margin="0,8,0,0" Text="{Binding CountsText}" Visibility="{Binding CountsText, Converter={StaticResource EmptyToCollapsed}}" />
-                <CheckBox DockPanel.Dock="Bottom" Margin="0,8,0,0" IsChecked="{Binding ShowsMinor}" Visibility="{Binding MinorText, Converter={StaticResource EmptyToCollapsed}}" AutomationProperties.Name="{Binding MinorText}">
+                <ui:TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Caption}" Margin="0,8,0,0" Text="{Binding CountsText}" ToolTip="{Binding CountsHelp}" AutomationProperties.HelpText="{Binding CountsHelp}" Visibility="{Binding CountsText, Converter={StaticResource EmptyToCollapsed}}" />
+                <CheckBox DockPanel.Dock="Bottom" Margin="0,4,0,0" IsChecked="{Binding ShowsMinor}" Visibility="{Binding MinorText, Converter={StaticResource EmptyToCollapsed}}" ToolTip="{Binding MinorHelp}" AutomationProperties.Name="{Binding MinorText}" AutomationProperties.HelpText="{Binding MinorHelp}">
                     <ui:TextBlock Style="{StaticResource Caption}" Text="{Binding MinorText}" />
                 </CheckBox>
                 <ui:TextBlock DockPanel.Dock="Top" FontTypography="Body" TextWrapping="Wrap" Margin="0,8" Text="{Binding NoneText}" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" />

@@ -105,12 +105,12 @@ public sealed partial class CodeViewModel : ObservableObject
         var shown = _all.Count(f => !f.Change.IsMinor);
         Summary = _all.Count == 0 ? null : $"{TableItem.Plural(shown, DaxOnlyText is null ? "arquivo mudou" : "fórmula mudou", DaxOnlyText is null ? "arquivos mudaram" : "fórmulas mudaram")}: +{_all.Sum(f => f.Change.Diff.Added):N0} −{_all.Sum(f => f.Change.Diff.Removed):N0} linhas{(_all.Any(f => f.Change.Diff.IsWhole) ? ", no máximo" : "")}";
         var minor = _all.Count - shown;
-        MinorText = minor == 0 ? null : minor == 1 ? "Mostrar também 1 arquivo em que só mudou o fim das linhas ou a página aberta" : $"Mostrar também {minor} arquivos em que só mudou o fim das linhas ou a página aberta";
-        var notes = new List<string>();
-        if (read.Same > 0) notes.Add(read.Same == 1 ? "1 arquivo é igual nas duas." : $"{read.Same:N0} arquivos são iguais nas duas.");
-        if (read.LeftOutBefore + read.LeftOutAfter > 0)
-            notes.Add($"Ficaram de fora {TableItem.Plural(read.LeftOutBefore, "arquivo", "arquivos")} de Antes e {read.LeftOutAfter} de Depois, como consultas DAX salvas e visuais próprios: neles ninguém procura senhas.");
-        CountsText = notes.Count == 0 ? null : string.Join(" ", notes);
+        MinorText = minor == 0 ? null : $"Mostrar {minor} sem efeito no relatório";
+        MinorHelp = minor == 0 ? null : $"{TableItem.Plural(minor, "arquivo em que só mudou", "arquivos em que só mudou")} o fim das linhas ou a página que estava aberta.";
+        var leftOut = Math.Max(read.LeftOutBefore, read.LeftOutAfter);
+        CountsText = read.Same + leftOut == 0 ? null : string.Join(" · ", new[] { read.Same > 0 ? TableItem.Plural(read.Same, "igual", "iguais") : null, leftOut > 0 ? $"{leftOut} fora da comparação" : null }.OfType<string>());
+        CountsHelp = leftOut == 0 ? null
+            : $"Ficaram de fora {TableItem.Plural(read.LeftOutBefore, "arquivo", "arquivos")} de Antes e {read.LeftOutAfter} de Depois, como consultas DAX salvas, scripts e visuais próprios: neles o PbiQuality não procura senhas.";
         OnPropertyChanged(nameof(HasFiles));
         OnPropertyChanged(nameof(EmptyTitle));
         Apply();
@@ -120,7 +120,9 @@ public sealed partial class CodeViewModel : ObservableObject
 
     [ObservableProperty] private string? _summary;
     [ObservableProperty] private string? _countsText;
+    [ObservableProperty] private string? _countsHelp;
     [ObservableProperty] private string? _minorText;
+    [ObservableProperty] private string? _minorHelp;
 
     [ObservableProperty] private bool _showsMinor;
     partial void OnShowsMinorChanged(bool value) => Apply();

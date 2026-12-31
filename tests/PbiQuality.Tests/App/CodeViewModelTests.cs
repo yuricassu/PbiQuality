@@ -89,9 +89,8 @@ public class CodeViewModelTests
         var vm = await Loaded(Change("ordem", ["a"], ["b"], CodeGroup.Pages, isMinor: true), Change("Página", ["a"], ["b", "c"], CodeGroup.Pages), Change("Vendas", ["a"], ["b"]));
         Assert.Equal(["Vendas", "Página"], vm.Files.Select(f => f.Title));
         Assert.StartsWith("2 arquivos mudaram: ", vm.Summary);
-        Assert.StartsWith("Mostrar também 1 arquivo", vm.MinorText);
-        Assert.Contains("5 arquivos são iguais", vm.CountsText);
-        Assert.Contains("1 arquivo de Antes e 2 de Depois", vm.CountsText);
+        Assert.Equal(("Mostrar 1 sem efeito no relatório", "5 iguais · 2 fora da comparação"), (vm.MinorText, vm.CountsText));
+        Assert.Contains("1 arquivo de Antes e 2 de Depois", vm.CountsHelp);
         vm.ShowsMinor = true;
         Assert.Equal("Sem efeito no relatório", vm.Files[^1].Group);
 
