@@ -288,6 +288,11 @@ public sealed partial class MainViewModel : ObservableObject
     private async void OnWritten(WriteBatch batch)
     {
         Edits.AddWrite(batch);
+        if (batch.Kind == WriteKind.Restore && _desk is not null)
+        {
+            _desk.OnRestored(batch);
+            Proposals!.OnRestored();
+        }
         if (batch.Kind == WriteKind.Restore || Model?.Sheet?.IsImporting == true) // its result and Desfazer are on the page of what was restored
             ShowWritePage(PageOf(batch));
         if (batch.Changes.Count > 0)
@@ -312,7 +317,11 @@ public sealed partial class MainViewModel : ObservableObject
 
     private async void OnProposalsWritten(ProposalBatch batch)
     {
-        if (batch.Kind == WriteKind.Restore) _restored = batch;
+        if (batch.Kind == WriteKind.Restore)
+        {
+            _restored = batch;
+            Proposals!.OnRestored();
+        }
         ModelChanged = ErrorAfterWrite = true;
         await ReadAgainAsync();
     }
@@ -644,7 +653,11 @@ public sealed partial class MainViewModel : ObservableObject
                 FileName = Model.Instance.DisplayName;
                 State = ShellState.Ready;
                 _desk?.Resume(isStale: ErrorAfterWrite);
-                if (ErrorAfterWrite) Proposals?.OnModelStale();
+                if (ErrorAfterWrite)
+                {
+                    Proposals?.OnModelStale();
+                    Model.Restore?.OnModelStale();
+                }
                 PublishFacts(Model); // something may have changed meanwhile
             }
             else await FindAsync(autoLoad: false); // never reload on its own after the user cancels

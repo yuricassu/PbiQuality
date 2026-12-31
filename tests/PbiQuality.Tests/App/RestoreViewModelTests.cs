@@ -104,6 +104,19 @@ public class RestoreViewModelTests
     }
 
     [Fact]
+    public async Task What_helps_to_know_the_origin_does_not_say_that_a_file_is_gone_when_nobody_looked()
+    {
+        var backup = Entry(20, BackupOrigin.Unknown, Format("a", "", "#,0"));
+        var s = new Services { List = new BackupList([backup with { Backup = backup.Backup with { FilePath = @"C:\y\vendas.pbix" } }], 0) };
+        foreach (var (path, says) in new[] { (Open, "que não existe mais no mesmo lugar."), (null, "Não deu para saber onde está o arquivo aberto, para comparar.") })
+        {
+            var vm = new RestoreViewModel(Model, Pbi with { FilePath = path }, new ModelWriteFlow(Model, Pbi, s, s, s), s);
+            await vm.LoadAsync();
+            Assert.EndsWith(says, vm.Selected!.OriginHelp);
+        }
+    }
+
+    [Fact]
     public async Task A_backup_of_a_measure_without_the_seal_is_shown_and_not_restored()
     {
         var s = new Services { List = new BackupList([], 0) { Measures = [MeasureEntry(22, BackupOrigin.ThisFile, Wrote("a", "2", "1"), isTrusted: false)] } };

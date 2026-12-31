@@ -12,7 +12,8 @@ namespace PbiQuality.App.ViewModels;
 
 /// <summary>One backup of the list.</summary>
 /// <param name="matches">How many of its objects are in the open model.</param>
-public sealed class BackupRow(BackupEntry entry, int matches, int objects)
+/// <param name="isPathKnown">Of the open file: without it, nobody looked for the one of the backup.</param>
+public sealed class BackupRow(BackupEntry entry, int matches, int objects, bool isPathKnown = true)
 {
     public BackupEntry Entry { get; } = entry;
     public int Matches { get; } = matches;
@@ -44,7 +45,8 @@ public sealed class BackupRow(BackupEntry entry, int matches, int objects)
     /// <summary>Why it is not known to be of this file.</summary>
     public string? OriginText => !IsUnknown ? null
         : Entry.Backup.FilePath is null ? $"Guarda só o nome {Entry.Backup.File}, sem o caminho do arquivo."
-        : $"Veio de {Entry.Backup.File}, que não existe mais no mesmo lugar.";
+        : isPathKnown ? $"Veio de {Entry.Backup.File}, que não existe mais no mesmo lugar."
+        : $"Veio de {Entry.Backup.File}. Não deu para saber onde está o arquivo aberto, para comparar.";
 
     /// <summary>What helps the user to answer whether it is of this model.</summary>
     public string? OriginHelp => IsUnknown ? $"{char.ToUpperInvariant(MatchText[0])}{MatchText[1..]}. {OriginText}" : null;
@@ -147,8 +149,20 @@ public sealed partial class RestoreViewModel : ObservableObject
     }
 
     /// <summary>The result of restoring a measure. The other backups have theirs on the page of what they changed.</summary>
-    public ProposalNotice? Restored { get; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RestoredName))]
+    private ProposalNotice? _restored;
     public string? RestoredName => Restored?.ToString();
+
+    /// <summary>The model was written and the reading after it was cancelled: what is compared here is from before.</summary>
+    public void OnModelStale()
+    {
+        _isStale = true;
+        OnPropertyChanged(nameof(Hint));
+        RestoreCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool _isStale;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasList), nameof(IsEmpty))]
@@ -222,15 +236,16 @@ public sealed partial class RestoreViewModel : ObservableObject
     private (IReadOnlyList<BackupRow> Rows, int Foreign) RowsOf(BackupList list)
     {
         var values = new ModelValues(_snapshot);
+        var isPathKnown = ModelIdentity.PathOf(_instance) is not null;
         var all = _restoreMeasure is null || list.Measures.Count == 0 ? list.Backups
             : list.Backups.Concat(list.Measures).OrderByDescending(b => b.Backup.CreatedAt).ThenByDescending(b => b.Path, StringComparer.OrdinalIgnoreCase).ToList();
         var rows = all.Select(b =>
         {
             if (b.Backup.Measure is { } measure)
-                return new BackupRow(b, RestorePlanner.Plan(measure, _snapshot).Current is not null || measure.Deleted is not null && _snapshot.FindTable(measure.Table) is not null ? 1 : 0, 1);
-            if (b.Backup.Removals is { } columns) return new BackupRow(b, columns.Count(c => _snapshot.FindTable(c.Table) is not null), columns.Count);
+                return new BackupRow(b, RestorePlanner.Plan(measure, _snapshot).Current is not null || measure.Deleted is not null && _snapshot.FindTable(measure.Table) is not null ? 1 : 0, 1, isPathKnown);
+            if (b.Backup.Removals is { } columns) return new BackupRow(b, columns.Count(c => _snapshot.FindTable(c.Table) is not null), columns.Count, isPathKnown);
             var objects = b.Backup.Changes.DistinctBy(c => (ModelChange.KindOf(c.Property), c.Table.ToUpperInvariant(), c.Name.ToUpperInvariant())).ToList();
-            return new BackupRow(b, objects.Count(c => values.Find(c.Table, c.Name, c.Property) is not null), objects.Count);
+            return new BackupRow(b, objects.Count(c => values.Find(c.Table, c.Name, c.Property) is not null), objects.Count, isPathKnown);
         }).ToList();
         var shown = rows.Where(r => !r.IsUnknown || r.Matches > 0).OrderBy(r => r.IsUnknown).ToList();
         return (shown, rows.Count - shown.Count);
@@ -317,7 +332,7 @@ public sealed partial class RestoreViewModel : ObservableObject
     public string MarkedText => IsMeasure ? $"{MarkedCount} de 1 medida marcada" : IsRemoval ? $"{MarkedCount} de {TableItem.Plural(Rows.Count(r => r.CanSelect), "coluna marcada", "colunas marcadas")}" : $"{MarkedCount} de {TableItem.Plural(Rows.Count(r => r.CanSelect), "valor marcado", "valores marcados")}";
 
     /// <summary>Why the button is off, or null.</summary>
-    public string? Hint => !CanMark ? NothingText
+    public string? Hint => _isStale ? "O modelo foi gravado e ainda não foi lido de novo. Clique em Ler de novo." : !CanMark ? NothingText
         : NeedsConfirmation && !IsOriginConfirmed ? "Confirme que o backup é deste modelo."
         : _markedTogether is not null ? _markedTogether
         : MarkedCount == 0 ? "Marque o que quer restaurar."
@@ -356,7 +371,7 @@ public sealed partial class RestoreViewModel : ObservableObject
 
     // ---- Writing ----
 
-    private bool CanRestore() => !IsWriting && MarkedCount > 0 && (!NeedsConfirmation || IsOriginConfirmed);
+    private bool CanRestore() => !IsWriting && !_isStale && MarkedCount > 0 && (!NeedsConfirmation || IsOriginConfirmed);
 
     [RelayCommand(CanExecute = nameof(CanRestore))]
     private async Task RestoreAsync()
@@ -371,7 +386,7 @@ public sealed partial class RestoreViewModel : ObservableObject
         if (backup.Entry.Backup.IsRemoval)
         {
             var columns = Marked.OfType<RemovedColumnRow>().Select(r => r.Column).ToList();
-            var from = $"Backup de {backup.When}." + (backup.IsUnknown ? $" Ele não diz de que arquivo é. Você confirmou que é deste modelo: {backup.MatchText}." : "");
+            var from = $"Backup de {backup.When}." + (backup.IsUnknown ? $" Não deu para saber de que arquivo ele é. Você confirmou que é deste modelo: {backup.MatchText}." : "");
             var problem = await _writes.RestoreColumnsAsync(backup.Entry, columns,
                 DeleteColumnsViewModel.RecreationQuestion(columns, $"Recriar {TableItem.Plural(columns.Count, "coluna", "colunas")}?", from));
             if (problem is not null) ShowError(problem.Title, problem.Message, problem.Detail);
@@ -386,7 +401,7 @@ public sealed partial class RestoreViewModel : ObservableObject
             parts.Add($"Atenção: {TableItem.Plural(newer, "valor mudou depois deste backup e será substituído", "valores mudaram depois deste backup e serão substituídos")}.");
         if (marked.Where(r => r.LosesComments).Select(r => r.Reference).ToList() is { Count: > 0 } lost)
             parts.Add($"Comentários do DAX atual que não estão no backup vão se perder: {string.Join(", ", lost.Take(5))}{(lost.Count > 5 ? $" e mais {lost.Count - 5}" : "")}.");
-        if (backup.IsUnknown) parts.Add($"O backup não diz de que arquivo é. Você confirmou que é deste modelo: {backup.MatchText}.");
+        if (backup.IsUnknown) parts.Add($"Não deu para saber de que arquivo é o backup. Você confirmou que é deste modelo: {backup.MatchText}.");
         parts.Add("Antes, os valores atuais vão para um backup novo. O Ctrl+Z do Power BI não desfaz: use Desfazer aqui. Depois, salve o arquivo no Power BI Desktop.");
 
         var n = TableItem.Plural(marked.Count, "valor", "valores");
@@ -398,5 +413,5 @@ public sealed partial class RestoreViewModel : ObservableObject
     private static string Short(string text) => ValueRow.OneLine(text, 60);
 
     private void ShowError(string title, string message, Exception? detail) =>
-        (ErrorTitle, ErrorMessage, ErrorDetail) = (title, message, detail is null ? null : $"{detail.GetType().Name}: {detail.Message}");
+        (Restored, ErrorTitle, ErrorMessage, ErrorDetail) = (null, title, message, detail is null ? null : $"{detail.GetType().Name}: {detail.Message}");
 }

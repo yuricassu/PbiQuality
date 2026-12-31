@@ -204,7 +204,7 @@ internal static class ProposalText
             parts.Add("A medida volta ao DAX que está no backup, e os números dos visuais que a usam podem mudar.");
             if (plan.State == RestoreState.Changed) parts.Add("Atenção: o DAX mudou depois deste backup, e essa mudança será substituída.");
         }
-        if (isUnknown) parts.Add("O backup não diz de que arquivo é. Você confirmou que é deste modelo.");
+        if (isUnknown) parts.Add("Não deu para saber de que arquivo é o backup. Você confirmou que é deste modelo.");
         parts.Add(plan.Saved.Created is not null ? $"A definição dela vai para um backup, mas a ferramenta não cria a medida de novo. O Ctrl+Z do Power BI não desfaz. {Keep}"
             : $"O DAX atual vai para um backup novo, e dá para voltar a ele por esta mesma página. O Ctrl+Z do Power BI não desfaz. {Keep}");
         return plan.Saved.Created is not null

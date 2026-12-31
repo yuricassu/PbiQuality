@@ -306,7 +306,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
   Decidido em Restaurar:
   - O backup de uma medida entra na mesma lista, por data, com uma linha só. Passa pelo `ProposalDesk`, com as conferências do Desfazer: o Power BI aceita o DAX, e nenhum relatório usa a medida que sairia.
   - O resultado aparece na própria página, uma vez. Não há Desfazer ali: o DAX que estava no lugar vira o backup mais novo da lista. Uma medida excluída não volta.
-  - Restaurar a medida da última gravação tira o Desfazer da página de propostas, e a proposta passa a "desfeita" para o Claude.
+  - Depois de restaurar, "gravada" ou "desfeita" diz o que ficou no modelo, em cada proposta que o backup alcança, e não só na última. Se era a última gravação, o Desfazer dela sai da página de propostas.
   - Não há atalho na página de propostas: chega-se por Formatar DAX, Ajustar medidas, Colunas e tabelas e Excluir colunas, como nos outros backups.
 - **T9**: instalar por cima da 2.3.0 e abrir pelo botão (ficou da T1); CA16 e todos os critérios no conjunto. Se o `pbiq-mcp.exe` for cortado, é preservando o `Core`,
   e os testes dele rodam contra o exe publicado: o corte simples compila e falha ao usar.
@@ -362,6 +362,14 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D38 | T8 | qa-tester | MENOR | A pergunta de um grupo conta também um texto que a conferência já deixou de fora: "Gravar 3 textos?" grava 2, e a tela explica depois | aceito: falha para o lado seguro |
 | D39 | T8 | qa-tester, reteste | MENOR | Um relatório adicionado enquanto os outros eram relidos, já depois do sim, ficava fora da última conferência antes de excluir uma coluna ou uma medida criada | corrigido: a conferência só termina quando leu a lista inteira como ela está, e se repete se a lista mudou enquanto a versão era guardada |
 | D40 | T8 | qa-tester, reteste | MENOR | Cancelada a releitura depois de gravar, "Gravar" seguia ligado e o aviso velho escondia o Desfazer mesmo depois de reler | corrigido |
+| D41 | T8 | dev-senior, qa-tester | IMPORTANTE | Restaurar uma medida que não era a da última gravação deixava a proposta como "gravada" para o Claude. O mesmo com nome mudado só em maiúsculas, com um texto e ao trazer de volta o que foi desfeito | corrigido |
+| D42 | T8 | dev-senior, qa-tester | MENOR | O aviso de uma restauração continuava acima do erro da seguinte | corrigido |
+| D43 | T8 | qa-tester | MENOR | Cancelada a releitura depois de restaurar, o botão seguia ligado, como no D40 | corrigido: a página pede Ler de novo |
+| D44 | T8 | qa-tester | MENOR | Sem saber onde está o arquivo aberto, a página dizia que o do backup "não existe mais no mesmo lugar", o que podia levar a confirmar um backup de outro modelo. Já estava na 2.3.0 | corrigido |
+| D45 | T8 | qa-tester | MENOR | Uma medida movida de tabela era dita excluída ou renomeada | corrigido no texto |
+| D46 | T8 | dev-senior | MENOR | Desfazer e Restaurar não recusavam uma leitura nova feita com a pergunta aberta, como Gravar recusa | corrigido |
+| D47 | T8 | dev-senior | MENOR | `RestoreViewModel` cuida de três tipos de backup, com os textos misturados | pendente: extrair um objeto por tipo antes de um quarto |
+| D48 | T8 | qa-tester | MENOR | A recusa por uma anotação mostra o termo técnico "annotations" | pendente |
 
 ## Validação no modelo real
 

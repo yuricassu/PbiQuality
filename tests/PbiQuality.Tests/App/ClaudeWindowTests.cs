@@ -537,6 +537,124 @@ public sealed class ClaudeWindowTests : IDisposable
         window.Vm.Close();
     });
 
+    private static async Task RestoreOnceAsync(Window window, Func<BackupRow, bool> which)
+    {
+        var page = await RestoreAsync(window);
+        page.Selected = page.Items.First(which);
+        foreach (var row in page.Rows) row.IsSelected = true;
+        Assert.True(page.RestoreCommand.CanExecute(null), page.Hint);
+        await page.RestoreCommand.ExecuteAsync(null);
+        Assert.Null(page.ErrorMessage);
+        await window.QuietAsync();
+    }
+
+    [Fact]
+    public Task What_Claude_reads_of_a_proposal_follows_what_a_backup_gave_back() => UiThread.Run(async () =>
+    {
+        var window = await new Window(_folder).OnAsync();
+        await window.QuietAsync();
+        foreach (var (name, dax) in new[] { ("Total", "1"), ("Total", "2"), ("Meta", "11") })
+        {
+            await window.ProposeAsync(Dax(name, dax));
+            await window.ClickWriteAsync(name);
+            await window.QuietAsync();
+        }
+        Assert.Equal(["written", "written", "written"], await window.StatusesAsync());
+
+        await RestoreOnceAsync(window, b => b.Entry.Backup.Measure!.Edit is { Name: "Total", After: "2" }); // back to 1, and it is not the last write
+        Assert.Equal("1", window.Measures["Total"].Expression);
+        Assert.Equal(["written", "undone", "written"], await window.StatusesAsync());
+        Assert.True(window.Page.ShowUndo); // of Meta
+
+        await RestoreOnceAsync(window, b => b.Entry.Backup.Measure!.Edit is { Name: "Total", After: "1", Before: not "2" });
+        Assert.Equal(["undone", "undone", "written"], await window.StatusesAsync());
+
+        await window.Page.UndoCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        Assert.Contains("voltou ao DAX de antes", window.Page.Notice!.Message);
+        await RestoreOnceAsync(window, b => b.Entry.Backup.TakenBackBy == WriteKind.Undo); // and the undone comes back
+        Assert.Equal(("11", null), (window.Measures["Meta"].Expression, window.Page.Notice));
+        Assert.Equal(["undone", "undone", "written"], await window.StatusesAsync());
+        window.Vm.Close();
+    });
+
+    [Fact]
+    public Task A_name_in_another_case_and_a_text_are_the_same_ones() => UiThread.Run(async () =>
+    {
+        var window = await new Window(_folder).OnAsync();
+        await window.QuietAsync();
+        await window.ProposeAsync(Dax("Total", "1"), Description("Meta", "O que se espera vender."));
+        await window.ClickWriteAsync("Total");
+        window.Measures["Total"].Name = "TOTAL";
+        await window.Vm.ReloadCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        await RestoreOnceAsync(window, b => b.Entry.Backup.Measure is not null);
+        Assert.Equal((false, null), (window.Page.ShowUndo, window.Page.Notice));
+        Assert.Equal(["undone", "waiting"], await window.StatusesAsync());
+
+        await window.ClickWriteAsync("Meta");
+        await window.QuietAsync();
+        Assert.True(window.Page.ShowUndo);
+        await RestoreOnceAsync(window, b => b.Entry.Backup.Measure is null);
+        Assert.Equal(("", false, null), (window.Measures["Meta"].Description ?? "", window.Page.ShowUndo, window.Page.Notice));
+        Assert.Equal(["undone", "undone"], await window.StatusesAsync());
+        window.Vm.Close();
+    });
+
+    [Theory]
+    [InlineData("fails")]
+    [InlineData("is cancelled")]
+    [InlineData("is of another model")]
+    public Task The_result_of_a_restore_waits_for_a_good_reading_of_the_same_model(string reading) => UiThread.Run(async () =>
+    {
+        var window = await new Window(_folder).OnAsync();
+        await window.QuietAsync();
+        await window.ProposeAsync(Dax("Total", "1"));
+        await window.ClickWriteAsync("Total");
+        await window.QuietAsync();
+        var page = await RestoreAsync(window);
+        window.BeforeRead = reading == "is cancelled" ? () => Task.Delay(Timeout.Infinite) : () => throw new IOException("sem resposta");
+        await page.RestoreCommand.ExecuteAsync(null);
+        Assert.Equal("SUM ( Vendas[Valor] )", window.Measures["Total"].Expression);
+        if (reading == "is cancelled")
+        {
+            await UiThread.Until(() => window.Vm.CancelCommand.CanExecute(null));
+            window.Vm.CancelCommand.Execute(null);
+            await UiThread.Until(() => window.Vm.IsReady);
+            Assert.Equal((false, true), (page.RestoreCommand.CanExecute(null), page.Hint!.Contains("Clique em Ler de novo.")));
+        }
+        else await UiThread.Until(() => window.Vm.IsError);
+
+        window.BeforeRead = null;
+        if (reading == "is of another model") window.Model = Window.NewModel("outro");
+        await window.Vm.ReloadCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        Assert.Equal(reading != "is of another model", (await RestoreAsync(window)).RestoredName?.StartsWith("DAX de Total restaurado.") == true);
+        await window.Vm.ReloadCommand.ExecuteAsync(null);
+        Assert.Null((await RestoreAsync(window)).RestoredName);
+        window.Vm.Close();
+    });
+
+    [Fact]
+    public Task The_result_leaves_when_another_one_fails() => UiThread.Run(async () =>
+    {
+        var window = await new Window(_folder).OnAsync();
+        await window.QuietAsync();
+        await window.ProposeAsync(Dax("Total", "1"));
+        await window.ClickWriteAsync("Total");
+        await window.QuietAsync();
+        await RestoreOnceAsync(window, _ => true);
+        var page = await RestoreAsync(window);
+        Assert.NotNull(page.RestoredName);
+        window.Yes = false;
+        await page.RestoreCommand.ExecuteAsync(null);
+        Assert.NotNull(page.RestoredName); // only cancelled
+        window.DaxProblem = new(DaxProblemKind.Syntax);
+        await page.RestoreCommand.ExecuteAsync(null);
+        Assert.Equal((null, "Nada foi restaurado"), (page.RestoredName, page.ErrorTitle));
+        window.Vm.Close();
+    });
+
     // ---- From the reviews of T8 ----
 
     [Fact]

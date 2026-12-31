@@ -48,7 +48,6 @@ public sealed partial class ProposalsViewModel : ObservableObject
     private ProposalNotice? _problem, _last;
     private List<string>? _notes;
     private bool _lookWaits;
-    private bool _canUndoLast;
     private int _arrived;
 
     /// <param name="wait">Task.Delay; a test does not wait.</param>
@@ -75,6 +74,12 @@ public sealed partial class ProposalsViewModel : ObservableObject
     }
 
     private string? _databaseId;
+
+    /// <summary>A backup was restored: "gravado" or "desfeita", said of the last write, may not be true any more.</summary>
+    public void OnRestored()
+    {
+        if (_review.LastWritten.Count == 0) SetNotice(_problem, null);
+    }
 
     /// <summary>What is on the screen is not what the model has any more: the open one says so, instead of only when it is clicked.</summary>
     public void OnModelStale() => _ = LookAsync(Selected);
@@ -120,8 +125,6 @@ public sealed partial class ProposalsViewModel : ObservableObject
     private void OnChanged()
     {
         var notes = Refresh();
-        if (!IsBusy && _canUndoLast && _review.LastWritten.Count == 0) SetNotice(_problem, null); // it came back by a backup: "gravado" is not true any more
-        _canUndoLast = _review.LastWritten.Count > 0;
         if (_notes is not null) _notes.AddRange(notes); // told with the result of what the user asked for
         else if (notes.Count > 0) Say(string.Join(" ", notes));
     }
