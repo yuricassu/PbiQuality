@@ -38,5 +38,5 @@ public sealed class MeasureBackupRow(RestoreMeasure plan, bool isTrusted, Action
         : IsWarning ? "Mudou depois deste backup. Restaurar descarta essa mudança."
         : "Ainda está como a ferramenta gravou. Os números mudam junto com o DAX.";
 
-    public override string AccessibleName => $"{Reference}, tabela {Table}, {char.ToLowerInvariant(What[0])}{What[1..]}, {(HasCurrent ? $"atual {CurrentLine}, " : "")}no backup {NewLine}. {StateText}" + MarkText;
+    public override string AccessibleName => $"{Reference}, tabela {Table}, {(What == "DAX" ? What : char.ToLowerInvariant(What[0]) + What[1..])}, {(HasCurrent ? $"atual {CurrentLine}, " : "")}no backup {NewLine}. {StateText}" + MarkText;
 }

@@ -64,7 +64,8 @@ public sealed class InstallerTests : IDisposable
 
     private Installer Installer(string? source = null) => new(_paths, source ?? _source, "1.8.0", [1, 2, 3], _windows, _remote, Bridge());
     private string? _bridge = "ponte 1.8.0";
-    private ClaudeBridge Bridge() => new(_paths, "1.8.0", () => _bridge is null ? null : new MemoryStream(Encoding.UTF8.GetBytes(_bridge)));
+    private bool _brokenBridge;
+    private ClaudeBridge Bridge() => new(_paths, "1.8.0", () => _brokenBridge ? new BrokenStream() : _bridge is null ? null : new MemoryStream(Encoding.UTF8.GetBytes(_bridge)));
     private Task<InstallResult> Install() => Installer().InstallAsync(new Steps(_steps));
     private Task<RemoveResult> Remove(bool erase, string? source = null) => Installer(source).RemoveAsync(erase, new Steps(_steps));
 
@@ -553,13 +554,20 @@ public sealed class InstallerTests : IDisposable
         using (var open = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_paths.Bridge.Replace('\\', '/')) // as in the extension
             { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true })!)
         {
+            for (var i = 0; i < 100 && !new WindowsSteps().IsOpenElsewhere(_paths.Bridge); i++) await Task.Delay(50); // just started, Windows does not say its path yet
             Assert.True(new WindowsSteps().IsOpenElsewhere(_paths.Bridge));
-            _windows.ClaudeOpen = true;
+            Assert.Equal(RemoveOutcome.ClaudeOpen, (await Remove(erase: true)).Outcome); // and everything stays
+            Assert.True(File.Exists(_paths.Bridge));
+            Assert.Empty(Directory.GetFiles(_paths.AppFolder, "*.anterior"));
+
             var result = await Install();
             Assert.Equal((InstallOutcome.Installed, true, null), (result.Outcome, result.ClaudeOpen, result.ClaudeFailed));
             Assert.Equal("ponte 1.8.0", File.ReadAllText(_paths.Bridge));
             Assert.Single(Directory.GetFiles(_paths.AppFolder, "*.anterior"));
             Assert.False(open.HasExited);
+            Assert.True((await Install()).ClaudeOpen); // the same version again: Claude still has the old one
+            Assert.Equal(RemoveOutcome.ClaudeOpen, (await Remove(erase: false)).Outcome);
+            Assert.Equal("ponte 1.8.0", File.ReadAllText(_paths.Bridge));
             open.StandardInput.Close();
             await open.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(60));
         }
@@ -589,24 +597,99 @@ public sealed class InstallerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_copy_that_fails_keeps_the_bridge_that_worked()
+    {
+        await Install();
+        _bridge = null;
+        _brokenBridge = true;
+        var result = await Install();
+        Assert.Equal((InstallOutcome.Installed, "disco cheio"), (result.Outcome, result.ClaudeFailed));
+        Assert.Equal("ponte 1.8.0", File.ReadAllText(_paths.Bridge));
+        AssertNothingLeftOver();
+    }
+
+    [Fact]
+    public async Task Read_only_files_of_Claude_are_updated_too()
+    {
+        await Install();
+        File.WriteAllText(_paths.Bridge + ".novo", "metade");
+        foreach (var file in new[] { _paths.Bridge, _paths.ClaudeExtension, _paths.Bridge + ".novo" }) File.SetAttributes(file, FileAttributes.ReadOnly);
+        _bridge = "ponte 1.9.0";
+        Assert.Null((await Install()).ClaudeFailed);
+        Assert.Equal("ponte 1.9.0", File.ReadAllText(_paths.Bridge));
+        AssertNothingLeftOver();
+    }
+
+    [Fact]
+    public async Task An_update_of_the_bridge_cut_in_the_middle_starts_from_the_old_one()
+    {
+        await Install();
+        File.Move(_paths.Bridge, _paths.Bridge + ".0a.anterior");
+        File.WriteAllText(_paths.Bridge + ".novo", "metade");
+        (_bridge, _brokenBridge) = (null, true);
+        await Install();
+        Assert.Equal("ponte 1.8.0", File.ReadAllText(_paths.Bridge));
+        AssertNothingLeftOver();
+    }
+
+    [Fact]
+    public async Task Trying_the_button_again_still_says_what_happened_to_Claude()
+    {
+        (_bridge, _brokenBridge, _windows.Deny) = (null, true, true);
+        var installer = Installer();
+        Assert.Equal("disco cheio", (await installer.InstallAsync(new Steps(_steps))).ClaudeFailed);
+        _windows.Deny = false;
+        var again = await installer.RegisterButtonAsync(new Steps(_steps));
+        Assert.Equal((InstallOutcome.Installed, "disco cheio"), (again.Outcome, again.ClaudeFailed));
+    }
+
+    [Fact]
+    public async Task While_Windows_waits_for_the_permission_Claude_cannot_open_it_and_refused_it_goes_back()
+    {
+        await Install();
+        var wasThere = true;
+        _windows.OnPermission = () => wasThere = File.Exists(_paths.Bridge);
+        _windows.Deny = true;
+        Assert.Equal(RemoveOutcome.Denied, (await Remove(erase: true)).Outcome);
+        Assert.False(wasThere);
+        Assert.Equal("ponte 1.8.0", File.ReadAllText(_paths.Bridge));
+        AssertNothingLeftOver();
+
+        _windows.OnPermission = () => throw new InvalidOperationException("inesperado");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Remove(erase: true));
+        AssertNothingLeftOver();
+        Assert.True(File.Exists(_paths.Bridge));
+    }
+
+    [Fact]
     public async Task With_Claude_open_nothing_is_removed_and_it_says_what_to_close()
     {
         await Install();
-        _windows.ClaudeOpen = true;
+        var held = new FileStream(_paths.Bridge, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete); // as Windows holds a program that is open
         var result = await Remove(erase: true, _paths.Exe);
         Assert.Equal(RemoveOutcome.ClaudeOpen, result.Outcome);
         Assert.Equal("Feche o Claude para continuar", InstallScreens.AfterRemoval(result, true, ButtonOwner.This).Title);
         Assert.Equal(ButtonOwner.This, ButtonFile.OwnerOf(_paths.ButtonFile, _paths.Exe));
         Assert.True(File.Exists(_paths.Bridge));
 
-        _windows.ClaudeOpen = false;
+        held.Dispose();
         await Remove(erase: false, _paths.Exe); // the installed one leaves its own file for the exit, but Claude can open nothing more
         Assert.Equal([_paths.Exe], Directory.GetFiles(_paths.AppFolder));
     }
 
+    /// <summary>Stops in the middle of the copy.</summary>
+    private sealed class BrokenStream() : MemoryStream(new byte[300_000])
+    {
+        public override void CopyTo(Stream destination, int bufferSize)
+        {
+            destination.Write(new byte[1000]);
+            throw new IOException("disco cheio");
+        }
+    }
+
     private sealed class FakeWindows(InstallPaths paths) : IWindowsSteps
     {
-        public bool ClaudeOpen;
+        public Action? OnPermission;
         public bool Deny, Open, IgnoreScripts, RegistryError;
         public UninstallEntry? Entry;
         public string? FolderOnExit;
@@ -614,12 +697,13 @@ public sealed class InstallerTests : IDisposable
 
         public bool IsElevated => false;
         public string? VersionOf(string exe) => File.Exists(exe) ? File.ReadAllText(exe) : null;
-        public bool IsOpenElsewhere(string exe) => exe == paths.Bridge ? ClaudeOpen : Open;
+        public bool IsOpenElsewhere(string exe) => Open;
         public bool IsPowerBiOpen() => false;
         void IWindowsSteps.Open(string exe) { }
 
         public Task<ElevatedResult> RunAsAdministratorAsync(string script)
         {
+            OnPermission?.Invoke();
             if (Deny) return Task.FromResult(new ElevatedResult(true, "cancelada"));
             Scripts.Add(script);
             if (!IgnoreScripts)

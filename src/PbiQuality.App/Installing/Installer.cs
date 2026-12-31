@@ -105,22 +105,20 @@ public sealed class Installer(InstallPaths paths, string source, string version,
 
         // From here on the new version is in place and works; the rest can be tried again.
         TryDelete(Old);
-        var claudeOpen = windows.IsOpenElsewhere(paths.Bridge);
-        var claude = InstallBridge();
+        InstallBridge();
         var entry = WriteEntry();
         var button = await RegisterAsync(step);
-        return button with { Detail = button.Detail ?? entry, ClaudeOpen = claudeOpen, ClaudeFailed = claude };
+        return button with { Detail = button.Detail ?? entry };
     });
 
-    /// <returns>What went wrong. It only costs Claude: the program and the button work.</returns>
-    private string? InstallBridge()
+    /// <summary>How the part of Claude ended: it is told again when only the button is tried once more.</summary>
+    private (bool Open, string? Failed) _claude;
+
+    /// <summary>What goes wrong only costs Claude: the program and the button work.</summary>
+    private void InstallBridge()
     {
-        try
-        {
-            bridge.Install();
-            return null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ex.Message; }
+        try { _claude = (bridge.Install(), null); }
+        catch (Exception ex) { _claude = (false, ex.Message); }
     }
 
     public Task<InstallResult> RegisterButtonAsync(IProgress<string> step) => Task.Run(() => RegisterAsync(step));
@@ -132,9 +130,9 @@ public sealed class Installer(InstallPaths paths, string source, string version,
             step.Report("Registrando o botão. O Windows vai pedir a sua permissão…");
             var elevated = await windows.RunAsAdministratorAsync(ButtonFile.WriteScript(paths.ButtonFile, ButtonFile.Json(paths.Exe, icon)));
             if (ButtonFile.OwnerOf(paths.ButtonFile, paths.Exe) != ButtonOwner.This)
-                return new InstallResult(InstallOutcome.InstalledWithoutButton, elevated.Denied, Detail: elevated.Detail);
+                return new InstallResult(InstallOutcome.InstalledWithoutButton, elevated.Denied, Detail: elevated.Detail, ClaudeOpen: _claude.Open, ClaudeFailed: _claude.Failed);
         }
-        return new InstallResult(InstallOutcome.Installed, PowerBiOpen: windows.IsPowerBiOpen());
+        return new InstallResult(InstallOutcome.Installed, PowerBiOpen: windows.IsPowerBiOpen(), ClaudeOpen: _claude.Open, ClaudeFailed: _claude.Failed);
     }
 
     /// <summary>An earlier try stopped in the middle of the swap: the old version goes back to its place before anything else.</summary>
@@ -203,14 +201,16 @@ public sealed class Installer(InstallPaths paths, string source, string version,
     public Task<RemoveResult> RemoveAsync(bool eraseData, IProgress<string> step) => Task.Run(async () =>
     {
         if (windows.IsOpenElsewhere(paths.Exe)) return new RemoveResult(RemoveOutcome.AppOpen, []);
-        // It would keep the folder, and the program that removes would be gone.
-        if (windows.IsOpenElsewhere(paths.Bridge)) return new RemoveResult(RemoveOutcome.ClaudeOpen, []);
+        // Open, it would keep the folder, and the program that removes would be gone.
+        if (!bridge.TryTakeAway()) return new RemoveResult(RemoveOutcome.ClaudeOpen, []);
 
         // First what needs permission: refused, nothing has changed yet. The button of another account is not ours to remove.
         if (ButtonFile.OwnerOf(paths.ButtonFile, paths.Exe) == ButtonOwner.This)
         {
             step.Report("Tirando o botão do Power BI. O Windows vai pedir a sua permissão…");
-            var elevated = await windows.RunAsAdministratorAsync(ButtonFile.DeleteScript(paths.ButtonFile));
+            ElevatedResult? elevated = null;
+            try { elevated = await windows.RunAsAdministratorAsync(ButtonFile.DeleteScript(paths.ButtonFile)); }
+            finally { if (File.Exists(paths.ButtonFile)) bridge.PutBack(); }
             if (File.Exists(paths.ButtonFile))
                 return new RemoveResult(elevated.Denied ? RemoveOutcome.Denied : RemoveOutcome.Failed, [], elevated.Detail);
         }
@@ -265,7 +265,7 @@ public sealed class Installer(InstallPaths paths, string source, string version,
     private static bool IsRegistryError(Exception ex) => ex is IOException or UnauthorizedAccessException or System.Security.SecurityException;
 
     /// <summary>Windows neither deletes nor replaces a read-only file.</summary>
-    private static void Unlock(string file)
+    internal static void Unlock(string file)
     {
         if (File.Exists(file) && (File.GetAttributes(file) & FileAttributes.ReadOnly) != 0) File.SetAttributes(file, FileAttributes.Normal);
     }

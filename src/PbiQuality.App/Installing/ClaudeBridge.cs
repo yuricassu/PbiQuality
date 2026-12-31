@@ -17,41 +17,41 @@ public sealed class ClaudeBridge(InstallPaths paths, string version, Func<Stream
 
     private string New => paths.Bridge + ".novo";
 
-    /// <summary>
-    /// Claude may have the old one open, more than once: Windows does not let it be replaced nor deleted, but lets it have another name.
-    /// It goes on as it was until Claude closes, and the leftover leaves in the next installation.
-    /// </summary>
-    /// <returns>False when this program does not carry it.</returns>
+    /// <summary>The old one, with another name: Windows does not let an open program be replaced nor deleted, but lets it have another name. With the time in it: the dates of the file do not say which one was in place last, because Windows repeats them in a new file of the same name.</summary>
+    private string NewAside() => $"{paths.Bridge}.{DateTime.UtcNow:yyyyMMddHHmmssfffffff}.anterior";
+
+    private string[] Aside() => Directory.Exists(paths.AppFolder) ? Directory.GetFiles(paths.AppFolder, Path.GetFileName(paths.Bridge) + ".*.anterior") : [];
+
+    /// <summary>Claude may have the old one open, more than once: it goes on as it was until Claude closes, and what is left of it leaves in the next installation.</summary>
+    /// <returns>Claude still has an old one open.</returns>
     public bool Install()
     {
         using var source = open();
         if (source is null) return false;
-        DeleteLeftovers();
-        if (!IsSame(source))
+        PutBack(); // an earlier try stopped in the middle
+        Installer.TryDelete(New);
+        try
         {
-            using (var output = new FileStream(New, FileMode.Create, FileAccess.Write, FileShare.None))
+            if (!IsSame(source))
             {
-                source.CopyTo(output);
-                output.Flush(flushToDisk: true);
+                using (var output = new FileStream(New, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    source.CopyTo(output);
+                    output.Flush(flushToDisk: true);
+                }
+                source.Position = 0;
+                if (!HashOf(source).AsSpan().SequenceEqual(HashOf(New))) throw new IOException("A cópia do pbiq-mcp.exe ficou diferente do original.");
+                Swap();
             }
-            source.Position = 0;
-            if (!HashOf(source).AsSpan().SequenceEqual(HashOf(New))) throw new IOException("A cópia do pbiq-mcp.exe ficou diferente do original.");
-            Swap();
+            WriteExtension();
         }
-        File.WriteAllBytes(paths.ClaudeExtension, Extension(version, paths.Bridge));
-        return true;
-    }
-
-    /// <summary>With the rest of the program: from here on Claude cannot open it, and hold the folder.</summary>
-    public void Delete()
-    {
-        foreach (var file in new[] { paths.Bridge, paths.ClaudeExtension }) Installer.TryDelete(file);
-        DeleteLeftovers();
+        finally { Installer.TryDelete(New); }
+        return !DeleteAside();
     }
 
     private void Swap()
     {
-        var old = $"{paths.Bridge}.{Guid.NewGuid():N}.anterior";
+        var old = NewAside();
         var had = File.Exists(paths.Bridge);
         if (had) File.Move(paths.Bridge, old);
         try
@@ -63,13 +63,61 @@ public sealed class ClaudeBridge(InstallPaths paths, string version, Func<Stream
             if (had) File.Move(old, paths.Bridge);
             throw;
         }
-        Installer.TryDelete(old);
     }
 
-    private void DeleteLeftovers()
+    /// <summary>Whole or not at all: the window offers it when it is there.</summary>
+    private void WriteExtension()
     {
-        if (!Directory.Exists(paths.AppFolder)) return;
-        foreach (var file in Directory.GetFiles(paths.AppFolder, Path.GetFileName(paths.Bridge) + ".*")) Installer.TryDelete(file);
+        File.WriteAllBytes(New, Extension(version, paths.Bridge));
+        Installer.Unlock(paths.ClaudeExtension);
+        File.Move(New, paths.ClaudeExtension, overwrite: true);
+    }
+
+    /// <summary>
+    /// Before anything else is removed: with another name, Claude cannot open it any more, however long Windows waits for the permission.
+    /// Until <see cref="Delete"/>, <see cref="PutBack"/> leaves everything as it was.
+    /// </summary>
+    /// <returns>False when Claude has it open. Nothing changed.</returns>
+    public bool TryTakeAway()
+    {
+        if (File.Exists(paths.Bridge))
+        {
+            Installer.Unlock(paths.Bridge);
+            File.Move(paths.Bridge, NewAside());
+        }
+        if (!Aside().Any(IsInUse)) return true;
+        PutBack();
+        return false;
+    }
+
+    public void PutBack()
+    {
+        if (!File.Exists(paths.Bridge) && Aside().Max(StringComparer.Ordinal) is { } last) File.Move(last, paths.Bridge);
+    }
+
+    /// <summary>After <see cref="TryTakeAway"/>, with the rest of the program.</summary>
+    public void Delete()
+    {
+        DeleteAside();
+        Installer.TryDelete(paths.ClaudeExtension);
+    }
+
+    private bool DeleteAside()
+    {
+        foreach (var file in Aside()) Installer.TryDelete(file);
+        return Aside().Length == 0;
+    }
+
+    /// <summary>Asked of the file, and not of the list of programs: it also counts one of another version, or that Windows does not let us see.</summary>
+    private static bool IsInUse(string file)
+    {
+        try
+        {
+            Installer.Unlock(file);
+            using var whole = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
     }
 
     private bool IsSame(Stream source)

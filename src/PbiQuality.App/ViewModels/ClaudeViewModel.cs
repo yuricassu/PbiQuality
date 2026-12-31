@@ -59,7 +59,7 @@ public sealed partial class ClaudeViewModel : ObservableObject
 
     /// <summary>Installing it is done once, in Claude. After it connects there is no need to say it.</summary>
     public string? FirstTimeText => _state == ClaudeLinkState.Connected ? null
-        : _showExtension is null ? "Para o Claude chegar até aqui, o PbiQuality precisa estar instalado: a extensão do Claude vem com ele."
+        : _showExtension is null ? "Para o Claude chegar até aqui, falta a extensão dele, que vem com o PbiQuality instalado. Instale o PbiQuality, ou instale de novo se ele já está instalado."
         : "Na primeira vez, instale a extensão no aplicativo do Claude: Configurações > Aplicativo para desktop > Extensões > Configurações avançadas > Instalar extensão, e escolha o arquivo PbiQuality.mcpb.";
     public bool ShowsExtension => FirstTimeText is not null && _showExtension is not null;
 

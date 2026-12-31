@@ -57,7 +57,7 @@ public class ClaudeViewModelTests
 
         var (notInstalled, _, _) = Card();
         Assert.False(notInstalled.ShowsExtension);
-        Assert.Contains("precisa estar instalado", notInstalled.FirstTimeText);
+        Assert.Contains("falta a extensão", notInstalled.FirstTimeText);
         return Task.CompletedTask;
     });
 

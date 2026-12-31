@@ -88,7 +88,7 @@ public partial class App : Application
         {
             Sharing = new VersionSharing(new GitVersions(), store, store, new RemoteLinkStore(), keys), // git only starts when the user clicks
         };
-        var claude = ClaudeServices.Create() with { ShowExtension = File.Exists(_paths.ClaudeExtension) ? () => WindowsSteps.ShowInFolder(_paths.ClaudeExtension) : null };
+        var claude = ClaudeServices.Create() with { ShowExtension = File.Exists(_paths.ClaudeExtension) && File.Exists(_paths.Bridge) ? () => WindowsSteps.ShowInFolder(_paths.ClaudeExtension) : null };
         var vm = new MainViewModel(new ModelService(), new SnapshotStore(), text => Clipboard.SetText(text), reports, new UserFiles(),
             new BackupStore(), confirm, new QualityReportStore(), new IgnoreStore(), new Narrator(), new HistoryStore(), new ReportListStore(), new StorageService(), versions, new ColumnService(), claude) { IsInstalled = isInstalled };
         var window = new MainWindow(vm);

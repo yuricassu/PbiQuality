@@ -378,6 +378,12 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D49 | T8 | qa-tester, reteste | MENOR | Um grupo de textos restaurado aos poucos seguia inteiro no Desfazer, que culpava "alguém" pelo que a ferramenta já tinha devolvido | corrigido: o que voltou sai do grupo |
 | D50 | T8 | qa-tester, reteste | MENOR | Desfazer a restauração de textos em Ajustar medidas deixava as propostas como "desfeitas"; um DAX do Claude só reorganizado também | corrigido |
 | D51 | T9 | prova com o programa publicado | IMPORTANTE | O Claude abre o programa pelo caminho com `/`, da extensão, e a ferramenta não o reconhecia como aberto: remover deixaria a pasta presa | corrigido, com teste |
+| D52 | T9 | dev-senior, qa-tester | IMPORTANTE | Atualizar apagava a ponte que funcionava antes de copiar a nova: com o disco cheio, o Claude ficava sem nenhuma | corrigido, com teste |
+| D53 | T9 | dev-senior, qa-tester | IMPORTANTE | Abrir o Claude enquanto o Windows pedia a permissão prendia a pasta, e a remoção dizia que deu certo | corrigido: a ponte sai do lugar antes do pedido, e volta se ele é negado |
+| D54 | T9 | teste | IMPORTANTE | Depois de atualizar com o Claude aberto, uma remoção recusada podia devolver a ponte antiga: o Windows repete a data de criação | corrigido: a hora vai no nome |
+| D55 | T9 | dev-senior, qa-tester | MENOR | Avisos do Claude na instalação: sumiam em "Tentar de novo", apareciam sem nada trocado; falha com arquivo só de leitura; texto do cartão quando falta a ponte | corrigidos |
+| D56 | T9 | validação no Power BI | MENOR | O Narrador lia "dAX" nos backups de medida | corrigido |
+| D57 | T9 | qa-tester | MENOR | Os testes da ponte podem falhar com um `pbiq-mcp.exe` de verdade aberto, que também pergunta às janelas falsas deles | pendente: só os testes |
 
 ## Validação no modelo real
 
