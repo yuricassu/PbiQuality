@@ -62,6 +62,10 @@ O arquivo aberto entra sozinho; o usuário acrescenta outros em Não usados (`Re
 - Oculto e dica (`PageInfo`): PBIR usa `type: "Tooltip"` na página e `isHidden: true` no visual ou no grupo (`parentGroupName`), conferidos em arquivo real; `visibility: "HiddenInViewMode"` na página é o nome documentado, ainda **não visto** num arquivo real. No legado, `visibility`/`type` diferentes de 0 no `config` da página e `display.mode: "hidden"` no `singleVisual` **não foram conferidos** num arquivo real; sem essas chaves, conta como visível.
 - `reportExtensions.json` (opcional): medidas criadas no próprio relatório, `entities[].measures[]` com `name` e `expression` (esquema público `definition/reportExtension/1.0.0`). No legado, `config.modelExtensions[]` com a mesma forma (ainda sem amostra real). Um visual que usa uma delas não está quebrado (USO005), e o que a DAX delas cita conta como usado no relatório. Se elas não puderem ser lidas (`ReportUsage.MeasuresUnreadable`), nenhuma medida ausente é acusada na USO005.
 
+### JSON que só falha depois de aberto
+
+O `JsonNode.Parse` aceita uma chave repetida no mesmo objeto e um emoji cortado num texto (`\ud83d` sozinho), e só dá erro quando o objeto ou o texto é pedido. Leia sempre com `FieldWalker.TryParse`, que abre tudo na hora e devolve `null`: o arquivo inteiro (visual, página, indicador) conta em `UnreadableParts`. No legado, os visuais são textos dentro do layout: abra o layout com `includeInside: false` e cada texto à parte, para um visual ruim não derrubar os outros.
+
 ## 3. Referências de campo
 
 Formas a reconhecer (em qualquer profundidade, recursivamente):

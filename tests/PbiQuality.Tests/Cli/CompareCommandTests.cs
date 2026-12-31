@@ -432,6 +432,16 @@ public sealed class CompareCommandTests : IDisposable
         Assert.Equal(ExitCodes.NotRead, await Run("comparar", At("a"), At("b"), BrokenOption));
     }
 
+    [Theory]
+    [InlineData(@"visuals\v1\visual.json", """{ "name": "v1", "name": "v1", "visual": { "visualType": "card" } }""")]
+    [InlineData("page.json", """{ "name": "p1", "displayName": "Início \ud83d" }""")]
+    public async Task What_only_fails_when_opened_is_a_part_not_read(string file, string json)
+    {
+        Write($@"b\Vendas.Report\definition\pages\p1\{file}", json);
+        Assert.Contains("  Páginas e visuais: 1 arquivo ou parte do relatório Vendas.Report, do lado Depois, não pôde ser lido. O que está ali pode aparecer como novo, removido ou renomeado.", await Compare(ExitCodes.Ok));
+        Assert.Equal(ExitCodes.NotRead, await Run("comparar", At("a"), At("b"), "--falhar-se-quebrar-visuais"));
+    }
+
     [Fact]
     public async Task What_cannot_be_read_is_told_for_each_side()
     {

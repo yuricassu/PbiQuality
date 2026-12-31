@@ -273,6 +273,27 @@ public sealed class CommandTests : IDisposable
         Assert.Contains(expected, _out.ToString());
     }
 
+    [Theory]
+    [InlineData(@"p1\visuals\v2\visual.json", """{ "name": "v2", "name": "v2", "visual": { "visualType": "card" } }""")]
+    [InlineData(@"p1\page.json", """{ "name": "p1", "displayName": "Início \ud83d" }""")]
+    public async Task What_only_fails_when_opened_is_a_part_not_read(string file, string json)
+    {
+        Write($@"proj\Vendas.Report\definition\pages\{file}", json);
+
+        Assert.Equal(ExitCodes.Ok, await Run(At("proj")));
+        Assert.Contains("1 parte do relatório não pôde ser lida: campos usados nelas podem aparecer como não usados.", _out.ToString());
+        Assert.Equal("", _error.ToString());
+    }
+
+    [Fact]
+    public async Task A_report_with_nothing_read_does_not_make_everything_unused()
+    {
+        Write(@"proj\Vendas.Report\definition\pages\p1\visuals\v1\visual.json", """{ "name": "v1", "name": "v1", "visual": { "visualType": "card" } }""");
+
+        Assert.Equal(ExitCodes.NotRead, await Run(At("proj")));
+        Assert.Equal("Não foi possível ler o relatório Vendas.Report: nenhum visual pôde ser lido. O formato do arquivo pode ser novo para esta versão.", _error.ToString().Trim());
+    }
+
     [Fact]
     public async Task A_bug_has_its_own_code()
     {
