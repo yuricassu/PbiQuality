@@ -34,7 +34,7 @@ public sealed class ProjectCodeTests : IDisposable
     {
         var file = Write(SampleProject.New().With("vendas.SemanticModel/DAXQueries/consulta.dax", "EVALUATE x"));
         var version = await _store.ReadCodeAsync(await Save(file), default);
-        var now = await _store.ReadCodeAsync(file, default);
+        var now = await _store.ReadCodeAsync(ProjectArchive.Of(file), default);
 
         Assert.Equal(now.Files, version.Files);
         Assert.Equal(SampleProject.New().Keys.Order(), now.Files.Select(f => f.Path).Order());
@@ -49,7 +49,7 @@ public sealed class ProjectCodeTests : IDisposable
     {
         var project = SampleProject.New();
         foreach (var path in SampleProject.LeftOut) project = project.With(path, "segredo");
-        var code = await _store.ReadCodeAsync(Write(project), default);
+        var code = await _store.ReadCodeAsync(ProjectArchive.Of(Write(project)), default);
         Assert.Equal(SampleProject.New().Count, code.Files.Count);
         Assert.DoesNotContain(code.Files, f => f.Text?.Contains("segredo") == true);
         Assert.True(code.LeftOut > 0);
@@ -61,10 +61,10 @@ public sealed class ProjectCodeTests : IDisposable
         const string large = "vendas.SemanticModel/definition/tables/Grande.tmdl", odd = "vendas.SemanticModel/definition/tables/Latim.tmdl";
         var project = SampleProject.New().With(large, new string('a', (int)ProjectCode.MaxFileSize + 1));
         project[odd] = [0x61, 0xE7, 0xE3];
-        var before = await _store.ReadCodeAsync(Write(project), default);
-        project[odd] = [0x61, 0xE7, 0xE4];
+        var before = await _store.ReadCodeAsync(ProjectArchive.Of(Write(project)), default);
+        project[odd] = [0x61, 0, 0x62, 0];
         project[large][5] = (byte)'b';
-        var after = await _store.ReadCodeAsync(Write(project), default);
+        var after = await _store.ReadCodeAsync(ProjectArchive.Of(Write(project)), default);
 
         foreach (var (path, kind) in new[] { (large, CodeFileKind.TooLarge), (odd, CodeFileKind.Unreadable) })
         {
@@ -78,7 +78,7 @@ public sealed class ProjectCodeTests : IDisposable
     [Fact]
     public async Task A_project_saved_with_another_name_has_the_same_files()
     {
-        var before = await _store.ReadCodeAsync(Write(SampleProject.New()), default);
+        var before = await _store.ReadCodeAsync(ProjectArchive.Of(Write(SampleProject.New())), default);
         var renamed = SampleProject.New().ToDictionary(f => "antigos/" + f.Key.Replace("vendas.", "Vendas 2.", StringComparison.Ordinal), f => f.Value);
         var after = await ReadZip(renamed);
         Assert.DoesNotContain(after.Files, f => before.Files.Any(b => b.Path == f.Path));
@@ -116,32 +116,72 @@ public sealed class ProjectCodeTests : IDisposable
 
         var pbix = Path.Combine(_root, "vendas.pbix");
         File.WriteAllText(pbix, "x");
-        Assert.Contains(".pbix", await Problem(() => _store.ReadCodeAsync(pbix, default)));
+        Assert.Contains(".pbix", await Problem(() => _store.ReadCodeAsync(ProjectArchive.Of(pbix), default)));
         Assert.Contains(".pbix", await Problem(async () => await _store.ReadCodeAsync(await Save(pbix), default)));
 
         var damaged = await Save(file);
         File.WriteAllText(Path.Combine(damaged.Folder, "files.zip"), "não é um zip");
         Assert.StartsWith("O código desta versão não pôde ser lido: ", await Problem(() => _store.ReadCodeAsync(damaged, default)));
-        Assert.StartsWith("O código do projeto não pôde ser lido: ", await Problem(() => _store.ReadCodeAsync(Path.Combine(_root, "nada.pbip"), default)));
+    }
+
+    [Fact]
+    public async Task A_copy_changed_by_someone_is_refused()
+    {
+        var project = SampleProject.New();
+        foreach (var path in new[] { "../../fora.pbip", "vendas.SemanticModel/definition/tables/b B.tmdl", "outro.pbip", "outro.SemanticModel/definition/model.tmdl", "C:/x.SemanticModel/definition/z.tmdl" })
+            Assert.StartsWith("O código não pode ser comparado: ", await Problem(() => ReadZip(project.With(path))));
+        // The model is somewhere else: saying that all of it is gone would be wrong.
+        Assert.Contains(".SemanticModel", await Problem(() => ReadZip(project.ToDictionary(f => f.Key.Replace(".SemanticModel", ".Dataset", StringComparison.Ordinal), f => f.Value))));
+
+        var version = await Save(Write(project));
+        var zip = Path.Combine(version.Folder, "files.zip");
+        var good = File.ReadAllBytes(zip);
+        var central = good.AsSpan().LastIndexOf("PK\x01\x02"u8);
+        foreach (var (at, name) in new[] { (16, "checksum"), (24, "size") })
+        {
+            var bad = good.ToArray();
+            bad[central + at]++;
+            File.WriteAllBytes(zip, bad);
+            Assert.StartsWith("O código desta versão não pôde ser lido: ", await Problem(() => _store.ReadCodeAsync(version, default)));
+        }
+    }
+
+    [Fact]
+    public async Task Too_much_text_is_refused_and_exactly_the_limit_is_shown()
+    {
+        const string folder = "vendas.SemanticModel/definition/tables/";
+        var large = new byte[ProjectCode.MaxFileSize];
+        Array.Fill(large, (byte)'a');
+        var project = SampleProject.New();
+        project[folder + "0.tmdl"] = large;
+        var file = Write(project);
+        Assert.Equal(large.Length, (await _store.ReadCodeAsync(ProjectArchive.Of(file), default)).Files.Single(f => f.Path == folder + "0.tmdl").Text!.Length);
+        for (var i = 1; i < 11; i++) project[$"{folder}{i}.tmdl"] = large;
+        Assert.Contains("100 MB", await Problem(() => _store.ReadCodeAsync(ProjectArchive.Of(Write(project)), default)));
     }
 
     private static async Task<string> Problem(Func<Task> action) => (await Assert.ThrowsAsync<VersionException>(action)).Message;
 
     [Fact]
-    public void A_file_saved_while_it_is_read_is_not_compared()
+    public async Task A_file_saved_while_it_is_read_is_not_compared()
     {
         var source = ProjectArchive.Of(Write(SampleProject.New()));
         File.AppendAllText(source.Files[0].Path, " ");
-        Assert.Throws<FilesChangedException>(() => ProjectArchive.ReadCode(source, default));
+        await Assert.ThrowsAsync<FilesChangedException>(() => _store.ReadCodeAsync(source, default));
         File.Delete(source.Files[0].Path);
-        Assert.Throws<FilesChangedException>(() => ProjectArchive.ReadCode(source, default));
+        await Assert.ThrowsAsync<FilesChangedException>(() => _store.ReadCodeAsync(source, default));
+
+        var file = Write(SampleProject.New(), "novo");
+        source = ProjectArchive.Of(file);
+        File.WriteAllText(Path.Combine(_root, "novo", "vendas.SemanticModel", "definition", "tables", "Nova.tmdl"), "table Nova");
+        await Assert.ThrowsAsync<FilesChangedException>(() => _store.ReadCodeAsync(source, default));
     }
 
     [Fact]
     public async Task Stops_when_canceled_and_never_shows_the_text_by_accident()
     {
         var file = Write(SampleProject.New());
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _store.ReadCodeAsync(file, new CancellationToken(canceled: true)));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _store.ReadCodeAsync(ProjectArchive.Of(file), new CancellationToken(canceled: true)));
         Assert.DoesNotContain("segredo", $"{new CodeFile("a.tmdl", CodeFileKind.Text, "segredo", null)}");
     }
 }

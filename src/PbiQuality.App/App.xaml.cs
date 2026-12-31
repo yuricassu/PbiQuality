@@ -16,7 +16,7 @@ namespace PbiQuality.App;
 
 /// <summary>
 /// Power BI Desktop launches the exe with "%server%" "%database%" (External Tools);
-/// without arguments (double click) the installed app looks for an open Power BI Desktop, and a downloaded one offers to install.
+/// without arguments (double click) the installed app looks for an open Power BI Desktop, and a downloaded one installs.
 /// </summary>
 public partial class App : Application
 {

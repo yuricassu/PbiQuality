@@ -157,16 +157,13 @@ public sealed class VersionStore(string? folder = null) : IVersionStore, IVersio
         }, cancellationToken);
     }
 
-    public Task<ProjectCode> ReadCodeAsync(string file, CancellationToken cancellationToken)
+    public Task<ProjectCode> ReadCodeAsync(CopySource copy, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(copy);
         return Task.Run(() =>
         {
-            try
-            {
-                var source = ProjectArchive.Of(file);
-                return source.Kind == CopyKind.Project ? ProjectArchive.ReadCode(source, cancellationToken) : throw new VersionException(NoCode);
-            }
+            if (copy.Kind != CopyKind.Project) throw new VersionException(NoCode);
+            try { return ProjectArchive.ReadCode(copy, cancellationToken); }
             catch (Exception ex) when (ex is not (VersionException or FilesChangedException) && Explain(ex) is { } why) { throw new VersionException($"O código do projeto não pôde ser lido: {why}", ex); }
         }, cancellationToken);
     }
