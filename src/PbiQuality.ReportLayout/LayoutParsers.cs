@@ -49,14 +49,15 @@ public static class LegacyLayoutParser
 {
     public static ParsedLayout Parse(string layoutJson)
     {
-        var root = FieldWalker.TryParse(layoutJson) as JsonObject
+        // The visuals are texts inside this one: a broken one must not take the others.
+        var root = FieldWalker.TryParse(layoutJson, includeInside: false) as JsonObject
             ?? throw new FormatException("O layout do relatório não é um JSON válido.");
 
         var uses = new List<FieldUse>();
         var visualCount = 0;
         var unreadable = 0;
 
-        Add(uses, root["filters"], new UsageLocation(UsageSource.ReportFilter, null, null));
+        AddText(root["filters"], new UsageLocation(UsageSource.ReportFilter, null, null));
 
         var pages = new List<PageInfo>();
         var sections = root["sections"] as JsonArray ?? [];
@@ -64,7 +65,7 @@ public static class LegacyLayoutParser
         {
             var page = Text(section["displayName"]) ?? Text(section["name"]) ?? "Página";
 
-            Add(uses, section["filters"], new UsageLocation(UsageSource.PageFilter, page, null));
+            AddText(section["filters"], new UsageLocation(UsageSource.PageFilter, page, null));
 
             var visuals = new List<PageVisual>();
             foreach (var container in (section["visualContainers"] as JsonArray ?? []).OfType<JsonObject>())
@@ -78,14 +79,15 @@ public static class LegacyLayoutParser
 
                 var location = new UsageLocation(UsageSource.Visual, page, visual);
                 Add(uses, config, location);
-                Add(uses, container["query"], location);
-                Add(uses, container["dataTransforms"], location);
+                AddText(container["query"], location);
+                AddText(container["dataTransforms"], location);
                 var single = config?["singleVisual"];
                 visuals.Add(new PageVisual(Text(config?["name"]), Text(config?["parentGroupName"]),
                     IsHiddenLegacy(single) || IsHiddenLegacy(config?["singleVisualGroup"]), Text(single?["visualType"]), single is not null && uses.Count > before));
-                Add(uses, container["filters"], location with { Source = UsageSource.VisualFilter });
+                AddText(container["filters"], location with { Source = UsageSource.VisualFilter });
             }
-            var pageConfig = FieldWalker.TryParse(Text(section["config"]));
+            if (IsBroken(section["config"])) unreadable++;
+            var pageConfig = FieldWalker.TryParse(Text(section["config"])) as JsonObject;
             pages.Add(new PageInfo(page, Number(pageConfig?["visibility"]) is not (null or 0), Number(pageConfig?["type"]) is not (null or 0), PageVisual.WithData(visuals)));
         }
 
@@ -106,7 +108,16 @@ public static class LegacyLayoutParser
         }
 
         return new ParsedLayout(uses, sections.Count, visualCount, unreadable) { Pages = pages, Measures = measures, MeasuresUnreadable = measuresUnreadable };
+
+        void AddText(JsonNode? text, UsageLocation location)
+        {
+            if (IsBroken(text)) unreadable++;
+            Add(uses, text, location);
+        }
     }
+
+    /// <summary>A text of the layout that should be JSON and is not.</summary>
+    private static bool IsBroken(JsonNode? text) => Text(text) is { } json && json.Trim() != "null" && FieldWalker.TryParse(json) is null;
 
     private static void AddBookmarks(List<FieldUse> uses, JsonArray? bookmarks)
     {
@@ -167,7 +178,7 @@ public static class PbirParser
         foreach (var (path, json) in all.Where(f => IsPageFile(f.Path)))
         {
             var id = path.Split('/')[1];
-            var page = FieldWalker.TryParse(json);
+            var page = FieldWalker.TryParse(json) as JsonObject;
             if (page is null) unreadable++;
             var name = LegacyLayoutParser.Text(page?["displayName"]) ?? id;
             pageNames[id] = name;
@@ -214,7 +225,7 @@ public static class PbirParser
         {
             if (path.Equals("report.json", StringComparison.OrdinalIgnoreCase))
             {
-                var report = FieldWalker.TryParse(json);
+                var report = FieldWalker.TryParse(json) as JsonObject;
                 if (report is null) unreadable++;
                 LegacyLayoutParser.Add(uses, report?["filterConfig"], new UsageLocation(UsageSource.ReportFilter, null, null));
             }
@@ -229,7 +240,7 @@ public static class PbirParser
             }
             else if (path.StartsWith("bookmarks/", StringComparison.OrdinalIgnoreCase) && path.EndsWith(".bookmark.json", StringComparison.OrdinalIgnoreCase))
             {
-                var bookmark = FieldWalker.TryParse(json);
+                var bookmark = FieldWalker.TryParse(json) as JsonObject;
                 if (bookmark is null) unreadable++;
                 var name = LegacyLayoutParser.Text(bookmark?["displayName"]) ?? Path.GetFileNameWithoutExtension(path);
                 LegacyLayoutParser.Add(uses, bookmark?["explorationState"], new UsageLocation(UsageSource.Bookmark, null, name));

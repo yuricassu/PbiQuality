@@ -190,10 +190,13 @@ public class ReportSnapshotTests
         Assert.DoesNotContain("CLIENTE7", JsonSerializer.Serialize(report));
     }
 
-    [Fact]
-    public void What_cannot_be_read_is_counted_and_the_rest_stays()
+    [Theory]
+    [InlineData("{ quebrado")]
+    [InlineData("""{ "name": "v2", "name": "v2" }""")]
+    [InlineData("""{ "name": "v2", "visual": { "visualType": "card", "objects": { "text": "\ud83d" } } }""")]
+    public void What_cannot_be_read_is_counted_and_the_rest_stays(string broken)
     {
-        var report = Pbir(("pages/p1/page.json", Page()), ("pages/p1/visuals/v1/visual.json", Visual()), ("pages/p1/visuals/v2/visual.json", "{ quebrado"));
+        var report = Pbir(("pages/p1/page.json", Page()), ("pages/p1/visuals/v1/visual.json", Visual()), ("pages/p1/visuals/v2/visual.json", broken));
         Assert.Equal(1, report.UnreadableParts);
         Assert.Single(report.Pages[0].Visuals);
     }

@@ -114,6 +114,77 @@ public class ReportLayoutTests
         Assert.Equal(1, parsed.UnreadableParts);
     }
 
+    /// <summary>.NET finds these only when it opens the object or the text, long after the parsing.</summary>
+    [Theory]
+    [InlineData("pages/p1/visuals/b/visual.json", """{"name":"b","name":"b","visual":{"visualType":"card"}}""")]
+    [InlineData("pages/p1/visuals/b/visual.json", """{"name":"b","visual":{"visualType":"card","query":{"a":1,"a":2}}}""")]
+    [InlineData("pages/p1/visuals/b/visual.json", """{"name":"b","visual":{"visualType":"card","x":"{\"a\":1,\"a\":2}"}}""")]
+    [InlineData("pages/p2/page.json", """{"name":"p2","displayName":"Vendas \ud83d"}""")]
+    [InlineData("pages/p2/page.json", """{"name":"p2","\ud83d":1}""")]
+    [InlineData("pages/p2/page.json", "[]")]
+    [InlineData("bookmarks/b2.bookmark.json", """{"displayName":"\ud83d"}""")]
+    public void A_file_that_only_fails_when_opened_is_a_part_not_read(string path, string json)
+    {
+        var parsed = PbirParser.Parse([.. PbirFiles(), (path, json)]);
+
+        Assert.Equal((1, 1), (parsed.UnreadableParts, parsed.VisualCount));
+        Assert.Equal(PbirParser.Parse(PbirFiles()).Uses, parsed.Uses); // the rest of the report stays
+    }
+
+    [Fact]
+    public void A_page_with_a_cut_name_still_has_its_visuals()
+    {
+        var files = PbirFiles().Select(f => f.Item1 == "pages/p1/page.json" ? (f.Item1, """{"name":"p1","displayName":"Resumo \ud83d"}""") : f);
+
+        var parsed = PbirParser.Parse(files);
+
+        Assert.Equal(1, parsed.UnreadableParts);
+        Assert.Equal("p1", Assert.Single(parsed.Pages).Name);
+        Assert.Contains(parsed.Uses, u => u.Field.Name == "venda_total" && u.Location.Page == "p1");
+    }
+
+    [Fact]
+    public void Valid_text_that_looks_like_the_broken_one_is_read_as_before()
+    {
+        var parsed = PbirParser.Parse(
+        [
+            .. PbirFiles(),
+            ("pages/p2/page.json", """{"name":"p2","displayName":"Vendas \ud83d\ude00"}"""),
+            ("pages/p2/visuals/b/visual.json", """
+                {"name":"b","visual":{"name":"b","visualType":"card","text":"{ não é JSON","list":"[Valor]","empty":null,
+                  "field":{"Column":{"Expression":{"SourceRef":{"Entity":"vendas"}},"Property":"\ud83d\ude00"}}}}
+                """),
+        ]);
+
+        Assert.Equal((0, 2), (parsed.UnreadableParts, parsed.VisualCount));
+        Assert.Equal(["Resumo", "Vendas 😀"], parsed.Pages.Select(p => p.Name));
+        Assert.Contains(parsed.Uses, u => u.Field == new FieldRef("vendas", "😀", FieldKind.Column) && u.Location.Page == "Vendas 😀");
+    }
+
+    [Theory]
+    [InlineData("config")]
+    [InlineData("query")]
+    [InlineData("dataTransforms")]
+    [InlineData("filters")]
+    public void In_the_old_format_only_the_broken_text_is_not_read(string part)
+    {
+        const string good = """{"config":"{\"singleVisual\":{\"visualType\":\"card\",\"f\":{\"Measure\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"m\"}},\"Property\":\"total\"}}}}"}""";
+        var bad = $$"""{"{{part}}":"{\"name\":1,\"name\":2}"}""";
+
+        var usage = ReportReader.ReadPbipFolder([("report.json", $$"""{"sections":[{"displayName":"P","visualContainers":[{{good}},{{bad}}]}]}""")], "x.Report", default, Core.Fingerprint.Temporary());
+
+        Assert.Equal((1, 1), (usage.UnreadableParts, usage.VisualCount));
+        Assert.Equal("total", Assert.Single(usage.Uses).Field.Name);
+        Assert.Equal(2, Assert.Single(usage.Snapshot!.Pages).Visuals.Count);
+    }
+
+    [Fact]
+    public void An_old_layout_that_only_fails_when_opened_is_said_in_portuguese()
+    {
+        var ex = Assert.Throws<FormatException>(() => LegacyLayoutParser.Parse("""{"sections":[],"sections":[]}"""));
+        Assert.Equal("O layout do relatório não é um JSON válido.", ex.Message);
+    }
+
     private const string Extension = """
         {"name":"extension","entities":[
           {"name":"vendas","measures":[{"name":"Margem %","dataType":"Double","expression":"DIVIDE ( [a], [b] )"},{"dataType":"Double"}]},

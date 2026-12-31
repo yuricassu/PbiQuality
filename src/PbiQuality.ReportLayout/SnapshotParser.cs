@@ -75,7 +75,7 @@ internal sealed partial class SnapshotParser(Fingerprint print)
 
     public ReportSnapshot FromLegacy(string layoutJson, ReportFormat format)
     {
-        var root = Parse(layoutJson) ?? throw new FormatException("O layout do relatório não é um JSON válido.");
+        var root = FieldWalker.TryParse(layoutJson, includeInside: false) as JsonObject ?? throw new FormatException("O layout do relatório não é um JSON válido.");
         var pages = new List<(double Order, PageSnapshot Page)>();
         foreach (var section in Objects(root["sections"]))
         {

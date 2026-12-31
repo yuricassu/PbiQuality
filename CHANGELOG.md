@@ -9,6 +9,9 @@
 ### Corrigido
 - O formatador lê os comentários como o Power BI: `//` e `--` só acabam na quebra de linha de verdade, e um `/* */` pode ter outro dentro. Antes, numa medida com um
   retorno de carro sozinho dentro do comentário, formatar podia fazer o resto do comentário virar parte da conta. Agora ela fica como está.
+- Um visual com uma chave repetida, ou uma página com um emoji cortado no nome, fazia a leitura do relatório parar com uma mensagem em inglês (no `pbiq`, com o
+  código 70). Agora esse arquivo conta como parte não lida, com aviso, e o resto do relatório é lido.
+- No formato antigo do relatório, filtros e consultas de um visual que não puderam ser lidos agora também contam como parte não lida.
 
 ## [2.3.0] - 2026-12-30
 
