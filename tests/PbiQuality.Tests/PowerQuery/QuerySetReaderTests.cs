@@ -157,11 +157,46 @@ public class QuerySetReaderTests
     [InlineData("xxx", false)]
     [InlineData("null", false)]
     [InlineData("SUA_SENHA", false)]
+    [InlineData("$senha", false)]
+    [InlineData("$password", false)]
+    [InlineData("$(senha)", false)]
+    [InlineData("$env:SENHA", false)]
+    [InlineData("$1", false)]
+    [InlineData(":1", false)]
+    [InlineData("<<senha>>", false)]
+    [InlineData("@senha2_prod", false)]
+    [InlineData("#{0}", false)]
+    [InlineData("#[Senha]", false)]
+    [InlineData("$enha#2024", true)]
+    [InlineData("$senha2024", true)]
+    [InlineData("$enha", true)]
+    [InlineData("$(senha)9x", true)]
+    [InlineData("<<senha>>9x", true)]
+    [InlineData("#Senha!9", true)]
     public void Only_a_whole_placeholder_is_not_a_password(string value, bool isSecret)
     {
         foreach (var m in new[] { Let($"Odbc.DataSource(\"dsn=x;pwd={value};uid=a\")"), Let($"[Password=\"{value}\"]") })
             Assert.Equal(isSecret, QuerySetReader.Read([new QueryText("a", m)])[0].Hits.Any(h => h.Kind == QueryHitKind.Secret));
     }
+
+    [Theory]
+    [InlineData("select * from t where obs like '%;senha=%'", false)]
+    [InlineData("-- d'agua;token=t.token\nselect 1 where a = 'b'", false)]
+    [InlineData("/* it's;token=t.token */ select 1 where a = 'b'", false)]
+    [InlineData("select 1 -- d'agua\nfrom openrowset('p', 'Server=x;Pwd=Zq7-Lamb9', 'q')", true)]
+    [InlineData("-- dsn=x;pwd=Zq7-Lamb9\nselect 1", true)]
+    [InlineData("-- d'agua\nselect * from openrowset('p', 'Server=x;Pwd=Zq7-Lamb9', 'q')", true)]
+    public void In_sql_only_a_connection_is_a_secret(string sql, bool isSecret) =>
+        Assert.Equal(isSecret, QuerySetReader.Read([new QueryText("a", Let($"Sql.Database(\"s\", \"b\", [Query=\"{sql}\"])"))])[0].Hits.Any(h => h.Kind == QueryHitKind.Secret));
+
+    [Theory]
+    [InlineData("ChaveAcesso", "35240112345678000199550010000012341000012349", false)]
+    [InlineData("ChaveAcessoNFe", "chNFe", false)]
+    [InlineData("Coluna Chave Acesso", "infNFe", false)]
+    [InlineData("ChaveApi", "Zq7-Lamb9", true)]
+    [InlineData("AccessKey", "Zq7-Lamb9", true)]
+    public void The_key_of_an_invoice_is_not_a_password(string name, string value, bool isSecret) =>
+        Assert.Equal(isSecret, QuerySetReader.Read([new QueryText(name, $"\"{value}\" meta [IsParameterQuery=true]")])[0].Hits.Any(h => h.Kind == QueryHitKind.Secret));
 
     [Theory]
     [InlineData("10.0.0.5")]

@@ -535,6 +535,9 @@ public class ProjectTextMaskTests
     [InlineData("X(\"select * from openrowset('p', 'Server=x;Pwd=Zq7-Lamb9', 'select 1')\")")]
     [InlineData("Record.AddField([], \"Password\", \"Zq7-Lamb9\")")]
     [InlineData("1 /* senha: Zq7-Lamb9 */")]
+    [InlineData("X(\"select 1 -- d'agua\n\t\t\tfrom openrowset('p', 'Server=x;Pwd=Zq7-Lamb9', 'q')\")")]
+    [InlineData("Record.FromList({{\"Password\", \"Zq7-Lamb9\"}})")]
+    [InlineData("Table.RenameColumns(X({{\"Password\", \"Zq7-Lamb9\"}}), {{\"a\", \"b\"}})")]
     [InlineData("X(\"pwd={a\n\t\t\tZq7-Lamb9};b=1\")")]
     public void Hidden_in_a_query(string value)
     {
@@ -559,6 +562,57 @@ public class ProjectTextMaskTests
     [Theory]
     [InlineData("""{"token":{"expr":{"Column":{"Property":"Codigo1"}}},"pageToken":"abc1","a":"token=identificador"}""")]
     public void Not_hidden_in_a_json(string json) => Assert.Equal(json, One("a.json", json));
+
+    [Theory]
+    [InlineData("$senha")]
+    [InlineData("#[Senha]")]
+    [InlineData("<<senha>>")]
+    public void In_doubt_the_mask_hides(string value) => Assert.DoesNotContain(value, One("a.tmdl", $"expression q = X(\"dsn=x;pwd={value};a=1\")\n"));
+
+    [Fact]
+    public void The_key_of_an_invoice_is_hidden_by_the_mask() =>
+        Assert.DoesNotContain("352401", One("a.tmdl", "expression ChaveAcesso = \"35240112345678000199550010000012341000012349\" meta [IsParameterQuery=true]\n"));
+
+    [Theory]
+    [InlineData("cultureInfo pt-BR\n\tlinguisticMetadata = $\n\t\tcontentType: json\n", "a.tmdl")]
+    [InlineData("{\"model\":{\"cultures\":[{\"name\":\"pt-BR\",\"linguisticMetadata\":{\"content\":$,\"contentType\":\"json\"}}]}}", "model.bim")]
+    public void The_language_of_the_questions_names_columns_and_not_secrets(string text, string path)
+    {
+        const string language = """{"Version":"3.2.0","Language":"pt-BR","Entities":{"dim_usuario.senha_usuario":{"Definition":{"Binding":{"ConceptualEntity":"dim_Usuario","ConceptualProperty":"Senha_Usuario"}},"State":"Generated","Terms":[{"senha usuario":{"Type":"Noun","Weight":0.99}}]}}}""";
+        const string table = "table dim_Usuario\n\tcolumn Senha_Usuario\n\t\tsourceColumn: Senha_Usuario\n";
+        var files = Hide(new ProjectText(path, text.Replace("$", language)), new ProjectText("t.tmdl", table)).Files;
+        Assert.Equal(text.Replace("$", language), TextOf(files[0]));
+        Assert.Equal(table, TextOf(files[1]));
+    }
+
+    [Fact]
+    public void A_password_inside_the_language_of_the_questions_is_hidden() =>
+        Assert.DoesNotContain(Planted9, One("a.json", """{"Language":"pt-BR","Entities":{"a":{"password":"Zq7-Lamb9","b":"dsn=x;pwd=Zq7-Lamb9"}}}"""));
+
+    [Theory]
+    [InlineData("T[Senha] = \"ATD-2024\"")]
+    [InlineData("T[Status Senha] = \"Chamada\"")]
+    public void A_column_compared_in_dax_stays(string filter)
+    {
+        var text = $"table T\n\tmeasure B = CALCULATE([x], {filter})\n\tmeasure C = \"ATD-2024 atendidas\"\n";
+        Assert.Equal(text, One("a.tmdl", text));
+    }
+
+    [Fact]
+    public void A_variable_of_dax_is_hidden_only_there()
+    {
+        var text = One("a.tmdl", "table T\n\tcolumn Regiao2024\n\tmeasure M =\n\t\t\tVAR Token = \"Regiao2024\"\n\t\t\tRETURN Token\n");
+        Assert.Contains("column Regiao2024", text);
+        Assert.Contains("VAR Token = \"••••\"", text);
+        Assert.DoesNotContain(Planted9, One("a.tmdl", "table T\n\tmeasure M =\n\t\t\tVAR X = \"dsn=x;pwd=Zq7-Lamb9\"\n\t\t\tRETURN X\n\tmeasure N = \"Zq7-Lamb9\"\n"));
+    }
+
+    [Fact]
+    public void New_names_of_columns_stay()
+    {
+        const string text = "expression q =\n\t\tlet a = Table.RenameColumns(b,{{\"Senha\",\"Senha 2024\"},{\"Token\",\"Token2\"}}) in a\n";
+        Assert.Equal(text, One("a.tmdl", text));
+    }
 
     [Fact]
     public void Dax_with_the_name_of_a_secret_stays() =>
