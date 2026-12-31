@@ -688,6 +688,11 @@ public sealed class InstallerTests : IDisposable
         {
             for (var i = 0; i < 100 && !new WindowsSteps().IsOpenElsewhere(_paths.Bridge); i++) await Task.Delay(50); // just started, Windows does not say its path yet
             Assert.True(new WindowsSteps().IsOpenElsewhere(_paths.Bridge));
+            // Still opening, it looks for its own files by its name, and a new name would end it: once it answers, it has them.
+            await open.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"teste","version":"1"}}}""");
+            await open.StandardInput.FlushAsync();
+            var answer = await open.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(60));
+            Assert.True(answer?.Contains("result"), answer ?? await open.StandardError.ReadToEndAsync());
             Assert.Equal(RemoveOutcome.ClaudeOpen, (await Remove(erase: true)).Outcome); // and everything stays
             Assert.True(File.Exists(_paths.Bridge));
             Assert.Empty(Directory.GetFiles(_paths.AppFolder, "*.anterior"));
