@@ -3,7 +3,7 @@
 ## Status
 
 - **Etapa da fase:** Desenvolvimento. O usuário aprovou o quadro e os textos das regras em 31/12/2026
-- **Em andamento agora:** T0, T1 e T6
+- **Em andamento agora:** T0 (pull request à espera do usuário), T1 e T6
 - **Próximo passo:** ⛳ o usuário vê o diff da T0; depois, T2, T3a e T3b
 
 ## Objetivo
@@ -48,6 +48,16 @@ quaisquer, em vermelho e verde, como no GitHub.
 | O Claude vê as outras janelas? | Sim: quando ele pede a lista, todas as janelas ligadas respondem com o nome do relatório (`Relay.ListAsync`). Com tudo ligado sozinho, isso inclui os de outros clientes |
 | Dá para saber onde a senha está no texto? | Hoje a ferramenta só diz em que etapa. O leitor não perde nenhum caractere, então a posição exata pode ser calculada |
 | O que vem do GitHub tem os mesmos arquivos que a cópia local? | Não: lá vão só os de uma lista fechada (`PackageRules.IsAllowed`). Comparar sem o mesmo filtro mostraria "removidos" que não foram |
+
+**Provas da T0 (31/12/2026)**, num protótipo fora do repositório, com um modelo inventado gravado pela biblioteca da Microsoft (TMDL e `model.bim`):
+
+- **Posição:** o trecho cru do arquivo, com o recuo, vai direto ao leitor e volta igual, sem perder um caractere. Só a consulta quebrada de propósito não foi lida.
+- **TMDL:** a consulta vem na mesma linha, em bloco ou entre cercas ```` ``` ````. O recuo do bloco muda (`source` tem dois a mais, `sourceExpression` tem um): vale o da primeira linha. Um
+  texto dentro da consulta pode ter ```` ``` ```` sem ser o fim. Descrição (`///`) e anotação podem ter várias linhas.
+- **`model.bim`:** uma consulta de uma linha é um texto; de várias, um vetor de textos, às vezes com `\r` no fim de cada um.
+- **Tempo:** consulta de 5 MB, 0,6 s para ler e 0,1 s para procurar senhas; 2.000 arquivos, 0,15 s para achar os que mudaram e 0,7 s para ler tudo; 100 mil linhas com 2.000 mudadas, menos de 0,1 s.
+- **Limites:** até 2.000 linhas diferentes por arquivo (15 MB de memória; com 5.000 são 95 MB): acima, um bloco só, com aviso. Arquivo de mais de 10 MB diz que mudou, sem mostrar. O CA10 fica como está.
+- **Não provado:** arquivos gravados pelo próprio Desktop, que podem ter outro jeito; entram nos testes da T3a.
 
 ## Decisões
 
@@ -154,14 +164,14 @@ texto das versões" (nenhuma dependência nova); em `revisor-pbi.md`, "Ligar nã
 
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Tam. | Sessão / branch | Etapa | Pull request |
 |---|---|---|---|---|---|---|---|---|
-| T0 | Regras novas no papel, e provas: esconder senhas em TMDL e `model.bim`, tempo e limites num projeto grande | este arquivo, `CLAUDE.md`, `revisor-pbi.md`; protótipo fora do repositório | ⛳ quadro | esteira; sem merge automático, ⛳ o usuário vê o diff | P | | Pendente | |
+| T0 | Regras novas no papel, e provas: esconder senhas em TMDL e `model.bim`, tempo e limites num projeto grande | este arquivo, `CLAUDE.md`, `revisor-pbi.md`; protótipo fora do repositório | ⛳ quadro | esteira; sem merge automático, ⛳ o usuário vê o diff | P | `fase-19/t0-regras` | Pull request; ⛳ diff | |
 | T1 | Fim da entrada no GitHub | `ConnectViewModel`, `VersionServices`, `App.xaml.cs`, classe nova em `Views` | ⛳ quadro | esteira: pequena | P | | Pendente | |
 | T2 | Escolher as duas versões | `VersionsViewModel`, `VersionPickerViewModel` novo, `VersionsPage.xaml` | T1 | esteira: mesma página da T4 | M | | Pendente | |
 | T3a | Esconder as senhas | `PowerQuery/`, `ArchitectureTests` | T0 | sessão | G | | Pendente | |
 | T3b | Ler os arquivos dos dois lados e comparar linhas | `Analysis/Versions/LineDiff` novo, `Files/Versions/` | ⛳ quadro | sessão | M | | Pendente | |
 | T4 | Vista Código | `CodeReader` e `CodeViewModel` novos, `VersionComparisonViewModel`, `VersionsPage.xaml` | T2, T3a, T3b | esteira: junta as três | G | | Pendente | |
 | T5 | Página Claude, autorização guardada, desligar por relatório e ligar sozinho | `ClaudeViewModel`, `ClaudeLink`, `ClaudeCard`, `Assist`, `Files` (classe nova), `WindowAnswer`, `MainViewModel`, `MainWindow`, `SettingsPage`, `ProposalsPage`, `App.xaml.cs` | T0, T1 | esteira: arquivos de uso comum | G | | Pendente | |
-| T6 | Instalar ao abrir, trava, e apagar a autorização ao remover | `Installing/`, `InstallViewModel`, `InstallWindow` | ⛳ quadro | sessão | M | | Pendente | |
+| T6 | Instalar ao abrir, trava, e apagar a autorização ao remover | `Installing/`, `InstallViewModel`, `InstallWindow` | ⛳ quadro | sessão | M | t6-instalar | Desenvolvimento | |
 | T7 | Textos, documentos, pacote, página de download, 3.1.0 e validação | `README.md`, `CHANGELOG.md`, `package.ps1`, skills | todas | esteira | M | | Pendente | |
 
 **Ordem, no máximo três ao mesmo tempo:** T0, T1 e T6; depois T2, T3a e T3b; depois T5 e T4. A T5 e a T6 combinam só os nomes das pastas em `%LOCALAPPDATA%\PbiQuality`:
