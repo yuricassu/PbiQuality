@@ -90,7 +90,16 @@ public partial class VersionsPage : Page
     }
 
     /// <summary>Enter held down is one Enter: it must not go through the button that opened a question and the ones that answer it.</summary>
-    private void OnPreviewKeyDown(object sender, KeyEventArgs e) => e.Handled = e is { Key: Key.Enter, IsRepeat: true };
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e) => e.Handled = e is { Key: Key.Enter, IsRepeat: true } || (e.Key == Key.F8 && GoToChange(Keyboard.Modifiers));
+
+    /// <summary>From anywhere on the page: the keyboard starts on Voltar.</summary>
+    private bool GoToChange(ModifierKeys keys)
+    {
+        if (_versions?.Comparison is not { ShowsCode: true, Code: { } code } || keys is not (ModifierKeys.None or ModifierKeys.Shift)) return false;
+        var command = keys == ModifierKeys.Shift ? code.PreviousChangeCommand : code.NextChangeCommand;
+        if (command.CanExecute(null)) command.Execute(null);
+        return true;
+    }
 
     /// <summary>What takes the focus was just made visible.</summary>
     private void Later(Action focus) => Dispatcher.BeginInvoke(focus, DispatcherPriority.Input);

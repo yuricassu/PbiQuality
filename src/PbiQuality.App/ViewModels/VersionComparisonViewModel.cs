@@ -30,6 +30,17 @@ public sealed partial class VersionComparisonViewModel : ObservableObject
         Summary = DifferenceTexts.Summary(diff);
     }
 
+    /// <summary>The same two versions, line by line; null without the service.</summary>
+    public CodeViewModel? Code { get; init; }
+    public bool HasCode => Code is not null;
+
+    /// <summary>The code comes first: it is what the user asked to see.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsSummary), nameof(ShowsCode))]
+    private bool _isSummaryWanted;
+    public bool ShowsSummary { get => IsSummaryWanted || !HasCode; set { if (value) IsSummaryWanted = true; } }
+    public bool ShowsCode { get => !ShowsSummary; set { if (value) IsSummaryWanted = false; } }
+
     public ComparedSide Before { get; }
     public ComparedSide After { get; }
     /// <summary>The newer one is on the left: what is "new" here is what the older one had.</summary>
