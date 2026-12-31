@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Desenvolvimento. O usuário aprovou o quadro e os textos das regras em 31/12/2026
-- **Em andamento agora:** T3b (pull request), T4 (tela) e T3a (última rodada de ajustes)
-- **Próximo passo:** T3b e T4
+- **Em andamento agora:** T3a (pull request) e T4 (testes e ajustes)
+- **Próximo passo:** T4 e T7
 
 ## Objetivo
 
@@ -164,6 +164,19 @@ texto das versões" (nenhuma dependência nova); em `revisor-pbi.md`, "Ligar nã
 - **Trazer a janela para a frente.** O Windows pode só piscar o botão na barra de tarefas. O texto precisa bastar.
 - **Formatos que só vimos por documento.** `model.bim` com a consulta em várias linhas e os jeitos de o Desktop escrever um bloco em TMDL: a T0 confere em arquivos de teste.
 
+## Limites das senhas (T3a)
+
+A procura cobre as formas conhecidas; não achar não garante que não haja. Continuam à vista na comparação em código:
+
+- `#table({"Password"}, {{"…"}})`, com as colunas separadas dos valores; `Password=` numa linha de descrição e o valor na seguinte; senha que começa com `&`, ou com espaço num endereço.
+- `[Senha] = "…"` em DAX, que é valor de dado; `VAR SenhaBanco = "…"` e outros nomes compostos em DAX.
+- Em SQL, uma conexão num comentário no meio do comando e `exec p @pwd='…'`.
+- Uma senha curta, de palavra comum ou igual ao nome de uma tabela, quando repetida longe de onde é reconhecida.
+
+A PQ001 e o bloqueio do envio aceitam como marcador, e não acusam: `@Admin2024`, `@senha2024`, `:Senha123`, `$minhasenhaforte` e `$(abc)`. Acusam à toa `{{senha}}`, `{SenhaBanco}`,
+`minha senha` e parâmetros como `NextPageToken`. A PQ001 está na revisão 3: não é comparada com leituras anteriores quando há senha hoje. Escondido a mais: `Senha: 001` num
+título, `annotation SenhasAtendidas`, e o arquivo TMDL inteiro quando há uma palavra desconhecida logo depois de uma consulta.
+
 ## Quadro de tarefas
 
 | Id | Tarefa | Arquivos / área | Depende de | Modo | Tam. | Sessão / branch | Etapa | Pull request |
@@ -171,8 +184,8 @@ texto das versões" (nenhuma dependência nova); em `revisor-pbi.md`, "Ligar nã
 | T0 | Regras novas no papel, e provas: esconder senhas em TMDL e `model.bim`, tempo e limites num projeto grande | este arquivo, `CLAUDE.md`, `revisor-pbi.md`; protótipo fora do repositório | ⛳ quadro | esteira; sem merge automático, ⛳ o usuário vê o diff | P | `fase-19/t0-regras` | Integrada em 31/12/2026 | [31](https://github.com/yuricassu/PbiQuality/pull/31) |
 | T1 | Fim da entrada no GitHub | `ConnectViewModel`, `VersionServices`, `App.xaml.cs`, classe nova em `Views` | ⛳ quadro | esteira: pequena | P | `fase-19/t1-entrada-github` | Integrada em 31/12/2026 | [32](https://github.com/yuricassu/PbiQuality/pull/32) |
 | T2 | Escolher as duas versões | `VersionsViewModel`, `VersionPickerViewModel` novo, `VersionsPage.xaml` | T1 | esteira: mesma página da T4 | M | `fase-19/t2-escolher-versoes` | Integrada em 31/12/2026 | [33](https://github.com/yuricassu/PbiQuality/pull/33) |
-| T3a | Esconder as senhas | `PowerQuery/`, `ArchitectureTests` | T0 | sessão | G | t3a-senhas | Ajustes | |
-| T3b | Ler os arquivos dos dois lados e comparar linhas | `Analysis/Versions/LineDiff` novo, `Files/Versions/` | ⛳ quadro | esteira: o cartão da sessão não foi aberto | M | `fase-19/t3b-linhas` | Integração | neste |
+| T3a | Esconder as senhas | `PowerQuery/`, `ArchitectureTests` | T0 | sessão | G | t3a-senhas | Integração | neste |
+| T3b | Ler os arquivos dos dois lados e comparar linhas | `Analysis/Versions/LineDiff` novo, `Files/Versions/` | ⛳ quadro | esteira: o cartão da sessão não foi aberto | M | `fase-19/t3b-linhas` | Integrada em 31/12/2026 | [36](https://github.com/yuricassu/PbiQuality/pull/36) |
 | T4 | Vista Código | `CodeReader` e `CodeViewModel` novos, `VersionComparisonViewModel`, `VersionsPage.xaml` | T2, T3a, T3b | esteira: junta as três | G | `fase-19/t4-vista-codigo` | Desenvolvimento | |
 | T5 | Página Claude, autorização guardada, desligar por relatório e ligar sozinho | `ClaudeViewModel`, `ClaudeLink`, `ClaudeCard`, `Assist`, `Files` (classe nova), `WindowAnswer`, `MainViewModel`, `MainWindow`, `SettingsPage`, `ProposalsPage`, `App.xaml.cs` | T0, T1 | esteira: arquivos de uso comum | G | `fase-19/t5-pagina-claude` | Integrada em 31/12/2026 | [34](https://github.com/yuricassu/PbiQuality/pull/34) |
 | T6 | Instalar ao abrir, trava, e apagar a autorização ao remover | `Installing/`, `InstallViewModel`, `InstallWindow` | ⛳ quadro | sessão | M | t6-instalar | Integração | [35](https://github.com/yuricassu/PbiQuality/pull/35) |
@@ -205,9 +218,12 @@ texto das versões" (nenhuma dependência nova); em `revisor-pbi.md`, "Ligar nã
 | D16 | T5 | todos | MENOR | Erro antigo junto com "Ligado", "Desligado neste relatório" sem ninguém desligar, foco perdido e leituras fora de lugar | Corrigido |
 | D17 | T6 | dev-senior, qa-tester | IMPORTANTE | Com o botão do Power BI de outra conta do Windows, Enter o tomava | Corrigido, também quando o botão não pode ser lido |
 | D18 | T6 | dev-senior, qa-tester | MENOR | Versão mais nova posta de lado por uma queda de energia era trocada; textos de falha diziam o que não era; a segunda janela não via a primeira durante a permissão | Corrigido |
-| D19 | 2.3.0 e 3.0.0 | sessão da fase 18, na T3a | IMPORTANTE | Uma senha que começa com `@`, `$`, `:`, `?`, `<` ou `[` era tomada por marcador: a PQ001 não acusava e o envio ao GitHub não era bloqueado | Em correção na T3a |
+| D19 | 2.3.0 e 3.0.0 | sessão da fase 18, na T3a | IMPORTANTE | Uma senha que começa com `@`, `$`, `:`, `?`, `<` ou `[` era tomada por marcador: a PQ001 não acusava e o envio ao GitHub não era bloqueado | Corrigido |
 | D20 | T3b | dev-senior | IMPORTANTE | O código do relatório atual era lido de novo, e podia ser de outro momento que o do resumo | Corrigido: parte dos mesmos arquivos, e avisa se algo foi salvo |
 | D21 | T3b | qa-tester, dev-senior | MENOR | Cópia alterada com nomes repetidos; modelo fora de `.SemanticModel` parecia removido; arquivo novo durante a leitura não era visto | Corrigido |
+| D22 | T3a | qa-tester | IMPORTANTE | Três rodadas de ataque com 201 entradas: senhas em blocos TMDL, JSON dentro de texto, nomes compostos, SQL e comentários ainda apareciam | Corrigido; o que resta está em "Limites das senhas" |
+| D23 | T3a | qa-tester | IMPORTANTE | A PQ001 acusava a chave de acesso de nota fiscal e marcadores comuns (`$(senha)`, `:1`, `<<senha>>`); a máscara escondia nomes de colunas do esquema linguístico | Corrigido |
+| D24 | T3a | qa-tester | MENOR | Um texto feito para isso deixava a PQ001 lenta (18 s com 400 mil letras); a senha de um `OPENROWSET` não era procurada | Corrigido, com teste de tempo |
 
 ## Validação no modelo real
 
