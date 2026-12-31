@@ -4,12 +4,14 @@ namespace PbiQuality.Tom;
 
 /// <summary>One value of a measure, with the DAX it has and with the one proposed, already in the format of the measure.</summary>
 /// <param name="Label">The value of the column that the user chose; "" for the total.</param>
-/// <param name="Before">Null for a measure that does not exist yet.</param>
+/// <param name="Before">Null for a measure that does not exist yet; <see cref="MeasureValues.Broken"/> when the DAX of the model has an error.</param>
 /// <param name="IsSame">Compared before the format: two different numbers may look the same.</param>
 public sealed record ComparedValue(string Label, string? Before, string After, bool IsSame);
 
 /// <param name="Total">Null when it was not calculated.</param>
 /// <param name="Rows">The parts by a column, when one was asked for.</param>
-/// <param name="HasMoreRows">Only the first ones are here.</param>
-/// <param name="NotCalculated">Why there are no numbers (pt-BR); null when there are.</param>
+/// <param name="HasMoreRows">There are more than <see cref="MeasureValues.MaxRows"/>: the ones that change stay before the others, still in the order of the column.</param>
+/// <param name="NotCalculated">
+/// Why there are no numbers (pt-BR), or, when there is a total, why there are no parts; null when there is all that was asked for. It may have data of the tables.
+/// </param>
 public sealed record MeasureComparison(ComparedValue? Total, IReadOnlyList<ComparedValue> Rows, bool HasMoreRows, string? NotCalculated);

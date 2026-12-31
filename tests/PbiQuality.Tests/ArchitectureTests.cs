@@ -79,7 +79,7 @@ public partial class ArchitectureTests
         if (!isGitHub && StartsGit().IsMatch(text)) yield return $"{file}: git";
         if (isGitHub && ForbiddenGit().Match(text) is { Success: true } argument) yield return $"{file}: {argument.Value}";
         if (!TalksToClaude(file) && Pipes().Match(text) is { Success: true } pipe) yield return $"{file}: {pipe.Value}";
-        if (Pipes().IsMatch(text) && (OtherComputer().IsMatch(text) || OpensPipe().IsMatch(text) && !text.Contains("PipeOptions.CurrentUserOnly", StringComparison.Ordinal)))
+        if (Pipes().IsMatch(text) && (OtherComputer().IsMatch(text) || OpensPipe().Matches(Comments().Replace(text, "")).Any(p => !p.Value.Contains("PipeOptions.CurrentUserOnly", StringComparison.Ordinal))))
             yield return $"{file}: a pipe for another computer or user";
         if (TalksToClaude(file) && UsesFiles().Match(text) is { Success: true } use) yield return $"{file}: {use.Value}";
         if (file.StartsWith("PbiQuality.Tom/", StringComparison.Ordinal))
@@ -167,6 +167,9 @@ public partial class ArchitectureTests
     [InlineData("PbiQuality.Mcp/X.cs", "new NamedPipeClientStream(\"servidor\", name, PipeDirection.InOut, PipeOptions.CurrentUserOnly);")]
     [InlineData("PbiQuality.Mcp/X.cs", "new NamedPipeClientStream(\".\", name, PipeDirection.InOut);")]
     [InlineData("PbiQuality.Assist/X.cs", "new NamedPipeServerStream(name);")]
+    [InlineData("PbiQuality.Assist/X.cs", "new NamedPipeServerStream(name); // PipeOptions.CurrentUserOnly")]
+    [InlineData("PbiQuality.Assist/X.cs", "new NamedPipeServerStream(name /* PipeOptions.CurrentUserOnly */);")]
+    [InlineData("PbiQuality.Assist/X.cs", "new NamedPipeServerStream(a, PipeOptions.CurrentUserOnly); new NamedPipeServerStream(b);")]
     [InlineData("PbiQuality.Mcp/X.cs", "using NamedPipeClientStream pipe = new(\"servidor\", name, PipeDirection.InOut, PipeOptions.CurrentUserOnly);")]
     [InlineData("PbiQuality.Assist/X.cs", "NamedPipeServerStreamAcl.Create(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly, 0, 0, security);")]
     [InlineData("PbiQuality.Tom/ModelWriter.cs", "server.SendXmlaRequest(type, reader);")]
@@ -224,8 +227,12 @@ public partial class ArchitectureTests
     [GeneratedRegex(@"\bnew NamedPipeClientStream\s*\((?!\s*""\."")|\bNamedPipe\w+\??\s+\w+\s*=\s*new\s*\(|\bNamedPipeServerStreamAcl\b")]
     private static partial Regex OtherComputer();
 
-    [GeneratedRegex(@"\bnew NamedPipe\w+\s*\(")]
+    /// <summary>To the end of the statement: each pipe has to say it, and not only one of the file.</summary>
+    [GeneratedRegex(@"\bnew NamedPipe\w+\s*\([^;]*")]
     private static partial Regex OpensPipe();
+
+    [GeneratedRegex(@"//[^\n]*|/\*.*?\*/", RegexOptions.Singleline)]
+    private static partial Regex Comments();
 
     [GeneratedRegex(@"\bFile\.\w+|\b(FileStream|StreamWriter|StreamReader|FileInfo)\b|\bDirectory\.(Create|Delete|Move)\w*")]
     private static partial Regex UsesFiles();

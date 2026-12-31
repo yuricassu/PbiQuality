@@ -212,6 +212,24 @@ trava da mesma fórmula do `RunAsync` continua para todo o resto.
 - **Desfazer** só mexe no que ainda está como foi gravado. **Restaurar** pode trocar um DAX mais novo, que vai para o backup, mas uma medida criada que alguém
   mudou nunca é excluída, e uma excluída não é criada de novo: a definição fica no backup.
 
+## Perguntar um DAX ao Power BI, sem gravar (3.0.0)
+
+`DaxQuery` é o único que manda DAX ao motor: conexão própria, só `localhost:`, só o banco lido, uma consulta por vez no programa, tempo limite do próprio motor e
+cancelamento (`Server.CancelCommand`). `DEFINE MEASURE` não muda a versão nem a data do modelo. O texto vai escapado em XML, com `\r` como `&#xD;`.
+
+- **Antes de sair daqui, o DAX passa por `DaxFragment`**, e vai entre parênteses, com quebra de linha antes do último: uma palavra a mais vira erro de sintaxe.
+- **Conferir (`DaxChecker`) define a medida e não pede o valor** (`EVALUATE ROW ( "v", 1 )`): o motor valida o DAX inteiro, não calcula e não vai à fonte.
+  Pedir a medida, mesmo filtrando a linha com `FALSE ()`, **vai à fonte em DirectQuery**.
+- A exceção é a referência circular, que só aparece quando a medida é pedida, e só se as do meio forem redefinidas na mesma consulta: elas ainda veem o DAX antigo.
+  `ModelNames.Between` acha as do meio pelos nomes, e a segunda consulta só acontece quando o DAX volta à própria medida.
+- **O tipo do erro sai do código**, igual em qualquer idioma: `C10E0002` sintaxe; `C13A0002` circular; `C13A0003`, `0004`, `0005`, `002C` e `002D` nome que não
+  existe (menos quando a coluna existe e falta um SUM); outros `C10A`, `C10E` e `C13A`, "outro"; o resto, como `C10C0031` (tempo), não diz nada do DAX: `NotChecked`.
+  A linha é contada na consulta: descontar as 2 de antes.
+- Um erro ao **calcular** chega como `OperationException`, e a mensagem traz o dado. Ela só aparece na janela, em `MeasureComparison.NotCalculated`.
+- **Os números (`MeasureValues`)** põem o DAX do modelo, com outro nome, e o novo na mesma consulta. Se falha, tentam só o novo: a proposta pode ser o conserto.
+  Na quebra por coluna ficam 50 linhas, primeiro as que mudam. `FORMAT` numa coluna de textos dá erro de tipo: por isso o `ISTEXT`.
+- Ler o modelo pelo TOM leva uns 0,3 s com 3.000 medidas; o `DaxChecker` guarda os nomes enquanto `Database.Version` e `LastUpdate` forem os mesmos.
+
 ## Armadilhas
 
 - Modelos em DirectQuery/Live connection para datasets do serviço: a porta local pode não existir ou o modelo é remoto. Detecte e informe.

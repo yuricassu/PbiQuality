@@ -276,9 +276,15 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 - **T6**: CA5 e CA6 no motor; `EVALUATE`, `DEFINE` e parêntese aberto recusados antes da consulta, por `DaxFragment`; o `DaxQuery` ainda põe o DAX entre parênteses, com quebra de
   linha antes do último, e desconta isso da linha do erro (testar no motor com `1 VAR y = 2`, `1 FUNCTION f = () => 2`, `1 MPARAMETER 'p' = "x"` e `1EVALUATE Vendas`); erro do motor nunca sai como exceção; as dependentes são redefinidas na mesma consulta; tempo limite; uma consulta por vez; em DirectQuery, só com um clique; nenhum caminho devolve número à T4.
 - **T7**: CA8, CA14, CA15; cada estado com captura no claro e no escuro.
+  **Provado no motor (30/12/2026, cópias de teste, só leitura):** aceitar, sintaxe, nome, circular direta e por outra medida, `\r\n`, outro banco e Desktop fechado;
+  total e quebra por ano, data, texto e coluna ordenada por outra; texto, lógico, data e vazio no lugar do número; cancelar em 1,5 s; parar em 15 s. O modelo ficou
+  com a mesma versão e data, e o arquivo, idêntico. DirectQuery foi provado com uma fonte que não responde: a conferência aceita sem ir a ela, e os números dizem que
+  o tempo acabou. **Não visto:** números de uma fonte DirectQuery que responde; e se o Desktop pede para salvar ao fechar, porque a caixa "Recuperação automática"
+  aparece antes, e a opção marcada nela apaga arquivos que podem ser do usuário.
 - **T8**: CA1, CA2, CA9. O DAX é conferido de novo logo antes de gravar: duas propostas boas sozinhas podem ser circulares juntas. Gravar uma não vence as outras.
   O grupo de textos é recusado inteiro se um item muda números. `ReportFacts` é publicado pronto, e `Add` e `List` rodam na thread da tela.
   Das revisões da T3 à T5:
+  - `MeasureValues.CompareAsync` serve ao `IProposalReview.CompareAsync`, e `DaxChecker` ao `IDaxChecker`: um de cada por modelo lido.
   - `ProposalLook.OutsideReports` vem de `ProposalEffects.OutsideReportsOf`, só para a janela. `Problem` vem de `IMeasureService.CheckAsync`.
   - Restaurar um backup de medida de origem desconhecida pergunta antes se ele é deste modelo: o `RestoreMeasureAsync` não confere isso. Com o selo errado, mostrar sem restaurar.
   - Ao fechar a janela, `AssistServer.Stop()`, sem esperar: o pedido em curso pode estar esperando a thread da tela.
@@ -303,12 +309,15 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D4 | T2 | dev-senior | IMPORTANTE | A mensagem do motor chega ao `Assist` pela DAX008 e pela medida | avisado no tipo; teste na T4 |
 | D5 | T2 | dev-senior | IMPORTANTE | As travas não pegavam o cliente da biblioteca do MCP, um pipe para outro computador, nem `Update` e `SendXmlaRequest` | corrigido, com violação plantada |
 | D6 | T2 | dev-senior | IMPORTANTE | Medida nova aceitava uma pasta que a tela recusa; Desfazer não dizia o quê; faltava "desfeita" | corrigido |
-| D7 | T2 | dev-senior, reteste | IMPORTANTE | Um DAX ainda saía da fórmula com `VAR`, `FUNCTION` ou `MPARAMETER` a mais | corrigido em parte (`FUNCTION`, `MPARAMETER`, número colado); `VAR` pelos parênteses, na T6 |
+| D7 | T2 | dev-senior, reteste | IMPORTANTE | Um DAX ainda saía da fórmula com `VAR`, `FUNCTION` ou `MPARAMETER` a mais | corrigido; os parênteses da T6 foram provados no motor com os quatro casos |
 | D8 | T2 | dev-senior, reteste | IMPORTANTE | Um pipe criado com `new(...)`, sem o tipo, escapava da trava | corrigido, com violação plantada |
-| D9 | T2 | revisão do GitHub | MENOR | A trava de `CurrentUserOnly` procura no arquivo inteiro: com dois pipes, ou num comentário, um sem ela passaria | na T6 |
+| D9 | T2 | revisão do GitHub | MENOR | A trava de `CurrentUserOnly` procura no arquivo inteiro: com dois pipes, ou num comentário, um sem ela passaria | corrigido na T6, com violação plantada |
 | D10 | T5 | qa-tester | IMPORTANTE | Criava medidas que depois não conseguiria desfazer | corrigido: ver Decisões |
 | D11 | T5 | qa-tester | IMPORTANTE | Desfazer podia devolver um DAX que já não funciona | a conferência é obrigatória no código; a T8 liga o motor |
 | D12 | T5 | dev-senior | IMPORTANTE | Um erro da tela depois de gravar aparecia como "Nada foi gravado" | corrigido |
+| D13 | T6 | prova no motor | IMPORTANTE | Em DirectQuery, a conferência da T0 ia à fonte: o Claude faria consultas no banco da empresa, e com a fonte lenta nada era conferido | corrigido: a medida é definida e não é pedida |
+| D14 | T6 | prova no motor | IMPORTANTE | A quebra por coluna falhava quando o DAX novo devolve texto | corrigido |
+| D15 | T6 | prova no motor | MENOR | Com 3.000 medidas, cada conferência relia o modelo inteiro (160 a 230 ms) | corrigido: 70 ms |
 
 ## Validação no modelo real
 
