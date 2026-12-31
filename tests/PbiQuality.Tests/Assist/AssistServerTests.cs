@@ -1,0 +1,206 @@
+using System.IO;
+using System.IO.Pipes;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using PbiQuality.Assist;
+using PbiQuality.Core.Proposals;
+using PbiQuality.Tests.Rules;
+
+namespace PbiQuality.Tests.Assist;
+
+/// <summary>The real pipe, with a name that no window has.</summary>
+public class AssistServerTests
+{
+    private readonly string _name = $"pbiquality-teste-{Guid.NewGuid():N}";
+    private readonly AssistWindow _window = new(AssistWindow.Read(M.Model([M.Measure("a", "1")])));
+
+    private AssistServer Server(TimeSpan? limit = null, AssistWindow? window = null) => new((window ?? _window).Answers) { PipeName = _name, TransferLimit = limit ?? TimeSpan.FromSeconds(10) };
+
+    private async Task<NamedPipeClientStream> ConnectAsync(int milliseconds = 30_000)
+    {
+        var client = new NamedPipeClientStream(".", _name, PipeDirection.InOut, PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous);
+        try { await client.ConnectAsync(milliseconds); return client; }
+        catch { await client.DisposeAsync(); throw; }
+    }
+
+    private static AssistRequest Request(string tool = AssistTools.ListReports, string arguments = "{}", int version = AssistPipe.Version) => new(version, tool, JsonDocument.Parse(arguments).RootElement);
+
+    private async Task<AssistResponse> AskAsync(AssistRequest? request = null)
+    {
+        await using var client = await ConnectAsync();
+        await AssistPipe.WriteAsync(client, request ?? Request(), default);
+        return await AssistPipe.ReadAsync<AssistResponse>(client, default).WaitAsync(TimeSpan.FromSeconds(20));
+    }
+
+    [Fact]
+    public async Task There_is_a_pipe_only_while_it_is_on()
+    {
+        Assert.False(IsThere());
+        var server = Server();
+        Assert.False(IsThere());
+        Assert.Null(server.Start());
+        Assert.True(IsThere());
+        Assert.Equal(new(AssistPipe.Version, """{"report":"4321","file_name":"Vendas.pbix","is_ready":true}"""), await AskAsync());
+        await server.DisposeAsync();
+        await server.DisposeAsync();
+        Assert.False(IsThere());
+        await Assert.ThrowsAsync<TimeoutException>(() => ConnectAsync(100));
+        Assert.Throws<ObjectDisposedException>(() => server.Start());
+
+        await using var again = Server(); // turned on again in the same window
+        Assert.Null(again.Start());
+        Assert.False((await AskAsync()).IsError);
+
+        bool IsThere() => Directory.GetFiles(@"\\.\pipe\").Any(p => p.EndsWith(_name, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Another_version_and_a_wrong_request_are_answered()
+    {
+        await using var server = Server();
+        server.Start();
+        Assert.Contains("atualize", (await AskAsync(Request(version: 99))).Text);
+        Assert.True((await AskAsync(Request("outra"))).IsError);
+        Assert.True((await AskAsync(Request(AssistTools.ReadModel, "[1]"))).IsError);
+    }
+
+    [Fact]
+    public async Task Many_can_ask_at_the_same_time()
+    {
+        await using var server = Server();
+        server.Start();
+        var answers = await Task.WhenAll(Enumerable.Range(0, AssistServer.Places * 4).Select(_ => AskAsync()));
+        Assert.All(answers, a => Assert.False(a.IsError));
+    }
+
+    /// <summary>The longest answer, for who reads it slowly, arrives whole.</summary>
+    [Fact]
+    public async Task An_answer_is_not_cut_when_it_is_read_slowly()
+    {
+        var window = new AssistWindow(AssistWindow.Read(M.Model([M.Measure("a", new string('ç', 200_000))])));
+        await using var server = Server(window: window);
+        server.Start();
+        await using var client = await ConnectAsync();
+        await AssistPipe.WriteAsync(client, Request(AssistTools.ReadMeasures, """{"report":"4321","reading":1}"""), default);
+        await Task.Delay(700);
+        var answer = await AssistPipe.ReadAsync<AssistResponse>(client, default);
+        Assert.InRange(answer.Text.Length, 39_000, AssistTools.MaxAnswerLength);
+        Assert.NotNull(JsonNode.Parse(answer.Text)!["next_cursor"]);
+    }
+
+    /// <summary>Silent, closed in the middle, not of this protocol, too big, and one that asks and does not read.</summary>
+    [Fact]
+    public async Task A_bad_connection_loses_only_itself()
+    {
+        await using var server = Server(TimeSpan.FromSeconds(3));
+        server.Start();
+        var open = new List<NamedPipeClientStream>();
+        for (var round = 0; round < AssistServer.Places * 3 / 4; round++) // two of each stay: more than there are places
+        {
+            open.Add(await ConnectAsync());
+            await using (var closed = await ConnectAsync()) { }
+            await using (var half = await ConnectAsync()) await TryAsync(() => half.WriteAsync(new byte[] { 50, 0, 0, 0, 1 }).AsTask());
+            await using (var garbage = await ConnectAsync()) await TryAsync(() => garbage.WriteAsync("GET / HTTP/1.1\r\n\r\n"u8.ToArray()).AsTask());
+            await using (var huge = await ConnectAsync()) await TryAsync(() => huge.WriteAsync(BitConverter.GetBytes(int.MaxValue)).AsTask());
+            var deaf = await ConnectAsync();
+            await TryAsync(() => AssistPipe.WriteAsync(deaf, Request(), default));
+            open.Add(deaf);
+        }
+        Assert.False((await AskAsync()).IsError);
+        foreach (var client in open) await client.DisposeAsync();
+        await EveryPlaceAnswersAsync();
+
+        // The server may cut it before it ends: that is what is expected of it.
+        static async Task TryAsync(Func<Task> write) { try { await write(); } catch (IOException) { } }
+    }
+
+    /// <summary>All of them connected at the same time: a place that was lost would make the last ones wait for nothing.</summary>
+    private async Task EveryPlaceAnswersAsync()
+    {
+        var clients = await Task.WhenAll(Enumerable.Range(0, AssistServer.Places).Select(_ => ConnectAsync()));
+        foreach (var client in clients) await AssistPipe.WriteAsync(client, Request(), default);
+        foreach (var client in clients) Assert.False((await AssistPipe.ReadAsync<AssistResponse>(client, default).WaitAsync(TimeSpan.FromSeconds(30))).IsError);
+        foreach (var client in clients) await client.DisposeAsync();
+    }
+
+    /// <summary>Who comes and leaves before the server waits for it: that end of the pipe takes nobody else, and another has to be opened.</summary>
+    [Fact]
+    public async Task Who_leaves_at_once_does_not_take_a_place_with_it()
+    {
+        for (var round = 0; round < 10; round++)
+        {
+            await using var server = Server();
+            Assert.Null(server.Start());
+            Parallel.For(0, AssistServer.Places, _ => { using var client = new NamedPipeClientStream(".", _name, PipeDirection.InOut); client.Connect(30_000); });
+            await EveryPlaceAnswersAsync();
+        }
+    }
+
+    [Fact]
+    public async Task It_can_be_turned_on_again_while_someone_still_holds_the_old_connection()
+    {
+        var first = Server();
+        Assert.Null(first.Start());
+        Assert.Throws<InvalidOperationException>(() => first.Start());
+        await using var old = await ConnectAsync();
+        first.Stop();
+        first.Stop();
+        await using var second = Server();
+        Assert.Null(second.Start());
+        await EveryPlaceAnswersAsync();
+        await first.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task A_name_that_another_program_has_is_not_used()
+    {
+        await using (var other = new NamedPipeServerStream(_name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly))
+        {
+            await using var refused = Server();
+            Assert.Contains("outro programa", refused.Start());
+        }
+        await using var server = Server();
+        Assert.Null(server.Start());
+        // Nor can another take a place in it, nor is one free after a connection ends.
+        await AskAsync();
+        Assert.ThrowsAny<Exception>(() => new NamedPipeServerStream(_name, PipeDirection.InOut, AssistServer.Places, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly));
+    }
+
+    [Fact]
+    public async Task Turning_it_off_leaves_nothing_of_what_was_being_answered()
+    {
+        var arrived = new TaskCompletionSource();
+        var never = new TaskCompletionSource<DaxProblem?>();
+        var window = new AssistWindow(AssistWindow.Read(M.Model([M.Measure("a", "1")])), new FakeChecker((_, _) => { arrived.TrySetResult(); return never.Task; }));
+        var server = Server(window: window);
+        server.Start();
+        await using var client = await ConnectAsync();
+        await AssistPipe.WriteAsync(client, Request(AssistTools.ProposeChanges,
+            """{"report":"4321","reading":1,"changes":[{"kind":"measure_dax","table":"medidas","name":"a","value":"2","reason":"r"}]}"""), default);
+        await arrived.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await server.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+        await Assert.ThrowsAnyAsync<IOException>(() => AssistPipe.ReadAsync<AssistResponse>(client, default));
+        Assert.Empty(window.Inbox.List());
+        Assert.Empty(window.Log.Readings);
+    }
+
+    /// <summary>The same pipe, asked through the network of this same computer: Windows takes it for another one.</summary>
+    [Fact]
+    public async Task Who_comes_by_the_network_is_not_answered()
+    {
+        await using var server = Server();
+        server.Start();
+        await using var client = new NamedPipeClientStream(Environment.MachineName, _name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        try
+        {
+            await client.ConnectAsync(3000);
+            await AssistPipe.WriteAsync(client, Request(), default);
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException) { return; } // Windows did not even let it in, as where there is no network
+        await Assert.ThrowsAnyAsync<IOException>(() => AssistPipe.ReadAsync<AssistResponse>(client, default).WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
+    public void The_name_is_the_one_that_the_bridge_looks_for() =>
+        Assert.Equal(ListedReport.PipeOf(ListedReport.IdOf(Environment.ProcessId)), new AssistServer(_window.Answers).PipeName);
+}
