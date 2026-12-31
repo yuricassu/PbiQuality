@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento. Quadro e textos das regras aprovados pelo usuário em 30/12/2026
-- **Em andamento agora:** T3, T4 e T5, em sessões paralelas (três é o máximo)
-- **Próximo passo:** conferir e juntar cada uma; a T6 e a T7 entram quando abrir vaga
+- **Em andamento agora:** T6, na esteira, e T7, em sessão paralela
+- **Próximo passo:** com as duas juntadas, a T8 liga as partes
 
 ## Objetivo
 
@@ -240,11 +240,11 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T0 | Provas que podem encerrar a fase; regras novas no papel | este arquivo, `CLAUDE.md`, `revisor-pbi.md`; protótipo descartável fora do repositório | ⛳ quadro | esteira | `fase-18/plano` | Integrada | [#13](https://github.com/yuricassu/PbiQuality/pull/13) |
 | T1 | Migrar para o .NET 10 | `global.json`, todos os `.csproj`, `ArchitectureTests` se preciso, a linha da versão em `CLAUDE.md` depois da T0 | ⛳ quadro | sessão | `fase-18/t1-net10` | Integrada | [#14](https://github.com/yuricassu/PbiQuality/pull/14) |
 | T2 | Contratos e projetos vazios | `Core/Proposals/`, `Dax/DaxFragment.cs`, `Tom/MeasureComparison.cs`, `PbiQuality.sln`, `src/PbiQuality.Mcp/` e `src/PbiQuality.Assist/` (só os tipos), interfaces em `App/Services`, `ArchitectureTests` | T0, T1 | esteira | `fase-18/t2-contratos` | Integrada | [#15](https://github.com/yuricassu/PbiQuality/pull/15) |
-| T3 | A ponte `pbiq-mcp.exe` | `src/PbiQuality.Mcp/`, `tests/…/Mcp/` | T2 | sessão | `t3-ponte` | Desenvolvimento | |
-| T4 | O que o Claude lê e propõe: pipe, respostas, limites, conferência sem o motor | `src/PbiQuality.Assist/`, `tests/…/Assist/` | T2 | sessão | `t4-respostas` | Desenvolvimento | |
-| T5 | Gravar, backup com selo, Desfazer e Restaurar | `Tom/MeasureWriter.cs`, `ColumnReferenceScanner.cs`, `ModelWriteFlow*.cs`, `App/Services/MeasureService.cs`, `BackupStore.cs`, `BackupReader.cs`, `RestorePlanner.cs` e testes | T2 | sessão | `t5-gravar` | Pull request | |
-| T6 | Conferir o DAX no motor e calcular os números, sem gravar | `Tom/DaxQuery.cs` (o único que manda DAX ao motor), `Tom/DaxChecker.cs`, `Tom/MeasureValues.cs` e testes | T2 | esteira | `fase-18/t6-motor` | Pendente | |
-| T7 | Telas, com serviço falso | `ProposalsPage.xaml`, `ClaudeCard.xaml`, `PropertyComparison.xaml` (extraído de `VersionsPage.xaml`), ViewModels novos e testes | T2 | sessão | `fase-18/t7-telas` | Pendente | |
+| T3 | A ponte `pbiq-mcp.exe` | `src/PbiQuality.Mcp/`, `tests/…/Mcp/` | T2 | sessão | `t3-ponte` | Integrada | [#17](https://github.com/yuricassu/PbiQuality/pull/17) |
+| T4 | O que o Claude lê e propõe: pipe, respostas, limites, conferência sem o motor | `src/PbiQuality.Assist/`, `tests/…/Assist/` | T2 | sessão | `t4-respostas` | Integrada | [#18](https://github.com/yuricassu/PbiQuality/pull/18) |
+| T5 | Gravar, backup com selo, Desfazer e Restaurar | `Tom/MeasureWriter.cs`, `ColumnReferenceScanner.cs`, `ModelWriteFlow*.cs`, `App/Services/MeasureService.cs`, `BackupStore.cs`, `BackupReader.cs`, `RestorePlanner.cs` e testes | T2 | sessão | `t5-gravar` | Integrada | [#16](https://github.com/yuricassu/PbiQuality/pull/16) |
+| T6 | Conferir o DAX no motor e calcular os números, sem gravar | `Tom/DaxQuery.cs` (o único que manda DAX ao motor), `Tom/DaxChecker.cs`, `Tom/MeasureValues.cs` e testes | T2 | esteira | `fase-18/t6-motor` | Desenvolvimento | |
+| T7 | Telas, com serviço falso | `ProposalsPage.xaml`, `ClaudeCard.xaml`, `PropertyComparison.xaml` (extraído de `VersionsPage.xaml`), ViewModels novos e testes | T2 | sessão | `t7-telas` | Desenvolvimento | |
 | T8 | Ligar as partes | `App.xaml.cs`, `MainViewModel`, `ModelViewModel`, `EditSession`, `RestoreViewModel`, `MainWindow.xaml`, `PageProvider` | T4 a T7 | esteira: arquivos de uso comum | `fase-18/t8-ligar` | Pendente | |
 | T9 | Instalador, extensão do Claude, textos, documentos, 3.0.0 e validação | `Installing/`, `package.ps1`, `SettingsPage.xaml`, `README.md`, `CHANGELOG.md`, skills | T3, T8 | esteira: arquivos de uso comum | `fase-18/t9-fechar` | Pendente | |
 
@@ -278,7 +278,13 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 - **T7**: CA8, CA14, CA15; cada estado com captura no claro e no escuro.
 - **T8**: CA1, CA2, CA9. O DAX é conferido de novo logo antes de gravar: duas propostas boas sozinhas podem ser circulares juntas. Gravar uma não vence as outras.
   O grupo de textos é recusado inteiro se um item muda números. `ReportFacts` é publicado pronto, e `Add` e `List` rodam na thread da tela.
-- **T9**: instalar por cima da 2.3.0 e abrir pelo botão (ficou da T1); CA16 e todos os critérios no conjunto.
+  Das revisões da T3 à T5:
+  - `ProposalLook.OutsideReports` vem de `ProposalEffects.OutsideReportsOf`, só para a janela. `Problem` vem de `IMeasureService.CheckAsync`.
+  - Restaurar um backup de medida de origem desconhecida pergunta antes se ele é deste modelo: o `RestoreMeasureAsync` não confere isso. Com o selo errado, mostrar sem restaurar.
+  - Ao fechar a janela, `AssistServer.Stop()`, sem esperar: o pedido em curso pode estar esperando a thread da tela.
+  - Uma medida que a ferramenta criou e alguém mudou: dizer o que mudou, ao recusar a exclusão.
+- **T9**: instalar por cima da 2.3.0 e abrir pelo botão (ficou da T1); CA16 e todos os critérios no conjunto. Se o `pbiq-mcp.exe` for cortado, é preservando o `Core`,
+  e os testes dele rodam contra o exe publicado: o corte simples compila e falha ao usar.
 
 ## Decisões do usuário
 

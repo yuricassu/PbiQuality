@@ -14,6 +14,14 @@ public sealed record ProposalWriteResult(IReadOnlyList<Proposal> Written, IReadO
     public static ProposalWriteResult Cancelled { get; } = new([], [], null);
 }
 
+/// <summary>What the page says of a proposal that is open, and that Claude is never told.</summary>
+/// <param name="OutsideReports">
+/// What uses the measure, or one that depends on it, outside of the visuals (pt-BR): "Filtro de segurança da tabela Vendas", "Item de cálculo …". Always in
+/// the confirmation too: another DAX in a filter of security changes who sees what.
+/// </param>
+/// <param name="Problem">Why it could not be written now (pt-BR); null when it can. The write looks again.</param>
+public sealed record ProposalLook(IReadOnlyList<string> OutsideReports, string? Problem);
+
 /// <summary>
 /// The proposals of Claude, for the page where the user decides: the only place where one is written or refused. All of it runs on the UI thread.
 /// </summary>
@@ -27,6 +35,9 @@ public interface IProposalReview
 
     /// <summary>One came, was replaced, decided or left behind. The page keeps its selection and the focus.</summary>
     event Action? Changed;
+
+    /// <summary>Asked when a proposal is opened. Writes nothing.</summary>
+    Task<ProposalLook> LookAsync(Proposal shown, CancellationToken cancellationToken);
 
     /// <summary>Changes neither the model, nor the backups, nor any folder.</summary>
     void Refuse(IReadOnlyList<Proposal> shown);

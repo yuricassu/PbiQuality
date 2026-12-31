@@ -14,7 +14,11 @@ public enum ProposalStatus
 /// <summary>What a proposal reaches, as "Não usados" finds it.</summary>
 /// <param name="Measures">Measures that depend on it, directly or not: "Vendas[Margem]".</param>
 /// <param name="Pages">Pages with a visual that shows it or one of those measures.</param>
-/// <param name="IsComplete">False when a report could not be read, or none was: then there may be more, and the page says so.</param>
+/// <param name="Visuals">At least that many: two alike on a page, without a title, count as one.</param>
+/// <param name="IsComplete">
+/// False when there may be more, and the page says so: a report could not be read, or none was, or a calculation item cites the measure, which may change any
+/// visual. That a filter of security uses it is not said here, since this goes to Claude.
+/// </param>
 public sealed record ProposalImpact(IReadOnlyList<string> Measures, IReadOnlyList<string> Pages, int Visuals, bool IsComplete);
 
 /// <summary>What Claude asked for, checked by the window and kept in its memory only. It writes nothing by itself.</summary>
