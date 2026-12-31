@@ -64,6 +64,13 @@ public partial class MainWindow : FluentWindow
 
     public Wpf.Ui.Controls.ContentDialogHost DialogHost => DialogHostControl;
 
+    /// <summary>Something that began in "Versões" ended while the user was in another program, and maybe in another page here.</summary>
+    internal void CallToVersions()
+    {
+        if (_vm.IsReady && RootNavigation.SelectedItem?.TargetPageType != typeof(VersionsPage)) RootNavigation.Navigate(typeof(VersionsPage));
+        WindowAttention.Call(this);
+    }
+
     /// <summary>Narrower than this, Windows apps show only the icons of the menu (as Settings does).</summary>
     private const double WideWindow = 1008;
 

@@ -47,7 +47,7 @@ public sealed partial class GitVersions : IRemoteVersions
             (_, [var account]) => account,
             (_, []) => throw new RemoteException(RemoteProblem.SignInFailed, "O GitHub não confirmou a entrada. Tente de novo."),
             // The browser used one of several that were here, and git does not tell which.
-            _ => throw new RemoteException(RemoteProblem.SignInFailed, "O navegador entrou com uma conta que já estava conectada. Escolha-a na lista."),
+            _ => throw new RemoteException(RemoteProblem.UnknownAccount, "O navegador entrou com uma das contas que já estavam aqui, e o Git não diz qual. Escolha a conta na lista."),
         };
     });
 

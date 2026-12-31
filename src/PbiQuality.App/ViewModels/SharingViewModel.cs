@@ -55,6 +55,7 @@ public sealed partial class SharingViewModel : ObservableObject
     private IReadOnlyList<RemoteVersion>? _listed;
     private SharingFocus _opener;
     private bool _isStopped;
+    internal bool IsStopped => _isStopped;
     private bool _isRunning;
 
     public SharingViewModel(IVersionSharing sharing, IConfirmationService confirm, VersionsViewModel page, string file)
@@ -204,7 +205,7 @@ public sealed partial class SharingViewModel : ObservableObject
                     blocked.Block is not (SendBlock.Pbix or SendBlock.InsideGit) ? new StatusAction("Guardar outra versão", _page.StartSavingCommand) : null);
                 break;
             case RemoteException remote:
-                var isDoubt = remote.Problem is RemoteProblem.VisibilityUnknown or RemoteProblem.Behind or RemoteProblem.OutcomeUnknown or RemoteProblem.Public;
+                var isDoubt = remote.Problem is RemoteProblem.VisibilityUnknown or RemoteProblem.Behind or RemoteProblem.OutcomeUnknown or RemoteProblem.Public or RemoteProblem.UnknownAccount;
                 _page.Say(isDoubt ? InfoBarSeverity.Warning : InfoBarSeverity.Error, SharingText.TitleOf(remote.Problem) ?? failure, remote.Message, NextOf(remote.Problem, retry));
                 break;
             case { } other:

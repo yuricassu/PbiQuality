@@ -246,6 +246,44 @@ public class SharingViewModelTests
         rig.GitHub.Before[nameof(IVersionSharing.SignInAsync)] = FakeSharing.Fails(RemoteProblem.SignInFailed);
         await card.SignInCommand.ExecuteAsync(null);
         Assert.Equal((3, "Entrada não concluída"), (rig.Attention, rig.Seen));
+
+        rig.GitHub.Before.Clear();
+        await card.SignInCommand.ExecuteAsync(null); // the same account again
+        Assert.Equal((4, "O navegador entrou de novo com bia-souza"), (rig.Attention, rig.Seen));
+
+        rig.GitHub.Before[nameof(IVersionSharing.SignInAsync)] = FakeSharing.Fails(RemoteProblem.UnknownAccount);
+        await card.SignInCommand.ExecuteAsync(null);
+        Assert.Equal((5, "Confira a conta"), (rig.Attention, rig.Seen));
+
+        await rig.Cancel(nameof(IVersionSharing.SignInAsync), card.SignInCommand);
+        Assert.Contains("Continua escolhida a conta bia-souza", rig.Page.StatusMessage);
+        Assert.Equal(5, rig.Attention);
+    });
+
+    /// <summary>Said before the click: afterwards the browser is over the window.</summary>
+    [Fact]
+    public Task The_card_says_first_that_the_browser_may_end_blank() => UiThread.Run(async () =>
+    {
+        var rig = await Open(linked: false);
+        await rig.Sharing.StartCommand.ExecuteAsync(null);
+        var card = rig.Sharing.Connection!;
+        Assert.Contains(ConnectViewModel.BlankPageNote, card.AccountText);
+        Assert.Contains(ConnectViewModel.BlankPageNote, card.ChangeAccountNote);
+        card.Address = "ana/vendas";
+        await card.NextCommand.ExecuteAsync(null); // "Entrar no GitHub"
+        Assert.Equal((1, "Conectado como ana-lima"), (rig.Attention, rig.Seen));
+    });
+
+    /// <summary>The browser ended in the very moment another file was opened.</summary>
+    [Fact]
+    public Task Another_file_is_not_interrupted_by_the_sign_in_of_the_old_one() => UiThread.Run(async () =>
+    {
+        var rig = await Open(linked: false);
+        await rig.Sharing.StartCommand.ExecuteAsync(null);
+        rig.GitHub.Before[nameof(IVersionSharing.SignInAsync)] = _ => { rig.Page.Stop(); return Task.CompletedTask; };
+        await rig.Sharing.Connection!.SignInCommand.ExecuteAsync(null);
+        Assert.Equal(0, rig.Attention);
+        Assert.Empty(rig.GitHub.Accounts);
     });
 
     /// <summary>What was signed in from the card, and only that, is signed out when the user gives up.</summary>
@@ -388,7 +426,8 @@ public class SharingViewModelTests
             Assert.Equal(SharingFocus.CancelWork, rig.Focus[^1]);
             rig.Page.CancelWorkCommand.Execute(null);
         });
-        Assert.Equal(("Entrada cancelada", ConnectViewModel.CancelledNote), (rig.Page.StatusTitle, rig.Page.StatusMessage));
+        Assert.Equal("Entrada cancelada", rig.Page.StatusTitle);
+        Assert.EndsWith("clique em Entrar no GitHub.", rig.Page.StatusMessage);
         Assert.Null(card.Account);
         Assert.Equal(0, rig.Attention); // who cancelled is looking at the window
         Assert.True(rig.Sharing.HasUnusedAccount); // it may have arrived in the last moment: giving up signs out

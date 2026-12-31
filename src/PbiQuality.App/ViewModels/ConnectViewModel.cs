@@ -47,7 +47,7 @@ public sealed partial class ConnectViewModel(IVersionSharing sharing, SharingVie
     public bool HasAccount => Account is not null;
     public bool HasManyAccounts => Accounts.Count > 1;
     public bool HasOneAccount => HasAccount && !HasManyAccounts;
-    public string AccountText => HasAccount ? $"Conectado como {Account}" : "Você entra pelo navegador, na página do GitHub. O PbiQuality não vê a sua senha.";
+    public string AccountText => HasAccount ? $"Conectado como {Account}" : $"Você entra pelo navegador, na página do GitHub. O PbiQuality não vê a sua senha. {BlankPageNote}";
     public string NextText => HasAccount ? "Conferir repositório" : "Entrar no GitHub";
 
     internal async Task StartAsync(bool signsIn)
@@ -81,8 +81,12 @@ public sealed partial class ConnectViewModel(IVersionSharing sharing, SharingVie
     }
 
     // The program that signs in closes the connection too soon, and the browser may lose its last page.
-    internal const string SigningInText = "Continue no navegador, na página do GitHub. No fim, a página pode ficar em branco: é normal, volte para cá. Se você fechou o navegador, use Cancelar.";
-    internal const string CancelledNote = "Se você já tinha confirmado no navegador, a conta pode ter entrado mesmo assim.";
+    internal const string BlankPageNote = "No fim, a página pode ficar em branco: é normal, volte para cá.";
+    internal const string SigningInText = $"Continue no navegador, na página do GitHub. {BlankPageNote} Se você fechou o navegador, use Cancelar.";
+    public string ChangeAccountNote { get; } = $"Trocar de conta abre o navegador. {BlankPageNote}";
+
+    private string CancelledNote => "Se você já tinha confirmado no navegador, a conta pode ter entrado mesmo assim. "
+        + (Account is { } account ? $"Continua escolhida a conta {account}. Para tentar de novo, clique em Trocar de conta." : "Para tentar de novo, clique em Entrar no GitHub.");
 
     /// <summary>The first time, or to use another account. The browser may finish by itself with the one it already had.</summary>
     [RelayCommand]
@@ -95,13 +99,14 @@ public sealed partial class ConnectViewModel(IVersionSharing sharing, SharingVie
             owner.HasUnusedAccount = true; // from here on: cancelled or failed in the last moment, it may have signed in
             account = await sharing.SignInAsync(token);
         });
+        if (owner.IsStopped) return; // another file is open now: there is no page to say it
         owner.Report(outcome, "Não foi possível entrar", "Entrada cancelada", SignInAsync, CancelledNote);
         if (outcome.IsDone)
         {
             Show(Accounts.Any(a => IsSame(a, account)) ? Accounts : [.. Accounts, account], Accounts.FirstOrDefault(a => IsSame(a, account)) ?? account);
             if (IsSame(before, account))
                 page.Say(InfoBarSeverity.Warning, $"O navegador entrou de novo com {account}", "Para usar outra conta, saia dessa no site do GitHub, no navegador, e clique em Trocar de conta outra vez.");
-            else page.Say(InfoBarSeverity.Success, $"Conectado como {account}", "Confira se é a conta certa: o navegador pode ter entrado sozinho.");
+            else page.Say(InfoBarSeverity.Success, $"Conectado como {account}", "Confira se é a conta certa: o navegador pode ter entrado sozinho. Se a página dele ficou em branco, pode fechá-la.");
         }
         if (outcome.IsDone || outcome.Error is not null) page.CallAttention(); // the user is looking at the browser; who cancelled is here
         owner.Focus(SharingFocus.Next);

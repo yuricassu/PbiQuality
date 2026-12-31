@@ -19,6 +19,7 @@ internal static class SharingText
         RemoteProblem.GitMissing => "Git não encontrado",
         RemoteProblem.GitTooOld => "Git desatualizado",
         RemoteProblem.SignInFailed => "Entrada não concluída",
+        RemoteProblem.UnknownAccount => "Confira a conta",
         RemoteProblem.Offline => "Sem conexão com o GitHub",
         RemoteProblem.Public => "Repositório público",
         RemoteProblem.VisibilityUnknown => "Repositório não conferido",

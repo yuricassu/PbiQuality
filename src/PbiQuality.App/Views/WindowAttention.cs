@@ -16,8 +16,11 @@ internal static class WindowAttention
     {
         if (window is not { IsLoaded: true } || new WindowInteropHelper(window).Handle is var handle && handle == IntPtr.Zero) return;
         if (window.WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(window); // as it was: also maximized
-        window.Activate();
-        if (GetForegroundWindow() == handle) return;
+        // A question may be open over the window: the keyboard belongs to it.
+        var target = GetLastActivePopup(handle);
+        if (target == handle) window.Activate();
+        else SetForegroundWindow(target);
+        if (GetForegroundWindow() == target) return;
         var flash = new FlashInfo { Size = (uint)Marshal.SizeOf<FlashInfo>(), Window = handle, Flags = FlashTray | FlashUntilForeground };
         FlashWindowEx(ref flash);
     }
@@ -34,6 +37,13 @@ internal static class WindowAttention
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetLastActivePopup(IntPtr window);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(IntPtr window);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
