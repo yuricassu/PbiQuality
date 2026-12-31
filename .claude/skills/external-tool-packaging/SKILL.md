@@ -63,7 +63,9 @@ Regras que não podem se perder:
   avisa e a remoção continua. Pasta de dados nova entra em `Installer.DataFolders`.
 - Nunca fechar a janela do usuário: pedir.
 - **O Claude pode estar com o `pbiq-mcp.exe` aberto, em mais de uma cópia.** Ao atualizar, o antigo muda de nome (o Windows deixa) e some na instalação seguinte; a tela pede para
-  reabrir o Claude. Ao remover, a ferramenta para antes de mudar qualquer coisa e pede para fechá-lo: ele prenderia a pasta.
+  reabrir o Claude. Ao remover, a ponte sai do lugar **antes** do pedido de administrador, para o Claude não a abrir enquanto isso; se ela está aberta ou o pedido é
+  negado, volta, e nada mudou. O antigo leva a hora no nome (`pbiq-mcp.exe.<hora>.anterior`): as datas do arquivo não dizem qual é o último.
+- No Windows, o padrão `pbiq-mcp.exe.*` também acha o próprio `pbiq-mcp.exe`: para achar só as sobras, use `pbiq-mcp.exe.*.anterior`.
 - A extensão guarda o caminho do programa, não o programa: atualizar o PbiQuality não exige instalá-la de novo. O manifesto precisa de um `entry_point` que exista no zip.
 - Se a parte do Claude falhar, o resto continua instalado, com aviso. Uma compilação do projeto não leva o `pbiq-mcp.exe` (`-p:BridgeExe`, só no `package.ps1`).
 - O `pbiq-mcp.exe` não é cortado (`PublishTrimmed`): o corte simples compila e falha ao usar.
