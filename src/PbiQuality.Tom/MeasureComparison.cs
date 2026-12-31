@@ -7,7 +7,11 @@ namespace PbiQuality.Tom;
 /// <param name="Before">Null for a measure that does not exist yet; <see cref="MeasureValues.Broken"/>, <see cref="MeasureValues.TooSlow"/>
 /// or <see cref="MeasureValues.NotKnown"/> when the DAX of the model was left out so that the new one could be calculated.</param>
 /// <param name="IsSame">Compared before the format: two different numbers may look the same.</param>
-public sealed record ComparedValue(string Label, string? Before, string After, bool IsSame);
+public sealed record ComparedValue(string Label, string? Before, string After, bool IsSame)
+{
+    /// <summary>False when the DAX of the model works, or may work, and its value is not here: then nobody knows whether it changes, and <see cref="IsSame"/> is false.</summary>
+    public bool IsCompared { get; init; } = true;
+}
 
 /// <param name="Total">Null when it was not calculated.</param>
 /// <param name="Rows">The parts by a column, when one was asked for.</param>
