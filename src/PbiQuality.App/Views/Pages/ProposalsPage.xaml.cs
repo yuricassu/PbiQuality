@@ -42,7 +42,7 @@ public partial class ProposalsPage : Page
             _proposals.FocusRequested -= OnFocusRequested;
             _proposals.Rows.CollectionChanged -= OnRowsChanging;
             _proposals.PropertyChanged -= OnChanged;
-            _proposals.IsOpen = false;
+            (DataContext as MainViewModel)?.OnClaudePageShown(false);
         }
         (_proposals, _focusWanted) = (proposals, null);
         _news.Clear(); // of what was on the screen before
@@ -50,7 +50,7 @@ public partial class ProposalsPage : Page
         _proposals.FocusRequested += OnFocusRequested;
         _proposals.Rows.CollectionChanged += OnRowsChanging;
         _proposals.PropertyChanged += OnChanged;
-        _proposals.IsOpen = true;
+        (DataContext as MainViewModel)?.OnClaudePageShown(true);
     }
 
     /// <summary>Only the last one asked for counts, and only when it can be seen.</summary>
@@ -62,7 +62,7 @@ public partial class ProposalsPage : Page
 
     private void WhatWaited()
     {
-        if (!IsVisible) return;
+        if (!IsVisible || _proposals?.IsOpen != true) return;
         if (_focusWanted is { } target)
         {
             _focusWanted = null;
@@ -111,10 +111,10 @@ public partial class ProposalsPage : Page
     /// </summary>
     private void OnLostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
-        if (e.OldFocus is not UIElement old || old is { IsEnabled: true, IsVisible: true } || !IsVisible || _proposals is not { IsBusy: false }) return;
+        if (e.OldFocus is not UIElement old || old is { IsEnabled: true, IsVisible: true } || !IsVisible || _proposals is not { IsBusy: false, IsOpen: true }) return;
         Later(() =>
         {
-            if (!IsVisible || IsKeyboardFocusWithin || _focusWanted is not null || _proposals is not { IsBusy: false }) return;
+            if (!IsVisible || IsKeyboardFocusWithin || _focusWanted is not null || _proposals is not { IsBusy: false, IsOpen: true }) return;
             if (!DetailBody.IsVisible || !DetailBody.Focus()) FocusNow(ProposalFocus.Row);
         });
     }

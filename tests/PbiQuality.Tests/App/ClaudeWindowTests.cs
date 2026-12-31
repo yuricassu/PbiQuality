@@ -39,7 +39,8 @@ public sealed class ClaudeWindowTests : IDisposable
             _backups = new BackupStore(folder);
             var claude = new ClaudeServices(this, (_, _) => new Checker(this),
                 (_, _) => (_, _, _, _) => Task.FromResult(new MeasureComparison(new("", "1", "2", false), [], false, null)),
-                (desk, ui) => new ClaudeLink(log => new AssistServer(new AssistAnswers(desk, desk, desk, log) { Report = "1" }) { PipeName = _pipe, TransferLimit = TimeSpan.FromSeconds(60) }, ui));
+                (desk, ui) => new ClaudeLink((log, mayRead) => new AssistServer(new AssistAnswers(desk, desk, desk, log) { Report = "1" }, mayRead) { PipeName = _pipe, TransferLimit = TimeSpan.FromSeconds(60) }, ui),
+                new ClaudeConsentStore(Path.Combine(folder, "claude")), new ClaudeBlockStore(Path.Combine(folder, "claude-blocked")));
             Vm = new MainViewModel(this, this, _ => { }, this, this, this, this, claude: claude);
         }
 
@@ -51,7 +52,7 @@ public sealed class ClaudeWindowTests : IDisposable
         public DaxProblem? DaxProblem { get; set; }
         public Func<Task>? BeforeRead { get; set; }
         public Func<string, Task>? BeforeReport { get; set; }
-        public string File { get; set; } = "Vendas";
+        public string? File { get; set; } = "Vendas";
         public string? Pick { get; set; }
         public string? Report { get; set; } = "x.pbix";
 
@@ -80,11 +81,16 @@ public sealed class ClaudeWindowTests : IDisposable
         public async Task<Window> OnAsync()
         {
             await OpenAsync();
-            Vm.Claude!.AskCommand.Execute(null);
-            await Vm.Claude.AllowCommand.ExecuteAsync(null);
-            Assert.True(Vm.Claude.IsOn, Vm.Claude.Error);
+            await AllowAsync();
             Page.IsOpen = true;
             return this;
+        }
+
+        public async Task AllowAsync()
+        {
+            await Vm.Claude!.TurnOnCommand.ExecuteAsync(null);
+            if (Vm.Claude.IsAsking) await Vm.Claude.AllowCommand.ExecuteAsync(null);
+            Assert.True(Vm.Claude.IsOn, Vm.Claude.Error);
         }
 
         // ---- Claude ----
@@ -196,22 +202,20 @@ public sealed class ClaudeWindowTests : IDisposable
         var window = new Window(_folder);
         await window.OpenAsync();
         Assert.False(await window.HasPipeAsync());
-        Assert.Equal((false, null), (window.Vm.ShowsProposals, window.Vm.CloseQuestion));
+        Assert.Null(window.Vm.CloseQuestion);
 
-        window.Vm.Claude!.AskCommand.Execute(null);
-        Assert.Contains("Vendas", window.Vm.Claude.Question);
+        await window.Vm.Claude!.TurnOnCommand.ExecuteAsync(null);
+        Assert.True(window.Vm.Claude.IsAsking);
         Assert.False(await window.HasPipeAsync()); // only asked
         await window.Vm.Claude.AllowCommand.ExecuteAsync(null);
         await window.QuietAsync();
-        Assert.True(window.Vm.ShowsProposals);
         Assert.False((await window.AskAsync(AssistTools.ReadModel, new() { ["report"] = "1" })).IsError);
         await UiThread.Until(() => window.Vm.Claude.HasReadings);
-        Assert.StartsWith("Claude conectado.", window.Vm.Claude.StateText);
+        Assert.StartsWith("Claude conectado a Vendas.", window.Vm.Claude.StateText);
 
         await window.Vm.Claude.TurnOffCommand.ExecuteAsync(null);
         Assert.False(await window.HasPipeAsync());
-        window.Vm.Claude.AskCommand.Execute(null);
-        await window.Vm.Claude.AllowCommand.ExecuteAsync(null);
+        await window.AllowAsync();
         Assert.True(await window.HasPipeAsync());
         window.Vm.Close();
         Assert.False(await window.HasPipeAsync());
@@ -373,7 +377,7 @@ public sealed class ClaudeWindowTests : IDisposable
     });
 
     [Fact]
-    public Task Another_model_turns_Claude_off_and_leaves_its_proposals_behind() => UiThread.Run(async () =>
+    public Task Another_model_turns_on_by_itself_and_leaves_the_proposals_behind() => UiThread.Run(async () =>
     {
         var window = await new Window(_folder).OnAsync();
         await window.QuietAsync();
@@ -387,8 +391,8 @@ public sealed class ClaudeWindowTests : IDisposable
         window.Model = Window.NewModel("outro");
         await window.Vm.ReloadCommand.ExecuteAsync(null);
         await window.QuietAsync();
-        Assert.False(window.Vm.Claude!.IsOn);
-        Assert.False(await window.HasPipeAsync());
+        await UiThread.Until(() => window.Vm.Claude!.IsOn);
+        Assert.DoesNotContain("Total", (await window.AskAsync(AssistTools.ReadProposals, new() { ["report"] = "1" })).Text);
         Assert.Equal((0, true, false), (window.Page.WaitingCount, window.Page.Rows.Single().IsOutdated, window.Page.ShowUndo));
         window.Vm.Close();
     });
@@ -706,38 +710,86 @@ public sealed class ClaudeWindowTests : IDisposable
     // ---- From the reviews of T8 ----
 
     [Fact]
-    public Task The_question_about_one_file_never_lets_Claude_read_another() => UiThread.Run(async () =>
+    public Task Claude_never_reads_a_blocked_report_opened_in_the_place_of_another() => UiThread.Run(async () =>
     {
-        var window = new Window(_folder);
-        await window.OpenAsync();
-        window.Vm.Claude!.AskCommand.Execute(null);
-        Assert.Equal("Deixar o Claude ler Vendas?", window.Vm.Claude.Question);
-        window.File = "Vendas 2"; // "Salvar como": the same model
-        await window.Vm.ReloadCommand.ExecuteAsync(null);
-        Assert.Equal((true, "Deixar o Claude ler Vendas 2?"), (window.Vm.Claude.IsAsking, window.Vm.Claude.Question));
-
+        new ClaudeBlockStore(Path.Combine(_folder, "claude-blocked")).Block(@"C:\cliente\Salarios.pbix");
+        var window = await new Window(_folder).OnAsync();
         (window.Model, window.File) = (Window.NewModel("outro"), "Salarios");
         await window.Vm.ReloadCommand.ExecuteAsync(null);
         await window.QuietAsync();
-        Assert.False(window.Vm.Claude.IsAsking);
-        await window.Vm.Claude.AllowCommand.ExecuteAsync(null); // the button is gone, and would do nothing
-        Assert.Equal((false, false), (window.Vm.Claude.IsOn, await window.HasPipeAsync()));
+        Assert.Equal((false, false), (window.Vm.Claude!.IsOn, await window.HasPipeAsync()));
+        window.Vm.Close();
+    });
+
+    /// <summary>The footer that says that Claude reads it is only there with the report.</summary>
+    [Fact]
+    public Task Without_a_report_on_the_screen_nothing_is_read() => UiThread.Run(async () =>
+    {
+        var window = await new Window(_folder).OnAsync();
+        await window.QuietAsync();
+        await window.Vm.ChooseAnotherCommand.ExecuteAsync(null);
+        Assert.True(window.Vm.IsNoInstance);
+        Assert.Equal((false, false), (window.Vm.Claude!.IsOn, await window.HasPipeAsync()));
+        await window.OpenAsync();
+        await window.QuietAsync();
+        await UiThread.Until(() => window.Vm.Claude.IsOn);
+        Assert.False((await window.AskAsync(AssistTools.ReadModel, new() { ["report"] = "1" })).IsError);
         window.Vm.Close();
     });
 
     [Fact]
-    public Task Another_model_stops_what_is_still_turning_on() => UiThread.Run(async () =>
+    public Task Another_file_whose_name_cannot_be_read_does_not_get_the_one_of_before() => UiThread.Run(async () =>
     {
-        var window = new Window(_folder);
-        await window.OpenAsync();
+        new ClaudeBlockStore(Path.Combine(_folder, "claude-blocked")).Block(@"C:\cliente\Salarios.pbix");
+        var window = await new Window(_folder).OnAsync();
+        window.File = null;
+        await window.Vm.ReloadCommand.ExecuteAsync(null); // the same model: the name of before is good
         await window.QuietAsync();
-        window.Vm.Claude!.AskCommand.Execute(null);
-        var allowing = window.Vm.Claude.AllowCommand.ExecuteAsync(null);
+        Assert.Equal(("Vendas", true), (window.Vm.FileName, window.Vm.Claude!.IsOn));
         window.Model = Window.NewModel("outro");
         await window.Vm.ReloadCommand.ExecuteAsync(null);
-        await allowing;
         await window.QuietAsync();
-        Assert.Equal((false, false), (window.Vm.Claude.IsOn, await window.HasPipeAsync()));
+        Assert.Equal(("(arquivo sem nome)", false, false), (window.Vm.FileName, window.Vm.Claude.IsOn, await window.HasPipeAsync()));
+        window.Vm.Close();
+    });
+
+    /// <summary>With the real pipe: what is allowed is asked before each answer.</summary>
+    [Fact]
+    public Task Forgotten_in_another_window_this_one_does_not_answer() => UiThread.Run(async () =>
+    {
+        var window = await new Window(_folder).OnAsync();
+        await window.QuietAsync();
+        Assert.False((await window.AskAsync(AssistTools.ReadModel, new() { ["report"] = "1" })).IsError);
+        new ClaudeConsentStore(Path.Combine(_folder, "claude")).Forget();
+        await Assert.ThrowsAnyAsync<IOException>(() => window.AskAsync(AssistTools.ReadModel, new() { ["report"] = "1" }));
+        await UiThread.Until(() => !window.Vm.Claude!.IsOn && !window.Vm.Claude.IsAllowed);
+        Assert.False(await window.HasPipeAsync());
+        window.Vm.Close();
+    });
+
+    [Fact]
+    public Task The_page_opens_where_there_is_something_to_do() => UiThread.Run(async () =>
+    {
+        var window = await new Window(_folder).OnAsync();
+        var (vm, opened) = (window.Vm, 0);
+        vm.ProposalsPageRequested += () => opened++;
+        vm.OnClaudePageShown(true);
+        Assert.Equal((true, false), (vm.ShowsConnection, window.Page.IsOpen));
+        vm.ShowsProposalsView = true;
+        Assert.True(window.Page.IsOpen);
+        vm.OnClaudePageShown(false);
+        Assert.False(window.Page.IsOpen);
+
+        await window.QuietAsync();
+        await window.ProposeAsync(Dax("Total", "1"));
+        vm.OnClaudePageShown(true);
+        Assert.Equal((false, true), (vm.ShowsConnection, window.Page.IsOpen));
+        vm.OnClaudePageShown(false);
+        vm.OpenConnectionCommand.Execute(null); // from the footer: what was clicked
+        vm.OnClaudePageShown(true);
+        Assert.Equal((true, false, 1), (vm.ShowsConnection, window.Page.IsOpen, opened));
+        vm.OpenProposalsCommand.Execute(null);
+        Assert.True(window.Page.IsOpen);
         window.Vm.Close();
     });
 
@@ -855,8 +907,7 @@ public sealed class ClaudeWindowTests : IDisposable
         await window.QuietAsync();
         Assert.Null(window.Page.Notice);
 
-        window.Vm.Claude!.AskCommand.Execute(null);
-        await window.Vm.Claude.AllowCommand.ExecuteAsync(null);
+        await window.AllowAsync();
         var none = await window.AskAsync(AssistTools.ReadProposals, new() { ["report"] = "1" });
         Assert.False(none.IsError, none.Text);
         Assert.DoesNotContain("Meta", none.Text);
@@ -912,7 +963,7 @@ public sealed class ClaudeWindowTests : IDisposable
     public async Task What_the_window_did_not_take_in_time_is_never_added()
     {
         var late = new LateContext();
-        var desk = new ProposalDesk(new(null!, (_, _) => null!, (_, _) => null!, (_, _) => null!), late) { Patience = TimeSpan.FromMilliseconds(50) };
+        var desk = new ProposalDesk(new(null!, (_, _) => null!, (_, _) => null!, (_, _) => null!, null!, null!), late) { Patience = TimeSpan.FromMilliseconds(50) };
         var added = 0;
         desk.Changed += () => added++;
         await Task.Run(() => Assert.Throws<TimeoutException>(() => ((IProposalInbox)desk).Add(new ProposedChange.Dax(new("t", "m", "", "1", "2")), 0, "x", null, [])));
