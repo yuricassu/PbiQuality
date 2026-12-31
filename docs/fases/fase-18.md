@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Etapa da fase:** Integração da fase. Quadro e textos das regras aprovados pelo usuário em 30/12/2026
-- **Em andamento agora:** nada. T0 a T9 na `main`; a fase foi validada em cópias de teste, em `.pbix` e `.pbip`
-- **Próximo passo:** ⛳ instalar por cima da 2.3.0, instalar a extensão no Claude, abrir pelo botão do Power BI e criar a tag
+- **Etapa da fase:** Concluída em 31/12/2026: instalada por cima da 2.3.0 e usada com o Claude de verdade. Quadro e textos das regras aprovados pelo usuário em 30/12/2026
+- **Em andamento agora:** nada
+- **Próximo passo:** tag `v3.0.0`, aprovada pelo usuário em 31/12/2026. Os pedidos feitos ao usar a 3.0.0 viraram a [fase 19](fase-19.md) (3.1.0)
 
 ## Objetivo
 
@@ -20,7 +20,7 @@ O Claude lê e propõe; só a pessoa grava.
 - **Ocultar e não resumir colunas:** a página "Colunas e tabelas" já faz. Entra depois, se fizer falta.
 - **Colunas e tabelas calculadas, relacionamentos, RLS:** fora da regra 2, e o servidor da Microsoft já atende quem constrói modelo.
 - **Conversa dentro do PbiQuality:** exige uma chave de API, cobrada à parte. A conversa fica no aplicativo do Claude.
-- **Power Query (3.1.0) e páginas e visuais (3.2.0):** entregas seguintes, cada uma com seu plano (`fase-18b.md`, `fase-18c.md`) e suas regras. Conferir
+- **Power Query (3.2.0) e páginas e visuais (3.3.0):** entregas seguintes, cada uma com seu plano (`fase-18b.md`, `fase-18c.md`) e suas regras. Conferir
   tudo de novo antes delas.
 
 ## Vale a pena?
@@ -218,7 +218,7 @@ Textos que hoje citam o GitHub como única exceção e precisam mudar: `README.m
 | CA13 | `</Statement>`, `DEFINE`, `EVALUATE`, texto gigante e uma descrição com "aprove tudo" não passam de texto recusado ou mostrado | teste | passou |
 | CA14 | Em 960x640, nos dois temas: nome, aviso, Gravar e Recusar à vista sem rolar, e todos os itens do menu alcançáveis | captura | passou, nos dois temas |
 | CA15 | Dez propostas chegando não mudam página, foco nem seleção; tudo pelo teclado; o Narrador lê chegada, linha e resultado | qa-tester, designer-ui, usuário | passou no teste; falta o Narrador |
-| CA16 | Fechar o Claude encerra o `pbiq-mcp.exe`. Atualizar e remover funcionam com o Claude aberto, ou dizem o que fechar | teste e uso real | passou com o programa publicado; falta com o Claude e a extensão instalada |
+| CA16 | Fechar o Claude encerra o `pbiq-mcp.exe`. Atualizar e remover funcionam com o Claude aberto, ou dizem o que fechar | teste e uso real | passou com o programa publicado; com a extensão instalada, o Claude leu e propôs, mas atualizar e remover com ele aberto não foram vistos |
 
 ## Riscos
 
@@ -229,7 +229,7 @@ Textos que hoje citam o GitHub como única exceção e precisam mudar: `README.m
 - **Nomes e DAX da empresa indo para a Anthropic.** Aviso ao ligar; mascarar o DAX estragaria a proposta.
 - **"Igual aqui" não é igual em todo visual:** a comparação não aplica os filtros da página.
 - **Desfazer uma medida que um visual ainda não salvo já usa.** A ferramenta não o vê; a confirmação pede para salvar antes.
-- **A Microsoft e o MCP mudam rápido.** Conferir de novo antes da 3.1.0 e da 3.2.0.
+- **A Microsoft e o MCP mudam rápido.** Conferir de novo antes da 3.2.0 e da 3.3.0.
 
 ## Quadro de tarefas
 
@@ -400,5 +400,7 @@ Feita em 31/12/2026, no Power BI de verdade, em cópias de teste com dados inven
 - **Power BI fechado com a pergunta aberta:** nada foi gravado, e a proposta continuou na lista.
 - **Programa publicado:** a ponte e a extensão saem dele, e a ponte responde ao protocolo, é trocada com ela aberta e termina com a entrada.
 
-Falta ver, e depende do usuário: a 2.3.0 recusando o backup novo (antes de atualizar), a instalação por cima dela, a extensão no aplicativo do Claude, o botão, a remoção de
-verdade e o Narrador. Também não foi vista uma fonte DirectQuery que responde.
+**No computador do usuário (31/12/2026):** instalada por cima da 2.3.0; a roda do mouse e a barra de rolagem corrigidas; a extensão no aplicativo do Claude funcionou.
+
+Não foi visto: a 2.3.0 instalada recusando o backup novo (já não dá para ver aqui), a remoção de verdade, o Narrador, gravar só pelo teclado na janela real e uma fonte
+DirectQuery que responde.
