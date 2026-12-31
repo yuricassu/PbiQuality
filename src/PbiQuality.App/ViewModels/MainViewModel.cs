@@ -639,6 +639,7 @@ public sealed partial class MainViewModel : ObservableObject
                 FileName = Model.Instance.DisplayName;
                 State = ShellState.Ready;
                 _desk?.Resume(isStale: ErrorAfterWrite);
+                if (ErrorAfterWrite) Proposals?.OnModelStale();
                 PublishFacts(Model); // something may have changed meanwhile
             }
             else await FindAsync(autoLoad: false); // never reload on its own after the user cancels

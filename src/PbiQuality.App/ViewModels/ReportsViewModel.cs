@@ -135,16 +135,24 @@ public sealed partial class ReportsViewModel : ObservableObject
     /// <returns>Null when there is no list.</returns>
     public async Task<UsageAnalysis?> ReadAgainAsync(ModelSnapshot model)
     {
-        var paths = Items.Select(i => i.Path).ToList();
-        if (paths.Count == 0) return null;
-        var (read, failed) = (new List<ReportUsage>(), new List<ReportFailure>());
-        foreach (var path in paths)
+        var (read, failed) = (new Dictionary<string, ReportUsage>(), new Dictionary<string, ReportFailure>());
+        while (true)
         {
-            try { read.Add(await _reports.ReadAsync(path)); }
-            catch (Exception ex) { failed.Add(new(path, ex.Message)); }
+            // The list is free meanwhile: a report that comes counts too, and one that leaves does not.
+            while (Items.FirstOrDefault(i => !read.ContainsKey(i.Path) && !failed.ContainsKey(i.Path))?.Path is { } path)
+            {
+                try { read[path] = await _reports.ReadAsync(path); }
+                catch (Exception ex) { failed[path] = new(path, ex.Message); }
+            }
+            var paths = Items.Select(i => i.Path).ToList();
+            if (paths.Count == 0) return null;
+            List<ReportUsage> usages = [.. paths.Where(read.ContainsKey).Select(p => read[p])];
+            List<ReportFailure> failures = [.. paths.Where(failed.ContainsKey).Select(p => failed[p])];
+            var usage = await Task.Run(() => UsageAnalyzer.Analyze(model, usages, failures));
+            if (Items.Select(i => i.Path).SequenceEqual(paths)) return usage;
         }
-        return await Task.Run(() => UsageAnalyzer.Analyze(model, read, failed));
     }
+
     public bool HasItems => Items.Count > 0;
     public bool IsReading => Items.Any(i => i.IsReading);
     public bool HasProblems => FailedCount > 0;

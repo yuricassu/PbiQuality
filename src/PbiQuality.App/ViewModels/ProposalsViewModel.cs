@@ -67,12 +67,16 @@ public sealed partial class ProposalsViewModel : ObservableObject
     /// <summary>After each reading of the model: the columns to split the numbers by, and whether asking for them reaches the source of the data.</summary>
     public void SetModel(ModelSnapshot model)
     {
-        if (_databaseId is not null && _databaseId != model.DatabaseId) SetNotice(null, null); // what was written is in the other file
+        // Why something was not written was about the reading of before; what was written stays, unless it is in another file.
+        SetNotice(null, _databaseId is not null && _databaseId != model.DatabaseId ? null : _last);
         _databaseId = model.DatabaseId;
         Numbers.SetModel(model);
     }
 
     private string? _databaseId;
+
+    /// <summary>What is on the screen is not what the model has any more: the open one says so, instead of only when it is clicked.</summary>
+    public void OnModelStale() => _ = LookAsync(Selected);
 
     // ---- The list ----
 

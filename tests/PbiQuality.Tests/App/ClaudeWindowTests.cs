@@ -465,6 +465,9 @@ public sealed class ClaudeWindowTests : IDisposable
         await UiThread.Until(() => window.Vm.IsReady);
         Assert.True((await window.AskAsync(AssistTools.ReadModel, new() { ["report"] = "1" })).IsError);
 
+        await UiThread.Until(() => window.Page.Alert is not null);
+        Assert.Contains("ainda não foi lido de novo", window.Page.Alert!.Message);
+        Assert.False(window.Page.WriteCommand.CanExecute(null));
         await window.Page.UndoCommand.ExecuteAsync(null);
         Assert.Contains("ainda não foi lido de novo", window.Page.Notice!.Message);
         Assert.Equal("1", window.Measures["Total"].Expression);
@@ -472,9 +475,37 @@ public sealed class ClaudeWindowTests : IDisposable
         window.BeforeRead = null;
         await window.Vm.ReloadCommand.ExecuteAsync(null);
         await window.QuietAsync();
+        Assert.Equal((null, true, true), (window.Page.Alert, window.Page.ShowUndo, window.Page.WriteCommand.CanExecute(null))); // the old notice does not hide Desfazer
         await window.Page.UndoCommand.ExecuteAsync(null);
         await window.QuietAsync();
         Assert.Equal("SUM ( Vendas[Valor] )", window.Measures["Total"].Expression);
+        window.Vm.Close();
+    });
+
+    [Fact]
+    public Task A_report_that_comes_while_the_others_are_read_counts_too() => UiThread.Run(async () =>
+    {
+        var window = await new Window(_folder).OnAsync();
+        await window.QuietAsync();
+        await window.ProposeAsync(NewMeasure("Dobro", "[Total] * 2"));
+        await window.ClickWriteAsync("Dobro");
+        await window.QuietAsync();
+
+        (window.Pick, window.Others["b.pbix"]) = ("b.pbix", "Dobro");
+        var reads = 0;
+        window.BeforeReport = path => path == "x.pbix" && ++reads == 2 ? window.Vm.Model!.Usage.Reports.AddCommand.ExecuteAsync(null) : Task.CompletedTask; // after the question
+        await window.Page.UndoCommand.ExecuteAsync(null);
+        Assert.Equal((2, true), (reads, window.Measures.Contains("Dobro")));
+        Assert.Contains("Resumo", window.Page.Notice!.Message);
+
+        // One that leaves the list does not count any more
+        window.BeforeReport = path =>
+        {
+            var list = window.Vm.Model!.Usage.Reports;
+            return path == "b.pbix" && list.Items.FirstOrDefault(i => i.Path == path) is { } item ? list.RemoveCommand.ExecuteAsync(item) : Task.CompletedTask;
+        };
+        await window.Page.UndoCommand.ExecuteAsync(null);
+        Assert.False(window.Measures.Contains("Dobro"));
         window.Vm.Close();
     });
 

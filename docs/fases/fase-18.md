@@ -355,6 +355,8 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D36 | T8 | qa-tester | MENOR | A medida nova prometia "dá para desfazer" mesmo sem relatório lido; "Não dá para gravar agora" não dizia o que fazer | corrigido |
 | D37 | T8 | qa-tester | MENOR | Desfazer um texto falha se o nome da medida mudou só em maiúsculas | corrigido antes de gravar: a proposta de texto vence quando o nome muda. Se mudar depois de gravar, o Desfazer recusa, como nas outras páginas |
 | D38 | T8 | qa-tester | MENOR | A pergunta de um grupo conta também um texto que a conferência já deixou de fora: "Gravar 3 textos?" grava 2, e a tela explica depois | aceito: falha para o lado seguro |
+| D39 | T8 | qa-tester, reteste | MENOR | Um relatório adicionado enquanto os outros eram relidos, já depois do sim, ficava fora da última conferência antes de excluir uma coluna ou uma medida criada | corrigido: a conferência só termina quando leu a lista inteira como ela está, e se repete se a lista mudou enquanto a versão era guardada |
+| D40 | T8 | qa-tester, reteste | MENOR | Cancelada a releitura depois de gravar, "Gravar" seguia ligado e o aviso velho escondia o Desfazer mesmo depois de reler | corrigido |
 
 ## Validação no modelo real
 
