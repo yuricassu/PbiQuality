@@ -14,6 +14,7 @@
   a ferramenta pede para fechá-lo.
 
 ### Alterado
+- O botão do meio do mouse também rola: clique nele e mova o mouse para cima ou para baixo; outro clique ou uma tecla para. Segurar o botão enquanto move também funciona.
 - O programa e o `pbiq` agora levam o .NET 10, que recebe correções de segurança até novembro de 2028. O .NET 8 saiu de suporte em 10/11/2026.
 - A biblioteca de entrada em serviços na nuvem, trazida pelo TOM e não usada aqui, foi para uma versão sem as duas falhas de segurança conhecidas.
 
@@ -23,6 +24,7 @@
 - Um visual com uma chave repetida, ou uma página com um emoji cortado no nome, fazia a leitura do relatório parar com uma mensagem em inglês (no `pbiq`, com o
   código 70). Agora esse arquivo conta como parte não lida, com aviso, e o resto do relatório é lido.
 - A roda do mouse não descia as páginas **Visão geral** e **Configurações**, nem outras quando o mouse estava sobre uma área com rolagem própria. Cada página agora abre do começo.
+- A barra de rolagem da página só aparecia com o mouse em cima dela. Agora está sempre à vista quando há o que rolar.
 - No formato antigo do relatório, filtros e consultas de um visual que não puderam ser lidos agora também contam como parte não lida.
 
 ### Limitações conhecidas

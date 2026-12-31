@@ -387,6 +387,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D58 | T9 | dev-senior | MENOR | Remover com a ponte presa por outro programa (um antivírus) diz que "parou no meio", mas nada mudou; tentar de novo resolve | pendente |
 | D59 | T9 | dev-senior | MENOR | Fechar o Claude antes de "Tentar de novo" o botão: a tela ainda diz que ele está aberto | pendente |
 | D60 | T9 | usuário, na 3.0.0 instalada | IMPORTANTE | A roda do mouse não descia Configurações nem a Visão geral (desde a 1.2.0): a área de dentro engolia a roda. Sem descer, não se acha o cartão do Claude | corrigido, com teste; cada página abre do começo |
+| D61 | T9 | usuário, na 3.0.0 instalada | IMPORTANTE | A barra de rolagem da página só aparecia com o mouse em cima dela, e o botão do meio não rolava | corrigido: barra sempre à vista quando há o que rolar, e rolagem com o botão do meio |
 
 ## Validação no modelo real
 
