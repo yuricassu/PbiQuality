@@ -22,7 +22,8 @@ internal enum MTokenKind
 
 /// <param name="Text">Exact source text.</param>
 /// <param name="Value">Unescaped content for texts and quoted names; equal to Text otherwise.</param>
-internal sealed record MToken(MTokenKind Kind, string Text, string Value);
+/// <param name="Start">Index of its first character in the query.</param>
+internal sealed record MToken(MTokenKind Kind, string Text, string Value, int Start);
 
 /// <summary>Splits M into tokens without losing any character. Internal: tokens have the text of the query, which must not leave this project.</summary>
 internal static class MTokenizer
@@ -93,7 +94,7 @@ internal static class MTokenizer
                 Add(Symbols.Contains(c) ? MTokenKind.Symbol : MTokenKind.Unknown);
             }
 
-            void Add(MTokenKind kind, string? value = null) => tokens.Add(new MToken(kind, m[start..i], value ?? m[start..i]));
+            void Add(MTokenKind kind, string? value = null) => tokens.Add(new MToken(kind, m[start..i], value ?? m[start..i], start));
         }
 
         return tokens;

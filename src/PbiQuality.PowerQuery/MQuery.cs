@@ -36,9 +36,11 @@ internal sealed class MQuery
         "#infinity", "#nan",
     };
 
-    private MQuery(IReadOnlyList<MItem> items, IReadOnlyList<MStep> steps, int? resultStart, IReadOnlyList<(string Text, int Position)> comments) =>
-        (Items, Steps, ResultStart, Comments) = (items, steps, resultStart, comments);
+    private MQuery(IReadOnlyList<MToken> tokens, IReadOnlyList<MItem> items, IReadOnlyList<MStep> steps, int? resultStart, IReadOnlyList<(string Text, int Position)> comments) =>
+        (Tokens, Items, Steps, ResultStart, Comments) = (tokens, items, steps, resultStart, comments);
 
+    /// <summary>All of them, spaces and comments included: <see cref="MItem.Position"/> is an index of this list.</summary>
+    public IReadOnlyList<MToken> Tokens { get; }
     public IReadOnlyList<MItem> Items { get; }
     public IReadOnlyList<MStep> Steps { get; }
 
@@ -134,7 +136,7 @@ internal sealed class MQuery
             items.Add(new MItem(token.Kind, token.Value, MRole.None, position));
         }
 
-        return open.Count > 0 ? null : new MQuery(items, steps, resultStart, comments);
+        return open.Count > 0 ? null : new MQuery(tokens, items, steps, resultStart, comments);
 
         void CloseStep()
         {

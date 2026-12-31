@@ -56,6 +56,9 @@ public partial class ArchitectureTests
         ["Measures.Remove"] = ["PbiQuality.Tom/MeasureWriter.cs"],
     };
 
+    /// <summary>The only one that takes the text of the files of a project to be masked, for the window (third exception about the text of the queries).</summary>
+    private const string CodeReader = "PbiQuality.App/Services/CodeReader.cs";
+
     /// <summary>The two ends of the pipe with Claude. They open no file and see nothing that writes to a model.</summary>
     private static bool TalksToClaude(string file) => file.StartsWith("PbiQuality.Mcp/", StringComparison.Ordinal) || file.StartsWith("PbiQuality.Assist/", StringComparison.Ordinal);
 
@@ -82,6 +85,8 @@ public partial class ArchitectureTests
         if (Pipes().IsMatch(text) && (OtherComputer().IsMatch(text) || OpensPipe().Matches(Comments().Replace(text, "")).Any(p => !p.Value.Contains("PipeOptions.CurrentUserOnly", StringComparison.Ordinal))))
             yield return $"{file}: a pipe for another computer or user";
         if (TalksToClaude(file) && UsesFiles().Match(text) is { Success: true } use) yield return $"{file}: {use.Value}";
+        if (file != CodeReader && !file.StartsWith("PbiQuality.PowerQuery/", StringComparison.Ordinal) && MasksText().Match(text) is { Success: true } mask) yield return $"{file}: {mask.Value}";
+        if (!file.StartsWith("PbiQuality.PowerQuery/", StringComparison.Ordinal) && !file.StartsWith("PbiQuality.App/", StringComparison.Ordinal) && MaskedText().Match(text) is { Success: true } masked) yield return $"{file}: {masked.Value}";
         if (file.StartsWith("PbiQuality.Tom/", StringComparison.Ordinal))
         {
             foreach (Match command in ModelCommands().Matches(text))
@@ -187,6 +192,12 @@ public partial class ArchitectureTests
     [InlineData("PbiQuality.App/X.cs", "using Microsoft.AnalysisServices.Tabular;")]
     [InlineData("PbiQuality.App/ViewModels/X.cs", "ModelWriter.Apply(server, id, changes);")]
     [InlineData("PbiQuality.Cli/X.cs", "MeasureWriter.Create(server, id, measure);")]
+    [InlineData("PbiQuality.App/ViewModels/X.cs", "ProjectTextMask.Hide(before, after, ct);")]
+    [InlineData("PbiQuality.App/Services/X.cs", "new ProjectText(path, text);")]
+    [InlineData("PbiQuality.Cli/X.cs", "using static PbiQuality.PowerQuery.ProjectTextMask;")]
+    [InlineData("PbiQuality.Cli/X.cs", "void Print(MaskedProject project) { }")]
+    [InlineData("PbiQuality.Html/X.cs", "IReadOnlyList<MaskedLine> lines;")]
+    [InlineData("PbiQuality.Assist/X.cs", "MaskedFile file;")]
     public void A_violation_is_found(string file, string text) => Assert.NotEmpty(Problems(file, text));
 
     [Theory]
@@ -203,6 +214,8 @@ public partial class ArchitectureTests
     [InlineData("PbiQuality.Tom/ColumnWriter.cs", "// all in one SaveChanges")]
     [InlineData("PbiQuality.Tom/MeasureWriter.cs", "table.Measures.Add(measure);")]
     [InlineData("PbiQuality.App/Services/X.cs", "ModelWriter.Apply(server, id, changes);")]
+    [InlineData("PbiQuality.App/Services/CodeReader.cs", "ProjectTextMask.Hide([new ProjectText(path, text)], after, ct);")]
+    [InlineData("PbiQuality.App/ViewModels/CodeViewModel.cs", "IReadOnlyList<MaskedLine> lines;")]
     public void What_is_allowed_is_not_a_violation(string file, string text) => Assert.Empty(Problems(file, text));
 
     [GeneratedRegex(@"\b(HttpClient|HttpMessageInvoker|SocketsHttpHandler|WebClient|WebRequest|HttpListener|TcpClient|UdpClient|Socket|System\.Net|ModelContextProtocol\.Client|McpClient\w*|\w+ClientTransport\w*|StreamableHttp\w*|Sse\w*Transport\w*)\b")]
@@ -242,6 +255,12 @@ public partial class ArchitectureTests
 
     [GeneratedRegex(@"\b(SaveChanges|Execute\w*|(?:Send|Start)XmlaRequest|Request(?:Refresh|Merge\w*|Rename)|(?<=\.)(?:Update|Drop|Restore|Synchronize)|Measures\.(?:Add|Remove\w*|Clear|Insert))\s*\(")]
     private static partial Regex ModelCommands();
+
+    [GeneratedRegex(@"\bProjectText(Mask)?\b")]
+    private static partial Regex MasksText();
+
+    [GeneratedRegex(@"\bMasked(Project|File|Line)\b")]
+    private static partial Regex MaskedText();
 
     [GeneratedRegex(@"\bMicrosoft\.AnalysisServices\b")]
     private static partial Regex ModelLibrary();
