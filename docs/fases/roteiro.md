@@ -25,7 +25,8 @@ as anteriores ensinarem.
 | 17 | 2.2.2 | Comparar pelo comando `pbiq` (era a 2.1.1; plano em [fase-17b.md](fase-17b.md)) | P | não |
 | 16 | 2.2.0 | Excluir colunas não usadas | G | sim, **muda a regra 2** |
 | 17 | 2.3.0 | Versões no GitHub (plano em [fase-17c.md](fase-17c.md), quadro aprovado; voltar a uma versão ficou fora) | G | não; **muda a regra 1** |
-| 18 | 3.0.0 | Claude conectado ao relatório (MCP): medidas (plano em [fase-18.md](fase-18.md)); Power Query na 3.1.0 e páginas na 3.2.0 | G | sim, **muda as regras 1 e 2** |
+| 18 | 3.0.0 | Claude conectado ao relatório (MCP): medidas (plano em [fase-18.md](fase-18.md)); Power Query na 3.2.0 e páginas na 3.3.0 | G | sim, **muda as regras 1 e 2** |
+| 19 | 3.1.0 | Claude automático, comparação no código e instalador direto (plano em [fase-19.md](fase-19.md)) | G | não; **muda a regra 1** |
 
 Tamanho relativo entre as fases: P (pequena), M (média), G (grande).
 
