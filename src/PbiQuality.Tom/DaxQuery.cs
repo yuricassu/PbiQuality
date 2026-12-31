@@ -41,6 +41,8 @@ internal sealed class DaxQuery : IDisposable
     /// <summary>After it was told to stop.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(2);
 
+    private static readonly TimeSpan MaxPause = TimeSpan.FromSeconds(5);
+
     private readonly Tabular.Server _server;
     private readonly Tabular.Database _database;
     private readonly TimeSpan _limit;
@@ -78,11 +80,11 @@ internal sealed class DaxQuery : IDisposable
         var late = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         late.CancelAfter(ToOpen);
         // It closes its own connection, also when nobody waits for it any more.
-        var work = Task.Run(() =>
+        var work = Task.Factory.StartNew(() =>
         {
             using var query = Open(serverAddress, databaseId, limit, late);
             return ask(query);
-        }, CancellationToken.None);
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         try
         {
             return await work.WaitAsync(late.Token).ConfigureAwait(false);
@@ -144,14 +146,14 @@ internal sealed class DaxQuery : IDisposable
         }
     }
 
-    /// <summary>More than once: the first one may come before the engine has the command.</summary>
+    /// <summary>More than once: the first one may come before the engine has the command. Then less and less: it may be waiting for the person.</summary>
     private void Stop(CancellationToken ended)
     {
-        while (!ended.IsCancellationRequested)
+        for (var pause = TimeSpan.FromMilliseconds(250); !ended.IsCancellationRequested; pause = pause * 2 < MaxPause ? pause * 2 : MaxPause)
         {
             try { _server.CancelCommand(); }
             catch (Exception) { /* it had just ended */ }
-            ended.WaitHandle.WaitOne(TimeSpan.FromMilliseconds(250));
+            ended.WaitHandle.WaitOne(pause);
         }
     }
 
@@ -192,7 +194,7 @@ internal sealed class DaxQuery : IDisposable
         var messages = results?.Cast<XmlaResult>().SelectMany(r => r.Messages.Cast<XmlaMessage>()).ToList() ?? [];
         var first = messages.OfType<Microsoft.AnalysisServices.XmlaError>().FirstOrDefault();
         // "MdxScript(Model) (1, 5)" is a place in a measure of the model.
-        var at = first?.Location is { StartLine: > 0 } location && first.Description?.StartsWith("Query (", StringComparison.Ordinal) == true ? location : null;
+        var at = first?.Location is { StartLine: > 0 } location && first.Description?.StartsWith("MdxScript(", StringComparison.Ordinal) != true ? location : null;
         return new(unchecked((uint)(first?.ErrorCode ?? 0)), first?.Description ?? messages.FirstOrDefault()?.Description ?? "", at?.StartLine, at?.StartColumn);
     }
 }

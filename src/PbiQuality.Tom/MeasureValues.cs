@@ -20,7 +20,7 @@ public sealed partial class MeasureValues
     /// <summary>In the place of the value, when the DAX of the model is the one that does not work.</summary>
     public const string Broken = "não calcula";
 
-    /// <summary>The same, when it is too slow, or when only some of the parts fail: then it is not known which ones.</summary>
+    /// <summary>The same, when it is too slow, or when it is not known: only some of the parts fail, or this program cannot send it.</summary>
     public const string TooSlow = "não deu tempo", NotKnown = "não calculado";
 
     private readonly string _serverAddress, _databaseId;
@@ -75,11 +75,13 @@ public sealed partial class MeasureValues
             if (by is null or { Type: ColumnType.RowNumber }) return None($"A coluna {table}[{column}] não existe mais no modelo.");
         }
 
-        var queries = new ValueQueries(change.Table, change.Name, dax, before is not null && DaxFragment.ProblemOf(before) is null ? before : null,
+        var problem = before is null ? null : DaxFragment.ProblemOf(before);
+        var queries = new ValueQueries(change.Table, change.Name, dax, problem is null ? before : null,
             format, FreeName(model), new ModelNames(model).Between(dax, change.Name) ?? []);
 
         // Without the DAX of the model: why. It is left out when it is the one in the way: the proposal may be what fixes it, or what makes it fast.
-        var missing = before is not null && queries.Before is null ? Broken : null;
+        // One that cannot be sent may well work in the model.
+        var missing = problem switch { null => null, DaxFragmentProblem.Character or DaxFragmentProblem.TooLong => NotKnown, _ => Broken };
         var total = Ask(q => q.Total(), Broken);
         if (total.Error is { } error) return None(Say(error));
         if (total.Rows is not [{ Length: 4 } row]) return None("O Power BI não devolveu o resultado.");
@@ -186,6 +188,16 @@ internal sealed record ValueQueries(
 
     public string Total() => $"{Define()}EVALUATE ROW ( {Values(Old, New)} )";
 
+    /// <summary>What <see cref="MeasureValues.IsSame"/> says, for the engine: 1 or 0. The last digits of a sum would fill the places of what does change.
+    /// Never "[@b] = [@a]": with another type on each side the whole query fails.</summary>
+    private const string Same = """
+        IF (
+                        ISNUMBER ( [@b] ) && ISNUMBER ( [@a] ),
+                        IF ( EXACT ( [@b] & "", [@a] & "" ) || ABS ( [@b] - [@a] ) < 1E-12 * MAX ( 1, MAX ( ABS ( [@b] ), ABS ( [@a] ) ) ), 1, 0 ),
+                        IF ( ISBLANK ( [@b] ) = ISBLANK ( [@a] ) && EXACT ( [@b] & "", [@a] & "" ), 1, 0 )
+                    )
+        """;
+
     /// <summary>
     /// In the order of the column, or of the one that sorts it. When there are too many, the ones that change are the first to stay: otherwise fifty equal rows
     /// would hide the one that matters.
@@ -200,7 +212,7 @@ internal sealed record ValueQueries(
                 TOPN (
                     {MeasureValues.MaxRows + 1},
                     SUMMARIZECOLUMNS ( {key}, {(sort is null ? "" : sort + ", ")}"@b", {Old}, "@a", {New} ),
-                    IF ( ISBLANK ( [@b] ) = ISBLANK ( [@a] ) && EXACT ( [@b] & "", [@a] & "" ), 1, 0 ), ASC,
+                    {Same}, ASC,
                     {sort ?? key}, ASC
                 ),
                 "k", {key}, "kf", {Formatted(key, by.DataType is DataType.String or DataType.Boolean ? null : by.FormatString)}, {Values("[@b]", "[@a]")}, "s", {sort ?? key}

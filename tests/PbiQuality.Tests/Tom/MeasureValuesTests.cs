@@ -54,6 +54,7 @@ public class MeasureValuesTests
         Assert.False(result.HasMoreRows);
         Assert.Contains("SUMMARIZECOLUMNS ( 'Vendas'[Mês], 'Vendas'[Número do mês], ", _asked[1]);
         Assert.Contains("\"s\", 'Vendas'[Número do mês]", _asked[1]);
+        Assert.DoesNotContain("[@b] = [@a]", _asked[1]); // an error of types when one is a text
     }
 
     [Fact]
@@ -94,6 +95,18 @@ public class MeasureValuesTests
 
         Assert.Equal(MeasureValues.Broken, result.Total!.Before);
         Assert.DoesNotContain("( [Total]", Assert.Single(_asked));
+    }
+
+    [Fact]
+    public void A_dax_of_the_model_that_only_cannot_be_sent_is_not_said_to_fail() // Power BI takes a "\r" alone in a comment
+    {
+        const string now = "1 // a\r b";
+        var model = DaxQueryTests.Sample();
+        model.Tables["Vendas"].Measures["Total"].Expression = now;
+        var result = MeasureValues.Compare(model, dax => { _asked.Add(dax); return Rows([null, "", 1L, "1"]); }, Dax("1", now), null, null);
+
+        Assert.Equal(MeasureValues.NotKnown, result.Total!.Before);
+        Assert.DoesNotContain("// a", Assert.Single(_asked));
     }
 
     [Fact]

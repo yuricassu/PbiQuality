@@ -323,13 +323,13 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D15 | T6 | prova no motor | MENOR | Com 3.000 medidas, cada conferência relia o modelo inteiro (160 a 230 ms) | corrigido: 70 ms |
 | D16 | T6 | dev-senior, qa-tester | BLOQUEANTE | Um `\r` sozinho num comentário escondia um comando: para o Power BI o comentário só acaba no `\n`. No motor, devolveu uma tabela inteira | corrigido no tokenizador e recusado no `DaxFragment` |
 | D17 | T6 | prova no motor | BLOQUEANTE | O mesmo com um comentário `/* */` dentro de outro: o Power BI aceita, e o tokenizador acabava no primeiro `*/` | corrigido |
-| D18 | T6 | dev-senior, qa-tester | IMPORTANTE | Com mais de 50 linhas, a única que muda podia ficar fora da quebra | corrigido |
+| D18 | T6 | dev-senior, qa-tester | IMPORTANTE | Com mais de 50 linhas, a única que muda podia ficar fora da quebra | corrigido; o ruído de uma soma, que o motor escreve como `99,9999999999986` em vez de `100`, também não toma mais o lugar de uma mudança |
 | D19 | T6 | dev-senior, qa-tester | IMPORTANTE | Citar `[Total ]`, com espaço no fim, dava erro na conferência | corrigido: para o Power BI são nomes diferentes |
 | D20 | T6 | dev-senior | IMPORTANTE | Uma coluna com o nome da medida fazia uma segunda consulta, que ia à fonte | corrigido |
 | D21 | T6 | dev-senior | IMPORTANTE | Cancelar falava com o motor na thread da tela | corrigido |
 | D22 | T6 | prova no motor | IMPORTANTE | Enquanto o Power BI pergunta como acessar uma fonte, nem o tempo limite nem o cancelamento do motor funcionam: a conta ficava sem fim | corrigido: a ferramenta para de esperar em cerca de 20 s e diz para olhar o Power BI |
 | D23 | T6 | dev-senior, qa-tester | IMPORTANTE | Com o DAX atual lento demais, o novo não era calculado, e a tela não dizia qual dos dois travou | corrigido |
-| D24 | T6 | dev-senior | MENOR | A trava dos pipes ainda não vê um campo criado com `new(...)` longe de onde foi declarado, nem um pipe na mesma linha depois de um texto com `//` | aceito: não há nenhum no código |
+| D24 | T6 | dev-senior | MENOR | A trava dos pipes ainda não vê um campo criado com `new(...)` longe de onde foi declarado, um pipe na mesma linha depois de um texto com `//`, nem um tipo com outro nome (`using P = …`) | aceito: não há nenhum no código |
 
 ## Validação no modelo real
 

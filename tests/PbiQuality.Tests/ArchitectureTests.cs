@@ -173,6 +173,7 @@ public partial class ArchitectureTests
     [InlineData("PbiQuality.Mcp/X.cs", "using NamedPipeClientStream pipe = new(\"servidor\", name, PipeDirection.InOut, PipeOptions.CurrentUserOnly);")]
     [InlineData("PbiQuality.Assist/X.cs", "new System.IO.Pipes.NamedPipeServerStream(name);")]
     [InlineData("PbiQuality.Assist/X.cs", "private NamedPipeServerStream Open(bool isFirst) => new(name);")]
+    [InlineData("PbiQuality.Assist/X.cs", "private NamedPipeServerStream Pipe { get; } = new(name);")]
     [InlineData("PbiQuality.Assist/X.cs", "NamedPipeServerStreamAcl.Create(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly, 0, 0, security);")]
     [InlineData("PbiQuality.Tom/ModelWriter.cs", "server.SendXmlaRequest(type, reader);")]
     [InlineData("PbiQuality.Tom/ModelWriter.cs", "database.Update(UpdateOptions.ExpandFull);")]
@@ -226,7 +227,7 @@ public partial class ArchitectureTests
     private static partial Regex Pipes();
 
     /// <summary>The first argument has to be written there, and be this computer. "NamedPipeClientStream pipe = new(…)" is refused: the type goes after the new.</summary>
-    [GeneratedRegex(@"\bnew\s+([\w.:]+[.:])?NamedPipeClientStream\s*\((?!\s*""\."")|\bNamedPipe\w+\??\s+\w+\s*(\([^)]*\)\s*)?=>?\s*new\s*\(|\bNamedPipeServerStreamAcl\b")]
+    [GeneratedRegex(@"\bnew\s+([\w.:]+[.:])?NamedPipeClientStream\s*\((?!\s*""\."")|\bNamedPipe\w+\??\s+\w+\s*(\([^)]*\)\s*|\{[^}]*\}\s*)?=>?\s*new\s*\(|\bNamedPipeServerStreamAcl\b")]
     private static partial Regex OtherComputer();
 
     /// <summary>To the end of the statement: each pipe has to say it, and not only one of the file.</summary>
