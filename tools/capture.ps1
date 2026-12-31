@@ -21,7 +21,10 @@ param(
     # Folder for the PNG files. Default: artifacts\qa\<date-time> (ignored by git).
     [string]$OutDir = (Join-Path $PSScriptRoot ('..\artifacts\qa\' + (Get-Date -Format 'yyyy-MM-dd_HHmmss'))),
     # Optional regex: after the screenshots, list UI elements whose name matches it (layout debugging).
-    [string]$Probe
+    [string]$Probe,
+    # Size of the window, in the units of the screen design (96 dpi); 0 leaves the one it opens with. The smallest is 960 x 640.
+    [int]$Width = 0,
+    [int]$Height = 0
 )
 $ErrorActionPreference = 'Stop'
 if (-not (Test-Path $Exe)) { throw "Executável não encontrado: $Exe. Rode 'dotnet build' antes." }
@@ -33,6 +36,8 @@ public static class CaptureWin32 {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, int f);
+  [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, int e);
   [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr c);
@@ -73,6 +78,10 @@ try {
     $deadline = (Get-Date).AddSeconds(40)
     do { Start-Sleep -Milliseconds 500; $nav = $root.FindFirst([Windows.Automation.TreeScope]::Descendants, $cond) }
     while (-not $nav -and (Get-Date) -lt $deadline)
+    if ($Width -gt 0 -and $Height -gt 0) {
+        $scale = [CaptureWin32]::GetDpiForWindow($h) / 96
+        [CaptureWin32]::SetWindowPos($h, [IntPtr]::Zero, 40, 20, [int]($Width * $scale), [int]($Height * $scale), 4) | Out-Null
+    }
     Start-Sleep -Seconds 1
     if (-not $nav) { 'Navegação não apareceu (sem modelo?): capturando a tela atual.'; Save-Shot '00-tela-inicial'; return }
 

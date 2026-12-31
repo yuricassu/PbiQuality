@@ -55,6 +55,22 @@ public class AssistServerTests
         bool IsThere() => Directory.GetFiles(@"\\.\pipe\").Any(p => p.EndsWith(_name, StringComparison.Ordinal));
     }
 
+    /// <summary>Before the request is answered, and again before the answer leaves.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(1, true)]
+    public async Task Without_the_permission_nothing_leaves_and_it_is_off(int yes, bool throws = false)
+    {
+        var (asked, refused) = (0, 0);
+        await using var server = new AssistServer(_window.Answers, () => Interlocked.Increment(ref asked) <= yes || (throws ? throw new IOException("preso") : false)) { PipeName = _name, TransferLimit = TimeSpan.FromSeconds(60) };
+        server.Refused += () => Interlocked.Increment(ref refused);
+        server.Start();
+        await Assert.ThrowsAnyAsync<IOException>(() => AskAsync());
+        Assert.Equal((true, yes + 1, 1), (server.IsStopped, asked, refused));
+        await Assert.ThrowsAsync<TimeoutException>(() => ConnectAsync(100));
+    }
+
     [Fact]
     public async Task Another_version_and_a_wrong_request_are_answered()
     {

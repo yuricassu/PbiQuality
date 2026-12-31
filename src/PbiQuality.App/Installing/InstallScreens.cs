@@ -17,9 +17,11 @@ public sealed record InstallScreen(ScreenTone Tone, string Title, string Message
     public ScreenButton? Secondary { get; init; }
     public ScreenButton? Extra { get; init; }
     public bool IsBusy { get; init; }
+    /// <summary>Stays while the steps go by: what Windows is about to ask, and why.</summary>
+    public string? Explanation { get; init; }
     /// <summary>The choice of erasing the data, with what would be lost.</summary>
     public string? DataChoice { get; init; }
-    /// <summary>The button that removes is never the one Enter presses.</summary>
+    /// <summary>The button that removes, or that takes what is of another account, is never the one Enter presses.</summary>
     public bool IsPrimarySafe { get; init; } = true;
 }
 
@@ -29,56 +31,76 @@ public static class InstallScreens
     private const string OtherAccount =
         "O botão do Power BI neste computador abre o PbiQuality de outra pasta, talvez de outra conta do Windows. Se você continuar, ele passa a abrir o seu, e na outra conta deixa de funcionar.";
 
+    private const string UnknownAccount =
+        "Não foi possível ler o botão do Power BI neste computador, e ele pode ser de outra conta do Windows. Se você continuar, ele passa a abrir o PbiQuality desta conta, e na outra deixaria de funcionar.";
+
     private static readonly ScreenButton CloseButton = new("Fechar", InstallAction.Close);
     private static readonly ScreenButton JustUse = new("Usar sem instalar", InstallAction.UseWithoutInstalling);
 
+    /// <summary>The situations where opening the file does not install at once.</summary>
     public static InstallScreen Offer(InstallFacts facts)
     {
-        var other = facts.Button == ButtonOwner.Another ? OtherAccount : null;
-        // Updating keeps the button as it is; anything else has to register it.
-        string[] steps =
-        [
-            "Copia o programa para a sua pasta de usuário.",
-            facts.Button == ButtonOwner.This
-                ? "Mantém o botão do Power BI como está, sem pedir administrador."
-                : "Põe um arquivo pequeno na pasta de ferramentas externas do Power BI, para o botão aparecer. Só esta parte pede administrador: o Windows mostra o aviso em nome do Windows PowerShell.",
-            "Funciona sem internet. O GitHub e o Claude, que a usam, vêm desligados.",
-        ];
+        var other = facts.Button switch { ButtonOwner.Another => OtherAccount, ButtonOwner.Unknown => UnknownAccount, _ => null };
         return InstallSituations.Of(facts) switch
         {
             InstallSituation.Elevated => new(ScreenTone.Warning, "Abra sem ser como administrador",
                 "O PbiQuality foi aberto com \"Executar como administrador\" e poderia ser instalado na conta errada. Feche e abra com dois cliques: a permissão é pedida na hora certa.")
                 { Primary = CloseButton },
-            InstallSituation.FirstTime => new(ScreenTone.Neutral, $"Instalar o PbiQuality {facts.Running}",
-                "Depois de instalar, o PbiQuality abre por um botão no Power BI Desktop, já com o seu relatório.")
-                { Items = steps, Warning = other, Primary = new(other is null ? "Instalar" : "Instalar mesmo assim", InstallAction.Install), Secondary = JustUse },
-            InstallSituation.Update => new(ScreenTone.Neutral,
-                facts.Installed is null ? $"Instalar de novo o PbiQuality {facts.Running}" : $"Atualizar o PbiQuality de {facts.Installed} para {facts.Running}",
-                "Seus achados ignorados, histórico, versões, backups e relatórios continuam guardados.")
-                { Items = steps, Warning = other, Primary = new((facts.Installed is null ? "Instalar" : "Atualizar") + (other is null ? "" : " mesmo assim"), InstallAction.Install),
-                    Secondary = facts.Installed is null ? JustUse : new("Usar sem atualizar", InstallAction.UseWithoutInstalling) },
-            InstallSituation.SameWithoutButton => new(ScreenTone.Warning, "Falta o botão no Power BI",
-                $"O PbiQuality {facts.Running} já está instalado, mas o botão não está registrado para esta conta. O Windows vai pedir a permissão de administrador em nome do Windows PowerShell.")
-                { Warning = other, Primary = new(other is null ? "Registrar o botão" : "Registrar mesmo assim", InstallAction.RegisterButton), Secondary = new("Abrir o PbiQuality", InstallAction.OpenInstalled) },
+            InstallSituation.SameWithoutButton => new(ScreenTone.Warning, facts.Button == ButtonOwner.Unknown ? "O botão do Power BI não pôde ser lido" : "Falta o botão no Power BI",
+                $"O PbiQuality {facts.Running} já está instalado, mas {(facts.Button == ButtonOwner.Unknown ? "não dá para saber se o botão abre este programa. Para registrar de novo, o" : "o botão não está registrado para esta conta. O")} Windows vai pedir a permissão de administrador em nome do Windows PowerShell.")
+                { Warning = other, Primary = new(other is null ? "Registrar o botão" : "Registrar mesmo assim", InstallAction.RegisterButton), Secondary = new("Abrir o PbiQuality", InstallAction.OpenInstalled), IsPrimarySafe = other is null },
             InstallSituation.NewerInstalled => new(ScreenTone.Warning, "Já existe uma versão mais nova",
                 $"Este arquivo é a versão {facts.Running} e a instalada é a {facts.Installed}. Uma versão antiga não lê o que a nova guardou, por isso ela não é instalada por cima.")
                 { Primary = new("Abrir a versão instalada", InstallAction.OpenInstalled), Secondary = CloseButton },
-            _ => new(ScreenTone.Success, $"O PbiQuality {facts.Running} já está instalado",
+            InstallSituation.Same => new(ScreenTone.Success, $"O PbiQuality {facts.Running} já está instalado",
                 "Use o botão na guia Ferramentas externas do Power BI Desktop. Se algo não estiver funcionando, instale de novo: seus dados continuam guardados.")
                 { Primary = new("Abrir o PbiQuality", InstallAction.OpenInstalled), Secondary = new("Instalar de novo", InstallAction.Install) },
+            var situation => throw new ArgumentOutOfRangeException(nameof(facts), situation, "It installs at once."),
         };
     }
 
     public static InstallScreen Working(string title, string step) => new(ScreenTone.Neutral, title, step) { IsBusy = true };
 
-    /// <param name="hadProgram">Was there a version before? It is what still works after a failure.</param>
+    /// <param name="before">What is on the computer.</param>
+    /// <param name="isOnlyButton">The user asked for the button, also when it is or may be of another account.</param>
+    public static InstallScreen Installing(InstallFacts before, bool isOnlyButton = false)
+    {
+        var title = isOnlyButton ? "Registrando o botão do PbiQuality…"
+            : InstallSituations.Of(before) == InstallSituation.Update && before.Installed is { } old ? $"Atualizando o PbiQuality de {old} para {before.Running}…"
+            : $"Instalando o PbiQuality {before.Running}…";
+        var asks = before.Button == ButtonOwner.Nobody || (isOnlyButton && before.Button != ButtonOwner.This);
+        return Working(title, "Preparando…") with
+        {
+            Explanation = asks ? "O Windows vai pedir permissão em nome do Windows PowerShell: é o PbiQuality pondo o botão no Power BI." : null,
+        };
+    }
+
+    public static InstallScreen AlreadyInstalling { get; } = new(ScreenTone.Warning, "O PbiQuality já está sendo instalado",
+        "Outra janela dele está instalando ou removendo o programa. Termine nela e tente de novo. Esta janela não mudou nada.")
+        { Primary = new("Tentar de novo", InstallAction.LookAgain), Secondary = CloseButton };
+
+    /// <param name="now">What is on the computer after it: a failure only tells what is there, and not what should be.</param>
+    /// <param name="hadProgram">Was there a version before?</param>
     public static InstallScreen After(InstallResult result, InstallFacts now, bool hadProgram) => result.Outcome switch
     {
         InstallOutcome.Installed => new(ScreenTone.Success, $"PbiQuality {now.Installed ?? now.Running} instalado",
             result.PowerBiOpen
                 ? "O Power BI Desktop está aberto. Se o botão ainda não aparece na guia Ferramentas externas, salve o seu trabalho, feche e abra o Power BI."
                 : "Abra um relatório no Power BI Desktop e procure o PbiQuality na guia Ferramentas externas.")
-            { Warning = OfClaude(result), Detail = result.Detail, Primary = CloseButton, Secondary = new("Abrir o PbiQuality", InstallAction.OpenInstalled) },
+            {
+                Items = [hadProgram ? "Seus achados ignorados, histórico, versões, backups e relatórios continuam guardados."
+                    : "Funciona sem internet. Só o GitHub e o Claude a usam, e só depois que você os liga."],
+                Warning = OfClaude(result), Detail = result.Detail, Primary = CloseButton, Secondary = new("Abrir o PbiQuality", InstallAction.OpenInstalled),
+            },
+        InstallOutcome.ButtonOfAnother or InstallOutcome.ButtonUnknown => new(ScreenTone.Warning, $"PbiQuality {now.Installed ?? now.Running} instalado, com o botão como estava",
+            "Quer usar o botão do Power BI nesta conta? O Windows vai pedir permissão em nome do Windows PowerShell. Se deixar como está, abra este arquivo de novo quando quiser usar o PbiQuality.")
+            {
+                Warning = string.Join("\n\n", new[] { result.Outcome == InstallOutcome.ButtonOfAnother ? OtherAccount : UnknownAccount, OfClaude(result) }.OfType<string>()),
+                Detail = result.Detail,
+                Primary = new("Usar o botão nesta conta", InstallAction.RegisterButton),
+                Secondary = new("Deixar como está", InstallAction.Close),
+                IsPrimarySafe = false, // it stops the one of the other account
+            },
         InstallOutcome.InstalledWithoutButton => new(ScreenTone.Warning, "Instalado, mas sem o botão no Power BI",
             result.Denied
                 ? "A permissão de administrador não foi dada. O programa já está instalado e abre normalmente; só falta o botão. Se a sua empresa controla essa permissão, copie as instruções e envie ao suporte."
@@ -93,8 +115,14 @@ public static class InstallScreens
         InstallOutcome.AppOpen => new(ScreenTone.Warning, "Feche o PbiQuality para continuar",
             "O PbiQuality instalado está aberto. Termine o que estiver fazendo, feche a janela dele e tente de novo. Nada mudou até aqui.")
             { Primary = new("Tentar de novo", InstallAction.Install), Secondary = CloseButton },
+        InstallOutcome.AlreadyInstalling => AlreadyInstalling,
+        InstallOutcome.NewerInstalled => Offer(now),
+        InstallOutcome.ProgramGone => new(ScreenTone.Error, "O PbiQuality não está mais instalado",
+            "O programa saiu da pasta dele depois que esta janela abriu, talvez removido por outra. O botão não foi registrado e nenhuma permissão foi pedida. Instale de novo.")
+            { Primary = new("Instalar", InstallAction.Install), Secondary = CloseButton },
         _ => new(ScreenTone.Error, "Não foi possível instalar",
-            hadProgram && now.HasInstalled ? "A versão que você já tinha continua instalada e funcionando. Tente de novo."
+            now.HasInstalled ? now.Installed is { } there ? $"O PbiQuality {there} está instalado neste computador, e os seus dados continuam guardados. Tente de novo."
+                    : "O programa que está instalado parece estragado e não foi trocado. Seus dados continuam guardados. Tente de novo ou use sem instalar."
                 : hadProgram ? "A cópia parou no meio e a versão anterior não voltou ao lugar. Tente de novo para terminar a instalação. Seus dados continuam guardados."
                 : "Nada foi instalado. Tente de novo ou use sem instalar.")
             { Detail = result.Detail, Primary = new("Tentar de novo", InstallAction.Install), Secondary = JustUse },
@@ -110,8 +138,10 @@ public static class InstallScreens
         {
             ButtonOwner.This => "Tira o programa desta conta do Windows e o botão do Power BI. Seus relatórios do Power BI não mudam. Para tirar o botão, o Windows pede a permissão de administrador em nome do Windows PowerShell.",
             ButtonOwner.Another => "Tira o programa desta conta do Windows. Seus relatórios do Power BI não mudam. O botão do Power BI fica, porque abre o PbiQuality de outra pasta, talvez de outra conta.",
+            ButtonOwner.Unknown => "Tira o programa desta conta do Windows. Seus relatórios do Power BI não mudam. O botão do Power BI não pôde ser lido, e pode ficar lá.",
             _ => "Tira o programa desta conta do Windows. Seus relatórios do Power BI não mudam.",
-        })
+        }
+        + (data.HasClaudeAuthorization ? " A autorização do Claude também sai, mesmo se você guardar os seus dados." : ""))
     {
         DataChoice = data.IsEmpty ? null : $"Apagar também os meus dados: {Describe(data)}",
         Primary = new("Remover", InstallAction.Remove),
@@ -123,15 +153,18 @@ public static class InstallScreens
     public static string ErasingWarning(StoredData data) => "Não dá para desfazer."
         + (data.Backups > 0 ? " Sem os backups, você não consegue mais voltar aos valores que o seu modelo tinha antes das gravações." : "")
         + (data.Versions > 0 ? " As versões guardadas, com as cópias dos arquivos, também somem." : "")
-        + (data.HasGitHub ? " Se você entrou no GitHub pelo PbiQuality, ele também sai da conta neste computador. O que já foi enviado continua lá." : "");
+        + (data.HasGitHub ? " Se você entrou no GitHub pelo PbiQuality, ele também sai da conta neste computador. O que já foi enviado continua lá." : "")
+        + (data.HasClaudeBlocked ? " A lista dos relatórios em que o Claude não liga também some: se você instalar e autorizar de novo, ele poderá ler esses também." : "");
 
     public static InstallScreen AfterRemoval(RemoveResult result, bool erased, ButtonOwner button) => result.Outcome switch
     {
         RemoveOutcome.Removed => new(result.DataLeft.Count == 0 && !result.AccountLeft ? ScreenTone.Success : ScreenTone.Warning, "PbiQuality removido",
             (erased ? "" : "Seus dados continuam guardados, caso você instale de novo. ")
+            + (result.ClaudeForgotten ? "A autorização do Claude foi apagada: ele só volta a ler se você autorizar de novo. " : "")
             + "Se você instalou a extensão no Claude, tire-a também lá. "
             + (result.GitHubKept ? "Se você entrou no GitHub pelo PbiQuality, a conta também continua neste computador. " : "")
-            + (button == ButtonOwner.This
+            + (result.ButtonUnread ? "O botão do Power BI não pôde ser lido e ficou como estava: se ele abria este programa, deixa de funcionar. " : "")
+            + (button == ButtonOwner.This && !result.ButtonUnread
                 ? "O programa termina de sair quando você fechar esta janela, e o botão some quando você abrir de novo o Power BI Desktop."
                 : "O programa termina de sair quando você fechar esta janela."))
             {
@@ -142,19 +175,23 @@ public static class InstallScreens
         RemoveOutcome.AppOpen => new(ScreenTone.Warning, "Feche o PbiQuality para continuar",
             "Há outra janela do PbiQuality aberta. Termine o que estiver fazendo, feche essa janela e tente de novo. Nada foi removido.")
             { Primary = new("Tentar de novo", InstallAction.LookAgain), Secondary = CloseButton },
+        RemoveOutcome.AlreadyInstalling => new(ScreenTone.Warning, "O PbiQuality já está sendo instalado ou removido",
+            "Outra janela dele está fazendo isso. Termine nela e tente de novo. Esta janela não removeu nada.")
+            { Primary = new("Tentar de novo", InstallAction.LookAgain), Secondary = CloseButton },
         RemoveOutcome.ClaudeOpen => new(ScreenTone.Warning, "Feche o Claude para continuar",
             "O Claude está aberto e usa uma parte do PbiQuality. Feche-o por completo, também no ícone perto do relógio, e tente de novo. Se você usa o Claude Code, feche-o também. Nada foi removido.")
             { Primary = new("Tentar de novo", InstallAction.LookAgain), Secondary = CloseButton },
         RemoveOutcome.Denied => new(ScreenTone.Warning, "Nada foi removido",
             "A permissão de administrador não foi dada, e sem ela o botão ficaria no Power BI sem funcionar.")
             { Primary = new("Tentar de novo", InstallAction.LookAgain), Secondary = CloseButton },
-        _ => new(ScreenTone.Error, "Nada foi removido", "O Windows não tirou o botão do Power BI. Tente de novo.")
+        _ => new(ScreenTone.Error, "Nada foi removido", "O Windows não deixou tirar o PbiQuality. Tente de novo.")
             { Detail = result.Detail, Primary = new("Tentar de novo", InstallAction.LookAgain), Secondary = CloseButton },
     };
 
     private static string? WhatIsLeft(RemoveResult result)
     {
         var parts = new List<string>();
+        if (result.ClaudeLeft) parts.Add("A autorização do Claude ficou neste computador. Apague a pasta \"claude\" da lista abaixo antes de instalar de novo: senão, o Claude pode voltar a ler os seus relatórios sem perguntar.");
         if (result.DataLeft.Count > 0) parts.Add("Estas pastas não puderam ser apagadas por inteiro, talvez por haver um arquivo aberto:\n" + string.Join("\n", result.DataLeft));
         if (result.AccountLeft) parts.Add("Se você entrou no GitHub pelo PbiQuality, a conta pode ter ficado no Windows. Para tirá-la, abra o Gerenciador de Credenciais, escolha Credenciais do Windows e remova o que começa por \"pbiquality:\".");
         return parts.Count == 0 ? null : string.Join("\n\n", parts);
@@ -179,6 +216,7 @@ public static class InstallScreens
         if (data.IgnoredLists > 0) parts.Add("achados ignorados de " + Count(data.IgnoredLists, "modelo", "modelos"));
         if (data.Snapshots > 0) parts.Add(Count(data.Snapshots, "retrato de modelo", "retratos de modelo"));
         if (data.HasGitHub) parts.Add("conta e ligações do GitHub");
+        if (data.HasClaudeBlocked) parts.Add("lista dos relatórios em que o Claude não liga");
         return parts.Count == 1 ? parts[0] : string.Join(", ", parts[..^1]) + " e " + parts[^1];
     }
 

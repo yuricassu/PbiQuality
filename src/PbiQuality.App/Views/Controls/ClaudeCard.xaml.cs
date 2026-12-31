@@ -7,11 +7,11 @@ using PbiQuality.App.ViewModels;
 
 namespace PbiQuality.App.Views.Controls;
 
-/// <summary>The card "Claude" of Configurações: how the link is, what was read, and the question before it is turned on.</summary>
+/// <summary>"Conexão", in the page "Claude": how the link is, what was read, and the question before the user allows it.</summary>
 public partial class ClaudeCard : UserControl
 {
-    /// <summary>What the window has around the card: its title, the footer and a margin.</summary>
-    private const double Around = 152;
+    /// <summary>What the window has around the card: its title, the head of the page, the footer and a margin.</summary>
+    private const double Around = 264;
 
     private ClaudeViewModel? _claude;
     private Window? _window;
@@ -20,6 +20,8 @@ public partial class ClaudeCard : UserControl
     {
         InitializeComponent();
         PreviewKeyDown += (_, e) => e.Handled = e is { Key: Key.Enter or Key.Space, IsRepeat: true }; // held down, it would open the question and answer it
+        LostKeyboardFocus += OnLostKeyboardFocus;
+        IsVisibleChanged += (_, _) => FocusLater();
         Loaded += (_, _) => Follow(DataContext as ClaudeViewModel, Window.GetWindow(this));
         Unloaded += (_, _) => Follow(null, null);
         DataContextChanged += (_, _) => { if (IsLoaded) Follow(DataContext as ClaudeViewModel, _window); };
@@ -27,10 +29,11 @@ public partial class ClaudeCard : UserControl
 
     private void Follow(ClaudeViewModel? claude, Window? window)
     {
-        if (_claude is not null) _claude.FocusRequested -= OnFocusRequested;
+        if (_claude is not null) _claude.FocusRequested -= FocusLater;
         if (_window is not null) _window.SizeChanged -= OnWindowSizeChanged;
         (_claude, _window) = (claude, window);
-        if (_claude is not null) _claude.FocusRequested += OnFocusRequested;
+        if (_claude is not null) _claude.FocusRequested += FocusLater;
+        FocusLater();
         if (_window is null) return;
         _window.SizeChanged += OnWindowSizeChanged;
         FitWindow();
@@ -41,8 +44,9 @@ public partial class ClaudeCard : UserControl
     /// <summary>The page around it has no height of its own: without a limit, the buttons of the question would be out of sight.</summary>
     private void FitWindow() => Question.MaxHeight = Math.Max(320, _window!.ActualHeight - Around);
 
-    private void OnFocusRequested(ClaudeFocus target) => Dispatcher.BeginInvoke(() =>
+    private void FocusLater() => Dispatcher.BeginInvoke(() =>
     {
+        if (!IsVisible || _claude?.TakeFocus() is not { } target) return;
         UIElement element = target switch
         {
             ClaudeFocus.Cancel => CancelButton,
@@ -54,8 +58,17 @@ public partial class ClaudeCard : UserControl
         BringIntoView();
     }, DispatcherPriority.Input);
 
+    /// <summary>Another window turned it off, and the button that had the focus went away: WPF would leave the keyboard outside of the page.</summary>
+    private void OnLostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (e.OldFocus is not UIElement { IsVisible: false } || !IsVisible || _claude is not { IsWorking: false }) return;
+        Dispatcher.BeginInvoke(() => { if (IsVisible && !IsKeyboardFocusWithin && _claude is { IsWorking: false } claude) claude.FocusOnAction(); }, DispatcherPriority.Input);
+    }
+
     private void OnNews(object? sender, DataTransferEventArgs e)
     {
-        if (sender is TextBlock text) Dispatcher.BeginInvoke(() => LiveText.Announce(text), DispatcherPriority.Background); // after the focus, which would cut it
+        if (sender is not TextBlock text) return;
+        if (IsVisible) Dispatcher.BeginInvoke(() => LiveText.Announce(text), DispatcherPriority.Background); // after the focus, which would cut it
+        else LiveText.Skip(text); // the footer says it
     }
 }

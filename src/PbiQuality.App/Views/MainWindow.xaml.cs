@@ -42,6 +42,7 @@ public partial class MainWindow : FluentWindow
         RootNavigation.Navigated += (_, _) => (FormatField.Find<NavigationViewContentPresenter>(RootNavigation) is { } pages ? FormatField.Find<DynamicScrollViewer>(pages) : null)?.ScrollToTop();
         MiddleScroll.Attach(this);
         SizeChanged += OnSizeChanged;
+        Activated += (_, _) => _ = vm.Claude?.CheckAsync(); // it may have been turned off in another window
         RootNavigation.PaneOpened += (_, _) => ShowMenuTitles();
         RootNavigation.PaneClosed += (_, _) => ShowMenuTitles();
         Closing += OnClosing;
@@ -54,7 +55,6 @@ public partial class MainWindow : FluentWindow
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainViewModel.ShowsProposals)) ShowMenuTitles();
         if (e.PropertyName != nameof(MainViewModel.IsReady) || !_vm.IsReady || _navigated) return;
 
         // The navigation view was collapsed until now; navigate once it has been laid out.
@@ -82,35 +82,42 @@ public partial class MainWindow : FluentWindow
         ShowMenuTitles();
     }
 
-    /// <summary>Lower than this, the titles would push the last item out of the menu.</summary>
+    /// <summary>Lower than this, the titles would push the last item out of the menu, even with the items closer together.</summary>
     private const double TallWindow = 776;
 
-    /// <summary>Even without the titles, the items only fit in the lowest window a little closer together.</summary>
-    private const double ClosePacked = 700;
-    private const double PackedItem = 35;
+    /// <summary>With the titles and every item at its own height.</summary>
+    private const double RoomyWindow = 816;
+    private const double SnugItem = 37;
 
-    /// <summary>"Propostas do Claude" is one more item, and only some of the time: then the limits come sooner.</summary>
-    private const double OneMoreItem = 40;
-    private const double PackedWithOneMore = 33;
+    /// <summary>Even without the titles, the items only fit in the lowest window closer together.</summary>
+    private const double ClosePacked = 740;
+    private const double PackedItem = 33;
 
     /// <summary>The titles of the groups do not fit beside the icons, and give way to the items in a low window.</summary>
     private void ShowMenuTitles()
     {
-        var more = _vm.ShowsProposals ? OneMoreItem : 0;
-        var visible = RootNavigation.IsPaneOpen && ActualHeight >= TallWindow + more;
+        var visible = RootNavigation.IsPaneOpen && ActualHeight >= TallWindow;
         foreach (var title in RootNavigation.MenuItems.OfType<NavigationViewItemHeader>())
             title.Visibility = visible ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
         // With only the icon on screen, the name comes with the mouse.
         foreach (var item in RootNavigation.MenuItems.OfType<NavigationViewItem>().Concat(RootNavigation.FooterMenuItems.OfType<NavigationViewItem>()))
         {
             item.ToolTip = RootNavigation.IsPaneOpen ? null : item.Content;
-            item.Height = ActualHeight >= ClosePacked + more ? double.NaN : more > 0 ? PackedWithOneMore : PackedItem;
+            item.Height = ActualHeight < ClosePacked ? PackedItem : visible && ActualHeight < RoomyWindow ? SnugItem : double.NaN;
         }
     }
 
     private void OnWindowNews(object? sender, System.Windows.Data.DataTransferEventArgs e)
     {
         if (sender is System.Windows.Controls.TextBlock text) LiveText.Announce(text);
+    }
+
+    /// <summary>In "Conexão", the card itself says it.</summary>
+    private void OnClaudeNews(object? sender, System.Windows.Data.DataTransferEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.TextBlock text) return;
+        if (_vm.ShowsConnection && RootNavigation.SelectedItem?.TargetPageType == typeof(ProposalsPage)) LiveText.Skip(text);
+        else LiveText.Announce(text);
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)

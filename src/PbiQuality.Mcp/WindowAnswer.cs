@@ -41,7 +41,7 @@ internal sealed record WindowAnswer(WindowStatus Status, string Text)
                 + "Feche o PbiQuality e abra de novo pelo Power BI. Se continuar, atualize o PbiQuality.",
             WindowStatus.WindowIsNewer => "Esta ligação com o Claude é de uma versão mais antiga que a janela do PbiQuality. "
                 + "Feche o Claude por completo e abra de novo. Se continuar, atualize a extensão do PbiQuality no Claude.",
-            WindowStatus.Closed => "O PbiQuality está fechado, ou o Claude não está ligado a nenhum relatório. Abra-o pelo Power BI e ligue em Configurações.",
+            WindowStatus.Closed => "O PbiQuality está fechado, ou o Claude não está ligado a nenhum relatório. Abra-o pelo Power BI e veja a página Claude dele.",
             WindowStatus.ThisOneClosed => "Este relatório não está mais aberto no PbiQuality, ou o Claude foi desligado nele. "
                 + $"Veja os que estão ligados com {AssistTools.ListReports}.",
             WindowStatus.OtherUser => "O Claude não pode falar com esta janela do PbiQuality: ela é de outro usuário do Windows, "

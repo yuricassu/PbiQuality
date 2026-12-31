@@ -86,7 +86,27 @@ internal sealed class ModelFileStore<T>(string folder, string lockName, int curr
         });
     }
 
-    public bool Exists(string modelPath) => File.Exists(PathFor(modelPath));
+    /// <exception cref="IOException">It cannot be known.</exception>
+    /// <exception cref="UnauthorizedAccessException">The same.</exception>
+    public bool Exists(string modelPath)
+    {
+        try { _ = File.GetAttributes(PathFor(modelPath)); return true; } // File.Exists says no when it could not see
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return false; }
+    }
+
+    /// <summary>Whether something is kept about any file with this name, wherever it is.</summary>
+    /// <param name="fileName">With or without the extension.</param>
+    public bool HasName(string fileName) => Files().Any(f => NameIn(f).Equals(NameFor(fileName), StringComparison.OrdinalIgnoreCase));
+
+    public bool HasAny() => Files().Count > 0;
+
+    private List<string> Files()
+    {
+        try { return [.. Directory.EnumerateFiles(folder, "*.json")]; }
+        catch (DirectoryNotFoundException) { return []; }
+    }
+
+    private static string NameIn(string path) => Path.GetFileNameWithoutExtension(path) is { Length: > HashLength } name ? name[..^(HashLength + 1)] : "";
 
     /// <summary>Everything that can be read, the most recently written first.</summary>
     public IEnumerable<T> All() => !Directory.Exists(folder) ? [] :
@@ -106,10 +126,14 @@ internal sealed class ModelFileStore<T>(string folder, string lockName, int curr
     private string PathFor(string modelPath)
     {
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ModelIdentity.Normalize(modelPath))))[..HashLength];
-        var name = Path.GetFileNameWithoutExtension(modelPath);
-        if (name.Length > MaxNameLength) name = name[..MaxNameLength];
-        return Path.Combine(folder, $"{JsonFiles.SafeFileName(name)}_{hash}.json");
+        return Path.Combine(folder, $"{Shorten(Path.GetFileNameWithoutExtension(modelPath))}_{hash}.json");
     }
+
+    /// <summary>The window of Power BI may show the name without the extension, and a name may have a dot of its own.</summary>
+    private static string NameFor(string fileName) =>
+        Shorten(Path.GetExtension(fileName).ToUpperInvariant() is ".PBIX" or ".PBIP" or ".PBIT" ? Path.GetFileNameWithoutExtension(fileName) : fileName);
+
+    private static string Shorten(string name) => JsonFiles.SafeFileName(name.Length > MaxNameLength ? name[..MaxNameLength] : name);
 
     private T? TryRead(string path)
     {
