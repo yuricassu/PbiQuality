@@ -41,7 +41,8 @@ description: Estilo de formatação de DAX do PbiQuality (baseado nas convençõ
 - Comentário em linha própria pertence ao token seguinte e continua em linha própria (vale também para `/* */`).
 - Comentário `//` ou `--` sempre força quebra de linha depois dele: uma chamada com comentário de linha **dentro** dela
   nunca fica em uma linha só. Comentários antes do primeiro token ou depois do último não contam para o tamanho.
-- Comentário de várias linhas mantém o texto exato (inclusive espaços internos).
+- Comentário de várias linhas mantém o texto exato (inclusive espaços internos). Um `/* */` pode ter outro dentro, como no Power BI.
+- Para o Power BI, `//` e `--` só acabam no `\n`. Com um `\r` sozinho no comentário, a medida fica como está: trocar por quebra de linha daria vida ao resto.
 
 ```dax
 Margem % =

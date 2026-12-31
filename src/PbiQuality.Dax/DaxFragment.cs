@@ -7,7 +7,7 @@ public enum DaxFragmentProblem
 {
     Empty,
     TooLong,
-    /// <summary>A character that cannot be sent to the engine.</summary>
+    /// <summary>A character that cannot be sent to the engine, or a "\r" alone: a new line on the screen, and not one for the engine.</summary>
     Character,
     /// <summary>A parenthesis, brace, text, name or comment that does not close, or closes what was not open.</summary>
     Unclosed,
@@ -29,7 +29,7 @@ public static partial class DaxFragment
     {
         if (string.IsNullOrWhiteSpace(dax)) return DaxFragmentProblem.Empty;
         if (dax.Length > MaxLength) return DaxFragmentProblem.TooLong;
-        if (!HasOnlyXmlCharacters(dax)) return DaxFragmentProblem.Character;
+        if (!HasOnlyXmlCharacters(dax) || HasLoneReturn(dax)) return DaxFragmentProblem.Character;
 
         var tokens = DaxTokenizer.Tokenize(dax).Where(t => !t.IsTrivia).ToList();
         if (tokens.Count == 0) return DaxFragmentProblem.Empty; // only comments
@@ -58,6 +58,13 @@ public static partial class DaxFragment
 
     [GeneratedRegex(@"^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$")]
     private static partial Regex Number();
+
+    private static bool HasLoneReturn(string text)
+    {
+        for (var i = text.IndexOf('\r'); i >= 0; i = text.IndexOf('\r', i + 1))
+            if (i + 1 == text.Length || text[i + 1] != '\n') return true;
+        return false;
+    }
 
     private static bool HasOnlyXmlCharacters(string text)
     {

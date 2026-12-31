@@ -5,9 +5,9 @@ namespace PbiQuality.Dax;
 public enum DaxTokenKind
 {
     Whitespace,
-    /// <summary>// or -- up to the end of the line.</summary>
+    /// <summary>// or -- up to the end of the line, which for Power BI is only "\n": a "\r" alone is still the comment.</summary>
     LineComment,
-    /// <summary>/* ... */</summary>
+    /// <summary>/* ... */, and one may have another inside, as in Power BI.</summary>
     BlockComment,
     /// <summary>"text", with "" as an escaped quote.</summary>
     String,
@@ -56,14 +56,20 @@ public static class DaxTokenizer
             }
             else if ((c == '/' && Peek(dax, i + 1) == '/') || (c == '-' && Peek(dax, i + 1) == '-'))
             {
-                while (i < dax.Length && dax[i] != '\n' && dax[i] != '\r') i++;
+                while (i < dax.Length && dax[i] != '\n') i++;
+                while (dax[i - 1] == '\r') i--; // of the "\r\n"
                 tokens.Add(Simple(DaxTokenKind.LineComment, dax, start, i));
             }
             else if (c == '/' && Peek(dax, i + 1) == '*')
             {
-                var end = dax.IndexOf("*/", i + 2, StringComparison.Ordinal);
-                i = end < 0 ? dax.Length : end + 2;
-                tokens.Add(Simple(end < 0 ? DaxTokenKind.Unknown : DaxTokenKind.BlockComment, dax, start, i));
+                var depth = 1;
+                for (i += 2; depth > 0 && i < dax.Length;)
+                {
+                    var step = (dax[i], Peek(dax, i + 1)) switch { ('/', '*') => 1, ('*', '/') => -1, _ => 0 };
+                    depth += step;
+                    i += step == 0 ? 1 : 2;
+                }
+                tokens.Add(Simple(depth > 0 ? DaxTokenKind.Unknown : DaxTokenKind.BlockComment, dax, start, i));
             }
             else if (c == '"')
             {

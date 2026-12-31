@@ -18,13 +18,44 @@ public static class FieldWalker
         return result;
     }
 
-    /// <summary>Parses JSON text; returns null for invalid JSON instead of throwing.</summary>
-    public static JsonNode? TryParse(string? text)
+    /// <summary>Parses JSON text; returns null for invalid JSON instead of throwing, so that nothing in the result fails later.</summary>
+    /// <param name="includeInside">Also null when JSON inside a string is broken in a way that only shows when opened. False to look at each of those apart.</param>
+    public static JsonNode? TryParse(string? text, bool includeInside = true)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
-        try { return JsonNode.Parse(text); }
-        catch (JsonException) { return null; }
+        try
+        {
+            var node = JsonNode.Parse(text);
+            Open(node, includeInside);
+            return node;
+        }
+        // A name repeated in an object, and half of an emoji in a text: .NET parses both, and throws when they are asked for.
+        catch (Exception ex) when (ex is JsonException or ArgumentException or InvalidOperationException) { return null; }
     }
+
+    /// <summary>Asks for every name and text now.</summary>
+    private static void Open(JsonNode? node, bool includeInside)
+    {
+        switch (node)
+        {
+            case JsonArray array:
+                foreach (var item in array) Open(item, includeInside);
+                break;
+
+            case JsonObject obj:
+                foreach (var (_, child) in obj) Open(child, includeInside);
+                break;
+
+            case JsonValue value when value.TryGetValue<string>(out var s) && includeInside && MayBeJson(s):
+                JsonNode? inside;
+                try { inside = JsonNode.Parse(s); }
+                catch (JsonException) { break; } // only a text that starts like JSON
+                Open(inside, includeInside);
+                break;
+        }
+    }
+
+    private static bool MayBeJson(string text) => text.AsSpan().TrimStart() is ['{' or '[', ..];
 
     private static void Walk(JsonNode? node, Stack<Dictionary<string, string>> aliases, List<FieldRef> result, int depth)
     {
@@ -37,9 +68,7 @@ public static class FieldWalker
                 break;
 
             case JsonValue value when value.TryGetValue<string>(out var s):
-                var trimmed = s.TrimStart();
-                if (trimmed.StartsWith('{') || trimmed.StartsWith('['))
-                    Walk(TryParse(s), aliases, result, depth + 1);
+                if (MayBeJson(s)) Walk(TryParse(s), aliases, result, depth + 1);
                 break;
 
             case JsonObject obj:

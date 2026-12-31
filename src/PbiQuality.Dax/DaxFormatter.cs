@@ -45,6 +45,9 @@ public static class DaxFormatter
             return new(original, DaxFormatStatus.Rejected, VerificationReason);
         }
 
+        // A "\r" alone looks like a new line and is not one for Power BI: who changes it brings the rest of the comment to life.
+        if (DaxTokenizer.Tokenize(original).Any(t => t.Kind == DaxTokenKind.LineComment && t.Text.Contains('\r')))
+            return new(original, DaxFormatStatus.Rejected, VerificationReason);
         if (formatted is null) return new(original, DaxFormatStatus.Rejected, InvalidReason);
         if (Normalize(formatted) == Normalize(original)) return new(original, DaxFormatStatus.Unchanged, null);
 
