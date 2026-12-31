@@ -47,6 +47,8 @@ public sealed partial class ClaudeViewModel : ObservableObject
         public bool IsCopyOfBlocked { get; set; }
         /// <summary>"Ligar" when it is only known that another one of this name is blocked.</summary>
         public bool IsAllowedHere { get; set; }
+        /// <summary>The last time its name was known, when it is not now.</summary>
+        public Open? Known { get; init; }
     }
 
     private readonly IClaudeLink _link;
@@ -185,11 +187,13 @@ public sealed partial class ClaudeViewModel : ObservableObject
         var name = fileName ?? shownName ?? "(arquivo sem nome)";
         var last = _open is { } open && open.ModelId == modelId ? open : null;
         // "Salvar como" of one that is blocked is still that one.
-        var isCopy = last is not null && (last.IsCopyOfBlocked || last.IsBlocked && (last.Path is null ? last.FileName is not null && fileName != last.FileName : path != last.Path));
+        var known = last?.FileName is null ? last?.Known : last; // without the title nothing was learned about which one it is
+        var isCopy = last is { IsCopyOfBlocked: true } || known is { IsBlocked: true } && fileName is not null && (known.Path is null ? fileName != known.FileName : path != known.Path);
         _open = new(modelId, name, fileName, path, last?.Shared ?? new ClaudeReport(name))
         {
             IsCopyOfBlocked = isCopy,
             IsBlocked = isCopy,
+            Known = fileName is null ? known : null,
             IsAllowedHere = last is { IsAllowedHere: true } && path is null, // now it is known which one it is
         };
         _isAway = false;
@@ -202,7 +206,7 @@ public sealed partial class ClaudeViewModel : ObservableObject
     public void Leave()
     {
         _isAway = true;
-        if (IsOn) _ = OffAsync();
+        _ = OffAsync(); // also what is still turning on
     }
 
     /// <summary>The report of before is on the screen again.</summary>

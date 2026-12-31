@@ -273,6 +273,35 @@ public class ClaudeViewModelTests
     });
 
     [Fact]
+    public Task Without_the_title_for_a_moment_it_is_still_the_same_one() => UiThread.Run(async () =>
+    {
+        var rig = Window(new FakeConsent { Blocked = { File } }, isAllowed: true);
+        await rig.OpenAsync();
+        await rig.Page.OnModelReadAsync("a", null, File);
+        await rig.OpenAsync();
+        Assert.Equal("Desligado sempre neste relatório.", rig.Page.StateText);
+        await rig.Page.OnModelReadAsync("a", null, File);
+        await rig.OpenAsync("a", null, "Vendas 2");
+        Assert.Contains("é uma cópia", rig.Page.StateText);
+    });
+
+    [Fact]
+    public Task Leaving_the_report_while_it_turns_on_leaves_it_off() => UiThread.Run(async () =>
+    {
+        var link = new ClaudeLink((_, _) => new AssistServer(null!) { PipeName = $"pbiquality-teste-{Guid.NewGuid():N}" }, SynchronizationContext.Current!);
+        var kept = new FakeConsent { List = SharedWithClaude.List };
+        var page = new ClaudeViewModel(link, kept, kept);
+        for (var wait = 0; wait < 12; wait++)
+        {
+            var opening = page.OnModelReadAsync("a" + wait, "Vendas", File);
+            await Task.Delay(wait);
+            page.Leave();
+            await opening;
+            Assert.False(page.IsOn);
+        }
+    });
+
+    [Fact]
     public Task Another_report_opened_while_it_blocks_turns_on() => UiThread.Run(async () =>
     {
         var rig = await OnAsync();
