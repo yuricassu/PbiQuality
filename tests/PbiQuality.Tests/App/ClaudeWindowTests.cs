@@ -253,6 +253,29 @@ public sealed class ClaudeWindowTests : IDisposable
     });
 
     [Fact]
+    public Task An_undo_of_a_group_says_which_text_somebody_changed_meanwhile() => UiThread.Run(async () =>
+    {
+        var window = await new Window(_folder).OnAsync();
+        await window.QuietAsync();
+        await window.ProposeAsync(Description("Total", "A soma das vendas do período."), Description("Meta", "O que se espera vender."));
+        foreach (var row in window.Page.Rows) row.IsMarked = true;
+        await window.QuietAsync();
+        await window.Page.WriteMarkedCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        Assert.Equal(["written", "written"], await window.StatusesAsync());
+
+        window.Measures["Meta"].Description = "Escrita por alguém.";
+        await window.Vm.ReloadCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        await window.Page.UndoCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        Assert.Equal(("", "Escrita por alguém."), (window.Measures["Total"].Description ?? "", window.Measures["Meta"].Description));
+        Assert.Contains("menos os que alguém mudou depois: Meta.", window.Page.Notice!.Message);
+        Assert.Equal(["undone", "written"], await window.StatusesAsync());
+        window.Vm.Close();
+    });
+
+    [Fact]
     public Task Two_that_are_good_alone_and_circular_together_are_not_both_written() => UiThread.Run(async () =>
     {
         var window = await new Window(_folder).OnAsync();

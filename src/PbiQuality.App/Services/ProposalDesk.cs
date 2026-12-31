@@ -173,6 +173,8 @@ public sealed class ProposalDesk(ClaudeServices services, SynchronizationContext
     /// <summary>Of a write that can be taken back in the model that is open.</summary>
     public IReadOnlyList<Proposal> LastWritten => _last is { CanUndo: true } last ? last.Proposals : [];
 
+    public IReadOnlyList<Proposal> NotUndone { get; private set; } = [];
+
     private Proposal? Find(string id) => _all.FirstOrDefault(p => p.Id == id);
     private void Replace(Proposal proposal) => _all = [.. _all.Select(p => p.Id == proposal.Id ? proposal : p)];
 
@@ -260,6 +262,7 @@ public sealed class ProposalDesk(ClaudeServices services, SynchronizationContext
             var status = batch.Kind == WriteKind.Undo ? ProposalStatus.Undone : ProposalStatus.Written;
             foreach (var one in batch.Proposals)
                 if (Find(one.Id) is { } now && now.Revision == one.Revision) Replace(now with { Status = status });
+            NotUndone = batch.Kind == WriteKind.Undo && _last is { } undone ? [.. undone.Proposals.Where(p => !batch.Proposals.Any(b => b.Id == p.Id))] : [];
             _last = batch.Kind == WriteKind.Undo ? null : batch;
             Changed?.Invoke();
         }

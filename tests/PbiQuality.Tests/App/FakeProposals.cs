@@ -15,6 +15,8 @@ internal sealed class FakeReview : IProposalReview
     public event Action? Changed;
     public IReadOnlyList<Proposal> LastWritten { get; set; } = [];
 
+    public IReadOnlyList<Proposal> NotUndone { get; set; } = [];
+
     public List<string> Calls { get; } = [];
     public List<WriteConfirmation> Questions { get; } = [];
     public List<IReadOnlyList<Proposal>> Sent { get; } = [];

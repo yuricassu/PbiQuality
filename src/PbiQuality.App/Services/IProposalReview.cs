@@ -59,6 +59,9 @@ public interface IProposalReview
     /// <summary>What <see cref="UndoAsync"/> would take back: the last write of proposals of this session. Empty when there is nothing to undo.</summary>
     IReadOnlyList<Proposal> LastWritten { get; }
 
+    /// <summary>The texts that the last <see cref="UndoAsync"/> left as they are: somebody changed them after the write.</summary>
+    IReadOnlyList<Proposal> NotUndone { get; }
+
     /// <returns>Null when it was undone or the user cancelled; otherwise why nothing changed.</returns>
     Task<WriteFailure?> UndoAsync(WriteConfirmation question);
 }

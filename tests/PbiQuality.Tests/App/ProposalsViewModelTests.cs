@@ -84,6 +84,7 @@ public class ProposalsViewModelTests
     {
         var review = new FakeReview();
         var page = Page(review);
+        page.IsOpen = false;
         Assert.Equal((0, false, null, null, false), (page.WaitingCount, page.HasRows, page.FooterText, page.CloseQuestion, page.IsNeeded));
         Assert.Equal("Nada é gravado sem a sua confirmação.", page.Subtitle);
         review.Come(FakeReview.Dax("d1"));
@@ -91,6 +92,10 @@ public class ProposalsViewModelTests
         Assert.Equal("Há 1 proposta do Claude esperando. Se fechar, ela se perde. Fechar mesmo assim?", page.CloseQuestion);
         review.Come(FakeReview.Text("t1"), FakeReview.Text("t2", "Custo"));
         Assert.Equal((3, "Ver 3 propostas", "3 propostas esperando"), (page.WaitingCount, page.FooterText, page.WaitingText));
+        page.IsOpen = true;
+        Assert.Null(page.FooterText); // it would lead to where the person already is
+        page.IsOpen = false;
+        Assert.Equal("Ver 3 propostas", page.FooterText);
         review.ReadAgain(p => p.Id == "t2" ? ProposalStatus.Outdated : p.Status);
         Assert.Equal((2, true), (page.WaitingCount, page.IsNeeded));
         Assert.Equal("2 esperando, 1 vencida. Nada é gravado sem a sua confirmação.", page.Subtitle);

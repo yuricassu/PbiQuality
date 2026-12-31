@@ -85,7 +85,7 @@ public sealed partial class ProposalsViewModel : ObservableObject
     public string WaitingText => TableItem.Plural(WaitingCount, "proposta esperando", "propostas esperando");
 
     /// <summary>For the footer of the window; null when there is nothing to see.</summary>
-    public string? FooterText => HasWaiting ? $"Ver {TableItem.Plural(WaitingCount, "proposta", "propostas")}" : null;
+    public string? FooterText => HasWaiting && !IsOpen ? $"Ver {TableItem.Plural(WaitingCount, "proposta", "propostas")}" : null;
 
     /// <summary>Asked before the window closes; null when nothing would be lost.</summary>
     public string? CloseQuestion => WaitingCount switch
@@ -167,6 +167,7 @@ public sealed partial class ProposalsViewModel : ObservableObject
         set
         {
             field = value;
+            OnPropertyChanged(nameof(FooterText));
             if (value && Selected is null) Selected = Rows.FirstOrDefault();
             HoldOrGoOn();
         }
@@ -468,7 +469,7 @@ public sealed partial class ProposalsViewModel : ObservableObject
         if (failure is not null) SetNotice(new(InfoBarSeverity.Error, failure.Title, failure.Message, DetailOf(failure), IsProblem: true), _last);
         else if (isUndone)
         {
-            var (title, message) = ProposalText.Undone(written);
+            var (title, message) = ProposalText.Undone(written, _review.NotUndone);
             SetNotice(null, new(InfoBarSeverity.Success, title, message));
         }
         HoldOrGoOn();

@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento. Quadro e textos das regras aprovados pelo usuário em 30/12/2026
-- **Em andamento agora:** T6, na esteira, e T7, em sessão paralela
-- **Próximo passo:** com as duas juntadas, a T8 liga as partes
+- **Em andamento agora:** T8, na esteira: a janela ligada ao pipe e às propostas
+- **Próximo passo:** o segundo pull request da T8, que restaura um backup de medida pela página Restaurar; depois, a T9
 
 ## Objetivo
 
@@ -244,8 +244,8 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T4 | O que o Claude lê e propõe: pipe, respostas, limites, conferência sem o motor | `src/PbiQuality.Assist/`, `tests/…/Assist/` | T2 | sessão | `t4-respostas` | Integrada | [#18](https://github.com/yuricassu/PbiQuality/pull/18) |
 | T5 | Gravar, backup com selo, Desfazer e Restaurar | `Tom/MeasureWriter.cs`, `ColumnReferenceScanner.cs`, `ModelWriteFlow*.cs`, `App/Services/MeasureService.cs`, `BackupStore.cs`, `BackupReader.cs`, `RestorePlanner.cs` e testes | T2 | sessão | `t5-gravar` | Integrada | [#16](https://github.com/yuricassu/PbiQuality/pull/16) |
 | T6 | Conferir o DAX no motor e calcular os números, sem gravar | `Tom/DaxQuery.cs` (o único que manda DAX ao motor), `Tom/DaxChecker.cs`, `Tom/MeasureValues.cs` e testes | T2 | esteira | `fase-18/t6-motor` | Integrada | [#20](https://github.com/yuricassu/PbiQuality/pull/20) |
-| T7 | Telas, com serviço falso | `ProposalsPage.xaml`, `ClaudeCard.xaml`, `PropertyComparison.xaml` (extraído de `VersionsPage.xaml`), ViewModels novos e testes | T2 | sessão | `t7-telas` | Pull request aberto | |
-| T8 | Ligar as partes | `App.xaml.cs`, `MainViewModel`, `ModelViewModel`, `EditSession`, `RestoreViewModel`, `MainWindow.xaml`, `PageProvider` | T4 a T7 | esteira: arquivos de uso comum | `fase-18/t8-ligar` | Pendente | |
+| T7 | Telas, com serviço falso | `ProposalsPage.xaml`, `ClaudeCard.xaml`, `PropertyComparison.xaml` (extraído de `VersionsPage.xaml`), ViewModels novos e testes | T2 | sessão | `t7-telas` | Integrada | [#22](https://github.com/yuricassu/PbiQuality/pull/22) |
+| T8 | Ligar as partes | `App.xaml.cs`, `MainViewModel`, `ModelViewModel`, `EditSession`, `RestoreViewModel`, `MainWindow.xaml`, `PageProvider` | T4 a T7 | esteira: arquivos de uso comum | `fase-18/t8-janela` e `fase-18/t8-restaurar` | Em andamento: a janela em testes; falta Restaurar | |
 | T9 | Instalador, extensão do Claude, textos, documentos, 3.0.0 e validação | `Installing/`, `package.ps1`, `SettingsPage.xaml`, `README.md`, `CHANGELOG.md`, skills | T3, T8 | esteira: arquivos de uso comum | `fase-18/t9-fechar` | Pendente | |
 
 ### Critérios de aceite por tarefa
@@ -298,6 +298,11 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
   - Uma referência circular que passa por uma coluna calculada só é vista pelo `Assist` (`CycleOf`): refazer também essa conferência antes de gravar.
   - Os números podem esperar o Power BI, que às vezes pergunta como acessar uma fonte: a tela mostra o motivo que vem em `NotCalculated`, e cancelar sempre solta.
   - Uma medida que a ferramenta criou e alguém mudou: dizer o que mudou, ao recusar a exclusão.
+  Decidido ao ligar (`ProposalDesk`, uma por janela):
+  - Uma proposta continua valendo depois de uma leitura se o que ela muda está como estava; senão, vence e não volta. Outra do Claude sobre a mesma coisa fica no lugar dela.
+  - Enquanto o modelo é lido, o Claude não lê nem propõe. Se a leitura é cancelada, volta a de antes.
+  - Abrir outro modelo na mesma janela desliga o Claude: o que a pessoa permitiu foi o arquivo de antes, pelo nome. As propostas dele vencem.
+  - Uma proposta que a janela não aceitou em 10 s nunca entra: o Claude não ouve que falhou para achá-la lá depois.
 - **T9**: instalar por cima da 2.3.0 e abrir pelo botão (ficou da T1); CA16 e todos os critérios no conjunto. Se o `pbiq-mcp.exe` for cortado, é preservando o `Core`,
   e os testes dele rodam contra o exe publicado: o corte simples compila e falha ao usar.
 
@@ -339,6 +344,8 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D25 | T6 | qa-tester | MENOR | Com o DAX novo lento, a tela não dizia qual dos dois demorou | corrigido |
 | D26 | T7 | dev-senior, designer-ui | IMPORTANTE | Sem o valor de antes ("não deu tempo", "não calculado"), a tela dizia "Mudou": uma medida só mais rápida parecia dar outro resultado | corrigido na junção com a T6: "Não comparado", e a confirmação avisa |
 | D27 | T4 | verificação do GitHub | MENOR | Testes que travavam ou falhavam de vez em quando com poucos núcleos | corrigido no pull request 21; uma parada única de `A_bad_connection_loses_only_itself` ficou sem causa |
+| D28 | T4 | teste repetido | MENOR | Ligar o Claude logo depois de desligar podia ser recusado: o Windows ainda não tinha soltado o nome do pipe | corrigido no [pull request 23](https://github.com/yuricassu/PbiQuality/pull/23): espera até 1 s |
+| D29 | T8 | captura da janela | MENOR | O rodapé oferecia "Ver 4 propostas" dentro da própria página | corrigido |
 
 ## Validação no modelo real
 
