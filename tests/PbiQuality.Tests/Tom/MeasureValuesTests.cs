@@ -20,6 +20,7 @@ public class MeasureValuesTests
 
     private static DaxAnswer Rows(params object?[][] rows) => new(rows, null);
     private static DaxAnswer Failed(DaxError error) => new([], error);
+    private static readonly DaxError Slow = new(DaxError.TimedOut, "expirou", null, null);
 
     [Fact]
     public void Both_dax_go_in_the_same_query_and_come_in_the_format_of_the_measure()
@@ -66,6 +67,17 @@ public class MeasureValuesTests
     }
 
     [Fact]
+    public void The_part_that_changes_is_never_the_one_left_out()
+    {
+        var many = Enumerable.Range(0, MeasureValues.MaxRows + 1).Select(i => new object?[] { (long)i, "", 1L, "1,00", i == MeasureValues.MaxRows ? 2L : 1L, "x", (long)i }).ToArray();
+        var rows = Compare(Dax("1"), "Número do mês", Rows([1.0, "1,00", 1L, "1,00"]), Rows(many)).Rows;
+
+        Assert.Equal(MeasureValues.MaxRows, rows.Count);
+        Assert.Equal(("50", false), (rows[^1].Label, rows[^1].IsSame));
+        Assert.Equal(["0", "1"], rows.Take(2).Select(r => r.Label));
+    }
+
+    [Fact]
     public void When_only_the_dax_of_the_model_fails_the_new_one_is_shown()
     {
         var result = Compare(Dax("1"), null, Failed(CannotCalculate), Rows([null, "", 1L, "1,00"]));
@@ -94,23 +106,76 @@ public class MeasureValuesTests
     }
 
     [Fact]
-    public void After_the_time_limit_nothing_is_asked_again()
+    public void A_message_loses_what_is_of_the_engine_and_is_not_cut_inside_a_character()
     {
-        var result = Compare(Dax("1"), null, Failed(new(0xC10C0031, "expirou", null, null)));
+        var error = new DaxError(0, "MdxScript(Model) (1, 5) Erro na medida ''vendas''[a]: " + new string('x', 270) + string.Concat(Enumerable.Repeat("😀", 20)), null, null);
+        var said = Compare(DaxQueryTests.New("1"), null, Failed(error)).NotCalculated!;
 
-        Assert.Equal("A conta passou de 15 segundos e foi interrompida.", result.NotCalculated);
+        Assert.StartsWith("O Power BI não conseguiu calcular: Erro na medida 'vendas'[a]: x", said);
+        Assert.EndsWith("😀…", said);
+        Assert.DoesNotContain('\uFFFD', System.Text.Encoding.UTF8.GetString(System.Text.Encoding.UTF8.GetBytes(said)));
+    }
+
+    [Fact]
+    public void When_only_the_dax_of_the_model_is_slow_the_new_one_is_shown()
+    {
+        var result = Compare(Dax("1"), null, Failed(Slow), Rows([null, "", 1L, "1,00"]));
+
+        Assert.Equal(new ComparedValue("", MeasureValues.TooSlow, "1,00", IsSame: false), result.Total);
+        Assert.DoesNotContain("antes", _asked[1]);
+    }
+
+    [Fact]
+    public void When_the_new_one_is_slow_too_nothing_more_is_asked()
+    {
+        Assert.Equal("A conta passou de 15 segundos e foi interrompida.", Compare(Dax("1"), "Mês", Failed(Slow), Failed(Slow)).NotCalculated);
+        Assert.Equal(2, _asked.Count);
+    }
+
+    [Fact]
+    public void A_new_measure_that_is_slow_is_asked_for_once()
+    {
+        Assert.NotNull(Compare(DaxQueryTests.New("1"), null, Failed(Slow)).NotCalculated);
         Assert.Single(_asked);
     }
 
     [Fact]
     public void The_total_stays_when_the_parts_fail()
     {
-        var result = Compare(Dax("1"), "Mês", Rows([1.0, "1,00", 1L, "1,00"]), Failed(new(0xC10C0031, "expirou", null, null)));
+        var result = Compare(Dax("1"), "Mês", Rows([1.0, "1,00", 1L, "1,00"]), Failed(Slow), Failed(Slow));
 
-        Assert.NotNull(result.Total);
+        Assert.Equal("1,00", result.Total!.Before);
         Assert.Empty(result.Rows);
         Assert.NotNull(result.NotCalculated);
     }
+
+    [Fact]
+    public void When_some_part_of_the_dax_of_the_model_fails_it_is_not_said_that_all_do()
+    {
+        var result = Compare(Dax("1"), "Mês", Rows([1.0, "1,00", 1L, "1,00"]), Failed(CannotCalculate), Rows(["jan", "", null, "", 1L, "1,00", 1L]));
+
+        Assert.Equal("1,00", result.Total!.Before);
+        Assert.Equal(new ComparedValue("jan", MeasureValues.NotKnown, "1,00", IsSame: false), Assert.Single(result.Rows));
+    }
+
+    [Fact]
+    public void An_answer_of_another_shape_is_not_a_value() =>
+        Assert.Contains("não devolveu", Compare(Dax("1"), null, Rows()).NotCalculated);
+
+    [Fact]
+    public void A_dynamic_format_is_left_out() // it only works inside a visual
+    {
+        var model = DaxQueryTests.Sample();
+        model.Tables["Vendas"].Measures["Total"].FormatStringDefinition = new() { Expression = "SELECTEDVALUE ( Vendas[Mês] )" };
+        var result = MeasureValues.Compare(model, dax => { _asked.Add(dax); return Rows([10.0, "", 1L, ""]); }, Dax("1"), null, null);
+
+        Assert.Equal(new ComparedValue("", "10", "1", IsSame: false), result.Total);
+        Assert.DoesNotContain("FORMAT", Assert.Single(_asked));
+    }
+
+    [Fact]
+    public void Without_its_table_nothing_is_calculated() => Assert.Contains("não existe mais", MeasureValues.Compare(DaxQueryTests.Sample(),
+        _ => throw new InvalidOperationException(), new ProposedChange.Measure(new NewMeasure("Sumiu", "Nova", "1", "marca")), null, null).NotCalculated);
 
     [Theory]
     [InlineData("outro DAX", null, "mudou no Power BI")]
@@ -137,6 +202,7 @@ public class MeasureValuesTests
         { null, null, true }, { null, 0L, false }, { 0.0, null, false },
         { 1L, 1.0, true }, { 1.5m, 1.5, true }, { 1.50m, 1.5m, true }, { 2L, 1.5m, false },
         { 0.1 + 0.2, 0.3, true }, { 1000000.001, 1000000.002, false }, { double.NaN, double.NaN, true }, { double.PositiveInfinity, 1.0, false },
+        { 0L, 5.55e-17, true }, { 0.0, 0.0001, false },
         { "a", "a", true }, { "a", "A", false }, { "1", 1L, false }, { true, true, true }, { true, 1L, false },
     };
 
@@ -148,6 +214,7 @@ public class MeasureValuesTests
     {
         { null, "", "(vazio)" }, { "muito", "", "muito" }, { "", "", "(texto vazio)" }, { true, "-1,00", "Verdadeiro" }, { 1234.5, "1.234,50", "1.234,50" },
         { 1234.5, "", "1.234,5" }, { 1234567L, null, "1.234.567" }, { new DateTime(2026, 3, 1), "", "01/03/2026" }, { double.PositiveInfinity, "x", "infinito" },
+        { -1e-12, "", "-1E-12" }, { 0.0, "", "0" },
     };
 
     [Theory]

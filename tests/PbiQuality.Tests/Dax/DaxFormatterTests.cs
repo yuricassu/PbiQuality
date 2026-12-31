@@ -159,6 +159,13 @@ public class DaxFormatterReviewTests
         Assert.Equal("[x] IN [c]", DaxFormatter.FormatCore("[x] in[c]", DaxFormatOptions.Default));
 
     [Fact]
+    public void A_return_alone_in_a_comment_stays_as_it_is() // a new line there would bring "+ 2" to life
+    {
+        var result = DaxFormatter.Format("SUM(Vendas[Valor]) // a\r + 2");
+        Assert.Equal((DaxFormatStatus.Rejected, "SUM(Vendas[Valor]) // a\r + 2"), (result.Status, result.Text));
+    }
+
+    [Fact]
     public void Verify_rejects_an_output_that_does_not_tokenize() =>
         Assert.NotNull(DaxFormatter.Verify("\"abc\"", "\"abc"));
 

@@ -8,7 +8,7 @@ namespace PbiQuality.Tests.Tom;
 public class DaxQueryTests
 {
     private const uint Syntax = 0xC10E0002, Circular = 0xC13A0002, NoTable = 0xC13A0003, NoColumn = 0xC13A0004, NoRowColumn = 0xC13A0005,
-        NoValue = 0xC13A002C, NoName = 0xC13A002D, ManyValues = 0xC13A000D, WrongOperator = 0xC10A0186, TimedOut = 0xC10C0031;
+        NoValue = 0xC13A002C, NoName = 0xC13A002D, EndOfInput = 0xC10E0001, InvalidToken = 0xC10E002F, ManyValues = 0xC13A000D, WrongOperator = 0xC10A0186, TimedOut = 0xC10C0031;
 
     internal static Model Sample()
     {
@@ -55,6 +55,8 @@ public class DaxQueryTests
 
     [Theory]
     [InlineData("1 1", Syntax, 3, DaxProblemKind.Syntax)]
+    [InlineData("1 # 2", InvalidToken, 3, DaxProblemKind.Syntax)]
+    [InlineData("1 +", EndOfInput, 3, DaxProblemKind.Syntax)]
     [InlineData("SUM ( Nada[x] )", NoTable, 7, DaxProblemKind.UnknownName)]
     [InlineData("SUM ( Vendas[x] )", NoColumn, 7, DaxProblemKind.UnknownName)]
     [InlineData("SUM ( Vendas[Valor] )", NoColumn, 7, DaxProblemKind.Other)] // there is one, and it cannot be used there
@@ -83,11 +85,22 @@ public class DaxQueryTests
     [InlineData("[Dobro]", "Dobro")]
     [InlineData("[Outra] + [Quádruplo]", "Dobro,Quádruplo")]
     [InlineData("\"[Dobro]\" // [Dobro]", null)]
+    [InlineData("SUM ( Vendas[Valor] ) + Vendas[Total]", "")]
+    [InlineData("[Total ]", null)] // another name for Power BI, and not this one written in another way
+    [InlineData("[Outra] + [Dobro ]", null)]
     [InlineData("[Quebrada]", "")] // it does come back, but would break the query
     public void What_comes_back_to_the_measure_is_found(string dax, string? expected)
     {
         var chain = new ModelNames(Sample()).Between(dax, "Total");
         Assert.Equal(expected, chain is null ? null : string.Join(',', chain.Select(m => m.Name).Order(StringComparer.Ordinal)));
+    }
+
+    [Fact]
+    public void A_column_with_the_name_of_the_measure_is_not_the_measure() // it would go to the source for nothing
+    {
+        var names = new ModelNames(Sample());
+        Assert.Null(names.Between("SUM ( Vendas[Valor] )", "Valor"));
+        Assert.NotNull(names.Between("SUM ( Outra[Valor] )", "Valor"));
     }
 
     [Fact]
@@ -114,11 +127,32 @@ public class DaxQueryTests
     public async Task A_cancellation_comes_out() => await Assert.ThrowsAnyAsync<OperationCanceledException>(
         () => new DaxChecker("localhost:1", "banco").CheckAsync(New("1"), new CancellationToken(canceled: true)));
 
-    [Fact]
-    public void Only_this_computer()
+    [Theory]
+    [InlineData("servidor:1")]
+    [InlineData("localhost")]
+    [InlineData("localhost:")]
+    [InlineData("localhost:1;Data Source=servidor")]
+    [InlineData("localhost:1.servidor")]
+    [InlineData("localhost:99999")]
+    public void Only_this_computer(string address)
     {
-        Assert.Throws<ArgumentException>(() => new DaxChecker("servidor:1", "banco"));
-        Assert.Throws<ArgumentException>(() => new MeasureValues("servidor:1", "banco"));
+        Assert.Throws<ArgumentException>(() => new DaxChecker(address, "banco"));
+        Assert.Throws<ArgumentException>(() => new MeasureValues(address, "banco"));
+    }
+
+    [Fact]
+    public async Task One_calculation_at_a_time_and_no_check_waits_for_it()
+    {
+        await DaxQuery.Calculating.WaitAsync(CancellationToken.None);
+        Task<MeasureComparison> numbers;
+        try
+        {
+            numbers = new MeasureValues("localhost:1", "banco").CompareAsync(New("1"), null, null, CancellationToken.None);
+            Assert.NotNull(await new DaxChecker("localhost:1", "banco").CheckAsync(New("1"), CancellationToken.None));
+            Assert.False(numbers.IsCompleted);
+        }
+        finally { DaxQuery.Calculating.Release(); }
+        Assert.NotNull((await numbers).NotCalculated);
     }
 
     internal static ProposedChange New(string dax, string format = "") => new ProposedChange.Measure(new NewMeasure("Vendas", "Nova", dax, "marca") { FormatString = format });

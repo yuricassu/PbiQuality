@@ -20,6 +20,9 @@ public sealed partial class MeasureValues
     /// <summary>In the place of the value, when the DAX of the model is the one that does not work.</summary>
     public const string Broken = "não calcula";
 
+    /// <summary>The same, when it is too slow, or when only some of the parts fail: then it is not known which ones.</summary>
+    public const string TooSlow = "não deu tempo", NotKnown = "não calculado";
+
     private readonly string _serverAddress, _databaseId;
 
     /// <param name="databaseId">Only this one: the numbers of another model are of no use.</param>
@@ -39,17 +42,18 @@ public sealed partial class MeasureValues
         if (table is null != column is null) throw new ArgumentException("The column goes with its table.", nameof(column));
         try
         {
-            return await DaxQuery.AskAsync(_serverAddress, _databaseId, Limit, query => Compare(query.Model, query.Run, change, table, column), cancellationToken)
+            return await DaxQuery.AskAsync(DaxQuery.Calculating, _serverAddress, _databaseId, Limit, query => Compare(query.Model, query.Run, change, table, column), cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (ModelConnectionException ex) { return None(ex.Message); }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested) { return None("O Power BI não devolveu o que era esperado."); }
     }
 
     /// <param name="run">One query. Apart, for the tests.</param>
     internal static MeasureComparison Compare(Model model, Func<string, DaxAnswer> run, ProposedChange change, string? table, string? column)
     {
         var dax = DaxChecker.DaxOf(change)!;
-        if (DaxFragment.ProblemOf(dax) is not null) return None("O DAX proposto não é uma fórmula inteira.");
+        if (DaxFragment.ProblemOf(dax) is not null) return None("O DAX proposto está incompleto ou tem um comando que não é de fórmula.");
         if (model.Tables.Find(change.Table) is not { } home) return None($"A tabela {change.Table} não existe mais no modelo.");
 
         string? before = null;
@@ -74,44 +78,50 @@ public sealed partial class MeasureValues
         var queries = new ValueQueries(change.Table, change.Name, dax, before is not null && DaxFragment.ProblemOf(before) is null ? before : null,
             format, FreeName(model), new ModelNames(model).Between(dax, change.Name) ?? []);
 
-        var (total, isBroken) = (run(queries.Total()), before is not null && queries.Before is null);
-        if (total.Error is { } first && queries.Before is not null && !IsTimeout(first))
-        {
-            // One of the two does not calculate. If it is the one of the model, the proposal may be what fixes it.
-            queries = queries with { Before = null };
-            total = run(queries.Total());
-            isBroken = true;
-        }
+        // Without the DAX of the model: why. It is left out when it is the one in the way: the proposal may be what fixes it, or what makes it fast.
+        var missing = before is not null && queries.Before is null ? Broken : null;
+        var total = Ask(q => q.Total(), Broken);
         if (total.Error is { } error) return None(Say(error));
-        if (total.Rows is not [var row]) return None("O Power BI não devolveu o resultado.");
-        var whole = queries.Read(row, 0, "", isBroken);
+        if (total.Rows is not [{ Length: 4 } row]) return None("O Power BI não devolveu o resultado.");
+        var whole = queries.Read(row, 0, "", missing);
         if (by is null) return new(whole, [], false, null);
 
-        var parts = run(queries.Parts(by));
-        if (parts.Error is not null && queries.Before is not null && !IsTimeout(parts.Error))
+        var parts = Ask(q => q.Parts(by), NotKnown);
+        if (parts.Error is { } wrong) return new(whole, [], false, Say(wrong));
+        var values = parts.Rows.Select(r => queries.Read(r, 2, Show(r[0], r[1] as string), missing)).ToList();
+        return new(whole, FirstOf(values), values.Count > MaxRows, null);
+
+        DaxAnswer Ask(Func<ValueQueries, string> query, string whenItFails)
         {
+            var answer = run(query(queries));
+            if (answer.Error is null || queries.Before is null) return answer;
+            missing = IsTimeout(answer.Error) ? TooSlow : whenItFails;
             queries = queries with { Before = null };
-            parts = run(queries.Parts(by));
-            isBroken = true;
+            return run(query(queries));
         }
-        return parts.Error is { } wrong ? new(whole, [], false, Say(wrong))
-            : new(whole, parts.Rows.Take(MaxRows).Select(r => queries.Read(r, 2, Show(r[0], r[1] as string), isBroken)).ToList(), parts.Rows.Count > MaxRows, null);
     }
+
+    /// <summary>In the order they came. When there are too many, the equal ones are the first to go.</summary>
+    private static List<ComparedValue> FirstOf(IReadOnlyList<ComparedValue> values) =>
+        values.Select((value, i) => (value, i)).OrderBy(x => x.value.IsSame).ThenBy(x => x.i).Take(MaxRows).OrderBy(x => x.i).Select(x => x.value).ToList();
 
     private static MeasureComparison None(string why) => new(null, [], false, why);
 
-    private static bool IsTimeout(DaxError error) => error.Code == 0xC10C0031;
+    private static bool IsTimeout(DaxError error) => error.Code == DaxError.TimedOut;
 
     /// <summary>The message of the engine may have data, and here it may: it is shown to the person, in the window, and goes nowhere else.</summary>
     private static string Say(DaxError error)
     {
         if (IsTimeout(error)) return $"A conta passou de {Limit.TotalSeconds:0} segundos e foi interrompida.";
-        var message = Place().Replace(error.Message, "").Trim();
-        return message.Length == 0 ? "O Power BI não conseguiu calcular." : $"O Power BI não conseguiu calcular: {(message.Length > 300 ? message[..300] + "…" : message)}";
+        var message = Place().Replace(error.Message, "").Replace("''", "'", StringComparison.Ordinal).Trim();
+        if (message.Length > MaxMessage) message = message[..(char.IsHighSurrogate(message[MaxMessage - 1]) ? MaxMessage - 1 : MaxMessage)] + "…";
+        return message.Length == 0 ? "O Power BI não conseguiu calcular." : $"O Power BI não conseguiu calcular: {message}";
     }
 
-    /// <summary>A place in our query, which the person does not see.</summary>
-    [GeneratedRegex(@"^Query \(\d+, \d+\) ")]
+    private const int MaxMessage = 300;
+
+    /// <summary>A place in our query, or in all the measures of the model together, which the person does not see.</summary>
+    [GeneratedRegex(@"^(Query|MdxScript\(\w+\)) \(\d+, \d+\) ")]
     private static partial Regex Place();
 
     /// <summary>For the DAX of the model, beside the new one, in the same query.</summary>
@@ -132,6 +142,7 @@ public sealed partial class MeasureValues
         bool yes => yes ? "Verdadeiro" : "Falso",
         double number when !double.IsFinite(number) => double.IsNaN(number) ? "não é um número" : number > 0 ? "infinito" : "-infinito",
         _ when !string.IsNullOrEmpty(formatted) => formatted,
+        double number when number != 0 && Math.Abs(number) < 1e-6 => number.ToString("0.###E+0", PtBr),
         double number => number.ToString("#,0.##########", PtBr),
         decimal number => number.ToString("#,0.####", PtBr),
         long number => number.ToString("#,0", PtBr),
@@ -141,7 +152,7 @@ public sealed partial class MeasureValues
 
     /// <summary>
     /// The same value. The engine adds in parallel, in any order: the last digits of a sum of decimals may change from one query to the next, and that is not a
-    /// difference. Nothing and zero are different.
+    /// difference, nor is what is left of numbers that cancel each other. Nothing and zero are different.
     /// </summary>
     internal static bool IsSame(object? before, object? after) => (before, after) switch
     {
@@ -153,7 +164,7 @@ public sealed partial class MeasureValues
         _ => before.Equals(after),
     };
 
-    private static bool Near(double a, double b) => a.Equals(b) || double.IsFinite(a) && double.IsFinite(b) && Math.Abs(a - b) <= 1e-12 * Math.Max(Math.Abs(a), Math.Abs(b));
+    private static bool Near(double a, double b) => a.Equals(b) || double.IsFinite(a) && double.IsFinite(b) && Math.Abs(a - b) <= 1e-12 * Math.Max(1, Math.Max(Math.Abs(a), Math.Abs(b)));
 }
 
 /// <summary>The pure part: the queries, with both DAX in each one, and the values in their rows.</summary>
@@ -189,7 +200,7 @@ internal sealed record ValueQueries(
                 TOPN (
                     {MeasureValues.MaxRows + 1},
                     SUMMARIZECOLUMNS ( {key}, {(sort is null ? "" : sort + ", ")}"@b", {Old}, "@a", {New} ),
-                    IF ( [@b] & "" = [@a] & "", 1, 0 ), ASC,
+                    IF ( ISBLANK ( [@b] ) = ISBLANK ( [@a] ) && EXACT ( [@b] & "", [@a] & "" ), 1, 0 ), ASC,
                     {sort ?? key}, ASC
                 ),
                 "k", {key}, "kf", {Formatted(key, by.DataType is DataType.String or DataType.Boolean ? null : by.FormatString)}, {Values("[@b]", "[@a]")}, "s", {sort ?? key}
@@ -199,9 +210,9 @@ internal sealed record ValueQueries(
     }
 
     /// <param name="at">Where the four of <see cref="Values"/> begin.</param>
-    /// <param name="isBroken">The DAX of the model does not calculate.</param>
-    public ComparedValue Read(object?[] row, int at, string label, bool isBroken) => new(label,
-        isBroken ? MeasureValues.Broken : Before is null ? null : MeasureValues.Show(row[at], row[at + 1] as string),
+    /// <param name="missing">What to say in the place of the value of the DAX of the model, when there is one and it was left out.</param>
+    public ComparedValue Read(object?[] row, int at, string label, string? missing) => new(label,
+        missing ?? (Before is null ? null : MeasureValues.Show(row[at], row[at + 1] as string)),
         MeasureValues.Show(row[at + 2], row[at + 3] as string),
-        !isBroken && Before is not null && MeasureValues.IsSame(row[at], row[at + 2]));
+        missing is null && Before is not null && MeasureValues.IsSame(row[at], row[at + 2]));
 }

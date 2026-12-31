@@ -9,6 +9,8 @@ namespace PbiQuality.Tom;
 /// </summary>
 public sealed class DaxChecker : IDaxChecker
 {
+    private const uint Circular = 0xC13A0002;
+
     /// <summary>It takes some thousandths of a second. The rest is for a Power BI that is busy.</summary>
     internal static readonly TimeSpan Limit = TimeSpan.FromSeconds(5);
 
@@ -33,12 +35,13 @@ public sealed class DaxChecker : IDaxChecker
         if (DaxFragment.ProblemOf(dax) is not null) return new(DaxProblemKind.Syntax);
         try
         {
-            return await DaxQuery.AskAsync(_serverAddress, _databaseId, Limit, query =>
+            return await DaxQuery.AskAsync(DaxQuery.Checking, _serverAddress, _databaseId, Limit, query =>
             {
                 var error = query.Run(QueryFor(change.Table, change.Name, dax)).Error;
-                // A measure that depends on itself is only an error for the engine when something asks for it.
-                if (error is null && NamesOf(query).Between(dax, change.Name) is { } chain)
-                    error = query.Run(CircularQueryFor(change.Table, change.Name, dax, chain)).Error;
+                // A measure that depends on itself is only an error for the engine when something asks for it, and it is the first thing that the engine sees. Any
+                // other error of this query is of the calculation or of the source, and says nothing of a DAX that was already taken.
+                if (error is null && NamesOf(query).Between(dax, change.Name) is { } chain
+                    && query.Run(CircularQueryFor(change.Table, change.Name, dax, chain)).Error is { Code: Circular } circular) error = circular;
                 return error is null ? null : ProblemOf(() => NamesOf(query), dax, error);
             }, cancellationToken).ConfigureAwait(false);
         }
@@ -73,15 +76,15 @@ public sealed class DaxChecker : IDaxChecker
         var (line, column) = DaxText.Within(dax, error);
         DaxProblemKind? kind = error.Code switch
         {
-            0xC10E0002 => DaxProblemKind.Syntax,
-            0xC13A0002 => DaxProblemKind.Circular,
+            _ when error.Code >> 16 == 0xC10E => DaxProblemKind.Syntax,
+            Circular => DaxProblemKind.Circular,
             0xC13A0003 or 0xC13A002D => DaxProblemKind.UnknownName,
             // [Valor]: nothing with this name, or a column that cannot be used there, such as one that needs a SUM around it.
             0xC13A0004 or 0xC13A0005 or 0xC13A002C => IsColumn(names, dax, line, column) ? DaxProblemKind.Other : DaxProblemKind.UnknownName,
             _ => null,
         };
         // Another error of the DAX. Whatever else there is, such as the time limit, says nothing about it.
-        kind ??= (error.Code >> 16) is 0xC10A or 0xC10E or 0xC13A ? DaxProblemKind.Other : DaxProblemKind.NotChecked;
+        kind ??= (error.Code >> 16) is 0xC10A or 0xC13A ? DaxProblemKind.Other : DaxProblemKind.NotChecked;
         return kind is DaxProblemKind.NotChecked ? new(DaxProblemKind.NotChecked) : new(kind.Value, line, column);
     }
 

@@ -4,7 +4,8 @@ namespace PbiQuality.Tom;
 
 /// <summary>One value of a measure, with the DAX it has and with the one proposed, already in the format of the measure.</summary>
 /// <param name="Label">The value of the column that the user chose; "" for the total.</param>
-/// <param name="Before">Null for a measure that does not exist yet; <see cref="MeasureValues.Broken"/> when the DAX of the model has an error.</param>
+/// <param name="Before">Null for a measure that does not exist yet; <see cref="MeasureValues.Broken"/>, <see cref="MeasureValues.TooSlow"/>
+/// or <see cref="MeasureValues.NotKnown"/> when the DAX of the model was left out so that the new one could be calculated.</param>
 /// <param name="IsSame">Compared before the format: two different numbers may look the same.</param>
 public sealed record ComparedValue(string Label, string? Before, string After, bool IsSame);
 
