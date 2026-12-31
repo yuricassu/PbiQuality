@@ -2,8 +2,8 @@
 
 ## Status
 
-- **Etapa da fase:** Tarefas em andamento. Quadro e textos das regras aprovados pelo usuário em 30/12/2026
-- **Em andamento agora:** T9, no pull request: instalador, extensão, textos e 3.0.0. Validada em cópias de teste, em `.pbix` e `.pbip`
+- **Etapa da fase:** Integração da fase. Quadro e textos das regras aprovados pelo usuário em 30/12/2026
+- **Em andamento agora:** nada. T0 a T9 na `main`; a fase foi validada em cópias de teste, em `.pbix` e `.pbip`
 - **Próximo passo:** ⛳ instalar por cima da 2.3.0, instalar a extensão no Claude, abrir pelo botão do Power BI e criar a tag
 
 ## Objetivo
@@ -246,7 +246,7 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T6 | Conferir o DAX no motor e calcular os números, sem gravar | `Tom/DaxQuery.cs` (o único que manda DAX ao motor), `Tom/DaxChecker.cs`, `Tom/MeasureValues.cs` e testes | T2 | esteira | `fase-18/t6-motor` | Integrada | [#20](https://github.com/yuricassu/PbiQuality/pull/20) |
 | T7 | Telas, com serviço falso | `ProposalsPage.xaml`, `ClaudeCard.xaml`, `PropertyComparison.xaml` (extraído de `VersionsPage.xaml`), ViewModels novos e testes | T2 | sessão | `t7-telas` | Integrada | [#22](https://github.com/yuricassu/PbiQuality/pull/22) |
 | T8 | Ligar as partes | `App.xaml.cs`, `MainViewModel`, `ModelViewModel`, `EditSession`, `RestoreViewModel`, `MainWindow.xaml`, `PageProvider` | T4 a T7 | esteira: arquivos de uso comum | `fase-18/t8-janela` e `fase-18/t8-restaurar` | Integrada | [#24](https://github.com/yuricassu/PbiQuality/pull/24), [#25](https://github.com/yuricassu/PbiQuality/pull/25) |
-| T9 | Instalador, extensão do Claude, textos, documentos, 3.0.0 e validação | `Installing/`, `package.ps1`, `SettingsPage.xaml`, `README.md`, `CHANGELOG.md`, skills | T3, T8 | esteira: arquivos de uso comum | `fase-18/t9-fechar` | Testes | [#26](https://github.com/yuricassu/PbiQuality/pull/26) |
+| T9 | Instalador, extensão do Claude, textos, documentos, 3.0.0 e validação | `Installing/`, `package.ps1`, `SettingsPage.xaml`, `README.md`, `CHANGELOG.md`, skills | T3, T8 | esteira: arquivos de uso comum | `fase-18/t9-fechar` | Integrada | [#26](https://github.com/yuricassu/PbiQuality/pull/26) |
 
 ### Critérios de aceite por tarefa
 
@@ -384,6 +384,8 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D55 | T9 | dev-senior, qa-tester | MENOR | Avisos do Claude na instalação: sumiam em "Tentar de novo", apareciam sem nada trocado; falha com arquivo só de leitura; texto do cartão quando falta a ponte | corrigidos |
 | D56 | T9 | validação no Power BI | MENOR | O Narrador lia "dAX" nos backups de medida | corrigido |
 | D57 | T9 | qa-tester | MENOR | Os testes da ponte podem falhar com um `pbiq-mcp.exe` de verdade aberto, que também pergunta às janelas falsas deles | pendente: só os testes |
+| D58 | T9 | dev-senior | MENOR | Remover com a ponte presa por outro programa (um antivírus) diz que "parou no meio", mas nada mudou; tentar de novo resolve | pendente |
+| D59 | T9 | dev-senior | MENOR | Fechar o Claude antes de "Tentar de novo" o botão: a tela ainda diz que ele está aberto | pendente |
 
 ## Validação no modelo real
 
