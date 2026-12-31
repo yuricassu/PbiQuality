@@ -40,6 +40,7 @@ public partial class MainWindow : FluentWindow
         };
         // The pages scroll in the same area, which would keep the height of the last one.
         RootNavigation.Navigated += (_, _) => (FormatField.Find<NavigationViewContentPresenter>(RootNavigation) is { } pages ? FormatField.Find<DynamicScrollViewer>(pages) : null)?.ScrollToTop();
+        MiddleScroll.Attach(this);
         SizeChanged += OnSizeChanged;
         RootNavigation.PaneOpened += (_, _) => ShowMenuTitles();
         RootNavigation.PaneClosed += (_, _) => ShowMenuTitles();
