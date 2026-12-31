@@ -218,15 +218,15 @@ internal sealed class FileScan
                 // { "name": "Password", "value": "x" }; a name written twice is each of them.
                 var named = node.Members.Where(m => m.Value.Kind == JsonKind.Text && NameOf(view, m.Name) is var n && (Is(n, "name") || Is(n, "key")))
                     .Select(m => NameOf(view, m.Value)).FirstOrDefault(IsSecretName);
-                // The language of the questions: its fields have the names of the tables and of the columns.
-                if (node.Members.Any(m => Is(NameOf(view, m.Name), "Entities")) && node.Members.Any(m => Is(NameOf(view, m.Name), "Language"))) owner = NoOwner;
+                // The language of the questions, inside of a model: its entities have the names of the tables and of the columns.
+                var isLanguage = (nested > 0 || Is(key, "content")) && node.Members.Any(m => Is(NameOf(view, m.Name), "Language"));
                 foreach (var member in node.Members)
                 {
                     var memberName = view.Unescaped(member.Name.Start, member.Name.End);
                     SearchFree(memberName, isNote: true, nested);
                     if (isBim && Is(memberName.Text, "dataSources")) HideSources(view, member.Value);
                     var given = memberName.Text;
-                    var inside = owner == NoOwner ? owner : named is not null && (given.Contains("value", StringComparison.OrdinalIgnoreCase) || Is(given, "expression")) ? named : IsSecretName(given) ? given : owner;
+                    var inside = owner == NoOwner || (isLanguage && Is(given, "Entities")) ? NoOwner : named is not null && (given.Contains("value", StringComparison.OrdinalIgnoreCase) || Is(given, "expression")) ? named : IsSecretName(given) ? given : owner;
                     if (isBim && QueryIn(view, key, given, node, table, name) is { } query) SearchJsonQuery(view, member.Value, query);
                     else SearchJson(view, member.Value, given, table, inside, isBim, nested);
                 }
@@ -389,7 +389,13 @@ internal sealed class FileScan
                 }
                 else if (item.Value == "Table.RenameColumns" && query.Inside(i + 1) is var arguments)
                 {
-                    for (var r = query.FirstArgument(arguments).End; r < arguments.End; r++) renames.Add(r);
+                    // Only the pairs of the list itself, and not what a function in it is given.
+                    for (var (r, others) = (query.FirstArgument(arguments).End, 0); r < arguments.End; r++)
+                    {
+                        if (items[r].Is("(") || items[r].Is("[")) others++;
+                        else if (items[r].Is(")") || items[r].Is("]")) others--;
+                        else if (others == 0) renames.Add(r);
+                    }
                 }
                 // Record.AddField(options, "Password", "x")
                 else if (item.Value == "Record.AddField" && query.FirstArgument(query.Inside(i + 1)).End is var comma && comma + 3 < items.Count && items[comma + 1].Kind == MTokenKind.Text

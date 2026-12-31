@@ -538,6 +538,10 @@ public class ProjectTextMaskTests
     [InlineData("X(\"select 1 -- d'agua\n\t\t\tfrom openrowset('p', 'Server=x;Pwd=Zq7-Lamb9', 'q')\")")]
     [InlineData("Record.FromList({{\"Password\", \"Zq7-Lamb9\"}})")]
     [InlineData("Table.RenameColumns(X({{\"Password\", \"Zq7-Lamb9\"}}), {{\"a\", \"b\"}})")]
+    [InlineData("Table.RenameColumns(b, F(Web.Contents(\"h\", [Headers=Record.FromList({{\"Password\", \"Zq7-Lamb9\"}})])))")]
+    [InlineData("X(\"select * from openrowset('p', 'srv';'ana';'Zq7-Lamb9', 'q')\")")]
+    [InlineData("1 // r[Password] = \"Zq7-Lamb9\"")]
+    [InlineData("F(\"Zq7-Lamb9\") // var password = \"Zq7-Lamb9\"")]
     [InlineData("X(\"pwd={a\n\t\t\tZq7-Lamb9};b=1\")")]
     public void Hidden_in_a_query(string value)
     {
@@ -588,6 +592,13 @@ public class ProjectTextMaskTests
     [Fact]
     public void A_password_inside_the_language_of_the_questions_is_hidden() =>
         Assert.DoesNotContain(Planted9, One("a.json", """{"Language":"pt-BR","Entities":{"a":{"password":"Zq7-Lamb9","b":"dsn=x;pwd=Zq7-Lamb9"}}}"""));
+
+    [Theory]
+    [InlineData("""{"Language":"x","Entities":{},"password":{"value":"Zq7-Lamb9"}}""")]
+    [InlineData("""{"Language":"x","Entities":{},"name":"Password","value":"Zq7-Lamb9"}""")]
+    [InlineData("""{"password":{"Language":"x","Entities":{},"value":"Zq7-Lamb9"}}""")]
+    [InlineData("""{"Language":"x","Entities":{"password":{"value":"Zq7-Lamb9"}}}""")]
+    public void Only_a_model_has_the_language_of_the_questions(string json) => Assert.DoesNotContain(Planted9, One("a.json", json));
 
     [Theory]
     [InlineData("T[Senha] = \"ATD-2024\"")]

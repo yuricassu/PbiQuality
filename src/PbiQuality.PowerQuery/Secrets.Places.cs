@@ -29,7 +29,7 @@ internal static partial class Secrets
     private static partial Regex PasswordInAddress();
 
     /// <summary>Password = "a""b", "password": "x", and the same inside another text (\"password\": \"x\").</summary>
-    [GeneratedRegex(@"(?<![\w-])(?<name>" + Names + @"|authorization)\\*""?\s*[=:]\s*\\*""(?<value>[^""\s&](?>(?:[^""]|"""")*))""(?!\s*&)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<![\w-])(?<name>" + Names + @"|authorization)(?<column>\])?\\*""?\s*[=:]\s*\\*""(?<value>[^""\s&](?>(?:[^""]|"""")*))""(?!\s*&)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex QuotedPair();
 
     /// <summary>senha: S3gredo!, in what a person wrote. Only with a number or a sign in it: "senha: peça para a Ana" is a sentence.</summary>
@@ -74,6 +74,7 @@ internal static partial class Secrets
     private static List<SecretSpan> PlacesInPlainText(string text, bool isQuery, CancellationToken ct)
     {
         var found = new List<SecretSpan>();
+        AddLogins(text, found);
         if (!MayHave(text)) return found;
         AddAddresses(text, found, ct);
         if (HeaderValue().IsMatch(text)) found.Add(new SecretSpan(0, text.Length, WithoutScheme(text)));
@@ -89,13 +90,19 @@ internal static partial class Secrets
                 if (MayHave(inside)) AddConnections(inside, pairs, isNote: false, isQuery, ct);
                 found.AddRange(pairs.Select(p => new SecretSpan(at + p.Start, at + p.End, p.Value)));
             }
-            foreach (Match login in SqlLogin().Matches(text))
-                if (login.Groups["value"] is var value && IsValue(value.Value, isMask: true)) found.Add(new SecretSpan(value.Index, value.Index + value.Length, value.Value));
             return found;
         }
         AddConnections(text, found, isNote: false, isQuery, ct);
         AddPairs(text, found, isCode: false, ct);
         return found;
+    }
+
+    /// <summary>None of the usual words is near the password of an OPENROWSET.</summary>
+    private static void AddLogins(string text, List<SecretSpan> found)
+    {
+        if (!text.Contains("openrowset", StringComparison.OrdinalIgnoreCase)) return;
+        foreach (Match login in SqlLogin().Matches(text))
+            if (login.Groups["value"] is var value && IsValue(value.Value, isMask: true)) found.Add(new SecretSpan(value.Index, value.Index + value.Length, value.Value));
     }
 
     /// <summary>In what a person wrote: a description, or a comment (see <see cref="InNote"/> and <see cref="InComment"/>).</summary>
@@ -195,13 +202,14 @@ internal static partial class Secrets
             if (!IsValue(text, value, isMask: true) || !IsValue(WithoutScheme(value.Value), isMask: true) || !(isCode || IsLikelyInNote(match, text))) continue;
             var end = value.Index + value.Length;
             var limit = end <= hidden ? end : hidden = text[value.Index - 1] == '"' ? end : Math.Max(end, EndInNote(text, match.Index, value.Index));
-            found.Add(new SecretSpan(value.Index, limit, WithoutScheme(value.Value), IsVariable(text, match.Index)));
+            found.Add(new SecretSpan(value.Index, limit, WithoutScheme(value.Value), !isCode && IsVariable(text, match.Index)));
         }
         foreach (Match match in QuotedPair().Matches(text))
         {
             var value = match.Groups["value"];
             ct.ThrowIfCancellationRequested();
-            if ((isCode || IsLikely(match.Groups["name"].Value, value.Value, isAfterSign: false)) && IsValue(WithoutScheme(value.Value), isMask: true)) found.Add(new SecretSpan(value.Index, value.Index + value.Length, WithoutScheme(value.Value).TrimEnd('\\'), IsVariable(text, match.Index)));
+            if (!isCode && match.Groups["column"].Success) continue; // [Senha] = "x" compares a column, in DAX
+            if ((isCode || IsLikely(match.Groups["name"].Value, value.Value, isAfterSign: false)) && IsValue(WithoutScheme(value.Value), isMask: true)) found.Add(new SecretSpan(value.Index, value.Index + value.Length, WithoutScheme(value.Value).TrimEnd('\\'), !isCode && IsVariable(text, match.Index)));
         }
     }
 

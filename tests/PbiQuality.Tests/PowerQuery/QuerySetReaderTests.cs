@@ -190,6 +190,16 @@ public class QuerySetReaderTests
         Assert.Equal(isSecret, QuerySetReader.Read([new QueryText("a", Let($"Sql.Database(\"s\", \"b\", [Query=\"{sql}\"])"))])[0].Hits.Any(h => h.Kind == QueryHitKind.Secret));
 
     [Theory]
+    [InlineData("dsn=x;pwd=$", "senha", "9")]
+    [InlineData("-- a", ";pwd=t.token", "\nselect 1")]
+    public void No_text_takes_forever(string start, string piece, string end)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        QuerySetReader.Read([new QueryText("a", Let($"F(\"{start}{string.Concat(Enumerable.Repeat(piece, 800_000 / piece.Length))}{end}\")"))]);
+        Assert.True(watch.ElapsedMilliseconds < 5_000, $"{watch.ElapsedMilliseconds} ms");
+    }
+
+    [Theory]
     [InlineData("ChaveAcesso", "35240112345678000199550010000012341000012349", false)]
     [InlineData("ChaveAcessoNFe", "chNFe", false)]
     [InlineData("Coluna Chave Acesso", "infNFe", false)]

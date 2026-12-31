@@ -79,7 +79,7 @@ internal static partial class Secrets
 
     /// <param name="isMask">To hide it: in doubt, it is a secret. Without this, to tell the user that there is one.</param>
     private static bool IsValue(string value, bool isMask = false) =>
-        value.Trim() is { Length: > 0 } v && (isMask ? !Placeholder().IsMatch(v) || LooseName().IsMatch(v) : !Placeholder().IsMatch(v) && !OnlyWord().IsMatch(v) && !OtherPlaceholder().IsMatch(v));
+        value.Trim() is { Length: > 0 } v && (isMask ? !Placeholder().IsMatch(v) || LooseName().IsMatch(v) : !Placeholder().IsMatch(v) && !OnlyWord().IsMatch(v) && (v.Length > MaxPassword || !OtherPlaceholder().IsMatch(v)));
 
     /// <summary>The same for a piece of a text. The searches end a value at a space or a comma: "&lt;sua senha&gt;" and "[senha]" go on after it.</summary>
     private static bool IsValue(string text, Group value, bool isMask = false)
@@ -112,7 +112,7 @@ internal static partial class Secrets
         if (SqlStart().IsMatch(sql))
         {
             // A connection written in the comment that comes first; "token=t.token" there is still a command.
-            var isInFirst = !SqlStart().IsMatch(text) && SqlCommentOrText().Matches(text).Any(c => c.Value[0] != '\'' && Pair().Matches(c.Value).Any(p => IsValue(c.Value, p.Groups["value"]) && !IsColumn(p.Groups["value"].Value)));
+            var isInFirst = !SqlStart().IsMatch(text) && SqlCommentOrText().Matches(text).Select(c => c.Value).Any(c => c[0] != '\'' && Pair().Matches(c).Any(p => IsValue(c, p.Groups["value"]) && !IsColumn(p.Groups["value"].Value)));
             return isInFirst || SqlText().Matches(sql).Any(q => q.Value.Contains(';') && HasPair(q.Groups["text"].Value)) ? SecretPlace.ConnectionText : null;
         }
         return Pair().Matches(text).FirstOrDefault(p => IsValue(text, p.Groups["value"])) is not { } pair ? null
