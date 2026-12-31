@@ -3,8 +3,8 @@
 ## Status
 
 - **Etapa da fase:** Tarefas em andamento. Quadro e textos das regras aprovados pelo usuário em 30/12/2026
-- **Em andamento agora:** T3, T4 e T5, em sessões paralelas (três é o máximo)
-- **Próximo passo:** conferir e juntar cada uma; a T6 e a T7 entram quando abrir vaga
+- **Em andamento agora:** T6, na esteira, e T7, em sessão paralela
+- **Próximo passo:** com as duas juntadas, a T8 liga as partes
 
 ## Objetivo
 
@@ -76,7 +76,7 @@ Protótipo descartável fora do repositório, Desktop 2.161.851, cópias de proj
 | DAX com `EVALUATE` no fim | **Passa e devolve outra tabela.** Recusar pelos tokens é obrigatório, não só recomendado |
 | `</Statement>` no DAX | Escapado, vira erro de sintaxe comum. Sem escapar, um simples `<` já quebra o comando |
 | Conta pesada | Para no limite pedido (5 s levou até 6 s), e a consulta seguinte responde normalmente |
-| Medida que depende da trocada | **Continua com o valor antigo.** Só enxerga o novo se for redefinida na mesma consulta. Para mostrar o efeito nas dependentes, a T6 redefine a cadeia inteira |
+| Medida que depende da trocada | **Continua com o valor antigo.** Só enxerga o novo se for redefinida na mesma consulta. A T6 redefine as que ficam entre o DAX novo e a própria medida. O efeito **nas** dependentes não é mostrado: a tela diz quais são |
 
 ## Como funciona
 
@@ -240,11 +240,11 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | T0 | Provas que podem encerrar a fase; regras novas no papel | este arquivo, `CLAUDE.md`, `revisor-pbi.md`; protótipo descartável fora do repositório | ⛳ quadro | esteira | `fase-18/plano` | Integrada | [#13](https://github.com/yuricassu/PbiQuality/pull/13) |
 | T1 | Migrar para o .NET 10 | `global.json`, todos os `.csproj`, `ArchitectureTests` se preciso, a linha da versão em `CLAUDE.md` depois da T0 | ⛳ quadro | sessão | `fase-18/t1-net10` | Integrada | [#14](https://github.com/yuricassu/PbiQuality/pull/14) |
 | T2 | Contratos e projetos vazios | `Core/Proposals/`, `Dax/DaxFragment.cs`, `Tom/MeasureComparison.cs`, `PbiQuality.sln`, `src/PbiQuality.Mcp/` e `src/PbiQuality.Assist/` (só os tipos), interfaces em `App/Services`, `ArchitectureTests` | T0, T1 | esteira | `fase-18/t2-contratos` | Integrada | [#15](https://github.com/yuricassu/PbiQuality/pull/15) |
-| T3 | A ponte `pbiq-mcp.exe` | `src/PbiQuality.Mcp/`, `tests/…/Mcp/` | T2 | sessão | `t3-ponte` | Desenvolvimento | |
-| T4 | O que o Claude lê e propõe: pipe, respostas, limites, conferência sem o motor | `src/PbiQuality.Assist/`, `tests/…/Assist/` | T2 | sessão | `t4-respostas` | Desenvolvimento | |
-| T5 | Gravar, backup com selo, Desfazer e Restaurar | `Tom/MeasureWriter.cs`, `ColumnReferenceScanner.cs`, `ModelWriteFlow*.cs`, `App/Services/MeasureService.cs`, `BackupStore.cs`, `BackupReader.cs`, `RestorePlanner.cs` e testes | T2 | sessão | `t5-gravar` | Pull request | |
-| T6 | Conferir o DAX no motor e calcular os números, sem gravar | `Tom/DaxQuery.cs` (o único que manda DAX ao motor), `Tom/DaxChecker.cs`, `Tom/MeasureValues.cs` e testes | T2 | esteira | `fase-18/t6-motor` | Pendente | |
-| T7 | Telas, com serviço falso | `ProposalsPage.xaml`, `ClaudeCard.xaml`, `PropertyComparison.xaml` (extraído de `VersionsPage.xaml`), ViewModels novos e testes | T2 | sessão | `fase-18/t7-telas` | Pendente | |
+| T3 | A ponte `pbiq-mcp.exe` | `src/PbiQuality.Mcp/`, `tests/…/Mcp/` | T2 | sessão | `t3-ponte` | Integrada | [#17](https://github.com/yuricassu/PbiQuality/pull/17) |
+| T4 | O que o Claude lê e propõe: pipe, respostas, limites, conferência sem o motor | `src/PbiQuality.Assist/`, `tests/…/Assist/` | T2 | sessão | `t4-respostas` | Integrada | [#18](https://github.com/yuricassu/PbiQuality/pull/18) |
+| T5 | Gravar, backup com selo, Desfazer e Restaurar | `Tom/MeasureWriter.cs`, `ColumnReferenceScanner.cs`, `ModelWriteFlow*.cs`, `App/Services/MeasureService.cs`, `BackupStore.cs`, `BackupReader.cs`, `RestorePlanner.cs` e testes | T2 | sessão | `t5-gravar` | Integrada | [#16](https://github.com/yuricassu/PbiQuality/pull/16) |
+| T6 | Conferir o DAX no motor e calcular os números, sem gravar | `Tom/DaxQuery.cs` (o único que manda DAX ao motor), `Tom/DaxChecker.cs`, `Tom/MeasureValues.cs` e testes | T2 | esteira | `fase-18/t6-motor` | Pull request aberto | |
+| T7 | Telas, com serviço falso | `ProposalsPage.xaml`, `ClaudeCard.xaml`, `PropertyComparison.xaml` (extraído de `VersionsPage.xaml`), ViewModels novos e testes | T2 | sessão | `t7-telas` | Testes | |
 | T8 | Ligar as partes | `App.xaml.cs`, `MainViewModel`, `ModelViewModel`, `EditSession`, `RestoreViewModel`, `MainWindow.xaml`, `PageProvider` | T4 a T7 | esteira: arquivos de uso comum | `fase-18/t8-ligar` | Pendente | |
 | T9 | Instalador, extensão do Claude, textos, documentos, 3.0.0 e validação | `Installing/`, `package.ps1`, `SettingsPage.xaml`, `README.md`, `CHANGELOG.md`, skills | T3, T8 | esteira: arquivos de uso comum | `fase-18/t9-fechar` | Pendente | |
 
@@ -275,10 +275,25 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
   como os outros. Nenhum método do `Tom` se chama `Restore`, `Update` ou `Drop`: a trava os toma pelos do TOM.
 - **T6**: CA5 e CA6 no motor; `EVALUATE`, `DEFINE` e parêntese aberto recusados antes da consulta, por `DaxFragment`; o `DaxQuery` ainda põe o DAX entre parênteses, com quebra de
   linha antes do último, e desconta isso da linha do erro (testar no motor com `1 VAR y = 2`, `1 FUNCTION f = () => 2`, `1 MPARAMETER 'p' = "x"` e `1EVALUATE Vendas`); erro do motor nunca sai como exceção; as dependentes são redefinidas na mesma consulta; tempo limite; uma consulta por vez; em DirectQuery, só com um clique; nenhum caminho devolve número à T4.
+  **Provado no motor (30/12/2026, cópias de teste, só leitura):** aceitar, sintaxe, nome, circular direta e por outra medida, `\r\n`, outro banco e Desktop fechado;
+  total e quebra por ano, data, texto e coluna ordenada por outra; circular antes de ir à fonte; texto, lógico, data e vazio no lugar do número; cancelar em 1,5 s; parar em 15 s. O modelo ficou
+  com a mesma versão e data, e o arquivo, idêntico. DirectQuery foi provado com uma fonte que não responde: a conferência aceita sem ir a ela, e os números dizem que
+  o tempo acabou. Buscas com mais de 2 milhões de textos montados para sair da fórmula, uns 84 mil deles aceitos pela ferramenta e pelo motor, não acharam nenhum que saísse; a mesma
+  busca acha o defeito D16 no código de antes. **Não visto:** números de uma fonte DirectQuery que responde; e se o Desktop pede para salvar ao fechar, porque a caixa "Recuperação automática"
+  aparece antes, e a opção marcada nela apaga arquivos que podem ser do usuário.
 - **T7**: CA8, CA14, CA15; cada estado com captura no claro e no escuro.
 - **T8**: CA1, CA2, CA9. O DAX é conferido de novo logo antes de gravar: duas propostas boas sozinhas podem ser circulares juntas. Gravar uma não vence as outras.
   O grupo de textos é recusado inteiro se um item muda números. `ReportFacts` é publicado pronto, e `Add` e `List` rodam na thread da tela.
-- **T9**: instalar por cima da 2.3.0 e abrir pelo botão (ficou da T1); CA16 e todos os critérios no conjunto.
+  Das revisões da T3 à T5:
+  - `MeasureValues.CompareAsync` serve ao `IProposalReview.CompareAsync`, e `DaxChecker` ao `IDaxChecker`: um de cada por modelo lido.
+  - `ProposalLook.OutsideReports` vem de `ProposalEffects.OutsideReportsOf`, só para a janela. `Problem` vem de `IMeasureService.CheckAsync`.
+  - Restaurar um backup de medida de origem desconhecida pergunta antes se ele é deste modelo: o `RestoreMeasureAsync` não confere isso. Com o selo errado, mostrar sem restaurar.
+  - Ao fechar a janela, `AssistServer.Stop()`, sem esperar: o pedido em curso pode estar esperando a thread da tela.
+  - Uma referência circular que passa por uma coluna calculada só é vista pelo `Assist` (`CycleOf`): refazer também essa conferência antes de gravar.
+  - Os números podem esperar o Power BI, que às vezes pergunta como acessar uma fonte: a tela mostra o motivo que vem em `NotCalculated`, e cancelar sempre solta.
+  - Uma medida que a ferramenta criou e alguém mudou: dizer o que mudou, ao recusar a exclusão.
+- **T9**: instalar por cima da 2.3.0 e abrir pelo botão (ficou da T1); CA16 e todos os critérios no conjunto. Se o `pbiq-mcp.exe` for cortado, é preservando o `Core`,
+  e os testes dele rodam contra o exe publicado: o corte simples compila e falha ao usar.
 
 ## Decisões do usuário
 
@@ -297,12 +312,25 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D4 | T2 | dev-senior | IMPORTANTE | A mensagem do motor chega ao `Assist` pela DAX008 e pela medida | avisado no tipo; teste na T4 |
 | D5 | T2 | dev-senior | IMPORTANTE | As travas não pegavam o cliente da biblioteca do MCP, um pipe para outro computador, nem `Update` e `SendXmlaRequest` | corrigido, com violação plantada |
 | D6 | T2 | dev-senior | IMPORTANTE | Medida nova aceitava uma pasta que a tela recusa; Desfazer não dizia o quê; faltava "desfeita" | corrigido |
-| D7 | T2 | dev-senior, reteste | IMPORTANTE | Um DAX ainda saía da fórmula com `VAR`, `FUNCTION` ou `MPARAMETER` a mais | corrigido em parte (`FUNCTION`, `MPARAMETER`, número colado); `VAR` pelos parênteses, na T6 |
+| D7 | T2 | dev-senior, reteste | IMPORTANTE | Um DAX ainda saía da fórmula com `VAR`, `FUNCTION` ou `MPARAMETER` a mais | corrigido; os parênteses da T6 foram provados no motor com os quatro casos |
 | D8 | T2 | dev-senior, reteste | IMPORTANTE | Um pipe criado com `new(...)`, sem o tipo, escapava da trava | corrigido, com violação plantada |
-| D9 | T2 | revisão do GitHub | MENOR | A trava de `CurrentUserOnly` procura no arquivo inteiro: com dois pipes, ou num comentário, um sem ela passaria | na T6 |
+| D9 | T2 | revisão do GitHub | MENOR | A trava de `CurrentUserOnly` procura no arquivo inteiro: com dois pipes, ou num comentário, um sem ela passaria | corrigido na T6, com violação plantada |
 | D10 | T5 | qa-tester | IMPORTANTE | Criava medidas que depois não conseguiria desfazer | corrigido: ver Decisões |
 | D11 | T5 | qa-tester | IMPORTANTE | Desfazer podia devolver um DAX que já não funciona | a conferência é obrigatória no código; a T8 liga o motor |
 | D12 | T5 | dev-senior | IMPORTANTE | Um erro da tela depois de gravar aparecia como "Nada foi gravado" | corrigido |
+| D13 | T6 | prova no motor | IMPORTANTE | Em DirectQuery, a conferência da T0 ia à fonte: o Claude faria consultas no banco da empresa, e com a fonte lenta nada era conferido | corrigido: a medida é definida e não é pedida |
+| D14 | T6 | prova no motor | IMPORTANTE | A quebra por coluna falhava quando o DAX novo devolve texto | corrigido |
+| D15 | T6 | prova no motor | MENOR | Com 3.000 medidas, cada conferência relia o modelo inteiro (160 a 230 ms) | corrigido: 70 ms |
+| D16 | T6 | dev-senior, qa-tester | BLOQUEANTE | Um `\r` sozinho num comentário escondia um comando: para o Power BI o comentário só acaba no `\n`. No motor, devolveu uma tabela inteira | corrigido no tokenizador e recusado no `DaxFragment` |
+| D17 | T6 | prova no motor | BLOQUEANTE | O mesmo com um comentário `/* */` dentro de outro: o Power BI aceita, e o tokenizador acabava no primeiro `*/` | corrigido |
+| D18 | T6 | dev-senior, qa-tester | IMPORTANTE | Com mais de 50 linhas, a única que muda podia ficar fora da quebra | corrigido; o ruído de uma soma, que o motor escreve como `99,9999999999986` em vez de `100`, também não toma mais o lugar de uma mudança |
+| D19 | T6 | dev-senior, qa-tester | IMPORTANTE | Citar `[Total ]`, com espaço no fim, dava erro na conferência | corrigido: para o Power BI são nomes diferentes |
+| D20 | T6 | dev-senior | IMPORTANTE | Uma coluna com o nome da medida fazia uma segunda consulta, que ia à fonte | corrigido |
+| D21 | T6 | dev-senior | IMPORTANTE | Cancelar falava com o motor na thread da tela | corrigido |
+| D22 | T6 | prova no motor | IMPORTANTE | Enquanto o Power BI pergunta como acessar uma fonte, nem o tempo limite nem o cancelamento do motor funcionam: a conta ficava sem fim | corrigido: a ferramenta para de esperar em cerca de 20 s e diz para olhar o Power BI |
+| D23 | T6 | dev-senior, qa-tester | IMPORTANTE | Com o DAX atual lento demais, o novo não era calculado, e a tela não dizia qual dos dois travou | corrigido |
+| D24 | T6 | dev-senior | MENOR | A trava dos pipes ainda não vê um campo criado com `new(...)` longe de onde foi declarado, um pipe na mesma linha depois de um texto com `//`, nem um tipo com outro nome (`using P = …`) | aceito: não há nenhum no código |
+| D25 | T6 | qa-tester | MENOR | Com o DAX novo lento, a tela não dizia qual dos dois demorou | corrigido |
 
 ## Validação no modelo real
 

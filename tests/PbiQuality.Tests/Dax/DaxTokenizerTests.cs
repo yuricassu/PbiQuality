@@ -9,6 +9,8 @@ public class DaxTokenizerTests
     [InlineData("VAR x = 1 -- comentário\nRETURN x /* bloco */ + 2")]
     [InlineData("\"texto com \"\"aspas\"\"\" & 'O''Brien'[c]")]
     [InlineData("[unterminated")]
+    [InlineData("1 // a\rb\r\r\n+ 2 -- c\r")]
+    [InlineData("1 /* a /* b */ c */ + 2 /* d /* e */")]
     [InlineData("")]
     public void Concatenated_tokens_give_back_the_input(string dax) =>
         Assert.Equal(dax, string.Concat(DaxTokenizer.Tokenize(dax).Select(t => t.Text)));
@@ -32,6 +34,19 @@ public class DaxTokenizerTests
             [DaxTokenKind.Identifier, DaxTokenKind.Symbol, DaxTokenKind.Identifier, DaxTokenKind.LineComment, DaxTokenKind.Symbol, DaxTokenKind.Identifier],
             kinds);
     }
+
+    [Theory] // each one was seen on a test copy
+    [InlineData("1 // a\r + 2", "1")]
+    [InlineData("1 // a\r\n + 2", "1 + 2")]
+    [InlineData("1 // a\u2028 + 2", "1")]
+    [InlineData("1 /* a /* b */ + 2 */ + 3", "1 + 3")]
+    [InlineData("1 /*/ + 5 */ + 2", "1 + 2")]
+    [InlineData("1 /* a /*/ b */ */ + 2", "1 + 2")]
+    [InlineData("1 /**/ + 2", "1 + 2")]
+    [InlineData("1 /* // */ + 2", "1 + 2")]
+    [InlineData("1 // /* a\n + 2", "1 + 2")]
+    public void A_comment_ends_where_it_ends_for_power_bi(string dax, string code) =>
+        Assert.Equal(code, string.Join(' ', DaxTokenizer.Tokenize(dax).Where(t => !t.IsTrivia).Select(t => t.Text)));
 }
 
 public class DaxReferencesTests
