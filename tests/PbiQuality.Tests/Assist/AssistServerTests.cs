@@ -176,6 +176,19 @@ public class AssistServerTests
         await first.DisposeAsync();
     }
 
+    /// <summary>Windows may close the old pipe a little after it is turned off (seen 5 times in 18000): that is not another program.</summary>
+    [Fact]
+    public async Task A_name_that_gets_free_soon_is_waited_for()
+    {
+        var closing = new NamedPipeServerStream(_name, PipeDirection.InOut, AssistServer.Places, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly);
+        var free = new Thread(() => { Thread.Sleep(100); closing.Dispose(); }); // its own: the ones of xUnit may all be busy
+        free.Start();
+        await using var server = Server();
+        Assert.Null(server.Start());
+        free.Join();
+        Assert.False((await AskAsync()).IsError);
+    }
+
     [Fact]
     public async Task A_name_that_another_program_has_is_not_used()
     {

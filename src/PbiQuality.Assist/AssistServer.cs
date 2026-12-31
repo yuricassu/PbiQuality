@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using PbiQuality.Core.Proposals;
@@ -26,7 +27,10 @@ public sealed class AssistServer(AssistAnswers answers) : IAsyncDisposable
     /// <summary>To receive the whole request, to deliver the answer, and to wait for the other side to close.</summary>
     internal TimeSpan TransferLimit { get; init; } = TimeSpan.FromSeconds(10);
 
-    /// <summary>Only after the user allowed the reading (CLAUDE.md rule 1).</summary>
+    /// <summary>How long the name may still be taken by the server that was just turned off: Windows closes a pipe only when what was using it ends (up to 16 ms, when it was seen).</summary>
+    private static readonly TimeSpan NameLimit = TimeSpan.FromSeconds(1);
+
+    /// <summary>Only after the user allowed the reading (CLAUDE.md rule 1). It may take <see cref="NameLimit"/> when another program has the name.</summary>
     /// <returns>Null when it is on; otherwise why it could not be (pt-BR).</returns>
     public string? Start()
     {
@@ -35,7 +39,8 @@ public sealed class AssistServer(AssistAnswers answers) : IAsyncDisposable
         try
         {
             // The first one refuses a name that already exists: another program could be waiting there for Claude.
-            for (var i = 0; i < Places; i++) _pipes.Add(Open(i == 0));
+            _pipes.Add(OpenFirst());
+            while (_pipes.Count < Places) _pipes.Add(Open(isFirst: false));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -61,6 +66,17 @@ public sealed class AssistServer(AssistAnswers answers) : IAsyncDisposable
     {
         Stop();
         await _work.ConfigureAwait(false);
+    }
+
+    /// <summary>Each try refuses a name that exists: waiting never makes it share one.</summary>
+    private NamedPipeServerStream OpenFirst()
+    {
+        var clock = Stopwatch.StartNew();
+        while (true)
+        {
+            try { return Open(isFirst: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && clock.Elapsed < NameLimit) { Thread.Sleep(10); }
+        }
     }
 
     private NamedPipeServerStream Open(bool isFirst) => new NamedPipeServerStream(PipeName, PipeDirection.InOut, Places, PipeTransmissionMode.Byte,
