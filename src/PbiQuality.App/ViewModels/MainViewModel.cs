@@ -288,10 +288,10 @@ public sealed partial class MainViewModel : ObservableObject
     private async void OnWritten(WriteBatch batch)
     {
         Edits.AddWrite(batch);
-        if (batch.Kind == WriteKind.Restore && _desk is not null)
+        if (batch.Kind is WriteKind.Restore or WriteKind.Undo && _desk is not null)
         {
-            _desk.OnRestored(batch);
-            Proposals!.OnRestored();
+            _desk.OnTakenBack(batch);
+            Proposals!.OnTakenBack();
         }
         if (batch.Kind == WriteKind.Restore || Model?.Sheet?.IsImporting == true) // its result and Desfazer are on the page of what was restored
             ShowWritePage(PageOf(batch));
@@ -320,7 +320,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (batch.Kind == WriteKind.Restore)
         {
             _restored = batch;
-            Proposals!.OnRestored();
+            Proposals!.OnTakenBack();
         }
         ModelChanged = ErrorAfterWrite = true;
         await ReadAgainAsync();

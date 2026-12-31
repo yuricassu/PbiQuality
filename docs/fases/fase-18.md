@@ -367,9 +367,11 @@ Etapas: Pendente → Desenvolvimento → Testes → Ajustes (rodada X/3) → Int
 | D43 | T8 | qa-tester | MENOR | Cancelada a releitura depois de restaurar, o botão seguia ligado, como no D40 | corrigido: a página pede Ler de novo |
 | D44 | T8 | qa-tester | MENOR | Sem saber onde está o arquivo aberto, a página dizia que o do backup "não existe mais no mesmo lugar", o que podia levar a confirmar um backup de outro modelo. Já estava na 2.3.0 | corrigido |
 | D45 | T8 | qa-tester | MENOR | Uma medida movida de tabela era dita excluída ou renomeada | corrigido no texto |
-| D46 | T8 | dev-senior | MENOR | Desfazer e Restaurar não recusavam uma leitura nova feita com a pergunta aberta, como Gravar recusa | corrigido |
+| D46 | T8 | dev-senior | MENOR | Desfazer e Restaurar não recusavam uma leitura nova feita com a pergunta aberta, como Gravar recusa | corrigido nas medidas; nos textos não precisa, porque cada valor é conferido de novo no modelo aberto |
 | D47 | T8 | dev-senior | MENOR | `RestoreViewModel` cuida de três tipos de backup, com os textos misturados | pendente: extrair um objeto por tipo antes de um quarto |
 | D48 | T8 | qa-tester | MENOR | A recusa por uma anotação mostra o termo técnico "annotations" | pendente |
+| D49 | T8 | qa-tester, reteste | MENOR | Um grupo de textos restaurado aos poucos seguia inteiro no Desfazer, que culpava "alguém" pelo que a ferramenta já tinha devolvido | corrigido: o que voltou sai do grupo |
+| D50 | T8 | qa-tester, reteste | MENOR | Desfazer a restauração de textos em Ajustar medidas deixava as propostas como "desfeitas"; um DAX do Claude só reorganizado também | corrigido |
 
 ## Validação no modelo real
 

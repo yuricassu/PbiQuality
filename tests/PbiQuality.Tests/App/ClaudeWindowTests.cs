@@ -601,6 +601,54 @@ public sealed class ClaudeWindowTests : IDisposable
         window.Vm.Close();
     });
 
+    [Fact]
+    public Task A_group_of_texts_restored_in_parts_leaves_only_the_rest_to_undo() => UiThread.Run(async () =>
+    {
+        var window = await new Window(_folder).OnAsync();
+        await window.QuietAsync();
+        await window.ProposeAsync(Description("Total", "A soma das vendas."), Description("Meta", "O que se espera vender."), Description("Alvo", "O alvo do mês."));
+        foreach (var row in window.Page.Rows) row.IsMarked = true;
+        await window.Page.WriteMarkedCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        Assert.Equal("3 textos gravados", window.Page.Notice!.Title);
+
+        var page = await RestoreAsync(window);
+        foreach (var row in page.Rows) row.IsSelected = row.Reference == "[Total]";
+        await page.RestoreCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        Assert.Equal(("2 textos gravados", true), (window.Page.Notice!.Title, window.Page.ShowUndo));
+        Assert.Equal(["undone", "written", "written"], await window.StatusesAsync());
+
+        await window.Vm.Model!.Details!.LastWrites.First(n => n.CanUndo).UndoCommand.ExecuteAsync(null); // the restore, on the page of the measures
+        await window.QuietAsync();
+        Assert.Equal("A soma das vendas.", window.Measures["Total"].Description);
+        Assert.Equal(["written", "written", "written"], await window.StatusesAsync());
+
+        await window.Page.UndoCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        Assert.StartsWith("Desfazer 2 textos?", window.LastQuestion);
+        Assert.DoesNotContain("alguém mudou depois:", window.Page.Notice!.Message);
+        Assert.Equal(["written", "undone", "undone"], await window.StatusesAsync());
+        window.Vm.Close();
+    });
+
+    [Fact]
+    public Task The_DAX_of_Claude_only_laid_out_again_is_still_the_one_of_Claude() => UiThread.Run(async () =>
+    {
+        var window = await new Window(_folder).OnAsync();
+        await window.QuietAsync();
+        await window.ProposeAsync(Dax("Total", "SUM(Vendas[Valor])*2"));
+        await window.ClickWriteAsync("Total");
+        window.Measures["Total"].Expression = "SUM ( Vendas[Valor] ) * 2";
+        await window.Vm.ReloadCommand.ExecuteAsync(null);
+        await window.QuietAsync();
+        await RestoreOnceAsync(window, _ => true);
+        Assert.Equal(["undone"], await window.StatusesAsync());
+        await RestoreOnceAsync(window, b => b.Entry.Backup.TakenBackBy == WriteKind.Restore);
+        Assert.Equal(["written"], await window.StatusesAsync());
+        window.Vm.Close();
+    });
+
     [Theory]
     [InlineData("fails")]
     [InlineData("is cancelled")]

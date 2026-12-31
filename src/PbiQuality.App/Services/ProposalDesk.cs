@@ -5,6 +5,7 @@ using PbiQuality.Assist;
 using PbiQuality.Core;
 using PbiQuality.Core.Model;
 using PbiQuality.Core.Proposals;
+using PbiQuality.Dax;
 using PbiQuality.Tom;
 
 namespace PbiQuality.App.Services;
@@ -311,34 +312,43 @@ public sealed class ProposalDesk(ClaudeServices services, SynchronizationContext
             Settle(batch.DatabaseId, change => change switch
             {
                 ProposedChange.Dax { Edit: var edit } when IsSame(edit.Table, edit.Name, back.Table, back.Name) =>
-                    back.Edit is { } now && ModelWriteFlow.SameValue(ModelProperty.Expression, now.After, edit.After),
+                    back.Edit is { } now && DaxFormatter.SameCode(now.After, edit.After), // formatted since, it is still the one of Claude
                 ProposedChange.Measure { Created: var created } when created.LineageTag == back.Deleted?.LineageTag => false,
                 _ => null,
-            }, last => last.Measure is { } write && IsSame(write.Table, write.Name, back.Table, back.Name));
+            });
         }
         Written?.Invoke(batch);
     }
 
-    /// <summary>A backup of texts was restored on its own page: it may have the ones that Claude proposed.</summary>
-    public void OnRestored(WriteBatch batch)
+    /// <summary>Texts were restored or undone on their own page: they may be the ones that Claude proposed.</summary>
+    public void OnTakenBack(WriteBatch batch)
     {
         ArgumentNullException.ThrowIfNull(batch);
-        ModelChange? In(ModelChange text) => batch.Changes.FirstOrDefault(c => c.Property == text.Property && IsSame(c.Table, c.Name, text.Table, text.Name));
-        Settle(batch.DatabaseId, change => change is ProposedChange.Text { Change: var text } && In(text) is { } now ? ModelWriteFlow.SameValue(text.Property, now.After, text.After) : null,
-            last => last.Texts is { } texts && texts.Changes.All(c => In(c) is not null));
+        Settle(batch.DatabaseId, change => change is ProposedChange.Text { Change: var text } && batch.Changes.FirstOrDefault(c => IsSame(c, text)) is { } now
+            ? ModelWriteFlow.SameValue(text.Property, now.After, text.After) : null);
     }
+
+    private static bool IsSame(ModelChange a, ModelChange b) => a.Property == b.Property && IsSame(a.Table, a.Name, b.Table, b.Name);
 
     private static bool IsSame(string table, string name, string otherTable, string otherName) =>
         string.Equals(table, otherTable, StringComparison.OrdinalIgnoreCase) && string.Equals(name, otherName, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>After a backup was restored, "written" or "undone" is what the model has now, and not what was done last to that proposal.</summary>
-    /// <param name="isThere">Null: the backup did not touch it.</param>
-    /// <param name="replaces">The last write is not there to be undone any more.</param>
-    private void Settle(string databaseId, Func<ProposedChange, bool?> isThere, Func<ProposalBatch, bool> replaces)
+    /// <summary>After something was taken back, "written" or "undone" is what the model has now, and not what was done last to that proposal.</summary>
+    /// <param name="isThere">Null: it was not touched.</param>
+    private void Settle(string databaseId, Func<ProposedChange, bool?> isThere)
     {
         _all = [.. _all.Select(p => p.Status is ProposalStatus.Written or ProposalStatus.Undone && p.DatabaseId == databaseId && isThere(p.Change) is { } there
             ? p with { Status = there ? ProposalStatus.Written : ProposalStatus.Undone } : p)];
-        if (_last is { } last && replaces(last)) (_last, NotUndone) = (null, []);
+        // What is not there any more leaves the last write: its Desfazer is about the rest.
+        if (_last is { } last && last.DatabaseId == databaseId && last.Proposals.Where(p => isThere(p.Change) != false).ToList() is var kept && kept.Count < last.Proposals.Count)
+        {
+            NotUndone = [];
+            _last = kept.Count == 0 ? null : last with
+            {
+                Proposals = kept,
+                Texts = last.Texts is { } texts ? texts with { Changes = [.. texts.Changes.Where(c => kept.Any(p => p.Change is ProposedChange.Text { Change: var text } && IsSame(c, text)))] } : null,
+            };
+        }
         Changed?.Invoke();
     }
 }

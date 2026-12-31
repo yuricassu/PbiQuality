@@ -75,10 +75,11 @@ public sealed partial class ProposalsViewModel : ObservableObject
 
     private string? _databaseId;
 
-    /// <summary>A backup was restored: "gravado" or "desfeita", said of the last write, may not be true any more.</summary>
-    public void OnRestored()
+    /// <summary>Something was taken back on another page: "3 textos gravados" or "desfeita", said of the last write, may not be true any more.</summary>
+    public void OnTakenBack()
     {
-        if (_review.LastWritten.Count == 0) SetNotice(_problem, null);
+        if (_review.LastWritten is not { Count: > 0 } written) SetNotice(_problem, null);
+        else if (written[0].Change is ProposedChange.Text) SetNotice(_problem, new(InfoBarSeverity.Success, ProposalText.Written(written, 0), ProposalText.WrittenMessage(0)));
     }
 
     /// <summary>What is on the screen is not what the model has any more: the open one says so, instead of only when it is clicked.</summary>
