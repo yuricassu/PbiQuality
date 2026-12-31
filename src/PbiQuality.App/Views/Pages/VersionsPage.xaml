@@ -40,16 +40,6 @@
                     </Trigger>
                 </Style.Triggers>
             </Style>
-            <!-- A value that is not DAX: read and copied as text -->
-            <Style x:Key="PlainValue" TargetType="TextBox">
-                <Setter Property="IsReadOnly" Value="True" />
-                <Setter Property="TextWrapping" Value="Wrap" />
-                <Setter Property="Background" Value="Transparent" />
-                <Setter Property="BorderThickness" Value="0" />
-                <Setter Property="Padding" Value="0" />
-                <Setter Property="FontSize" Value="14" />
-                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-            </Style>
         </Grid.Resources>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -351,7 +341,7 @@
                     </ui:ListView>
                 </DockPanel>
 
-                <ScrollViewer x:Name="DifferenceDetail" Grid.Column="2" VerticalScrollBarVisibility="Auto" Focusable="False" DataContext="{Binding Selected}" SizeChanged="OnDetailSizeChanged"
+                <ScrollViewer x:Name="DifferenceDetail" Grid.Column="2" VerticalScrollBarVisibility="Auto" Focusable="False" DataContext="{Binding Selected}"
                               Visibility="{Binding Converter={StaticResource EmptyToCollapsed}}">
                     <StackPanel Margin="0,0,16,0">
                         <ui:TextBlock FontTypography="Subtitle" TextWrapping="Wrap" Text="{Binding Name}" />
@@ -359,40 +349,7 @@
                         <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,8,0,0" Text="{Binding OldNameText}" Visibility="{Binding OldNameText, Converter={StaticResource EmptyToCollapsed}}" />
                         <ui:InfoBar Severity="Warning" IsOpen="True" IsClosable="False" Margin="0,12,0,0" Title="Confira onde é usado" Message="{Binding BrokenText}"
                                     Visibility="{Binding BrokenText, Converter={StaticResource EmptyToCollapsed}}" />
-                        <ItemsControl ItemsSource="{Binding Properties}" Focusable="False" Margin="0,8,0,0">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type vm:PropertyLine}">
-                                    <StackPanel Margin="0,8,0,0">
-                                        <ui:TextBlock Style="{StaticResource SectionTitle}" Margin="0,0,0,4" TextWrapping="Wrap" Text="{Binding Name}" />
-                                        <Grid Visibility="{Binding IsPlain, Converter={StaticResource BoolToVisibility}}">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="64" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                            </Grid.RowDefinitions>
-                                            <ui:TextBlock Style="{StaticResource Caption}" Margin="0,2,0,0" Text="Antes" />
-                                            <TextBox Grid.Column="1" Style="{StaticResource PlainValue}" Text="{Binding Before, Mode=OneTime}" AutomationProperties.Name="{Binding BeforeName}" />
-                                            <ui:TextBlock Grid.Row="1" Style="{StaticResource Caption}" Margin="0,4,0,0" Text="Depois" />
-                                            <TextBox Grid.Row="1" Grid.Column="1" Margin="0,2,0,0" Style="{StaticResource PlainValue}" Text="{Binding After, Mode=OneTime}" AutomationProperties.Name="{Binding AfterName}" />
-                                        </Grid>
-                                        <!-- DAX: side by side when there is room -->
-                                        <UniformGrid Visibility="{Binding IsDax, Converter={StaticResource BoolToVisibility}}" Columns="{Binding Tag, ElementName=DifferenceDetail}">
-                                            <StackPanel Margin="0,0,8,8" Visibility="{Binding HasBefore, Converter={StaticResource BoolToVisibility}}">
-                                                <ui:TextBlock Style="{StaticResource Caption}" Margin="0,0,0,4" Text="Antes" />
-                                                <TextBox Style="{StaticResource DaxBox}" MaxHeight="360" Text="{Binding Before, Mode=OneTime}" AutomationProperties.Name="{Binding BeforeName}" />
-                                            </StackPanel>
-                                            <StackPanel Margin="0,0,8,8" Visibility="{Binding HasAfter, Converter={StaticResource BoolToVisibility}}">
-                                                <ui:TextBlock Style="{StaticResource Caption}" Margin="0,0,0,4" Text="Depois" />
-                                                <TextBox Style="{StaticResource DaxBox}" MaxHeight="360" Text="{Binding After, Mode=OneTime}" AutomationProperties.Name="{Binding AfterName}" />
-                                            </StackPanel>
-                                        </UniformGrid>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <controls:PropertyComparison Margin="0,8,0,0" ItemsSource="{Binding Properties}" AvailableWidth="{Binding ActualWidth, ElementName=DifferenceDetail}" />
                         <ui:TextBlock Style="{StaticResource Caption}" Margin="0,12,0,0" Text="{Binding NoIdText}" Visibility="{Binding NoIdText, Converter={StaticResource EmptyToCollapsed}}" />
                         <ui:TextBlock FontTypography="Body" Margin="0,8,0,0" Text="{Binding NothingMoreText}" Visibility="{Binding NothingMoreText, Converter={StaticResource EmptyToCollapsed}}" />
                     </StackPanel>

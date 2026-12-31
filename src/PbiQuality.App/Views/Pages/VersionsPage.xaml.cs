@@ -7,17 +7,15 @@ using PbiQuality.App.ViewModels;
 
 namespace PbiQuality.App.Views.Pages;
 
-/// <summary>View-only concerns: where the keyboard goes when the page changes, and DAX side by side when there is room.</summary>
+/// <summary>View-only concerns: where the keyboard goes when the page changes.</summary>
 public partial class VersionsPage : Page
 {
-    private const double SideBySide = 640;
     private VersionsViewModel? _versions;
     private SharingFocus? _focusWanted;
 
     public VersionsPage()
     {
         InitializeComponent();
-        DifferenceDetail.Tag = 1;
         PreviewKeyDown += OnPreviewKeyDown;
         // The page is kept, but another file has another view model.
         Loaded += (_, _) => Follow(Root.DataContext as VersionsViewModel);
@@ -98,8 +96,6 @@ public partial class VersionsPage : Page
         DifferenceDetail.ScrollToTop();
         Dispatcher.BeginInvoke(() => DifferenceList.ScrollIntoView(difference));
     }
-
-    private void OnDetailSizeChanged(object sender, SizeChangedEventArgs e) => DifferenceDetail.Tag = e.NewSize.Width >= SideBySide ? 2 : 1;
 
     private void OnLiveTextUpdated(object? sender, DataTransferEventArgs e)
     {
