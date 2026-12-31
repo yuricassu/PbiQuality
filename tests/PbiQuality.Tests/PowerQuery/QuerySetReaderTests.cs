@@ -137,6 +137,33 @@ public class QuerySetReaderTests
         Assert.DoesNotContain(QueryHitKind.Secret, QuerySetReader.Read([new QueryText("a", Let(value)), new QueryText("Outra", "1")])[0].Hits.Select(h => h.Kind));
 
     [Theory]
+    [InlineData("$3nh4Forte!", true)]
+    [InlineData("@Dm1n2024", true)]
+    [InlineData("<abc", true)]
+    [InlineData("[a1b2", true)]
+    [InlineData(":x9!y", true)]
+    [InlineData("?a1", true)]
+    [InlineData("minha_senha2024", true)]
+    [InlineData("?", false)]
+    [InlineData("@p", false)]
+    [InlineData(":p1", false)]
+    [InlineData("{0}", false)]
+    [InlineData("{senha}", false)]
+    [InlineData("<sua senha>", false)]
+    [InlineData("[senha]", false)]
+    [InlineData("${senha}", false)]
+    [InlineData("%SENHA%", false)]
+    [InlineData("****", false)]
+    [InlineData("xxx", false)]
+    [InlineData("null", false)]
+    [InlineData("SUA_SENHA", false)]
+    public void Only_a_whole_placeholder_is_not_a_password(string value, bool isSecret)
+    {
+        foreach (var m in new[] { Let($"Odbc.DataSource(\"dsn=x;pwd={value};uid=a\")"), Let($"[Password=\"{value}\"]") })
+            Assert.Equal(isSecret, QuerySetReader.Read([new QueryText("a", m)])[0].Hits.Any(h => h.Kind == QueryHitKind.Secret));
+    }
+
+    [Theory]
     [InlineData("10.0.0.5")]
     [InlineData("srv01.empresa.local")]
     [InlineData("ana@empresa")]

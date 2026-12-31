@@ -50,9 +50,9 @@ internal sealed class MQuery
     public IReadOnlyList<(string Text, int Position)> Comments { get; }
 
     /// <returns>Null when the text is empty or its strings, brackets or let…in do not close: nothing can be said about it.</returns>
-    public static MQuery? Parse(string? m)
+    public static MQuery? Parse(string? m, CancellationToken ct = default)
     {
-        var tokens = MTokenizer.Tokenize(m);
+        var tokens = MTokenizer.Tokenize(m, ct);
         if (tokens.Any(t => t.Kind == MTokenKind.Unknown)) return null;
 
         var comments = new List<(string, int)>();
@@ -73,6 +73,7 @@ internal sealed class MQuery
 
         for (var i = 0; i < significant.Count; i++)
         {
+            if (i % 4096 == 0) ct.ThrowIfCancellationRequested();
             var (token, position) = significant[i];
             var isName = token.Kind is MTokenKind.Name or MTokenKind.QuotedName;
 

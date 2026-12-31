@@ -41,6 +41,12 @@ public class QueryRulesTests
         ], Found(model).Order());
     }
 
+    [Theory]
+    [InlineData("$3nh4Forte!", true)]
+    [InlineData("@p", false)]
+    public void A_password_that_starts_with_a_sign_is_found(string value, bool isFound) =>
+        Assert.Equal(isFound, Found(Model(Loaded("a", $"let Fonte = Odbc.DataSource(\"dsn=x;pwd={value}\") in Fonte"))).Any(f => f.Item1 == "PQ001"));
+
     [Fact]
     public void A_clean_model_has_no_finding_and_is_praised_only_for_what_it_has()
     {
@@ -144,7 +150,7 @@ public class QueryRulesTests
     }
 
     [Fact]
-    public void Passwords_that_2_2_2_did_not_look_for_are_not_new_and_the_others_are_still_compared()
+    public void Passwords_that_an_older_version_did_not_look_for_are_not_new()
     {
         var plain = Model(Loaded("a", Secret, "t-1"));
         var described = Model(new QueryText("a", "1") { IsLoaded = true, LineageTag = "t-1", Description = "api_key=S3gredo" });
@@ -154,7 +160,7 @@ public class QueryRulesTests
             var after = Read(now);
             return ReadingComparer.Compare(before with { Rules = before.Rules.Select(r => r.Id == "PQ001" ? r with { Revision = 1 } : r).ToList() }, after, new RuleContext(now));
         }
-        Assert.Empty(With(plain).NotCompared);
+        Assert.Equal(["PQ001"], With(plain).NotCompared); // nothing tells whether the older one had found it
         Assert.Equal("PQ001", Assert.Single(With(Model(Loaded("a", "1", "t-1"))).Resolved).RuleId);
         Assert.Equal(["PQ001"], With(described).NotCompared);
         Assert.Contains("na descrição da tabela ou da consulta", Assert.Single(Run(described).Findings, f => f.RuleId == "PQ001").ToString());

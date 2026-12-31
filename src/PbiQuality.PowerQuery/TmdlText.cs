@@ -28,6 +28,18 @@ internal sealed record TmdlPart(TmdlKind Kind, int Start, int End, string Key = 
 internal sealed class TmdlText
 {
     private const string Fence = "```";
+
+    /// <summary>What Power BI writes after a query, or after a data source: a property of the same object, or another object.</summary>
+    private static readonly HashSet<string> AfterBlock = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "annotation", "extendedProperty", "changedProperty", "lineageTag", "sourceLineageTag", "queryGroup", "resultType", "mAttributes", "remoteParameterName", "kind",
+        "parameterValuesColumn", "expressionSource", "excludedArtifact", "mode", "dataView", "state", "retainDataTillForceCalculate", "dataCoverageDefinition", "source", "policyType", "rollingWindowGranularity", "rollingWindowPeriods",
+        "incrementalGranularity", "incrementalPeriods", "incrementalPeriodsOffset", "sourceExpression", "pollingExpression",
+        "partition", "column", "measure", "hierarchy", "calculationGroup", "refreshPolicy", "expression", "function", "table", "ref", "relationship", "role", "perspective", "cultureInfo",
+        "dataSource", "model", "database", "createOrReplace", "create", "analyticsAIMetadata", "bindingInfo", "calendar",
+        "description", "isHidden", "isPrivate", "showAsVariationsOnly", "excludeFromModelRefresh", "dataCategory", "alternateSourcePrecedence", "systemManaged",
+        "defaultDetailRowsDefinition", "detailRowsDefinition", "set", "variation", "culture", "tablePermission", "linguisticMetadata",
+    };
     private readonly string _text;
     private readonly bool _isMasked;
     private readonly List<(int Start, int End)> _lines;
@@ -48,7 +60,7 @@ internal sealed class TmdlText
 
     private bool Read(CancellationToken ct)
     {
-        var (table, partition, firstNote) = ("", "", -1);
+        var (table, partition, firstNote, isAfterBlock) = ("", "", -1, false);
         for (var i = 0; i < _lines.Count;)
         {
             ct.ThrowIfCancellationRequested();
@@ -62,7 +74,11 @@ internal sealed class TmdlText
                 i++;
                 continue;
             }
-            if (HeaderOf(start, end) is not { } header)
+            var isHeader = HeaderOf(start, end);
+            // Words that were never seen here, right after a query or a source: what is left of a text that went on without its spaces.
+            if (isAfterBlock && !_isMasked && isHeader is { } next && !AfterBlock.Contains(next.Key)) return false;
+            isAfterBlock = false;
+            if (isHeader is not { } header)
             {
                 if (!_isMasked) return false;
                 _parts.Add(new TmdlPart(TmdlKind.Expression, start, end));
@@ -77,12 +93,13 @@ internal sealed class TmdlText
                 var last = LastDeeper(i);
                 while (_parts.LastOrDefault()?.Kind == TmdlKind.Note) _parts.RemoveAt(_parts.Count - 1);
                 _parts.Add(new TmdlPart(TmdlKind.DataSource, firstNote >= 0 ? _lines[firstNote].Start + Depth(firstNote) : start + key.Length + 1, _lines[last].End, key));
-                (i, firstNote) = (last + 1, -1);
+                (i, firstNote, isAfterBlock) = (last + 1, -1, true);
                 continue;
             }
             firstNote = -1;
             _parts.Add(new TmdlPart(TmdlKind.Header, start, sign, key, name));
             if (Is(key, "table")) table = name;
+            if (Is(key, "partition")) partition = isProperty || sign == end ? "" : _text[(sign + 1)..end].Trim();
             if (sign == end) { i++; continue; }
             if (isProperty)
             {
@@ -90,7 +107,6 @@ internal sealed class TmdlText
                 i++;
                 continue;
             }
-            if (Is(key, "partition")) partition = _text[(sign + 1)..end].Trim();
 
             var isOfTable = Is(key, "source") || Is(key, "sourceExpression") || Is(key, "pollingExpression");
             var isQuery = Is(key, "expression") || (isOfTable && !(Is(key, "source") && Is(partition, "calculated")));
@@ -100,6 +116,7 @@ internal sealed class TmdlText
                 _parts.Add(new TmdlPart(isQuery ? TmdlKind.Query : TmdlKind.Expression, content.Start, content.End, key, isOfTable ? table : name,
                     (content.IsBelow ? content.Start : sign + 1, Math.Max(content.End, _lines[deeper].End))));
             else if (isQuery && !_text.AsSpan(sign + 1, _lines[deeper].End - sign - 1).IsWhiteSpace()) return false;
+            isAfterBlock = isQuery;
             i = content.Next;
         }
         return true;
@@ -179,7 +196,7 @@ internal sealed class TmdlText
 
     private int Depth(int i) => Line(i).Length - Line(i).TrimStart().Length;
 
-    private bool IsBlank(int i) => Line(i).IsWhiteSpace() || (_isMasked && Line(i).Trim().SequenceEqual(Masked.Dots));
+    private bool IsBlank(int i) => Line(i).IsWhiteSpace();
 
     /// <summary>The last line that is inside of this one.</summary>
     private int LastDeeper(int i)

@@ -26,9 +26,19 @@ public sealed record MaskedLine(string Text, string? SecretMark);
 public enum LineEnds { None, Lf, CrLf, Mixed }
 
 /// <param name="Lines">As many as in the file, with the same numbers. A file that ends with a line break has an empty last one.</param>
+/// <param name="Path">As it was given, to find the same file in the two sides. The name of a table is in it, and may have a secret: never to be shown.</param>
 /// <param name="HiddenReason">In pt-BR, when nothing of the file is shown.</param>
 public sealed record MaskedFile(string Path, IReadOnlyList<MaskedLine> Lines, string? HiddenReason)
 {
+    /// <summary>The path to show, with the secrets hidden. Two files may have the same.</summary>
+    public required string ShownPath { get; init; }
+
+    /// <summary>
+    /// Made from the whole file, also when nothing of it is shown: different marks, the file changed. As the one of a line, it is good only for the two
+    /// sides of the same call.
+    /// </summary>
+    public required string ContentMark { get; init; }
+
     /// <summary>With <see cref="HasByteOrderMark"/>, what can change in a file without changing any line.</summary>
     public LineEnds Ends { get; init; }
     public bool HasByteOrderMark { get; init; }
@@ -93,7 +103,7 @@ public static class ProjectTextMask
 
         var names = files.SelectMany(f => f.QueryNames()).ToHashSet(StringComparer.Ordinal);
         var found = files.Select(f => f.Search(names, null)).ToList();
-        var known = KnownSecrets.From(found.SelectMany(f => f.Values), names);
+        var known = KnownSecrets.From(found.SelectMany(f => f.Values), names, ct);
         if (known is not null) found = files.Select(f => f.Search(names, known)).ToList();
 
         var print = Fingerprint.Temporary();
@@ -111,13 +121,28 @@ public static class ProjectTextMask
                 (reason, lines) = (FileLeft, []);
                 isModelLeft |= file.IsOfModel;
             }
-            masked.Add(new MaskedFile(file.Path, lines, reason) { Ends = EndsOf(file.Text), HasByteOrderMark = HasMark(texts[i].Text) });
+            masked.Add(new MaskedFile(file.Path, lines, reason) { ShownPath = PathOf(file.Path, known, ct), ContentMark = print.Of(texts[i].Text), Ends = EndsOf(file.Text), HasByteOrderMark = HasMark(texts[i].Text) });
         }
         if (isModelLeft)
             for (var i = 0; i < files.Count; i++)
                 if (files[i].IsOfModel) masked[i] = masked[i] with { Lines = [], HiddenReason = ModelLeft };
 
         return (new MaskedProject(masked[..before.Count]), new MaskedProject(masked[before.Count..]));
+    }
+
+    /// <summary>definition/tables/pwd=S3gredo.tmdl. A sign that a file name cannot have is written as in an address.</summary>
+    private static string PathOf(string path, KnownSecrets? known, CancellationToken ct)
+    {
+        return string.Join('/', path.Split('/').Select(PartOf));
+
+        string PartOf(string part)
+        {
+            var name = Path.GetFileNameWithoutExtension(part);
+            return Has(name) || (name.Contains('%') && Has(Uri.UnescapeDataString(name))) ? Masked.Dots + part[name.Length..] : part;
+        }
+
+        bool Has(string name) => Secrets.PlacesInNote(name, new HashSet<string>(), isCode: false, isWritten: true, ct).Count > 0
+            || Secrets.PlacesInText(name, isQuery: false, ct).Count > 0 || known?.In(name, ct).Any() == true;
     }
 
     private static bool HasMark(string text) => text is ['\uFEFF', ..];

@@ -31,7 +31,7 @@ internal static class MTokenizer
     private const string Symbols = "()[]{},;=<>+-*/&@!?.";
     private static readonly string[] LongSymbols = ["...", "=>", "<>", "<=", ">=", "..", "??"];
 
-    public static IReadOnlyList<MToken> Tokenize(string? m)
+    public static IReadOnlyList<MToken> Tokenize(string? m, CancellationToken ct = default)
     {
         var tokens = new List<MToken>();
         if (string.IsNullOrEmpty(m)) return tokens;
@@ -39,6 +39,7 @@ internal static class MTokenizer
         var i = 0;
         while (i < m.Length)
         {
+            if (tokens.Count % 4096 == 0) ct.ThrowIfCancellationRequested();
             var start = i;
             var c = m[i];
             var next = Peek(m, i + 1);

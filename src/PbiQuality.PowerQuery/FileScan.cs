@@ -27,6 +27,8 @@ internal sealed class FileScan
     private readonly bool _isBim;
     /// <summary>By where they start in the file: they are read once.</summary>
     private readonly Dictionary<int, MQuery?> _queries = [];
+    /// <summary>Names of fields, already asked about.</summary>
+    private readonly Dictionary<string, bool> _secretNames = new(StringComparer.Ordinal);
 
     // Of the search that is going on.
     private FileSecrets _found = new();
@@ -81,7 +83,7 @@ internal sealed class FileScan
         if (IsUnknown || IsEmpty) return _found;
         if (_known is not null && _tmdl is not null) HideKnown(_file); // of a JSON, only what is inside its texts: the signs between them are not of a password
         if (_tmdl is not null) foreach (var part in _tmdl) { _ct.ThrowIfCancellationRequested(); SearchPart(part); }
-        else if (_json is not null) SearchJson(_file, _json, "", "", _isBim, 0);
+        else if (_json is not null) SearchJson(_file, _json, "", "", null, _isBim, 0);
         else SearchFree(_file, isNote: false, 0); // it will not be shown, but its secrets are looked for in the others
         return _found;
     }
@@ -115,7 +117,7 @@ internal sealed class FileScan
 
     private void HideKnown(SourceView view)
     {
-        foreach (var (start, end) in _known!.In(view.Text))
+        foreach (var (start, end) in _known!.In(view.Text, _ct))
         {
             _found.HasKnown = true;
             Hide(view, start, end, null);
@@ -133,13 +135,17 @@ internal sealed class FileScan
                 SearchFree(view, isNote: true, 0);
                 break;
             case TmdlKind.Property or TmdlKind.Expression:
-                SearchFree(view, isNote: false, 0);
+                var isDax = part.Kind == TmdlKind.Expression && !Is(part.Key, "annotation") && !Is(part.Key, "extendedProperty");
+                SearchFree(view, isNote: false, 0, isWritten: !isDax);
+                if (isDax)
+                {
+                    SearchDax(view, part.Name);
+                    break;
+                }
                 var value = view.Text.Trim();
-                var isText = value is ['"', .., '"'] && value.Length > 1;
-                // DAX may start with the name of a secret and be only code: "measure Senha = COUNTROWS(…)".
-                if (!isText && part.Kind == TmdlKind.Expression && !Is(part.Key, "annotation")) break;
-                var content = isText ? value[1..^1] : value;
-                if (Secrets.IsInField(part.Key, content) || Secrets.IsInField(part.Name, content)) HideAll(_file.Slice(part.Start + view.Text.Length - view.Text.TrimStart().Length, part.Start + view.Text.TrimEnd().Length), Secrets.WithoutScheme(content));
+                var content = value is ['"', .., '"'] && value.Length > 1 ? value[1..^1] : value;
+                if (Secrets.IsInField(part.Key, content, isMask: true) || Secrets.IsInField(part.Name, content, isMask: true))
+                    HideAll(view.Slice(view.Text.Length - view.Text.TrimStart().Length, view.Text.TrimEnd().Length), Secrets.WithoutScheme(content));
                 break;
             case TmdlKind.Query:
                 if (!SearchQuery(view, part.Name)) HideBlock(_file.Slice(part.Wide.Start, part.Wide.End), Masked.UnreadQuery);
@@ -148,6 +154,23 @@ internal sealed class FileScan
                 HideBlock(view, Masked.OldSource);
                 break;
         }
+    }
+
+    /// <summary>DAX may have the name of a secret and be only code: "measure Senha = COUNTROWS(…)". It is one only when it is nothing but texts.</summary>
+    private void SearchDax(SourceView view, string name)
+    {
+        if (!IsSecretName(name) || !Secrets.OnlyTexts().IsMatch(view.Text)) return;
+        var texts = Secrets.Quoted().Matches(view.Text);
+        var whole = string.Concat(texts.Select(t => t.Value[1..^1]));
+        if (!Secrets.IsInField(name, whole, isMask: true)) return;
+        foreach (System.Text.RegularExpressions.Match text in texts) HideAll(view.Slice(text.Index + 1, text.Index + text.Length - 1), null);
+        AddValue(Secrets.WithoutScheme(whole));
+    }
+
+    private bool IsSecretName(string name)
+    {
+        if (!_secretNames.TryGetValue(name, out var isSecret)) isSecret = _secretNames[name] = Secrets.IsSecretName(name);
+        return isSecret;
     }
 
     /// <summary>All of it goes. Its secrets are still looked for in the rest.</summary>
@@ -161,43 +184,62 @@ internal sealed class FileScan
 
     /// <param name="key">The name this value was given to; the items of a list have the one of the list.</param>
     /// <param name="table">The table it is in, in a model.bim.</param>
-    private void SearchJson(SourceView view, JsonNode node, string key, string table, bool isBim, int nested)
+    /// <param name="owner">The name of a secret, given to something this value is inside of: { "accessToken": { "expr": { "Literal": { "Value": "x" } } } }.</param>
+    private void SearchJson(SourceView view, JsonNode node, string key, string table, string? owner, bool isBim, int nested)
     {
         switch (node.Kind)
         {
             case JsonKind.Text:
                 var text = view.Unescaped(node.Start, node.End);
-                SearchFree(text, Is(key, "description"), nested);
-                if (Secrets.IsInField(key, text.Text)) HideAll(text, Secrets.WithoutScheme(text.Text));
+                var isCode = Is(key, "expression") || Is(key, "query");
+                SearchFree(text, Is(key, "description"), nested, isWritten: !isCode);
+                if (isCode && owner is not null) SearchDax(text, owner);
+                else if (Secrets.IsInField(key, text.Text, isMask: true) || IsOfOwner(text.Text)) HideAll(text, Secrets.WithoutScheme(text.Text.Trim('\'')));
                 break;
             case JsonKind.Other:
                 var word = view.Slice(node.Start, node.End);
                 if (_known is not null) HideKnown(word);
-                if (Secrets.IsInField(key, word.Text)) HideAll(word, word.Text);
+                if (Secrets.IsInField(key, word.Text, isMask: true) || IsOfOwner(word.Text)) HideAll(word, word.Text);
                 break;
             case JsonKind.Array:
                 // A text of many lines, one in each item: something may start in one and end in another.
-                if (node.Items.Count > 1 && node.Items.All(i => i.Kind == JsonKind.Text) && isBim) SearchFree(Joined(view, node), Is(key, "description"), nested);
-                foreach (var item in node.Items) SearchJson(view, item, key, table, isBim, nested);
+                if (node.Items.Count > 1 && node.Items.All(i => i.Kind == JsonKind.Text) && isBim)
+                {
+                    var joined = Joined(view, node);
+                    SearchFree(joined, Is(key, "description"), nested);
+                    if (Is(key, "expression") && owner is not null) SearchDax(joined, owner);
+                }
+                foreach (var item in node.Items) SearchJson(view, item, key, table, owner, isBim, nested);
                 break;
             case JsonKind.Object:
                 _ct.ThrowIfCancellationRequested();
                 var name = TextOf(view, node, "name");
                 if (isBim && Is(key, "tables")) table = name ?? "";
-                // { "name": "Password", "value": "x" }
-                if (name is not null && node.Members.FirstOrDefault(m => Is(NameOf(view, m.Name), "value")).Value is { Kind: JsonKind.Text } value
-                    && view.Unescaped(value.Start, value.End) is var given && Secrets.IsInField(name, given.Text)) HideAll(given, Secrets.WithoutScheme(given.Text));
+                // { "name": "Password", "value": "x" }; a name written twice is each of them.
+                var named = node.Members.Where(m => m.Value.Kind == JsonKind.Text && NameOf(view, m.Name) is var n && (Is(n, "name") || Is(n, "key")))
+                    .Select(m => NameOf(view, m.Value)).FirstOrDefault(IsSecretName);
                 foreach (var member in node.Members)
                 {
                     var memberName = view.Unescaped(member.Name.Start, member.Name.End);
                     SearchFree(memberName, isNote: true, nested);
                     if (isBim && Is(memberName.Text, "dataSources")) HideSources(view, member.Value);
-                    if (isBim && QueryIn(view, key, memberName.Text, node, table, name) is { } query) SearchJsonQuery(view, member.Value, query);
-                    else SearchJson(view, member.Value, memberName.Text, table, isBim, nested);
+                    var given = memberName.Text;
+                    var inside = named is not null && (given.Contains("value", StringComparison.OrdinalIgnoreCase) || Is(given, "expression")) ? named : IsSecretName(given) ? given : owner;
+                    if (isBim && QueryIn(view, key, given, node, table, name) is { } query) SearchJsonQuery(view, member.Value, query);
+                    else SearchJson(view, member.Value, given, table, inside, isBim, nested);
                 }
                 break;
         }
+
+        bool IsOfOwner(string text) => owner is not null && !NotValues.Contains(key) && Secrets.IsInField(owner, text.Trim('\''), isMask: true);
     }
+
+    /// <summary>Fields that say what a value is, or where it comes from.</summary>
+    private static readonly HashSet<string> NotValues = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "type", "kind", "name", "key", "description", "displayName", "title", "$schema", "format", "formatString", "dataType", "lineageTag", "Entity", "Property", "Source", "Schema",
+        "queryRef", "nativeQueryRef", "Version", "expression", "query",
+    };
 
     /// <returns>The name of the query, when this member has one: the table, or its own.</returns>
     private static string? QueryIn(SourceView view, string key, string member, JsonNode node, string table, string? name)
@@ -211,8 +253,13 @@ internal sealed class FileScan
     private void SearchJsonQuery(SourceView view, JsonNode node, string name)
     {
         var texts = node.Kind == JsonKind.Text ? [node] : node.Items;
-        var isText = texts.All(t => t.Kind == JsonKind.Text);
-        if (!isText) Hide(view, node.Start, node.End, null, $"\"{Masked.UnreadQuery}\"");
+        if (node.Kind is JsonKind.Object or JsonKind.Other || texts.Any(t => t.Kind != JsonKind.Text))
+        {
+            // Not the form of a query: nothing is shown, and what it has is still looked for in the rest.
+            if (view.Text.AsSpan(node.Start, node.End - node.Start).SequenceEqual("null")) return;
+            Hide(view, node.Start, node.End, null, $"\"{Masked.UnreadQuery}\"");
+            SearchJson(view, node, "value", "", IsSecretName(name) || Secrets.IsInParameter(name, "S3gredo", isMask: true) ? name : null, isBim: true, 0);
+        }
         else if (texts.Count > 0)
         {
             var query = node.Kind == JsonKind.Text ? view.Unescaped(node.Start, node.End) : Joined(view, node);
@@ -237,7 +284,8 @@ internal sealed class FileScan
 
     // Texts that are not a query
 
-    private void SearchFree(SourceView view, bool isNote, int nested, bool isCode = false)
+    /// <param name="isWritten">It may be words of a person, and not a language with "=" of its own.</param>
+    private void SearchFree(SourceView view, bool isNote, int nested, bool isCode = false, bool isWritten = false)
     {
         var text = view.Text;
         if (_known is not null && (_tmdl is null || view.IsRewritten)) HideKnown(view);
@@ -250,21 +298,23 @@ internal sealed class FileScan
             }
             if (JsonText.Parse(text, _isMasked, _ct) is { } json)
             {
-                SearchJson(view, json, "", "", isBim: false, nested + 1);
+                SearchJson(view, json, "", "", null, isBim: false, nested + 1);
                 return;
             }
         }
         if (!Secrets.MayHave(text)) return;
-        SearchPiece(view, isNote, isCode);
+        isWritten |= isNote;
+        SearchPiece(view, isNote, isCode, isWritten);
         // By itself, each line has a start and an end, and so does each text between quotes.
         if (text.AsSpan().ContainsAny('\r', '\n'))
-            foreach (var (start, end) in Masked.LinesOf(text)) SearchPiece(Trimmed(view.Slice(start, end)), isNote, isCode);
+            foreach (var (start, end) in Masked.LinesOf(text)) SearchPiece(Trimmed(view.Slice(start, end)), isNote, isCode, isWritten);
         foreach (System.Text.RegularExpressions.Match quoted in Secrets.Quoted().Matches(text))
         {
+            _ct.ThrowIfCancellationRequested();
             var inside = view.Slice(quoted.Index + 1, quoted.Index + quoted.Length - 1);
-            var isWritten = !inside.Text.Contains('"');
-            var spans = Secrets.PlacesInText(isWritten ? inside.Text : inside.Text.Replace("\"\"", "\"", StringComparison.Ordinal)).Where(s => !_names.Contains(s.Value)).ToList();
-            if (isWritten) Hide(inside, spans);
+            var isAsIs = !inside.Text.Contains('"');
+            var spans = Secrets.PlacesInText(isAsIs ? inside.Text : inside.Text.Replace("\"\"", "\"", StringComparison.Ordinal), isQuery: false, _ct).Where(s => !_names.Contains(s.Value)).ToList();
+            if (isAsIs) Hide(inside, spans);
             else if (spans.Count > 0)
             {
                 HideAll(inside, null);
@@ -273,10 +323,11 @@ internal sealed class FileScan
         }
     }
 
-    private void SearchPiece(SourceView view, bool isNote, bool isCode)
+    private void SearchPiece(SourceView view, bool isNote, bool isCode, bool isWritten)
     {
-        Hide(view, Secrets.PlacesInNote(view.Text, _names, isCode));
-        if (!isNote) Hide(view, Secrets.PlacesInText(view.Text).Where(s => !_names.Contains(s.Value)));
+        _ct.ThrowIfCancellationRequested();
+        Hide(view, Secrets.PlacesInNote(view.Text, _names, isCode, isWritten, _ct));
+        if (!isNote) Hide(view, Secrets.PlacesInText(view.Text, isQuery: false, _ct).Where(s => !_names.Contains(s.Value)));
     }
 
     private static SourceView Trimmed(SourceView view) => view.Slice(view.Text.Length - view.Text.TrimStart().Length, view.Text.Length);
@@ -289,7 +340,7 @@ internal sealed class FileScan
         if (string.IsNullOrWhiteSpace(view.Text)) return true;
         if (_known is not null && (_tmdl is null || view.IsRewritten)) HideKnown(view);
         var at = view.InFile(0, view.Text.Length).First().Start;
-        if (!_queries.TryGetValue(at, out var query)) query = _queries[at] = MQuery.Parse(_isMasked ? view.Text.Replace(Masked.Dot, MaskedLetter) : view.Text);
+        if (!_queries.TryGetValue(at, out var query)) query = _queries[at] = MQuery.Parse(_isMasked ? view.Text.Replace(Masked.Dot, MaskedLetter) : view.Text, _ct);
         if (query is null) return false;
 
         foreach (var token in query.Tokens)
@@ -299,14 +350,14 @@ internal sealed class FileScan
             _ct.ThrowIfCancellationRequested();
             var inside = Inside(view, token);
             var isWritten = inside.Text.Length == token.Value.Length; // with escapes, a place in the value is not a place in the text
-            var spans = Secrets.PlacesInText(token.Value);
+            var spans = Secrets.PlacesInText(token.Value, isQuery: true, _ct);
             if (spans.Count > 0 && (!isWritten || Secrets.NeedsWholeText(token.Value)))
             {
                 HideAll(inside, null);
                 foreach (var span in spans) AddValue(span.Value);
             }
             else Hide(inside, spans);
-            if (_known is not null && !isWritten && _known.In(token.Value).Any())
+            if (_known is not null && !isWritten && _known.In(token.Value, _ct).Any())
             {
                 _found.HasKnown = true;
                 HideAll(inside, null);
@@ -317,34 +368,130 @@ internal sealed class FileScan
         var isBasic = new Lazy<bool>(() => items.Any(t => t.Kind == MTokenKind.Text && t.Value.Trim().Equals("Basic", StringComparison.OrdinalIgnoreCase)));
         for (var i = 0; i + 2 < items.Count; i++)
         {
-            var value = items[i + 2];
-            if (value.Kind != MTokenKind.Text) continue;
-            if (items[i].Role == MRole.Binding && Secrets.IsInField(items[i].Value, value.Value)) HideItem(value, Secrets.WithoutScheme(value.Value));
-            if (items[i].IsReference && items[i].Value == "Text.ToBinary" && items[i + 1].Is("(") && Secrets.PasswordOfUser(value.Value) is { } password && isBasic.Value) HideItem(value, password);
+            if (i % 1024 == 0) _ct.ThrowIfCancellationRequested();
+            var item = items[i];
+            if (item.Role == MRole.Binding)
+            {
+                if (IsSecretName(item.Value)) HideValue(i + 2, items.Count, v => Secrets.IsInField(item.Value, v, isMask: true));
+            }
+            else if (item.IsReference && items[i + 1].Is("("))
+            {
+                if (item.Value == "Text.ToBinary" && RunAt(i + 2, items.Count) is { Count: > 0 } login && Secrets.PasswordOfUser(ValueOf(login)) is { } password && isBasic.Value)
+                {
+                    HideRun(login);
+                    AddValue(password);
+                }
+                // Record.AddField(options, "Password", "x")
+                else if (item.Value == "Record.AddField" && query.FirstArgument(query.Inside(i + 1)).End is var comma && comma + 3 < items.Count && items[comma + 1].Kind == MTokenKind.Text
+                    && IsSecretName(items[comma + 1].Value) && items[comma + 2].Is(","))
+                    HideValue(comma + 3, items.Count, v => Secrets.IsInField(items[comma + 1].Value, v, isMask: true));
+            }
+            else if (item.Kind == MTokenKind.Text && items[i + 1].Is("&") && Secrets.IsOpenEnd(item.Value))
+            {
+                // "…;pwd=" & "x"; and ";Encrypt=yes" after it is not the password.
+                if (RunAt(i + 2, items.Count) is { Count: > 0 } run && ValueOf(run) is var rest && rest.TrimStart() is not ([';' or '&', ..] or "")) { HideRun(run); AddValue(rest); }
+            }
+            // {"Password", "x"}: a line of a list of names and values. {"Senha", "Nome"} may be two columns.
+            else if (item.Kind == MTokenKind.Text && i > 0 && items[i - 1].Is("{") && items[i + 1].Is(",") && i + 3 < items.Count && items[i + 2].Kind == MTokenKind.Text && items[i + 3].Is("}")
+                && items[i + 2].Value is var second && second.AsSpan().ContainsAny("0123456789!@#$%&*") && IsSecretName(item.Value) && Secrets.IsInField(item.Value, second, isMask: true))
+            {
+                HideRun([i + 2]);
+                AddValue(Secrets.WithoutScheme(second));
+            }
         }
         SearchParameter();
         return true;
 
-        void HideItem(MItem item, string value)
+        string ValueOf(List<int> run) => string.Concat(run.Select(r => items[r].Value));
+
+        void HideRun(List<int> run)
         {
-            var token = query.Tokens[item.Position];
-            HideAll(token.Kind == MTokenKind.Text ? Inside(view, token) : view.Slice(token.Start, token.Start + token.Text.Length), value);
+            foreach (var r in run)
+            {
+                if (Secrets.WithoutScheme(items[r].Value + " ").Length == 0) continue; // "Basic "
+                var token = query.Tokens[items[r].Position];
+                HideAll(token.Kind == MTokenKind.Text ? Inside(view, token) : view.Slice(token.Start, token.Start + token.Text.Length), null);
+            }
         }
+
+        // The texts and numbers that start here, joined by "&".
+        List<int> RunAt(int start, int end)
+        {
+            var run = new List<int>();
+            for (var i = start; i < end; i++)
+            {
+                if (items[i].Kind is MTokenKind.Text or MTokenKind.Number)
+                {
+                    if (run.Count > 0 && !(items[i - 1].Is("&") || items[i - 1].Is("("))) break;
+                    run.Add(i);
+                }
+                else if (!(items[i].Is("&") || items[i].Is("(") || (items[i].Is(")") && i + 1 < end && items[i + 1].Is("&")))) break;
+            }
+            return run;
+        }
+
+        // What a name is given, to its end: texts joined, in parentheses, in the branches of an if, or in a function that only changes a text. Any other
+        // function brings the value from somewhere else, and its texts are not it.
+        void HideValue(int start, int end, Func<string, bool> isSecret)
+        {
+            var depth = 0;
+            for (var i = start; i < end; i++)
+            {
+                var item = items[i];
+                if (item.Is("(") && i > start && items[i - 1].IsReference && !OfText.Contains(items[i - 1].Value)) i = query.Inside(i).End;
+                else if (item.Is("[")) i = query.Inside(i).End;
+                else if (item.Is("(") || item.Is("{")) depth++;
+                else if (item.Is(")") || item.Is("}") || item.Is("]")) { if (--depth < 0) return; }
+                else if ((item.Is(",") && depth == 0) || item.IsKeyword("in") || item.IsKeyword("let") || item.IsKeyword("each") || item.IsKeyword("meta")) return;
+                else if (item.Kind is MTokenKind.Text or MTokenKind.Number && !IsCompared(i))
+                {
+                    var run = RunAt(i, end);
+                    if (ValueOf(run) is var whole && isSecret(whole))
+                    {
+                        HideRun(run);
+                        AddValue(Secrets.WithoutScheme(whole));
+                    }
+                    for (; i < run[^1]; i++) if (items[i].Is("(")) depth++; else if (items[i].Is(")")) depth--;
+                }
+            }
+        }
+
+        // if Ambiente = "prod" then …
+        bool IsCompared(int i) => IsSign(i + 1) || (IsSign(i - 1) && !(i > 1 && items[i - 2].Role == MRole.Binding));
+
+        bool IsSign(int i) => i >= 0 && i < items.Count && (items[i].Is("=") || items[i].Is("<>") || items[i].Is("<") || items[i].Is(">") || items[i].Is("<=") || items[i].Is(">="));
 
         // SenhaApi: its value, the ones it offers and the one it starts with. A query that calls a function brings the value from somewhere else.
         void SearchParameter()
         {
+            if (!Secrets.IsInParameter(name, "S3gredoS3gredo", isMask: true)) return;
             var (field, isMeta) = ("", false);
-            foreach (var item in items)
+            for (var i = 0; i < items.Count; i++)
             {
-                if (!isMeta && item.Is("(")) return;
+                var item = items[i];
+                if (!isMeta && item.Is("(") && i > 0 && items[i - 1].IsReference && !OfText.Contains(items[i - 1].Value)) return;
                 isMeta |= item.IsKeyword("meta");
                 if (item.Role == MRole.Binding) field = item.Value;
-                else if (item.Kind is MTokenKind.Text or MTokenKind.Number && (!isMeta || field is "List" or "DefaultValue") && Secrets.IsInParameter(name, item.Value))
-                    HideItem(item, Secrets.WithoutScheme(item.Value));
+                else if (item.Kind is MTokenKind.Text or MTokenKind.Number && (!isMeta || field is "List" or "DefaultValue" or "AllowedValues") && !IsCompared(i))
+                {
+                    var run = RunAt(i, items.Count);
+                    if (ValueOf(run) is var whole && Secrets.IsInParameter(name, whole, isMask: true))
+                    {
+                        HideRun(run);
+                        AddValue(Secrets.WithoutScheme(whole));
+                    }
+                    i = run[^1];
+                }
             }
         }
     }
+
+    /// <summary>Functions that give back the text they receive, or almost.</summary>
+    private static readonly HashSet<string> OfText = new(StringComparer.Ordinal)
+    {
+        "Text.From", "Text.Trim", "Text.TrimStart", "Text.TrimEnd", "Text.Combine", "Text.Lower", "Text.Upper", "Text.Clean", "Text.Reverse", "Text.ToBinary", "Binary.ToText", "Binary.FromText",
+        "Number.ToText", "Character.FromNumber", "Uri.EscapeDataString",
+    };
 
     private static SourceView Inside(SourceView view, MToken token) =>
         view.Slice(token.Start + (token.Kind == MTokenKind.QuotedName ? 2 : 1), token.Start + token.Text.Length - 1);

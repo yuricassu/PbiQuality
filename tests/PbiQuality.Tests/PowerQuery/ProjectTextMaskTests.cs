@@ -497,4 +497,144 @@ public class ProjectTextMaskTests
         Hide(new ProjectText("a.json", System.Text.Json.JsonSerializer.Serialize(new { a = text })), new ProjectText("b.tmdl", "expression E = \"" + text.Replace("\"", "\"\"") + "\"\n/// " + text + "\n"));
         Assert.True(watch.ElapsedMilliseconds < 20_000, $"{watch.ElapsedMilliseconds} ms");
     }
+
+    // ---- Found by the attack of phase 19 ----
+
+    private const string Planted9 = "Zq7-Lamb9";
+
+    [Theory]
+    [InlineData("table T\n\tannotation Password =\n\t\t\tZq7-Lamb9\n")] // the block is only the secret
+    [InlineData("table T\n\tmeasure Senha =\n\t\t\t\"Zq7-Lamb9\"\n")]
+    [InlineData("expression E = \"dsn=x;pwd=Zq7-Lamb9\"\n\ntable T\n\tannotation Notas =\n\t\t\tZq7-Lamb9\n")]
+    [InlineData("table T\n\tannotation SenhaBanco = Zq7-Lamb9\n")]
+    [InlineData("table T\n\textendedProperty Password = Zq7-Lamb9\n")]
+    [InlineData("/// senha: Zq7-Lamb9\ntable T\n")]
+    [InlineData("/// senha = Zq7-Lamb9\ntable T\n")]
+    [InlineData("expression SenhaApi = (\"Zq7-Lamb9\") meta [IsParameterQuery=true]\n")]
+    [InlineData("table A\n\tpartition a = calculated\n\t\tsource = 1\n\ntable B\n\tpartition b\n\t\tsource = let a = [Password = (\"Zq7-Lamb9\")] in a\n")]
+    public void Hidden_in_a_tmdl_that_is_still_shown(string text)
+    {
+        var file = Assert.Single(Hide(new ProjectText("a.tmdl", text)).Files);
+        Assert.Null(file.HiddenReason);
+        Assert.Contains("••••", TextOf(file));
+        Assert.DoesNotContain(Planted9, TextOf(file));
+    }
+
+    [Theory]
+    [InlineData("X(\"dsn=x;pwd=$Zq7-Lamb9\")")]
+    [InlineData("X(\"dsn=x;pwd=@Zq7-Lamb9\")")]
+    [InlineData("X(\"Endpoint=sb://a/;SharedAccessKey=Zq7-Lamb9\")")]
+    [InlineData("X(\"a=1&refresh_token=Zq7-Lamb9\")")]
+    [InlineData("X([#\"PRIVATE-TOKEN\"=\"Zq7-Lamb9\", Passphrase=\"Zq7-Lamb9\"])")]
+    [InlineData("X([DbPassword=\"Zq7-Lamb9\"])")]
+    [InlineData("X([Password=(\"Zq7-Lamb9\")])")]
+    [InlineData("X([Password=\"Zq7-\" & \"Lamb9\"])")]
+    [InlineData("X([Authorization=\"Basic \" & \"Zq7-Lamb9\"])")]
+    [InlineData("X(\"dsn=x;pwd=\" & \"Zq7-Lamb9\")")]
+    [InlineData("X(\"https://ana@emp.com:Zq7-Lamb9@h/b\")")]
+    [InlineData("X(\"select * from openrowset('p', 'Server=x;Pwd=Zq7-Lamb9', 'select 1')\")")]
+    [InlineData("Record.AddField([], \"Password\", \"Zq7-Lamb9\")")]
+    [InlineData("1 /* senha: Zq7-Lamb9 */")]
+    [InlineData("X(\"pwd={a\n\t\t\tZq7-Lamb9};b=1\")")]
+    public void Hidden_in_a_query(string value)
+    {
+        var file = Assert.Single(Hide(new ProjectText("a.tmdl", $"expression q =\n\t\tlet a = {value} in a\n")).Files);
+        Assert.Null(file.HiddenReason);
+        Assert.DoesNotContain("Zq7-", TextOf(file));
+        Assert.DoesNotContain("Lamb9", TextOf(file));
+    }
+
+    [Theory]
+    [InlineData("select * from t where senha = @p")]
+    [InlineData("select * from c where pwd=c.pwd")]
+    public void Sql_that_only_compares_stays(string sql) => Assert.Contains(sql, One("a.tmdl", $"expression q = X(\"{sql}\")\n"));
+
+    [Theory]
+    [InlineData("""{"accessToken":{"expr":{"Literal":{"Value":"'Zq7-Lamb9'"}}}}""")]
+    [InlineData("""{"password":{"value":"Zq7-Lamb9"}}""")]
+    [InlineData("""{"dbPassword":"Zq7-Lamb9"}""")]
+    [InlineData("""{"name":"Password","value":["Zq7-Lamb9"]}""")]
+    public void Hidden_in_a_json(string json) => Assert.DoesNotContain(Planted9, One("a.json", json));
+
+    [Theory]
+    [InlineData("""{"token":{"expr":{"Column":{"Property":"Codigo1"}}},"pageToken":"abc1","a":"token=identificador"}""")]
+    public void Not_hidden_in_a_json(string json) => Assert.Equal(json, One("a.json", json));
+
+    [Fact]
+    public void Dax_with_the_name_of_a_secret_stays() =>
+        Assert.Contains("\"A\" & [x] & \"B\"", One("a.tmdl", "table T\n\tmeasure Token = \"A\" & [x] & \"B\"\n"));
+
+    [Theory]
+    [InlineData("""{"password":"Zq7-Lamb9"}""")]
+    [InlineData("""["let", {"password":"Zq7-Lamb9"}]""")]
+    [InlineData("12345678")]
+    public void A_query_in_another_form_becomes_the_notice(string expression)
+    {
+        var text = TextOf(Hide(new ProjectText("model.bim", "{\"model\":{\"expressions\":[{\"name\":\"SenhaApi\",\"expression\":" + expression + "}]}}"), new ProjectText("a.json", """{"a":"Zq7-Lamb9"}""")));
+        Assert.Contains("não pôde ser lida", text);
+        Assert.DoesNotContain("12345678", text);
+        if (expression.Contains(Planted9)) Assert.DoesNotContain(Planted9, text); // and is looked for in the others
+    }
+
+    [Fact]
+    public void A_line_without_its_spaces_after_a_query_hides_the_file() =>
+        Assert.NotNull(Hide(new ProjectText("a.tmdl", "table T\n\tpartition p = m\n\t\tsource =\n\t\t\t\tlet a = \"dsn=x;Pwd=\nZq7-Lamb9;b=1\" in a\n")).Files[0].HiddenReason);
+
+    [Fact]
+    public void A_password_with_quotes_is_found_in_dax()
+    {
+        var text = TextOf(Hide(new ProjectText("a.json", """{"password":"gi\"ra-9"}"""), new ProjectText("a.tmdl", "table T\n\tmeasure M = \"gi\"\"ra-9\"\n")));
+        Assert.DoesNotContain("ra-9", text);
+    }
+
+    [Fact]
+    public void The_path_to_show_has_no_secret()
+    {
+        var files = Hide(new ProjectText("d/tables/pwd=Zq7-Lamb9.tmdl", "table A\n"), new ProjectText("d/tables/Vendas.tmdl", "table Vendas\n")).Files;
+        Assert.Equal(["d/tables/••••.tmdl", "d/tables/Vendas.tmdl"], files.Select(f => f.ShownPath));
+        Assert.Equal("d/tables/pwd=Zq7-Lamb9.tmdl", files[0].Path);
+    }
+
+    [Fact]
+    public void A_hidden_file_says_whether_it_changed()
+    {
+        var (before, after) = ProjectTextMask.Hide([new ProjectText("a.x", "1"), new ProjectText("b.x", "1")], [new ProjectText("a.x", "1"), new ProjectText("b.x", "2")], CancellationToken.None);
+        Assert.All(before.Files, f => Assert.NotNull(f.HiddenReason));
+        Assert.Equal(before.Files[0].ContentMark, after.Files[0].ContentMark);
+        Assert.NotEqual(before.Files[1].ContentMark, after.Files[1].ContentMark);
+    }
+
+    [Fact]
+    public void Any_mix_of_pieces_gives_an_answer()
+    {
+        string[] pieces = ["table T", "measure Senha =", "annotation Password =", "source =", "partition p = m", "```", "Zq7-Lamb9", "\"Zq7-Lamb9\"", "let a = \"pwd=Zq7-Lamb9\" in a", "", "/// senha: Zq7-Lamb9", "dataSource x", "lineageTag: 1", "{", "\"", "'"];
+        var random = new Random(19);
+        for (var n = 0; n < 5000; n++)
+        {
+            var text = string.Concat(Enumerable.Range(0, random.Next(1, 9)).Select(_ => new string('\t', random.Next(4)) + pieces[random.Next(pieces.Length)] + "\n"));
+            Hide(new ProjectText("a.tmdl", text));
+        }
+    }
+
+    [Theory]
+    [InlineData("large")]
+    [InlineData("many")]
+    [InlineData("keys")]
+    public async Task Stops_soon_when_asked_to(string kind)
+    {
+        var text = "expression q =\n\t\tlet a = {" + kind switch
+        {
+            "large" => string.Join(",", Enumerable.Repeat("\"abc=1\" /* senha: a1 */", 300_000)),
+            "many" => string.Join(",", Enumerable.Range(0, 5000).Select(i => $"\"dsn=x;pwd=Zq7-L{i}b\"")),
+            _ => "\"" + string.Concat(Enumerable.Repeat("?key=" + new string('a', 30), 30_000)) + "\"",
+        } + "} in a\n";
+        using var source = new CancellationTokenSource();
+        var file = new ProjectText("a.tmdl", text);
+        var work = Task.Run(() => ProjectTextMask.Hide([file, file], [file, file, file, file], source.Token));
+        await Task.Delay(100);
+        var watch = Stopwatch.StartNew();
+        await source.CancelAsync();
+        try { await work; } catch (OperationCanceledException) { }
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"{watch.Elapsed}"); // alone, less than 1 s: the other tests run at the same time
+    }
 }
