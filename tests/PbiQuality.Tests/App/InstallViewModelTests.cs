@@ -13,15 +13,12 @@ public class InstallViewModelTests
     {
         var installer = new FakeInstaller { Facts = First, FactsAfter = Done };
         var vm = new InstallViewModel(installer, false, _ => { });
+        var seen = Watch(vm);
         await vm.StartAsync();
-        Assert.Equal("Instalar o PbiQuality 1.8.0", vm.Screen.Title);
-        Assert.Contains(vm.Screen.Items, i => i.Contains("Windows PowerShell"));
 
-        var busy = false;
-        vm.PropertyChanged += (_, e) => busy |= e.PropertyName == nameof(vm.Screen) && vm.Screen.IsBusy;
-        await vm.RunCommand.ExecuteAsync(vm.Screen.Primary!.Action);
-
-        Assert.True(busy);
+        Assert.Equal("Instalando o PbiQuality 1.8.0…", seen[0].Title);
+        Assert.All(seen.Where(s => s.IsBusy), s => Assert.Contains("Windows PowerShell", s.Explanation)); // from the beginning, and it stays
+        Assert.Contains(vm.Screen.Items, i => i.Contains("só depois que você os liga"));
         Assert.False(vm.Screen.IsBusy);
         Assert.Equal(ScreenTone.Success, vm.Screen.Tone);
         Assert.Contains("Ferramentas externas", vm.Screen.Message);
@@ -33,12 +30,13 @@ public class InstallViewModelTests
     {
         InstallFacts[] all =
         [
-            First, new("1.8.0", true, "1.7.0", ButtonOwner.This), new("1.8.0", true, null, ButtonOwner.This), Done,
+            Done,
             new("1.8.0", true, "1.8.0", ButtonOwner.Nobody), new("1.8.0", true, "1.9.0", ButtonOwner.This), First with { IsElevated = true },
         ];
         InstallResult[] results =
         [
             new(InstallOutcome.Installed), new(InstallOutcome.InstalledWithoutButton, Denied: true), new(InstallOutcome.AppOpen), new(InstallOutcome.Failed),
+            new(InstallOutcome.ButtonOfAnother), new(InstallOutcome.AlreadyInstalling),
         ];
         var screens = all.Select(InstallScreens.Offer).Concat(results.Select(r => InstallScreens.After(r, Done, true))).ToList();
         Assert.Equal(screens.Count, screens.Select(s => s.Title).Distinct().Count());
@@ -47,23 +45,119 @@ public class InstallViewModelTests
             Assert.NotEmpty(s.Message);
             Assert.NotNull(s.Primary);
         });
+        Assert.Equal([InstallScreens.After(new(InstallOutcome.Failed), Done, true).Title],
+            screens.Where(s => new[] { s.Primary, s.Secondary, s.Extra }.Any(b => b?.Action == InstallAction.UseWithoutInstalling)).Select(s => s.Title));
+    }
+
+    public static TheoryData<InstallFacts> NothingToInstall => new() { Done, Done with { Button = ButtonOwner.Nobody }, Done with { Button = ButtonOwner.Another },
+        Done with { Installed = "1.9.0" }, First with { IsElevated = true }, Done with { Installed = "1.7.0", IsElevated = true } };
+
+    [Theory]
+    [MemberData(nameof(NothingToInstall), DisableDiscoveryEnumeration = true)]
+    public Task In_the_other_situations_opening_the_file_changes_nothing(InstallFacts facts) => UiThread.Run(async () =>
+    {
+        var installer = new FakeInstaller { Facts = facts };
+        var vm = new InstallViewModel(installer, false, _ => { });
+        await vm.StartAsync();
+        Assert.Empty(installer.Calls);
+        Assert.Equal(InstallScreens.Offer(facts).Title, vm.Screen.Title);
+        Assert.False(vm.Screen.IsBusy);
+    });
+
+    [Theory]
+    [InlineData("1.7.0", "Atualizando o PbiQuality de 1.7.0 para 1.8.0…")]
+    [InlineData(null, "Instalando o PbiQuality 1.8.0…")] // damaged
+    public Task Updating_installs_at_once_too(string? installed, string title) => UiThread.Run(async () =>
+    {
+        var installer = new FakeInstaller { Facts = Done with { Installed = installed }, FactsAfter = Done };
+        var vm = new InstallViewModel(installer, false, _ => { });
+        var seen = Watch(vm);
+        await vm.StartAsync();
+        Assert.Equal(["install"], installer.Calls);
+        Assert.Equal(title, seen[0].Title);
+        Assert.All(seen, s => Assert.Null(s.Explanation)); // the button is already of this program
+        Assert.Equal(ScreenTone.Success, vm.Screen.Tone);
+        Assert.Contains(vm.Screen.Items, i => i.Contains("continuam guardados"));
+        Assert.DoesNotContain(vm.Screen.Items, i => i.Contains("GitHub"));
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task The_button_of_another_account_is_a_question_at_the_end(bool takes) => UiThread.Run(async () =>
+    {
+        var installer = new FakeInstaller { Facts = First with { Button = ButtonOwner.Another }, FactsAfter = Done, Result = new(InstallOutcome.ButtonOfAnother, ClaudeOpen: true) };
+        var vm = new InstallViewModel(installer, false, _ => { });
+        var closed = false;
+        vm.CloseRequested += () => closed = true;
+        var seen = Watch(vm);
+        await vm.StartAsync();
+
+        Assert.All(seen, s => Assert.Null(s.Explanation)); // no permission is asked
+        Assert.Equal(["install"], installer.Calls);
+        Assert.Contains("na outra conta deixa de funcionar", vm.Screen.Warning);
+        Assert.Contains("O Claude está aberto", vm.Screen.Warning);
+        Assert.False(vm.Screen.IsPrimarySafe); // Enter does not take it
+        Assert.Equal(("Usar o botão nesta conta", "Deixar como está"), (vm.Screen.Primary!.Text, vm.Screen.Secondary!.Text));
+
+        await vm.RunCommand.ExecuteAsync((takes ? vm.Screen.Primary : vm.Screen.Secondary).Action);
+        Assert.Equal(takes ? ["install", "register"] : ["install"], installer.Calls);
+        Assert.Equal(!takes, closed);
+    });
+
+    [Fact]
+    public void Taking_the_button_says_that_Windows_will_ask()
+    {
+        var facts = Done with { Button = ButtonOwner.Another };
+        Assert.Contains("Windows PowerShell", InstallScreens.Installing(facts, isOnlyButton: true).Explanation);
+        Assert.Null(InstallScreens.Installing(facts).Explanation);
+        Assert.Null(InstallScreens.Installing(Done).Explanation);
     }
 
     [Fact]
-    public void Updating_says_that_the_button_stays_and_asks_no_permission()
+    public Task With_the_installed_program_open_it_asks_to_close_and_tries_again() => UiThread.Run(async () =>
     {
-        var screen = InstallScreens.Offer(new InstallFacts("1.8.0", true, "1.7.0", ButtonOwner.This));
-        Assert.Equal("Atualizar o PbiQuality de 1.7.0 para 1.8.0", screen.Title);
-        Assert.DoesNotContain(screen.Items, i => i.Contains("PowerShell"));
-        Assert.Contains(screen.Items, i => i.Contains("sem pedir administrador"));
+        var installer = new FakeInstaller { Facts = Done with { Installed = "1.7.0" }, Result = new(InstallOutcome.AppOpen) };
+        var vm = new InstallViewModel(installer, false, _ => { });
+        await vm.StartAsync();
+        Assert.Contains("Nada mudou", vm.Screen.Message);
+        await vm.RunCommand.ExecuteAsync(vm.Screen.Primary!.Action);
+        Assert.Equal(["install", "install"], installer.Calls);
+    });
+
+    [Fact]
+    public Task The_second_window_says_it_is_already_installing_and_looks_again() => UiThread.Run(async () =>
+    {
+        var installer = new FakeInstaller { Facts = First, FactsAfter = Done, Result = new(InstallOutcome.AlreadyInstalling) };
+        var vm = new InstallViewModel(installer, false, _ => { });
+        await vm.StartAsync();
+        Assert.Contains("já está sendo instalado", vm.Screen.Title);
+        await vm.RunCommand.ExecuteAsync(vm.Screen.Primary!.Action);
+        Assert.Equal(["install"], installer.Calls); // the other window has ended: there is nothing left to do
+        Assert.Equal("O PbiQuality 1.8.0 já está instalado", vm.Screen.Title);
+    });
+
+    [Fact]
+    public Task A_newer_version_that_arrived_meanwhile_gets_the_screen_of_always() => UiThread.Run(async () =>
+    {
+        var installer = new FakeInstaller { Facts = First, FactsAfter = Done with { Installed = "1.9.0" }, Result = new(InstallOutcome.NewerInstalled) };
+        var vm = new InstallViewModel(installer, false, _ => { });
+        await vm.StartAsync();
+        Assert.Equal("Já existe uma versão mais nova", vm.Screen.Title);
+    });
+
+    private static List<InstallScreen> Watch(InstallViewModel vm)
+    {
+        var seen = new List<InstallScreen>();
+        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.Screen)) seen.Add(vm.Screen); };
+        return seen;
     }
 
     [Fact]
     public void Taking_the_button_of_another_account_is_told_before()
     {
-        Assert.NotNull(InstallScreens.Offer(First with { Button = ButtonOwner.Another }).Warning);
         Assert.NotNull(InstallScreens.Offer(Done with { Button = ButtonOwner.Another }).Warning);
-        Assert.Null(InstallScreens.Offer(First).Warning);
+        Assert.Null(InstallScreens.Offer(Done with { Button = ButtonOwner.Nobody }).Warning);
     }
 
     [Fact]
@@ -83,7 +177,6 @@ public class InstallViewModelTests
         var installer = new FakeInstaller { Facts = First, FactsAfter = Done, Result = new(InstallOutcome.InstalledWithoutButton, Denied: true) };
         var vm = new InstallViewModel(installer, false, t => copied = t);
         await vm.StartAsync();
-        await vm.RunCommand.ExecuteAsync(InstallAction.Install);
         Assert.Equal(InstallAction.RegisterButton, vm.Screen.Primary!.Action);
 
         await vm.RunCommand.ExecuteAsync(vm.Screen.Extra!.Action);
@@ -96,16 +189,16 @@ public class InstallViewModelTests
     });
 
     [Fact]
-    public Task Using_without_installing_changes_nothing() => UiThread.Run(async () =>
+    public Task When_it_cannot_install_it_can_still_be_used() => UiThread.Run(async () =>
     {
-        var installer = new FakeInstaller { Facts = First };
+        var installer = new FakeInstaller { Facts = First, Result = new(InstallOutcome.Failed, Detail: "disco cheio") };
         var vm = new InstallViewModel(installer, false, _ => { });
         var used = false;
         vm.UseRequested += () => used = true;
         await vm.StartAsync();
         await vm.RunCommand.ExecuteAsync(vm.Screen.Secondary!.Action);
         Assert.True(used);
-        Assert.Empty(installer.Calls);
+        Assert.Equal(["install"], installer.Calls);
     });
 
     [Fact]
@@ -150,9 +243,9 @@ public class InstallViewModelTests
     [InlineData(false)]
     public Task An_error_nobody_foresaw_does_not_lock_the_window(bool removing) => UiThread.Run(async () =>
     {
-        var vm = new InstallViewModel(new FakeInstaller { Facts = Done, Error = new InvalidOperationException("inesperado") }, removing, _ => { });
+        var vm = new InstallViewModel(new FakeInstaller { Facts = removing ? Done : First, Error = new InvalidOperationException("inesperado") }, removing, _ => { });
         await vm.StartAsync();
-        await vm.RunCommand.ExecuteAsync(removing ? InstallAction.Remove : InstallAction.Install);
+        if (removing) await vm.RunCommand.ExecuteAsync(InstallAction.Remove);
         Assert.False(vm.Screen.IsBusy);
         Assert.Equal((ScreenTone.Error, "inesperado"), (vm.Screen.Tone, vm.Screen.Detail));
         Assert.False(vm.WasRemoved);
@@ -198,6 +291,21 @@ public class InstallViewModelTests
         Assert.Equal(ScreenTone.Warning, screen.Tone);
         Assert.Contains("Gerenciador de Credenciais", screen.Warning);
         Assert.Contains("a conta também continua", InstallScreens.AfterRemoval(new RemoveResult(RemoveOutcome.Removed, [], GitHubKept: true), erased: false, ButtonOwner.This).Message);
+    }
+
+    [Fact]
+    public void What_is_kept_of_Claude_is_told_before_and_after()
+    {
+        var data = new StoredData(0, 0, 0, 0, 0, HasClaudeBlocked: true, HasClaudeAuthorization: true);
+        Assert.Equal("Apagar também os meus dados: lista dos relatórios em que o Claude não liga", InstallScreens.OfferRemoval(data, ButtonOwner.This).DataChoice);
+        Assert.Contains("autorização do Claude também sai", InstallScreens.OfferRemoval(data, ButtonOwner.This).Message);
+        Assert.Contains("em que o Claude não liga também some", InstallScreens.ErasingWarning(data));
+        Assert.Contains("autorização do Claude foi apagada", InstallScreens.AfterRemoval(new(RemoveOutcome.Removed, [], ClaudeForgotten: true), false, ButtonOwner.This).Message);
+
+        var none = new StoredData(0, 0, 0, 0, 0, HasClaudeAuthorization: true); // it is not a choice
+        Assert.Null(InstallScreens.OfferRemoval(none, ButtonOwner.This).DataChoice);
+        Assert.DoesNotContain("autorização", InstallScreens.OfferRemoval(new(1, 0, 0, 0, 0), ButtonOwner.This).Message);
+        Assert.DoesNotContain("autorização", InstallScreens.AfterRemoval(new(RemoveOutcome.Removed, []), false, ButtonOwner.This).Message);
     }
 
     private sealed class FakeInstaller : IInstaller

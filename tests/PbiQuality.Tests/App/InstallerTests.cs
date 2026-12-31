@@ -62,7 +62,8 @@ public sealed class InstallerTests : IDisposable
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
-    private Installer Installer(string? source = null) => new(_paths, source ?? _source, "1.8.0", [1, 2, 3], _windows, _remote, Bridge());
+    private Installer Installer(string? source = null) => new(_paths, source ?? _source, "1.8.0", [1, 2, 3], _windows, _remote, Bridge()) { Wait = time => { _windows.Did.Enqueue("reading " + time.TotalSeconds); return _reading; } };
+    private Task _reading = Task.CompletedTask;
     private string? _bridge = "ponte 1.8.0";
     private bool _brokenBridge;
     private ClaudeBridge Bridge() => new(_paths, "1.8.0", () => _brokenBridge ? new BrokenStream() : _bridge is null ? null : new MemoryStream(Encoding.UTF8.GetBytes(_bridge)));
@@ -121,14 +122,145 @@ public sealed class InstallerTests : IDisposable
     }
 
     [Fact]
-    public async Task A_button_of_another_account_is_registered_again()
+    public async Task The_button_of_another_account_is_only_taken_when_asked()
     {
         PutOldVersion(withButton: false);
         PutButton(@"C:\Users\outra\AppData\Local\PbiQuality\app\PbiQuality.exe");
         Assert.Equal(ButtonOwner.Another, Installer().ReadFacts().Button);
 
-        Assert.Equal(InstallOutcome.Installed, (await Install()).Outcome);
+        Assert.Equal(InstallOutcome.ButtonOfAnother, (await Install()).Outcome);
+        Assert.Equal("1.8.0", File.ReadAllText(_paths.Exe));
+        Assert.Equal(ButtonOwner.Another, Installer().ReadFacts().Button);
+        Assert.Empty(_windows.Scripts);
+
+        Assert.Equal(InstallOutcome.Installed, (await Installer().RegisterButtonAsync(new Steps(_steps))).Outcome);
         Assert.Equal(ButtonOwner.This, Installer().ReadFacts().Button);
+    }
+
+    [Fact]
+    public async Task Windows_only_asks_after_the_time_to_read_why()
+    {
+        var read = new TaskCompletionSource();
+        _reading = read.Task;
+        var installing = Install();
+        await UiThread.Until(() => _steps.Count == 2); // copied, and about to ask
+        Assert.Equal("1.8.0", File.ReadAllText(_paths.Exe));
+        await Task.Delay(100);
+        Assert.Equal(["reading 4"], _windows.Did);
+
+        read.SetResult();
+        Assert.Equal(InstallOutcome.Installed, (await installing).Outcome);
+        Assert.Equal(["reading 4", "permission"], _windows.Did);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Without_a_permission_to_ask_nobody_waits(bool isMine)
+    {
+        PutOldVersion(withButton: isMine);
+        if (!isMine) PutButton(@"D:\outra\PbiQuality.exe");
+        _reading = new TaskCompletionSource().Task; // it never ends
+        await Install().WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.Equal("1.8.0", File.ReadAllText(_paths.Exe));
+        Assert.DoesNotContain("permission", _windows.Did);
+    }
+
+    [Fact]
+    public async Task A_damaged_program_is_replaced()
+    {
+        PutOldVersion();
+        _windows.Unreadable = true;
+        Assert.Equal(InstallOutcome.Installed, (await Install()).Outcome);
+        Assert.Equal("1.8.0", File.ReadAllText(_paths.Exe));
+    }
+
+    [Fact]
+    public async Task A_newer_version_is_never_replaced_even_when_it_arrived_after_the_window_looked()
+    {
+        PutOldVersion();
+        File.WriteAllText(_paths.Exe, "1.9.0");
+        Assert.Equal(InstallOutcome.NewerInstalled, (await Install()).Outcome);
+        Assert.Equal("1.9.0", File.ReadAllText(_paths.Exe));
+        AssertNothingLeftOver();
+    }
+
+    [Fact]
+    public async Task Two_windows_never_install_nor_remove_at_the_same_time()
+    {
+        PutOldVersion(withButton: false);
+        var claude = PutData("claude", "a.json");
+        var read = new TaskCompletionSource();
+        _reading = read.Task;
+        var first = Install();
+        await UiThread.Until(() => _steps.Count == 2);
+        File.WriteAllText(_paths.Exe + ".anterior", "do primeiro"); // the second would delete it
+
+        var second = Installer();
+        Assert.Equal(InstallOutcome.AlreadyInstalling, (await second.InstallAsync(new Steps([]))).Outcome);
+        Assert.Equal(InstallOutcome.AlreadyInstalling, (await second.RegisterButtonAsync(new Steps([]))).Outcome);
+        Assert.Equal(RemoveOutcome.AlreadyInstalling, (await second.RemoveAsync(true, new Steps([]))).Outcome);
+        Assert.True(File.Exists(_paths.Exe + ".anterior") && File.Exists(_paths.Bridge) && File.Exists(claude));
+        Assert.Empty(_windows.Scripts);
+
+        read.SetResult();
+        Assert.Equal(InstallOutcome.Installed, (await first).Outcome);
+        Assert.False(File.Exists(_paths.Lock)); // it leaves with the window that had it
+        Assert.Equal(InstallOutcome.Installed, (await second.InstallAsync(new Steps([]))).Outcome);
+    }
+
+    [Fact]
+    public async Task What_a_power_cut_left_does_not_lock_the_next_installation()
+    {
+        PutData("", "install.lock");
+        Assert.Equal(InstallOutcome.Installed, (await Install()).Outcome);
+        Assert.False(File.Exists(_paths.Lock));
+    }
+
+    [Fact]
+    public async Task A_folder_that_cannot_be_written_is_a_failure_and_not_another_installation()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_paths.DataFolder)!);
+        File.WriteAllText(_paths.DataFolder, "um arquivo no lugar da pasta");
+        var result = await Install();
+        Assert.Equal(InstallOutcome.Failed, result.Outcome);
+        Assert.NotNull(result.Detail);
+        Assert.Equal(InstallOutcome.InstalledWithoutButton, (await Installer().RegisterButtonAsync(new Steps(_steps))).Outcome);
+        Assert.Equal(RemoveOutcome.Failed, (await Remove(erase: false)).Outcome);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Removing_always_forgets_the_authorization_of_Claude_and_only_with_the_data_the_blocked_reports(bool erase)
+    {
+        await Install();
+        var (authorization, blocked) = (PutData("claude", "a.json"), PutData("claude-blocked", "b.json"));
+        Assert.Equal(new StoredData(0, 0, 0, 0, 0, HasClaudeBlocked: true, HasClaudeAuthorization: true), Installer().CountData());
+
+        _windows.Deny = true;
+        Assert.Equal((RemoveOutcome.Denied, false), await Outcome());
+        Assert.True(File.Exists(authorization) && File.Exists(blocked)); // nothing was removed
+
+        _windows.Deny = false;
+        Assert.Equal((RemoveOutcome.Removed, true), await Outcome());
+        Assert.False(Directory.Exists(Path.GetDirectoryName(authorization)));
+        Assert.Equal(!erase, File.Exists(blocked));
+
+        async Task<(RemoveOutcome, bool)> Outcome() { var result = await Remove(erase); return (result.Outcome, result.ClaudeForgotten); }
+    }
+
+    [Fact]
+    public async Task An_authorization_of_Claude_that_stayed_is_told()
+    {
+        await Install();
+        var authorization = PutData("claude", "a.json");
+        using (new FileStream(authorization, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var result = await Remove(erase: false);
+            Assert.Equal([Path.GetDirectoryName(authorization)!], result.DataLeft);
+            Assert.False(result.ClaudeForgotten);
+        }
     }
 
     [Fact]
@@ -690,19 +822,22 @@ public sealed class InstallerTests : IDisposable
     private sealed class FakeWindows(InstallPaths paths) : IWindowsSteps
     {
         public Action? OnPermission;
-        public bool Deny, Open, IgnoreScripts, RegistryError;
+        public bool Deny, Open, IgnoreScripts, RegistryError, Unreadable;
+        /// <summary>In the order it happened.</summary>
+        public System.Collections.Concurrent.ConcurrentQueue<string> Did { get; } = [];
         public UninstallEntry? Entry;
         public string? FolderOnExit;
         public List<string> Scripts { get; } = [];
 
         public bool IsElevated => false;
-        public string? VersionOf(string exe) => File.Exists(exe) ? File.ReadAllText(exe) : null;
+        public string? VersionOf(string exe) => File.Exists(exe) && !Unreadable ? File.ReadAllText(exe) : null;
         public bool IsOpenElsewhere(string exe) => Open;
         public bool IsPowerBiOpen() => false;
         void IWindowsSteps.Open(string exe) { }
 
         public Task<ElevatedResult> RunAsAdministratorAsync(string script)
         {
+            Did.Enqueue("permission");
             OnPermission?.Invoke();
             if (Deny) return Task.FromResult(new ElevatedResult(true, "cancelada"));
             Scripts.Add(script);

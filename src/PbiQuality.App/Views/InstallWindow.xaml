@@ -65,6 +65,12 @@
                 <ui:TextBlock FontTypography="Body" TextWrapping="Wrap" Margin="0,8,0,16" Text="{Binding Screen.Message, NotifyOnTargetUpdated=True}"
                               AutomationProperties.LiveSetting="Polite" TargetUpdated="OnLiveTextUpdated" />
 
+                <DockPanel Margin="0,0,0,12" Visibility="{Binding Screen.Explanation, Converter={StaticResource EmptyToCollapsed}}">
+                    <ui:SymbolIcon DockPanel.Dock="Left" Symbol="Info24" FontSize="20" Margin="0,0,12,0" VerticalAlignment="Top"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <ui:TextBlock FontTypography="BodyStrong" TextWrapping="Wrap" Text="{Binding Screen.Explanation, NotifyOnTargetUpdated=True}"
+                                  AutomationProperties.LiveSetting="Polite" TargetUpdated="OnLiveTextUpdated" />
+                </DockPanel>
                 <ui:InfoBar Severity="Warning" IsOpen="True" IsClosable="False" Margin="0,0,0,12" Message="{Binding Screen.Warning}"
                             Visibility="{Binding Screen.Warning, Converter={StaticResource EmptyToCollapsed}}" />
                 <ItemsControl ItemsSource="{Binding Screen.Items}" Focusable="False">
