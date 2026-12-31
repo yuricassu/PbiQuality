@@ -133,11 +133,14 @@ public static class ProjectTextMask
     /// <summary>definition/tables/pwd=S3gredo.tmdl. A sign that a file name cannot have is written as in an address.</summary>
     private static string PathOf(string path, KnownSecrets? known, CancellationToken ct)
     {
-        return string.Join('/', path.Split('/').Select(PartOf));
+        var parts = path.Split('/');
+        return string.Join('/', parts.Select((part, i) => PartOf(part, isFile: i == parts.Length - 1)));
 
-        string PartOf(string part)
+        string PartOf(string part, bool isFile)
         {
-            var name = Path.GetFileNameWithoutExtension(part);
+            // What comes after the last dot of a folder may be the end of the password.
+            var hasKind = isFile || part.EndsWith(".SemanticModel", StringComparison.OrdinalIgnoreCase) || part.EndsWith(".Report", StringComparison.OrdinalIgnoreCase);
+            var name = hasKind ? Path.GetFileNameWithoutExtension(part) : part;
             return Has(name) || (name.Contains('%') && Has(Uri.UnescapeDataString(name))) ? Masked.Dots + part[name.Length..] : part;
         }
 

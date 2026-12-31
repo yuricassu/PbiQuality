@@ -77,6 +77,8 @@ internal static partial class Secrets
         AddLogins(text, found);
         if (!MayHave(text)) return found;
         AddAddresses(text, found, ct);
+        foreach (var match in SqlPassword().Matches(text).Concat(SinglePair().Matches(text)))
+            if (match.Groups["value"] is var value && IsValue(WithoutScheme(value.Value), isMask: true)) found.Add(new SecretSpan(value.Index, value.Index + value.Length, WithoutScheme(value.Value)));
         if (HeaderValue().IsMatch(text)) found.Add(new SecretSpan(0, text.Length, WithoutScheme(text)));
         if (SqlStart().IsMatch(text))
         {
@@ -224,7 +226,7 @@ internal static partial class Secrets
             ct.ThrowIfCancellationRequested();
             var value = match.Groups["value"];
             var word = value.Value.TrimEnd('.', ',', ')', ']', ':', '!', '?');
-            if (word is [Masked.Dot, ..]) continue; // in the last check: what comes after the dots was already looked at
+            if (word.StartsWith(Masked.Dots, StringComparison.Ordinal)) continue; // in the last check: what comes after the dots was already looked at
             // With an open bracket it is code, and an address is not a password.
             if (word.Contains('(') || IsAddress(word) || !IsValue(text, value, isMask: true) || !IsValue(word, isMask: true)) continue;
             if (!IsLikely(match.Groups[1].Value, word, isAfterSign: false)) continue;

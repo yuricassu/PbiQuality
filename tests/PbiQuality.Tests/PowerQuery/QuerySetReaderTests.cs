@@ -186,11 +186,18 @@ public class QuerySetReaderTests
     [InlineData("select 1 -- d'agua\nfrom openrowset('p', 'Server=x;Pwd=Zq7-Lamb9', 'q')", true)]
     [InlineData("-- dsn=x;pwd=Zq7-Lamb9\nselect 1", true)]
     [InlineData("-- d'agua\nselect * from openrowset('p', 'Server=x;Pwd=Zq7-Lamb9', 'q')", true)]
+    [InlineData("OPEN SYMMETRIC KEY k DECRYPTION BY PASSWORD = 'Zq7-Lamb9'; SELECT 1", true)]
+    [InlineData("CREATE LOGIN a WITH PASSWORD = 'Zq7-Lamb9'", true)]
+    [InlineData("OPEN SYMMETRIC KEY k DECRYPTION BY PASSWORD = '<senha>'", false)]
+    [InlineData("select 1 from t where senha = 'x1' and password = 'y2'", false)]
+    [InlineData("{'user': 'ana', 'password': 'Zq7-Lamb9'}", true)]
+    [InlineData("{'user': 'ana', 'password': '@p'}", false)]
     public void In_sql_only_a_connection_is_a_secret(string sql, bool isSecret) =>
         Assert.Equal(isSecret, QuerySetReader.Read([new QueryText("a", Let($"Sql.Database(\"s\", \"b\", [Query=\"{sql}\"])"))])[0].Hits.Any(h => h.Kind == QueryHitKind.Secret));
 
     [Theory]
     [InlineData("dsn=x;pwd=$", "senha", "9")]
+    [InlineData("", "/* ", "")]
     [InlineData("-- a", ";pwd=t.token", "\nselect 1")]
     public void No_text_takes_forever(string start, string piece, string end)
     {
