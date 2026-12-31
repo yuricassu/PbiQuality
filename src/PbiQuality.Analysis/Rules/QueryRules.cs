@@ -49,7 +49,7 @@ public sealed class SecretInQuery() : QueryRule(QueryHitKind.Secret)
         "Quem recebe o arquivo, ou vê o repositório do projeto, consegue ler a senha. A ferramenta procura as formas mais comuns: não encontrar outra não garante que não haja.",
         "Troque a senha no sistema de origem: ela continua nas cópias do arquivo e no histórico do git, mesmo depois de apagada. Depois, tire-a da consulta e use as credenciais em Arquivo › Opções e configurações › Configurações da fonte de dados.",
         Population: RulePopulation.Queries, ReadsQueries: true,
-        Revision: 2); // 1: up to 2.2.2, not in the options and description of a query, in less of a comment, nor in all of an incremental refresh
+        Revision: 3); // 2: up to 3.0.0, a password that starts with one of @ $ : ? < [ was taken for a placeholder. 1: up to 2.2.2, not in the options and description of a query, in less of a comment, nor in all of an incremental refresh
 
     protected override string Say(QueryHit hit) => string.Join(" ", new[]
     {

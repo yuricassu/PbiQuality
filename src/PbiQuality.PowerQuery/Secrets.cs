@@ -8,7 +8,8 @@ namespace PbiQuality.PowerQuery;
 /// </summary>
 internal static partial class Secrets
 {
-    private const string Names = "password|passwd|pwd|senha|secret|client[_-]?secret|api[_-]?key|x-api-key|access[_-]?token|auth[_-]?token|token|subscription-key|account[_-]?key|sig";
+    private const string Names = "password|passwd|pwd|senha|secret|client[_-]?secret|api[_-]?key|x-api-key|access[_-]?token|auth[_-]?token|token|subscription-key|account[_-]?key|sig|"
+        + "passphrase|refresh[_-]?token|private[_-]?token|shared[_-]?access[_-]?key";
 
     /// <summary>name=value in a connection text or in the query of an address.</summary>
     [GeneratedRegex(@"(^|[;?&])\s*(" + Names + @")\s*=\s*(?<value>[^;&\s]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -42,10 +43,29 @@ internal static partial class Secrets
     [GeneratedRegex(@"^(bearer|basic|token|apikey)(\s+|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Scheme();
 
-    /// <summary>Stands for a value that is not there: @p, ?, :p, {0}, ****, &lt;senha&gt;, xxx, SUA_SENHA.</summary>
-    [GeneratedRegex(@"^(['""]?[@:?$<\[].*|\{(\d*|password|pwd|senha|token)\}|%\w+%|[*.•]+|x{3,}|null|true|false|(your|sua|seu|minha|my)[ _-]\w+|password|senha|token|secret|bearer|basic|api[_-]?key|\d)$",
+    /// <summary>
+    /// Stands for a value that is not there, and only when all of it does: ?, @p, :p1, {0}, {senha}, &lt;sua senha&gt;, [senha], ${senha}, %SENHA%, ****, xxx,
+    /// null, SUA_SENHA. A password may well start with one of these signs: $3nh4Forte!, @Dm1n2024, &lt;abc.
+    /// </summary>
+    [GeneratedRegex(@"^['""]?(\?|[@:][\p{L}_]+\d*|\{(\d*|password|pwd|senha|token)\}|<[^<>]*>|\[[^\[\]]*\]|\$\{[^{}]*\}|%\w+%|[*.•]+|x{3,}|null|true|false|(your|sua|seu|minha|my)[ _-]\p{L}[\p{L} _-]*)['""]?$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Placeholder();
+
+    /// <summary>Words that explain the place of a value, and could still be a bad password: the rules let them be, the mask does not.</summary>
+    [GeneratedRegex(@"^(password|senha|token|secret|bearer|basic|api[_-]?key|\d)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex OnlyWord();
+
+    /// <summary>
+    /// Other ways to write a place: $senha, $1, :1, $(senha), $env:SENHA, &lt;&lt;senha&gt;&gt;, @senha2_prod, the #{0} and #[Senha] of Text.Format, the % of a LIKE.
+    /// Of a "$", only the name of a secret, without numbers: $enha and $senha2024 may be passwords. The mask hides all of them.
+    /// </summary>
+    [GeneratedRegex(@"^['""]?(\$[\p{L}_]*(senha|password|passwd|pwd|secret|token|api_?key)[\p{L}_]*|[$:]\d{1,2}|\$\([\w.:\- ]+\)|\$env:\w+|<<[^<>]*>>|[@:](senha|password|passwd|pwd|secret|token|api_?key)\w*|#\{[^{}]*\}|#\[[^\[\]]*\]|%)['""]?$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex OtherPlaceholder();
+
+    /// <summary>@Admin2024 has the form of a name, and the one of a password.</summary>
+    [GeneratedRegex(@"^['""]?[@:][\p{L}_]+\d{3,}['""]?$", RegexOptions.CultureInvariant)]
+    private static partial Regex LooseName();
 
     [GeneratedRegex(@"[A-ZÀ-Þ]+(?![a-zß-ÿ])|[A-ZÀ-Þ]?[a-zß-ÿ]+", RegexOptions.CultureInvariant)]
     private static partial Regex Word();
@@ -53,41 +73,92 @@ internal static partial class Secrets
     private static readonly HashSet<string> FieldNames = new(StringComparer.Ordinal)
     {
         "password", "passwd", "pwd", "senha", "secret", "clientsecret", "apikey", "xapikey", "token", "accesstoken", "authtoken", "xauthtoken",
+        "passphrase", "refreshtoken", "privatetoken", "sharedaccesskey",
         "authorization", "subscriptionkey", "ocpapimsubscriptionkey", "xfunctionskey", "accountkey",
     };
 
-    private static bool IsValue(string value) => value.Trim() is { Length: > 0 } v && !Placeholder().IsMatch(v);
+    /// <param name="isMask">To hide it: in doubt, it is a secret. Without this, to tell the user that there is one.</param>
+    private static bool IsValue(string value, bool isMask = false) =>
+        value.Trim() is { Length: > 0 } v && (isMask ? !Placeholder().IsMatch(v) || LooseName().IsMatch(v) : !Placeholder().IsMatch(v) && !OnlyWord().IsMatch(v) && (v.Length > MaxPassword || !OtherPlaceholder().IsMatch(v)));
+
+    /// <summary>The same for a piece of a text. The searches end a value at a space or a comma: "&lt;sua senha&gt;" and "[senha]" go on after it.</summary>
+    private static bool IsValue(string text, Group value, bool isMask = false)
+    {
+        if (!IsValue(value.Value, isMask)) return false;
+        var rest = text.AsSpan(value.Index, Math.Min(MaxPassword, text.Length - value.Index));
+        var close = rest switch
+        {
+            ['<', '<', ..] => ">>",
+            ['<', ..] => ">",
+            ['[', ..] or ['#', '[', ..] => "]",
+            ['$' or '#', '{', ..] => "}",
+            ['$', '(', ..] => ")",
+            _ => "",
+        };
+        var length = close.Length == 0 ? 0 : rest.IndexOf(close, StringComparison.Ordinal) + close.Length;
+        if (length <= value.Length) return true;
+        var after = value.Index + length;
+        return (after < text.Length && !char.IsWhiteSpace(text[after]) && !";&\"',)]*@".Contains(text[after])) || IsValue(text.Substring(value.Index, length), isMask);
+    }
 
     /// <summary>Whether a text of the query has a secret inside it.</summary>
     public static SecretPlace? InText(string text)
     {
-        if (UserInAddress().Match(text) is { Success: true } user && IsValue(user.Groups["value"].Value)) return SecretPlace.Address;
+        if (UserInAddress().Match(text) is { Success: true } user && IsValue(text, user.Groups["value"])) return SecretPlace.Address;
         if (LongKey().IsMatch(text)) return SecretPlace.Address;
         if (HeaderValue().IsMatch(text)) return SecretPlace.Field;
-        if (SqlStart().IsMatch(text)) return null; // senha = @p, token = t.token
-        return Pair().Matches(text).FirstOrDefault(p => IsValue(p.Groups["value"].Value)) is not { } pair ? null
+        // senha = @p, token = t.token are not a secret; a connection written inside of the command is.
+        var sql = WithoutSqlComments(text);
+        if (SqlStart().IsMatch(sql))
+        {
+            // A connection written in the comment that comes first; "token=t.token" there is still a command.
+            var isInFirst = !SqlStart().IsMatch(text) && SqlCommentOrText().Matches(text).Select(c => c.Value).Any(c => c[0] != '\'' && Pair().Matches(c).Any(p => IsValue(c, p.Groups["value"]) && !IsColumn(p.Groups["value"].Value)));
+            return isInFirst || SqlText().Matches(sql).Any(q => q.Value.Contains(';') && HasPair(q.Groups["text"].Value)) ? SecretPlace.ConnectionText : null;
+        }
+        return Pair().Matches(text).FirstOrDefault(p => IsValue(text, p.Groups["value"])) is not { } pair ? null
             : pair.Groups[1].Value is "?" or "&" || text.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? SecretPlace.Address
             : SecretPlace.ConnectionText;
     }
+
+    private static bool HasPair(string text) => Pair().Matches(text).Any(p => IsValue(text, p.Groups["value"]));
+
+    /// <summary>A quote in a comment does not start a text, nor "--" in a text a comment.</summary>
+    [GeneratedRegex(@"'(?>(?:[^']|'')*)'|--[^\r\n]*|/\*(?>(?:[^*]|\*(?!/))*)\*/", RegexOptions.CultureInvariant)]
+    private static partial Regex SqlCommentOrText();
+
+    /// <summary>With spaces in the place of the comments: what is left is where it was.</summary>
+    private static string WithoutSqlComments(string text) =>
+        text.Contains("--", StringComparison.Ordinal) || text.Contains("/*", StringComparison.Ordinal)
+            ? SqlCommentOrText().Replace(text, m => m.Value[0] == '\'' ? m.Value : new string(' ', m.Length)) : text;
+
+    /// <summary>t.token, u.[Senha].</summary>
+    private static bool IsColumn(string value) => value.LastIndexOf('.') is > 0 and var dot
+        && FieldNames.Contains(new string(value[(dot + 1)..].Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant());
+
+    /// <summary>A text of SQL, where '' is a quote.</summary>
+    [GeneratedRegex(@"'(?<text>(?>(?:[^']|'')*))'", RegexOptions.CultureInvariant)]
+    private static partial Regex SqlText();
 
     /// <summary>Whether this text, encoded for a Basic header, has the password written in it.</summary>
     public static bool IsUserAndPassword(string text) => UserAndPassword().Match(text) is { Success: true } m && IsValue(m.Groups["value"].Value);
 
     /// <summary>Whether this fixed value was given to a field or step with the name of a secret.</summary>
-    public static bool IsInField(string name, string value) =>
+    public static bool IsInField(string name, string value, bool isMask = false) =>
         LongKey().IsMatch($"?{name}={value}") ||
-        FieldNames.Contains(new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant())
+        (FieldNames.Contains(new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant()) || (isMask && IsCompoundName(name)))
         && !(IsNumber(value) && name.EndsWith("token", StringComparison.OrdinalIgnoreCase))
-        && IsValue(Scheme().Replace(value.Trim(), "")) && !IsAddress(value);
+        && IsValue(Scheme().Replace(value.Trim(), ""), isMask) && !IsAddress(value);
 
     /// <summary>Whether a parameter with this name (SenhaApi, api_token) and this fixed value keeps a secret.</summary>
-    public static bool IsInParameter(string name, string value)
+    public static bool IsInParameter(string name, string value, bool isMask = false)
     {
         var words = Word().Matches(name).Select(w => w.Value.ToLowerInvariant()).ToList();
-        var isSecret = words.Any(w => w is "senha" or "password" or "passwd" or "pwd" or "secret" or "token" or "apikey")
+        var isSecret = words.Any(w => w is "senha" or "password" or "passwd" or "pwd" or "secret" or "token" or "apikey" or "passphrase")
             || words.Zip(words.Skip(1)).Any(p => p is ("api", "key") or ("access", "key") or ("chave", "api") or ("account", "key"));
+        // ChaveAcesso is not here: in Brazil, it is the number printed on every invoice.
         if (IsNumber(value) && words.Contains("token")) return false; // PageToken, TokenExpiracaoDias
-        return isSecret && IsValue(Scheme().Replace(value.Trim(), "")) && !IsAddress(value);
+        isSecret |= isMask && IsCompoundName(name);
+        return isSecret && IsValue(Scheme().Replace(value.Trim(), ""), isMask) && !IsAddress(value);
     }
 
     /// <param name="names">The queries of the model: "api_key=ChaveApi" only says which parameter is used.</param>
@@ -95,7 +166,7 @@ internal static partial class Secrets
         IsInFreeText(comment, CommentPair().Matches(comment), names);
 
     private static bool IsInFreeText(string text, IEnumerable<Match> pairs, IReadOnlySet<string> names) =>
-        Loose().Matches(text).Concat(pairs).Select(m => Scheme().Replace(m.Groups["value"].Value, "")).Any(v => IsValue(v) && !names.Contains(v));
+        Loose().Matches(text).Concat(pairs).Any(m => IsValue(text, m.Groups["value"]) && Scheme().Replace(m.Groups["value"].Value, "") is var v && IsValue(v) && !names.Contains(v));
 
     /// <summary>Whether a free text about the query (its description) has a secret.</summary>
     public static bool InNote(string text, IReadOnlySet<string> names) => 
