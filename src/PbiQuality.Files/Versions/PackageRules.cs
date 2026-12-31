@@ -97,7 +97,7 @@ internal static class PackageRules
         return null;
     }
 
-    private static string? PathProblem(IEnumerable<string> paths)
+    public static string? PathProblem(IEnumerable<string> paths)
     {
         // How each file and each folder is written. For Windows, two spellings that differ only in case are the same one.
         var seen = new Dictionary<string, (string Path, bool IsFile)>(StringComparer.OrdinalIgnoreCase);

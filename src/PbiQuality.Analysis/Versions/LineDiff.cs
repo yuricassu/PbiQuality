@@ -63,7 +63,7 @@ public sealed record LineDiff(IReadOnlyList<LineChange> Changes, bool IsWhole)
                 var y = x - k;
                 while (x < a.Length && y < b.Length && x >= 0 && y >= 0 && a[x] == b[y]) (x, y) = (x + 1, y + 1);
                 reach[zero + k] = x;
-                if (x >= a.Length && y >= b.Length) return Back(rounds, k, d, a.Length, b.Length, offset);
+                if (x >= a.Length && y >= b.Length) return Back(rounds, k, d, offset);
             }
             rounds.Add(reach[(zero - d)..(zero + d + 1)]);
         }
@@ -72,14 +72,14 @@ public sealed record LineDiff(IReadOnlyList<LineChange> Changes, bool IsWhole)
 
     private static bool IsDown(int[] reach, int zero, int k, int d) => k == -d || (k != d && reach[zero + k - 1] < reach[zero + k + 1]);
 
-    private static List<LineChange> Back(List<int[]> rounds, int k, int d, int x, int y, int offset)
+    private static List<LineChange> Back(List<int[]> rounds, int k, int d, int offset)
     {
         var changes = new List<LineChange>();
         for (; d > 0; d--)
         {
             // Round d - 1 has the diagonals from -(d - 1) to d - 1.
             var previous = rounds[d - 1];
-            var isDown = k == -d || (k != d && previous[k - 1 + d - 1] < previous[k + 1 + d - 1]);
+            var isDown = IsDown(previous, d - 1, k, d);
             k += isDown ? 1 : -1;
             var fromX = previous[k + d - 1];
             var fromY = fromX - k;

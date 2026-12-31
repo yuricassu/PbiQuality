@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.IO.Compression;
 
 namespace PbiQuality.Files.Versions;
@@ -6,6 +7,9 @@ namespace PbiQuality.Files.Versions;
 public sealed record CopySource(CopyKind Kind, IReadOnlyList<CopyFile> Files)
 {
     public long Size => Files.Sum(f => f.Length);
+
+    /// <summary>What <see cref="ProjectArchive.Of"/> was asked for, to look at the same place again.</summary>
+    internal string? Origin { get; init; }
 }
 
 public sealed record CopyFile(string Path, string Entry, long Length, DateTime SavedAt)
@@ -53,7 +57,7 @@ public static class ProjectArchive
         // Links are not followed: they may lead out of the project, or back to it.
         var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = false };
         foreach (var folder in folders) files.AddRange(Directory.EnumerateFiles(folder, "*", options).Where(f => !IsLeftOut(Path.GetRelativePath(folder, f))));
-        return new CopySource(CopyKind.Project, files.Select(f => CopyFile.Of(f, Path.GetRelativePath(root, f).Replace('\\', '/'))).ToList());
+        return new CopySource(CopyKind.Project, files.Select(f => CopyFile.Of(f, Path.GetRelativePath(root, f).Replace('\\', '/'))).ToList()) { Origin = path };
     }
 
     /// <summary>The data of the tables, what is only of this computer, and queries not applied yet: nobody looked for a password in those.</summary>
@@ -165,8 +169,10 @@ public static class ProjectArchive
                 f => new FileStream(f.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), null, cancellationToken);
         }
         catch (Exception ex) when (ex is InvalidDataException or FileNotFoundException or DirectoryNotFoundException) { throw new FilesChangedException(); }
-        if (!source.Files.All(f => f.IsSame())) throw new FilesChangedException();
-        return code;
+        // Also a file that is new, or gone, since the list was made.
+        static IEnumerable<CopyFile> Shown(CopySource files) => files.Files.Where(f => PackageRules.IsAllowed(f.Entry));
+        var isSame = source.Origin is { } origin ? Shown(Of(origin)).SequenceEqual(Shown(source)) : Shown(source).All(f => f.IsSame());
+        return isSame ? code : throw new FilesChangedException();
     }
 
     /// <summary>All or nothing: what was made here goes away when it fails, and only that.</summary>
@@ -239,14 +245,19 @@ public static class ProjectArchive
 
     internal static void Copy(Stream from, Stream to, Copied copied, CancellationToken cancellationToken)
     {
-        var buffer = new byte[BufferSize];
-        while (true)
+        // A project has thousands of small files: one buffer for all.
+        var buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var read = from.Read(buffer);
-            if (read == 0) return;
-            to.Write(buffer, 0, read);
-            copied(buffer.AsSpan(0, read));
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var read = from.Read(buffer);
+                if (read == 0) return;
+                to.Write(buffer, 0, read);
+                copied(buffer.AsSpan(0, read));
+            }
         }
+        finally { ArrayPool<byte>.Shared.Return(buffer, clearArray: true); }
     }
 }

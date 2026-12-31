@@ -79,6 +79,17 @@ public class LineDiffTests
     public void A_file_that_comes_or_goes_whole_has_no_limit() => Assert.False(LineDiff.Of([], Enumerable.Range(0, 50_000).Select(i => $"{i}").ToArray()).IsWhole);
 
     [Fact]
+    public void A_large_file_is_told_line_by_line()
+    {
+        var before = Enumerable.Range(0, 100_000).Select(i => i % 5 == 0 ? "}" : i % 7 == 0 ? "" : $"{i}").ToArray();
+        var after = before.Select((l, i) => i % 101 == 1 ? "novo" : l).ToArray();
+        var diff = LineDiff.Of(before, after);
+        Assert.False(diff.IsWhole);
+        Assert.Equal((991, 991), (diff.Removed, diff.Added));
+        Assert.True(LineDiff.Of(["a", "meio"], [.. Enumerable.Repeat("x", 1500), "meio", .. Enumerable.Repeat("y", 1500)]).IsWhole);
+    }
+
+    [Fact]
     public void Can_be_canceled() =>
         Assert.Throws<OperationCanceledException>(() => LineDiff.Of(["a", "b"], ["c", "d"], new CancellationToken(canceled: true)));
 }

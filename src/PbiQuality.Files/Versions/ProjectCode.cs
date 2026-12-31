@@ -14,7 +14,7 @@ public enum CodeFileKind
     Unreadable,
 }
 
-/// <param name="Path">With "/". See <see cref="ProjectCode.NamedLike"/>.</param>
+/// <param name="Path">With "/", once in each side whatever the case. See <see cref="ProjectCode.NamedLike"/>.</param>
 /// <param name="Text">Exactly as in the file, also the byte order mark and the ends of the lines; only for <see cref="CodeFileKind.Text"/>.
 /// It has the queries, maybe with passwords: it only goes to the part that hides them.</param>
 /// <param name="Print">Of the content when there is no text, to tell whether it changed. Only for memory.</param>
@@ -71,6 +71,11 @@ public sealed record ProjectCode(IReadOnlyList<CodeFile> Files, int LeftOut)
     {
         var allowed = files.Where(f => PackageRules.IsAllowed(about(f).Path)).ToList();
         if (allowed.Count > PackageRules.MaxFiles) throw new VersionException($"São mais de {PackageRules.MaxFiles / 1000} mil arquivos: o código não pode ser comparado.");
+        // Each path once, whatever the case: the two sides are put together by it. A copy may have been changed by anyone.
+        var places = allowed.Select(f => PackageRules.PlaceOf(about(f).Path)!.Value).ToLookup(p => p.Part, p => p.Folder);
+        if (PackageRules.PathProblem(allowed.Select(f => about(f).Path)) is { } problem) throw new VersionException($"O código não pode ser comparado: {problem}");
+        if (places[PackagePart.Project].Count() > 1 || places.Any(p => p.Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)) throw new VersionException("O código não pode ser comparado: há mais de um projeto nos arquivos.");
+        if (!places.Contains(PackagePart.Model)) throw new VersionException("O código não pode ser comparado: o modelo não está numa pasta terminada em .SemanticModel.");
         if (allowed.Select(about).Where(IsShown).Sum(f => f.Length) > MaxTextSize) throw new VersionException($"Os arquivos de texto passam de {MaxTextSize >> 20} MB: o código não pode ser comparado.");
         var read = new List<CodeFile>(allowed.Count);
         foreach (var file in allowed)
@@ -104,7 +109,12 @@ public sealed record ProjectCode(IReadOnlyList<CodeFile> Files, int LeftOut)
         crc = ~sum;
         var kind = isShown ? CodeFileKind.Text : IsText(path) ? CodeFileKind.TooLarge : CodeFileKind.NotText;
         if (isShown)
-            try { return new CodeFile(path, kind, Utf8.GetString(text.GetBuffer(), 0, (int)text.Length), null); }
+            try
+            {
+                // With a zero in it, it is text of another kind.
+                if (Utf8.GetString(text.GetBuffer(), 0, (int)text.Length) is var read && !read.Contains('\0')) return new CodeFile(path, kind, read, null);
+                kind = CodeFileKind.Unreadable;
+            }
             catch (DecoderFallbackException) { kind = CodeFileKind.Unreadable; }
         return new CodeFile(path, kind, null, Convert.ToHexString(hash.GetHashAndReset()));
     }
@@ -119,9 +129,9 @@ public interface IVersionCode
     /// <exception cref="VersionException"/>
     Task<ProjectCode> ReadCodeAsync(VersionEntry version, CancellationToken cancellationToken);
 
-    /// <summary>Of a project, as it is saved now.</summary>
-    /// <param name="file">What <see cref="ProjectFiles.Locate"/> accepts.</param>
+    /// <summary>Of a project.</summary>
+    /// <param name="copy">Taken before the project was read, for anything else that is shown with it.</param>
     /// <exception cref="VersionException"/>
-    /// <exception cref="FilesChangedException">Saved in Power BI while it was read: read it again.</exception>
-    Task<ProjectCode> ReadCodeAsync(string file, CancellationToken cancellationToken);
+    /// <exception cref="FilesChangedException">Saved in Power BI since then.</exception>
+    Task<ProjectCode> ReadCodeAsync(CopySource copy, CancellationToken cancellationToken);
 }
