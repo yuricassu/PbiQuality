@@ -144,6 +144,31 @@ public static class ProjectArchive
         catch (VersionException ex) { throw new VersionException($"{ex.Message} Confira se o projeto abre no Power BI Desktop, salve e guarde outra versão.", ex); }
     }
 
+    /// <exception cref="VersionException"/>
+    /// <exception cref="InvalidDataException">The copy is damaged.</exception>
+    internal static ProjectCode ReadCode(string zipPath, CancellationToken cancellationToken)
+    {
+        using var zip = ZipFile.OpenRead(zipPath);
+        return ProjectCode.Read(zip.Entries, e => (e.FullName, e.Length), e => e.Open(), (entry, crc) =>
+        {
+            if (crc != entry.Crc32) throw new InvalidDataException("wrong checksum");
+        }, cancellationToken);
+    }
+
+    /// <exception cref="FilesChangedException"/>
+    internal static ProjectCode ReadCode(CopySource source, CancellationToken cancellationToken)
+    {
+        ProjectCode code;
+        try
+        {
+            code = ProjectCode.Read(source.Files, f => (f.Entry, f.Length),
+                f => new FileStream(f.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), null, cancellationToken);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or FileNotFoundException or DirectoryNotFoundException) { throw new FilesChangedException(); }
+        if (!source.Files.All(f => f.IsSame())) throw new FilesChangedException();
+        return code;
+    }
+
     /// <summary>All or nothing: what was made here goes away when it fails, and only that.</summary>
     internal static void Extract(string zipPath, string folder, IProgress<double>? progress, CancellationToken cancellationToken)
     {
@@ -197,7 +222,7 @@ public static class ProjectArchive
         }
     }
 
-    private static uint Crc(uint crc, ReadOnlySpan<byte> bytes)
+    internal static uint Crc(uint crc, ReadOnlySpan<byte> bytes)
     {
         foreach (var b in bytes) crc = CrcTable[(byte)(crc ^ b)] ^ (crc >> 8);
         return crc;
@@ -210,9 +235,9 @@ public static class ProjectArchive
         return value;
     }).ToArray();
 
-    private delegate void Copied(ReadOnlySpan<byte> bytes);
+    internal delegate void Copied(ReadOnlySpan<byte> bytes);
 
-    private static void Copy(Stream from, Stream to, Copied copied, CancellationToken cancellationToken)
+    internal static void Copy(Stream from, Stream to, Copied copied, CancellationToken cancellationToken)
     {
         var buffer = new byte[BufferSize];
         while (true)
