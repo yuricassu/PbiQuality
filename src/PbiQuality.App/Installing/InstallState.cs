@@ -43,7 +43,8 @@ public static class StartupModes
 }
 
 /// <summary>Whose program the button of Power BI opens. There is one button for the whole computer.</summary>
-public enum ButtonOwner { Nobody, This, Another }
+/// <remarks>Unknown: the file is there and could not be read. It may be of another account, so it is only replaced when the user says so.</remarks>
+public enum ButtonOwner { Nobody, This, Another, Unknown }
 
 /// <param name="Installed">Version of the installed program; null when there is none or it cannot be read.</param>
 /// <param name="IsElevated">Opened with "Executar como administrador".</param>

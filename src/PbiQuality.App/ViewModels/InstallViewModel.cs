@@ -44,6 +44,12 @@ public sealed partial class InstallViewModel(IInstaller installer, bool isRemovi
         InstallFacts facts;
         try
         {
+            // In the middle of it, what is on the computer says nothing yet: the button is still missing while Windows waits for the permission.
+            if (await installer.IsBusyElsewhereAsync())
+            {
+                Screen = isRemoving ? InstallScreens.AfterRemoval(new RemoveResult(RemoveOutcome.AlreadyInstalling, []), erased: false, _button) : InstallScreens.AlreadyInstalling;
+                return;
+            }
             facts = await Task.Run(installer.ReadFacts);
         }
         catch (Exception ex)

@@ -1,3 +1,4 @@
+using System.IO;
 using PbiQuality.App.Installing;
 using PbiQuality.App.ViewModels;
 
@@ -153,19 +154,94 @@ public class InstallViewModelTests
         return seen;
     }
 
-    [Fact]
-    public void Taking_the_button_of_another_account_is_told_before()
+    [Theory]
+    [InlineData(ButtonOwner.Another, false)]
+    [InlineData(ButtonOwner.Unknown, false)]
+    [InlineData(ButtonOwner.Nobody, true)]
+    public void Taking_the_button_of_another_account_is_told_before_and_Enter_does_not_do_it(ButtonOwner button, bool isFree)
     {
-        Assert.NotNull(InstallScreens.Offer(Done with { Button = ButtonOwner.Another }).Warning);
-        Assert.Null(InstallScreens.Offer(Done with { Button = ButtonOwner.Nobody }).Warning);
+        var screen = InstallScreens.Offer(Done with { Button = button });
+        Assert.Equal(InstallAction.RegisterButton, screen.Primary!.Action);
+        Assert.Equal((isFree, isFree), (screen.IsPrimarySafe, screen.Warning is null));
+    }
+
+    [Fact]
+    public void A_button_that_could_not_be_read_is_not_said_to_be_missing_nor_of_another()
+    {
+        var offer = InstallScreens.Offer(Done with { Button = ButtonOwner.Unknown });
+        Assert.Equal("O botão do Power BI não pôde ser lido", offer.Title);
+        Assert.DoesNotContain("não está registrado", offer.Message);
+
+        var after = InstallScreens.After(new(InstallOutcome.ButtonUnknown), Done with { Button = ButtonOwner.Unknown }, false);
+        Assert.Contains("Não foi possível ler o botão", after.Warning);
+        Assert.False(after.IsPrimarySafe);
+        Assert.Null(InstallScreens.Installing(First with { Button = ButtonOwner.Unknown }).Explanation); // no permission is asked
+        Assert.NotNull(InstallScreens.Installing(Done with { Button = ButtonOwner.Unknown }, isOnlyButton: true).Explanation);
+
+        var removed = InstallScreens.AfterRemoval(new(RemoveOutcome.Removed, [], ButtonUnread: true), false, ButtonOwner.This).Message;
+        Assert.Contains("não pôde ser lido e ficou", removed);
+        Assert.DoesNotContain("botão some", removed);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task While_another_window_works_this_one_says_so_and_offers_nothing_else(bool removing) => UiThread.Run(async () =>
+    {
+        var installer = new FakeInstaller { Facts = Done with { Button = ButtonOwner.Nobody }, IsBusyElsewhere = true }; // waiting for the permission
+        var vm = new InstallViewModel(installer, removing, _ => { });
+        await vm.StartAsync();
+        Assert.Contains("já está sendo instalado", vm.Screen.Title);
+        Assert.Empty(installer.Calls);
+
+        installer.IsBusyElsewhere = false;
+        await vm.RunCommand.ExecuteAsync(vm.Screen.Primary!.Action);
+        Assert.Equal(removing ? "Remover o PbiQuality" : "Falta o botão no Power BI", vm.Screen.Title);
+    });
+
+    [Fact]
+    public void A_program_that_is_gone_can_be_installed_again()
+    {
+        var screen = InstallScreens.After(new(InstallOutcome.ProgramGone), First, true);
+        Assert.Contains("não está mais instalado", screen.Title);
+        Assert.Equal(InstallAction.Install, screen.Primary!.Action);
+    }
+
+    [Fact]
+    public void An_authorization_of_Claude_that_stayed_asks_to_be_deleted_before_installing_again()
+    {
+        var screen = InstallScreens.AfterRemoval(new(RemoveOutcome.Removed, [@"C:\x\claude"], ClaudeLeft: true), false, ButtonOwner.This);
+        Assert.Equal(ScreenTone.Warning, screen.Tone);
+        Assert.Contains("A autorização do Claude ficou neste computador", screen.Warning);
+        Assert.Contains("antes de instalar de novo", screen.Warning);
+        Assert.Contains(@"C:\x\claude", screen.Warning);
+        Assert.DoesNotContain("foi apagada", screen.Message);
+    }
+
+    /// <summary>The InfoBar says nothing by itself: a live text beside it has the same content.</summary>
+    [Fact]
+    public void Every_warning_of_the_window_is_announced()
+    {
+        var folder = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(folder, "global.json"))) folder = Path.GetDirectoryName(folder)!;
+        var xaml = System.Xml.Linq.XDocument.Load(Path.Combine(folder, "src", "PbiQuality.App", "Views", "InstallWindow.xaml"));
+        string? PathOf(System.Xml.Linq.XElement e, string property) => e.Attribute(property)?.Value.Trim('{', '}').Split(' ', ',')[1];
+        var bars = xaml.Descendants().Where(e => e.Name.LocalName == "InfoBar").Select(e => PathOf(e, "Message")).ToList();
+        var live = xaml.Descendants().Where(e => e.Name.LocalName == "TextBlock" && e.Attribute("TargetUpdated") is not null
+            && e.Attribute("AutomationProperties.LiveSetting") is not null && e.Attribute("Text")!.Value.Contains("NotifyOnTargetUpdated=True")).Select(e => PathOf(e, "Text")).ToList();
+        Assert.Equal(2, bars.Count);
+        Assert.Empty(bars.Except(live));
+        Assert.Contains("Screen.Explanation", live);
     }
 
     [Fact]
     public void A_failure_only_says_the_old_version_works_when_it_is_there()
     {
         var failed = new InstallResult(InstallOutcome.Failed, Detail: "disco cheio");
-        Assert.Contains("continua instalada", InstallScreens.After(failed, Done, hadProgram: true).Message);
-        Assert.DoesNotContain("continua instalada", InstallScreens.After(failed, First, hadProgram: true).Message);
+        Assert.StartsWith("O PbiQuality 1.7.0 está instalado", InstallScreens.After(failed, Done with { Installed = "1.7.0" }, hadProgram: true).Message);
+        Assert.StartsWith("O PbiQuality 1.8.0 está instalado", InstallScreens.After(failed, Done, hadProgram: false).Message); // it stopped after the copy
+        Assert.Contains("parece estragado", InstallScreens.After(failed, Done with { Installed = null }, hadProgram: true).Message);
+        Assert.DoesNotContain("está instalado", InstallScreens.After(failed, First, hadProgram: true).Message);
         Assert.StartsWith("Nada foi instalado", InstallScreens.After(failed, First, hadProgram: false).Message);
         Assert.Equal("disco cheio", InstallScreens.After(failed, First, hadProgram: false).Detail);
     }
@@ -316,6 +392,8 @@ public class InstallViewModelTests
         public InstallResult Result { get; init; } = new(InstallOutcome.Installed);
         public RemoveResult Removal { get; init; } = new(RemoveOutcome.Removed, []);
         public Exception? Error { get; init; }
+        public bool IsBusyElsewhere { get; set; }
+        public Task<bool> IsBusyElsewhereAsync() => Task.FromResult(IsBusyElsewhere);
         public List<string> Calls { get; } = [];
 
         public string SupportText => "instruções";

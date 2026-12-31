@@ -6,9 +6,10 @@ namespace PbiQuality.App.Installing;
 
 /// <summary>
 /// ButtonOfAnother: installed, and the button, which opens the program of another account, was left as it was.
-/// AlreadyInstalling and NewerInstalled: nothing changed.
+/// ButtonUnknown: the same, when the button could not be read.
+/// AlreadyInstalling and NewerInstalled: nothing changed. ProgramGone: there is no program for the button to open any more.
 /// </summary>
-public enum InstallOutcome { Installed, InstalledWithoutButton, ButtonOfAnother, AppOpen, AlreadyInstalling, NewerInstalled, Failed }
+public enum InstallOutcome { Installed, InstalledWithoutButton, ButtonOfAnother, ButtonUnknown, AppOpen, AlreadyInstalling, NewerInstalled, ProgramGone, Failed }
 
 /// <param name="Denied">The user (or the company) refused the administrator permission.</param>
 /// <param name="Detail">What Windows said, for whoever gives support.</param>
@@ -22,7 +23,10 @@ public enum RemoveOutcome { Removed, AppOpen, AlreadyInstalling, ClaudeOpen, Den
 /// <param name="AccountLeft">An account of GitHub may still be in Windows, although it was to leave.</param>
 /// <param name="GitHubKept">The data stay, and with them the account of GitHub, if there is one.</param>
 /// <param name="ClaudeForgotten">The authorization of Claude was there and was deleted, whatever happened to the data.</param>
-public sealed record RemoveResult(RemoveOutcome Outcome, IReadOnlyList<string> DataLeft, string? Detail = null, bool AccountLeft = false, bool GitHubKept = false, bool ClaudeForgotten = false);
+/// <param name="ClaudeLeft">The authorization of Claude could not be deleted: installing again would find it.</param>
+/// <param name="ButtonUnread">The button could not be read, and stayed.</param>
+public sealed record RemoveResult(RemoveOutcome Outcome, IReadOnlyList<string> DataLeft, string? Detail = null, bool AccountLeft = false, bool GitHubKept = false, bool ClaudeForgotten = false,
+    bool ClaudeLeft = false, bool ButtonUnread = false);
 
 /// <summary>What the user would lose by erasing the data.</summary>
 /// <param name="HasClaudeBlocked">There are reports where Claude never connects.</param>
@@ -37,6 +41,8 @@ public interface IInstaller
 {
     InstallFacts ReadFacts();
     StoredData CountData();
+    /// <summary>Is another window installing, removing or waiting for the permission right now?</summary>
+    Task<bool> IsBusyElsewhereAsync();
     /// <summary>Puts the program in place, and the button when no other account has it.</summary>
     Task<InstallResult> InstallAsync(IProgress<string> step);
     /// <summary>Only the button, also when it is of another account: call it after the user chooses so.</summary>
@@ -110,6 +116,8 @@ public sealed class Installer(InstallPaths paths, string source, string version,
         $"Botão do PbiQuality no Power BI Desktop\r\n\r\nCrie, como administrador, este arquivo:\r\n{paths.ButtonFile}\r\n\r\n" +
         $"Com este conteúdo:\r\n{ButtonFile.Json(paths.Exe, icon)}\r\n\r\nDepois, feche e abra o Power BI Desktop.\r\n";
 
+    public Task<bool> IsBusyElsewhereAsync() => InstallLock.IsTakenAsync(paths.Lock);
+
     public void OpenInstalled() => windows.Open(paths.Exe);
 
     /// <summary>Two windows never change the installation at the same time. The question of Windows is inside: the other waits for it too.</summary>
@@ -130,6 +138,8 @@ public sealed class Installer(InstallPaths paths, string source, string version,
 
     private async Task<InstallResult> InstallAloneAsync(IProgress<string> step, Task reading)
     {
+        try { PutBack(); } // before looking at the version: the one that waits to go back may be newer
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new InstallResult(InstallOutcome.Failed, Detail: ex.Message); }
         // Another window may have installed it since this one looked.
         if (InstallSituations.Of(ReadFacts()) == InstallSituation.NewerInstalled) return new InstallResult(InstallOutcome.NewerInstalled);
         if (windows.IsOpenElsewhere(paths.Exe)) return new InstallResult(InstallOutcome.AppOpen);
@@ -138,7 +148,6 @@ public sealed class Installer(InstallPaths paths, string source, string version,
         try
         {
             Directory.CreateDirectory(paths.AppFolder);
-            PutBack();
             CopyChecked();
             Swap();
         }
@@ -152,9 +161,10 @@ public sealed class Installer(InstallPaths paths, string source, string version,
         TryDelete(Old);
         InstallBridge();
         var entry = WriteEntry();
-        if (ButtonFile.OwnerOf(paths.ButtonFile, paths.Exe) == ButtonOwner.Another)
-            return new InstallResult(InstallOutcome.ButtonOfAnother, Detail: entry, ClaudeOpen: _claude.Open, ClaudeFailed: _claude.Failed);
-        var button = await RegisterAsync(step, reading);
+        var owner = ButtonFile.OwnerOf(paths.ButtonFile, paths.Exe);
+        if (owner is ButtonOwner.Another or ButtonOwner.Unknown)
+            return new InstallResult(owner == ButtonOwner.Another ? InstallOutcome.ButtonOfAnother : InstallOutcome.ButtonUnknown, Detail: entry, ClaudeOpen: _claude.Open, ClaudeFailed: _claude.Failed);
+        var button = await RegisterAsync(step, owner, reading);
         return button with { Detail = button.Detail ?? entry };
     }
 
@@ -169,12 +179,14 @@ public sealed class Installer(InstallPaths paths, string source, string version,
     }
 
     public Task<InstallResult> RegisterButtonAsync(IProgress<string> step) => Task.Run(() =>
-        AloneAsync(() => RegisterAsync(step, Task.CompletedTask), new InstallResult(InstallOutcome.AlreadyInstalling), why => new InstallResult(InstallOutcome.InstalledWithoutButton, Detail: why)));
+        AloneAsync(() => File.Exists(paths.Exe) // another window may have removed it since this one looked
+            ? RegisterAsync(step, ButtonFile.OwnerOf(paths.ButtonFile, paths.Exe), Task.CompletedTask)
+            : Task.FromResult(new InstallResult(InstallOutcome.ProgramGone)), new InstallResult(InstallOutcome.AlreadyInstalling), why => new InstallResult(InstallOutcome.InstalledWithoutButton, Detail: why)));
 
     /// <param name="reading">Ends when there was time to read why Windows asks.</param>
-    private async Task<InstallResult> RegisterAsync(IProgress<string> step, Task reading)
+    private async Task<InstallResult> RegisterAsync(IProgress<string> step, ButtonOwner owner, Task reading)
     {
-        if (ButtonFile.OwnerOf(paths.ButtonFile, paths.Exe) != ButtonOwner.This)
+        if (owner != ButtonOwner.This)
         {
             step.Report("Registrando o botão. O Windows vai pedir a sua permissão…");
             await reading;
@@ -258,7 +270,8 @@ public sealed class Installer(InstallPaths paths, string source, string version,
         if (!bridge.TryTakeAway()) return new RemoveResult(RemoveOutcome.ClaudeOpen, []);
 
         // First what needs permission: refused, nothing has changed yet. The button of another account is not ours to remove.
-        if (ButtonFile.OwnerOf(paths.ButtonFile, paths.Exe) == ButtonOwner.This)
+        var owner = ButtonFile.OwnerOf(paths.ButtonFile, paths.Exe);
+        if (owner == ButtonOwner.This)
         {
             step.Report("Tirando o botão do Power BI. O Windows vai pedir a sua permissão…");
             ElevatedResult? elevated = null;
@@ -276,7 +289,8 @@ public sealed class Installer(InstallPaths paths, string source, string version,
         var left = new List<string>();
         var hadClaude = HasFiles(ClaudeFolder);
         var claude = Path.Combine(paths.DataFolder, ClaudeFolder);
-        if (Directory.Exists(claude) && !TryDeleteFolder(claude)) left.Add(claude);
+        var claudeLeft = Directory.Exists(claude) && !TryDeleteFolder(claude);
+        if (claudeLeft) left.Add(claude);
         if (eraseData)
             foreach (var folder in DataFolders.Select(f => Path.Combine(paths.DataFolder, f)).Where(Directory.Exists))
                 if (!TryDeleteFolder(folder)) left.Add(folder);
@@ -290,7 +304,7 @@ public sealed class Installer(InstallPaths paths, string source, string version,
             try { windows.RemoveUninstallEntry(); }
             catch (Exception ex) when (IsRegistryError(ex)) { detail = ex.Message; }
         }
-        return new RemoveResult(RemoveOutcome.Removed, left, detail, accountLeft, !eraseData && HasGitHub(), hadClaude && !HasFiles(ClaudeFolder));
+        return new RemoveResult(RemoveOutcome.Removed, left, detail, accountLeft, !eraseData && HasGitHub(), hadClaude && !claudeLeft, claudeLeft, owner == ButtonOwner.Unknown);
     }
 
     /// <summary>Only those of PbiQuality: the ones of the git of the user are kept apart.</summary>

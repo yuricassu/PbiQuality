@@ -28,4 +28,23 @@ internal static class InstallLock
             catch (IOException ex) when (ex.HResult == SharingViolation) { return null; }
         }
     }
+
+    /// <summary>Only looks: it creates nothing, and what a power cut left behind does not count.</summary>
+    public static async Task<bool> IsTakenAsync(string file)
+    {
+        for (var i = 1; ; i++)
+        {
+            try
+            {
+                using var free = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                return false;
+            }
+            catch (IOException ex) when (ex.HResult == SharingViolation)
+            {
+                if (i == Tries) return true;
+                await Task.Delay(100).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; } // not there, or whoever installs will say why not
+        }
+    }
 }

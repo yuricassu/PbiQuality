@@ -22,11 +22,22 @@ public static class ButtonFile
     }, JsonFiles.Options);
 
     /// <summary>Only the path and the arguments count: a new text or icon is not worth asking for the administrator.</summary>
+    /// <remarks>It may wait a moment for another program to let go of the file: never call it from the thread of the window.</remarks>
     public static ButtonOwner OwnerOf(string file, string exe)
+    {
+        for (var tries = 1; ; tries++)
+        {
+            if (TryReadOwner(file, exe) is { } owner) return owner;
+            if (tries == 4) return ButtonOwner.Unknown;
+            Thread.Sleep(100);
+        }
+    }
+
+    /// <returns>Null when the file is there and Windows does not let it be read.</returns>
+    private static ButtonOwner? TryReadOwner(string file, string exe)
     {
         try
         {
-            if (!File.Exists(file)) return ButtonOwner.Nobody;
             using var json = JsonDocument.Parse(File.ReadAllText(file));
             if (json.RootElement.ValueKind != JsonValueKind.Object
                 || !json.RootElement.TryGetProperty("path", out var path) || path.ValueKind != JsonValueKind.String) return ButtonOwner.Nobody;
@@ -34,10 +45,9 @@ public static class ButtonFile
             return json.RootElement.TryGetProperty("arguments", out var args) && args.ValueKind == JsonValueKind.String && args.GetString() == Arguments
                 ? ButtonOwner.This : ButtonOwner.Nobody;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-        {
-            return ButtonOwner.Nobody; // damaged: registering again repairs it
-        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return ButtonOwner.Nobody; }
+        catch (JsonException) { return ButtonOwner.Nobody; } // damaged: registering again repairs it
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>The content goes inside the command. A temporary file could be changed by another program before the administrator step read it.</summary>

@@ -19,7 +19,7 @@ public class StartupModeTests
     [InlineData("--instalar", false, false, StartupMode.Analyze)]
     [InlineData("--remover", true, true, StartupMode.Remove)]
     [InlineData("--remover", false, false, StartupMode.Analyze)]
-    public void Only_the_downloaded_program_offers_to_install(string arg, bool singleFile, bool installed, StartupMode expected) =>
+    public void Only_the_downloaded_program_opens_the_installer(string arg, bool singleFile, bool installed, StartupMode expected) =>
         Assert.Equal(expected, StartupModes.Of(arg.Length == 0 ? [] : [arg], singleFile, installed));
 
     [Fact]
@@ -185,6 +185,75 @@ public sealed class InstallerTests : IDisposable
         AssertNothingLeftOver();
     }
 
+    [Theory]
+    [InlineData("1.9.0", InstallOutcome.NewerInstalled, "1.9.0")]
+    [InlineData("1.7.0", InstallOutcome.Installed, "1.8.0")]
+    public async Task A_version_left_aside_by_a_power_cut_counts_too(string aside, InstallOutcome outcome, string inPlace)
+    {
+        PutOldVersion();
+        File.Delete(_paths.Exe);
+        File.WriteAllText(_paths.Exe + ".anterior", aside);
+        Assert.Equal(outcome, (await Install()).Outcome);
+        Assert.Equal(inPlace, File.ReadAllText(_paths.Exe));
+        AssertNothingLeftOver();
+    }
+
+    [Fact]
+    public async Task A_window_that_opens_while_Windows_asks_sees_the_other_one()
+    {
+        Assert.False(await Installer().IsBusyElsewhereAsync());
+        Assert.False(Directory.Exists(_paths.DataFolder)); // looking creates nothing
+        PutData("", "install.lock"); // of a power cut
+        Assert.False(await Installer().IsBusyElsewhereAsync());
+
+        var read = new TaskCompletionSource();
+        _reading = read.Task;
+        var installing = Install();
+        await UiThread.Until(() => _steps.Count == 2); // about to ask
+        Assert.True(await Installer().IsBusyElsewhereAsync());
+        read.SetResult();
+        await installing;
+        Assert.False(await Installer().IsBusyElsewhereAsync());
+    }
+
+    [Fact]
+    public async Task A_button_that_cannot_be_read_is_only_replaced_when_asked()
+    {
+        PutOldVersion(withButton: false);
+        PutButton(@"D:\outra\PbiQuality.exe");
+        using (new FileStream(_paths.ButtonFile, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.Equal(ButtonOwner.Unknown, Installer().ReadFacts().Button);
+            Assert.Equal(InstallOutcome.ButtonUnknown, (await Install()).Outcome);
+            Assert.Equal("1.8.0", File.ReadAllText(_paths.Exe));
+            var removed = await Remove(erase: false);
+            Assert.Equal((RemoveOutcome.Removed, true), (removed.Outcome, removed.ButtonUnread));
+        }
+        Assert.Empty(_windows.Scripts);
+        Assert.Equal(ButtonOwner.Another, Installer().ReadFacts().Button);
+    }
+
+    [Fact]
+    public async Task A_button_that_is_busy_for_a_moment_is_read_again()
+    {
+        PutButton(_paths.Exe);
+        var busy = new FileStream(_paths.ButtonFile, FileMode.Open, FileAccess.Read, FileShare.None);
+        var reading = Task.Run(() => ButtonFile.OwnerOf(_paths.ButtonFile, _paths.Exe));
+        await Task.Delay(50);
+        busy.Dispose();
+        Assert.Equal(ButtonOwner.This, await reading);
+    }
+
+    [Fact]
+    public async Task Without_the_program_the_button_is_not_registered_nor_the_permission_asked()
+    {
+        PutOldVersion(withButton: false);
+        File.Delete(_paths.Exe); // another window removed it
+        Assert.Equal(InstallOutcome.ProgramGone, (await Installer().RegisterButtonAsync(new Steps(_steps))).Outcome);
+        Assert.Empty(_windows.Did);
+        Assert.False(File.Exists(_paths.ButtonFile));
+    }
+
     [Fact]
     public async Task Two_windows_never_install_nor_remove_at_the_same_time()
     {
@@ -259,8 +328,9 @@ public sealed class InstallerTests : IDisposable
         {
             var result = await Remove(erase: false);
             Assert.Equal([Path.GetDirectoryName(authorization)!], result.DataLeft);
-            Assert.False(result.ClaudeForgotten);
+            Assert.Equal((false, true), (result.ClaudeForgotten, result.ClaudeLeft));
         }
+        Assert.False((await Remove(erase: false)).ClaudeLeft);
     }
 
     [Fact]
