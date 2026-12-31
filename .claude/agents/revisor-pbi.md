@@ -35,8 +35,12 @@ No PowerShell, rode somente comandos de leitura (`git status`, `git diff`, `git 
 - BLOQUEANTE: `--force`, `--force-with-lease`, `+` no destino do envio, pedir ou ler a credencial (`credential fill`, `get`), `git archive`, checkout, mexer num repositório do usuário, ou enviar sem conferir, na hora e nos mesmos bytes, se o repositório é público e se há senha, fonte de dados antiga ou consulta não lida.
 - O que vem do GitHub tem caminhos, tamanhos e referências conferidos antes de qualquer leitura. O texto das consultas enviadas não aparece em tela, HTML, comando ou mensagem de erro.
 
+**Código na janela (terceira exceção do texto das consultas, 3.1.0)**
+- O texto dos arquivos de um projeto só chega à tela pelo `PowerQuery`, já com as senhas escondidas, e só na vista Código da janela. BLOQUEANTE: mostrar texto que não passou por ele, ou levá-lo ao HTML, ao `pbiq`, ao Claude, à área de transferência, a um arquivo (também temporário), a um log ou a uma mensagem de erro.
+- Na dúvida, não mostra: fonte de dados antiga, consulta não lida, arquivo que não se separa em partes ou fora de `PackageRules.IsAllowed` viram um aviso. O modelo já escondido é lido de novo, sem nenhuma senha reconhecida.
+
 **Claude conectado (regras 1 e 2, 3.0.0; plano em `docs/fases/fase-18.md`)**
-- O pipe local só existe no `PbiQuality.Mcp` e no `PbiQuality.Assist`, só para o usuário do Windows, e só depois de a pessoa ligar naquela janela. Ligar não é guardado: acaba ao fechar.
+- O pipe local só existe no `PbiQuality.Mcp` e no `PbiQuality.Assist`, só para o usuário do Windows, e só com a autorização guardada nesta conta (3.1.0), dada depois de ler as duas listas e o alcance. BLOQUEANTE: responder ao Claude sem conferir a autorização na hora, ligar numa janela ou num relatório em que a pessoa desligou, tratar autorização ausente, estragada, de lista menor ou de versão mais nova como válida, ligar sem o aviso à vista, ou aumentar a lista do que vai sem subir o número dela.
 - As ferramentas oferecidas ao Claude são uma lista fechada, travada por teste. BLOQUEANTE: uma que grave, aprove, recuse ou mude uma configuração, ou qualquer caminho do pipe até quem grava sem a confirmação na janela.
 - BLOQUEANTE se for ao Claude: dado de tabela, número calculado, texto de consulta, senha, filtro de RLS, valor de filtro, caminho, DAX de tabela calculada ou a mensagem de erro do motor (ela traz dados). O que pode ir está na tabela "O que o Claude recebe".
 - Criar medida e trocar DAX por outro significado: só por uma proposta, uma por vez, com prévia, confirmação e backup, gravando exatamente o que estava na tela. As travas de `ModelProperty` e da mesma fórmula (`SameCode`) continuam para o resto.
