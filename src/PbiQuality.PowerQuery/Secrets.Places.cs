@@ -77,7 +77,7 @@ internal static partial class Secrets
         AddLogins(text, found);
         if (!MayHave(text)) return found;
         AddAddresses(text, found, ct);
-        foreach (var match in SqlPassword().Matches(text).Concat(SinglePair().Matches(text)))
+        foreach (Match match in SinglePair().Matches(text))
             if (match.Groups["value"] is var value && IsValue(WithoutScheme(value.Value), isMask: true)) found.Add(new SecretSpan(value.Index, value.Index + value.Length, WithoutScheme(value.Value)));
         if (HeaderValue().IsMatch(text)) found.Add(new SecretSpan(0, text.Length, WithoutScheme(text)));
         if (SqlStart().IsMatch(text))
@@ -99,11 +99,11 @@ internal static partial class Secrets
         return found;
     }
 
-    /// <summary>None of the usual words is near the password of an OPENROWSET.</summary>
+    /// <summary>In commands of SQL. OPENROWSET and IDENTIFIED BY have none of the usual words near the password, so this comes before <see cref="MayHave"/>.</summary>
     private static void AddLogins(string text, List<SecretSpan> found)
     {
-        if (!text.Contains("openrowset", StringComparison.OrdinalIgnoreCase)) return;
-        foreach (Match login in SqlLogin().Matches(text))
+        if (!text.Contains('\'')) return;
+        foreach (var login in SqlPassword().Matches(text).Concat(text.Contains("openrowset", StringComparison.OrdinalIgnoreCase) ? SqlLogin().Matches(text) : Enumerable.Empty<Match>()))
             if (login.Groups["value"] is var value && IsValue(value.Value, isMask: true)) found.Add(new SecretSpan(value.Index, value.Index + value.Length, value.Value));
     }
 

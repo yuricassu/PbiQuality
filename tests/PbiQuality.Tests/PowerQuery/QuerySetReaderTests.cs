@@ -187,6 +187,7 @@ public class QuerySetReaderTests
     [InlineData("-- dsn=x;pwd=Zq7-Lamb9\nselect 1", true)]
     [InlineData("-- d'agua\nselect * from openrowset('p', 'Server=x;Pwd=Zq7-Lamb9', 'q')", true)]
     [InlineData("OPEN SYMMETRIC KEY k DECRYPTION BY PASSWORD = 'Zq7-Lamb9'; SELECT 1", true)]
+    [InlineData("CREATE USER a IDENTIFIED BY 'Zq7-Lamb9'", true)]
     [InlineData("CREATE LOGIN a WITH PASSWORD = 'Zq7-Lamb9'", true)]
     [InlineData("OPEN SYMMETRIC KEY k DECRYPTION BY PASSWORD = '<senha>'", false)]
     [InlineData("select 1 from t where senha = 'x1' and password = 'y2'", false)]

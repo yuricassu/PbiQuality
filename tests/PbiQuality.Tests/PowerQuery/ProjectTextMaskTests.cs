@@ -544,6 +544,8 @@ public class ProjectTextMaskTests
     [InlineData("F(\"Zq7-Lamb9\") // var password = \"Zq7-Lamb9\"")]
     [InlineData("X(\"OPEN SYMMETRIC KEY k DECRYPTION BY PASSWORD = 'Zq7-Lamb9'; SELECT 1\")")]
     [InlineData("X(\"DECLARE @a int; OPEN SYMMETRIC KEY k DECRYPTION BY PASSWORD='Zq7-Lamb9'\")")]
+    [InlineData("X(\"CREATE USER a IDENTIFIED BY 'Zq7-Lamb9'\")")]
+    [InlineData("X(\"ALTER USER a IDENTIFIED BY 'Zq7-Lamb9' ACCOUNT UNLOCK\")")]
     [InlineData("X(\"CREATE LOGIN a WITH PASSWORD = N'Zq7-Lamb9'\")")]
     [InlineData("X(\"{'user': 'ana', 'password': 'Zq7-Lamb9'}\")")]
     [InlineData("1 // senha: •Zq7-Lamb9")]
