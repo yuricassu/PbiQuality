@@ -130,7 +130,10 @@ public class CodeViewModelTests
         var vm = await Loaded(Change("A", Numbers(100_000), Numbers(100_000, Enumerable.Range(1, 900).Select(i => i * 100).ToArray())));
         var clock = System.Diagnostics.Stopwatch.StartNew();
         for (var i = 0; i < 890; i++) vm.NextChangeCommand.Execute(null);
+        Assert.True(clock.ElapsedMilliseconds < 2000, $"{clock.ElapsedMilliseconds} ms");
         Assert.Equal("Mudança 891 de 900", vm.PositionText);
+        clock.Restart();
+        await Loaded(Change("B", Enumerable.Repeat("}", 50_000).ToArray(), Enumerable.Repeat("  }", 50_000).ToArray()));
         Assert.True(clock.ElapsedMilliseconds < 2000, $"{clock.ElapsedMilliseconds} ms");
     }
 
@@ -146,6 +149,22 @@ public class CodeViewModelTests
         Assert.Equal("Mostrar 986 linhas iguais", vm.Rows[2000].Text);
         vm.UnfoldCommand.Execute(vm.Rows[2000]);
         Assert.Equal(2995, vm.Rows.Count); // the seven after the change are still folded
+    }
+
+    [Fact]
+    public async Task What_the_note_says_is_true()
+    {
+        static List<string> Keys(List<MaskedLine> lines) => lines.Select(l => l.Text + l.SecretMark).ToList();
+        static async Task<string?[]> Notes(List<MaskedLine> before, List<MaskedLine> after) =>
+            (await Loaded(new CodeChange(CodeGroup.Queries, ChangeKind.Changed, "A", "", null, before, after, LineDiff.Of(Keys(before), Keys(after)), null))).Rows.Select(r => r.Note).ToArray();
+
+        const string password = "A senha desta linha mudou.", hidden = "O que está escondido nesta linha mudou.", spaces = "Nesta linha, só mudaram os espaços.";
+        Assert.Equal([hidden, hidden], await Notes([new("\t••••", "1")], [new("\t••••", "2")])); // of an old source, it may be the server
+        Assert.Equal([password, password], await Notes([new("  pwd=••••", "1")], [new("\t\tpwd=••••", "2")]));
+        Assert.Equal([spaces, spaces], await Notes([new("  pwd=••••", "1")], [new("\t\tpwd=••••", "1")]));
+        Assert.Equal([spaces, null, spaces], await Notes([new("\tcolumn a", null)], [new("nova", null), new("    column a", null)]));
+        var start = new string('a', 2000);
+        Assert.All(await Notes([new(start + "••••", "1")], [new(start + "••••", "2")]), n => Assert.StartsWith(password + " Linha com ", n));
     }
 
     [Fact]

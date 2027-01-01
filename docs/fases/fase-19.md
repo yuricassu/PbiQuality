@@ -230,6 +230,7 @@ título, `annotation SenhasAtendidas`, e o arquivo TMDL inteiro quando há uma p
 | D33 | T4 | dev-senior | IMPORTANTE | Andar entre as mudanças de um arquivo enorme era lento; fechar durante "Comparar de novo" reabria a comparação; sem a cópia, o DAX de tabela, coluna e função de segurança novas ou removidas não aparecia | Corrigido |
 | D34 | T4 | designer-ui | IMPORTANTE | Em 960x640 a lista mostrava um arquivo e meio, e a dobra tinha a cor do que saiu | Corrigido |
 | D35 | T4 | qa-tester | MENOR | Nome com aspas ou acento escapado, visuais iguais na lista, linha em que só mudaram os espaços, abrir 50 mil linhas de uma vez | Corrigido: abre de 1.000 em 1.000 |
+| D36 | T4 | qa-tester, 2ª rodada | IMPORTANTE | Senha e recuo mudando juntos diziam "só mudaram os espaços"; numa fonte antiga, o aviso ainda falava em senha | Corrigido |
 
 ## Limites da vista Código (T4)
 

@@ -44,9 +44,9 @@ public sealed class CodeRow(CodeRowKind kind, int? before, int? after, string te
             AddSame(part.BeforeStart - before, isFirst: before == 0 && after == 0, isLast: false);
             var start = rows.Count;
             var (old, now) = (Slice(change.Before, part.BeforeStart, part.BeforeCount), Slice(change.After, part.AfterStart, part.AfterCount));
-            var (hiddenBefore, hiddenAfter) = (Hidden(old), Hidden(now));
-            for (var i = 0; i < old.Count; i++) rows.Add(Line(CodeRowKind.Removed, part.BeforeStart + i, old[i], i < now.Count ? now[i] : null, hiddenAfter));
-            for (var i = 0; i < now.Count; i++) rows.Add(Line(CodeRowKind.Added, part.AfterStart + i, now[i], i < old.Count ? old[i] : null, hiddenBefore));
+            var (likeBefore, likeAfter) = (ByText(old), ByText(now));
+            for (var i = 0; i < old.Count; i++) rows.Add(Line(CodeRowKind.Removed, part.BeforeStart + i, old[i], i < now.Count ? now[i] : null, likeAfter));
+            for (var i = 0; i < now.Count; i++) rows.Add(Line(CodeRowKind.Added, part.AfterStart + i, now[i], i < old.Count ? old[i] : null, likeBefore));
             first.Add(rows[start]);
             (before, after) = (part.BeforeStart + part.BeforeCount, part.AfterStart + part.AfterCount);
         }
@@ -87,19 +87,38 @@ public sealed class CodeRow(CodeRowKind kind, int? before, int? after, string te
         }
     }
 
-    /// <summary>By text, what is hidden in the lines of one side of a change.</summary>
-    private static ILookup<string, string> Hidden(IEnumerable<MaskedLine> lines) => lines.Where(l => l.SecretMark is not null).ToLookup(l => l.Text, l => l.SecretMark!, StringComparer.Ordinal);
+    /// <summary>The lines of one side of a change, by their text without the spaces: the same line may be further up or down there, or have moved to the side.</summary>
+    private static Dictionary<string, Alike> ByText(List<MaskedLine> lines)
+    {
+        var found = new Dictionary<string, Alike>(StringComparer.Ordinal);
+        foreach (var line in lines)
+        {
+            if (WithoutSpaces(line.Text) is not { Length: > 0 } key) continue;
+            if (!found.TryGetValue(key, out var alike)) found.Add(key, alike = new Alike([], []));
+            alike.Texts.Add(line.Text);
+            alike.Marks.Add(line.SecretMark ?? "");
+        }
+        return found;
+    }
+
+    /// <summary>Sets, because a large file has thousands of lines with only "}".</summary>
+    private sealed record Alike(HashSet<string> Texts, HashSet<string> Marks);
 
     /// <param name="beside">The one in the same place of the other side, to cut both alike.</param>
-    /// <param name="hidden">Of the other side: the same line may be further up or down there.</param>
-    private static CodeRow Line(CodeRowKind kind, int index, MaskedLine line, MaskedLine? beside, ILookup<string, string> hidden)
+    /// <param name="others">Of the other side.</param>
+    private static CodeRow Line(CodeRowKind kind, int index, MaskedLine line, MaskedLine? beside, Dictionary<string, Alike> others)
     {
-        var (text, note) = Cut(line.Text, beside?.Text);
-        if (line.SecretMark is { } mark && hidden[line.Text] is var others && others.Any() && !others.Contains(mark))
-            note = line.Text.Contains("••••", StringComparison.Ordinal) ? "A senha desta linha mudou." : "O que está escondido nesta linha mudou.";
-        else if (beside is not null && beside.Text != line.Text && WithoutSpaces(beside.Text) == WithoutSpaces(line.Text)) note ??= "Nesta linha, só mudaram os espaços.";
+        var (text, cut) = Cut(line.Text, beside?.Text);
+        var why = !others.TryGetValue(WithoutSpaces(line.Text), out var alike) ? null
+            : line.SecretMark is { } mark && !alike.Marks.Contains(mark) ? HiddenChange(line.Text)
+            : !alike.Texts.Contains(line.Text) ? "Nesta linha, só mudaram os espaços." : null;
+        var note = why is null || cut is null ? why ?? cut : $"{why} {cut}";
         return new CodeRow(kind, kind == CodeRowKind.Removed ? index + 1 : null, kind == CodeRowKind.Added ? index + 1 : null, text, note);
     }
+
+    /// <summary>Of a line hidden whole, such as one of an old data source, what changed may be anything.</summary>
+    private static string HiddenChange(string text) => text.Contains("••••", StringComparison.Ordinal) && text.Any(char.IsLetterOrDigit)
+        ? "A senha desta linha mudou." : "O que está escondido nesta linha mudou.";
 
     private static string WithoutSpaces(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c)));
 
