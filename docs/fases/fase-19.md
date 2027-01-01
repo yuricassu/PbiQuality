@@ -173,7 +173,7 @@ A procura cobre as formas conhecidas; não achar não garante que não haja. Con
 - Em SQL, uma conexão num comentário no meio do comando e `exec p @pwd='…'`.
 - Uma senha curta, de palavra comum ou igual ao nome de uma tabela, quando repetida longe de onde é reconhecida.
 
-A PQ001 e o bloqueio do envio aceitam como marcador, e não acusam: `@Admin2024`, `@senha2024`, `:Senha123`, `$minhasenhaforte` e `$(abc)`. Acusam à toa `{{senha}}`, `{SenhaBanco}`,
+A PQ001 e o bloqueio do envio aceitam como marcador, e não acusam: `@Admin2024`, `@dmin`, `@senha2024`, `:Senha123`, `$minhasenhaforte` e `$(abc)`. Acusam à toa `{{senha}}`, `{SenhaBanco}`,
 `minha senha` e parâmetros como `NextPageToken`. A PQ001 está na revisão 3: não é comparada com leituras anteriores quando há senha hoje. Escondido a mais: `Senha: 001` num
 título, `annotation SenhasAtendidas`, e o arquivo TMDL inteiro quando há uma palavra desconhecida logo depois de uma consulta.
 
@@ -184,7 +184,7 @@ título, `annotation SenhasAtendidas`, e o arquivo TMDL inteiro quando há uma p
 | T0 | Regras novas no papel, e provas: esconder senhas em TMDL e `model.bim`, tempo e limites num projeto grande | este arquivo, `CLAUDE.md`, `revisor-pbi.md`; protótipo fora do repositório | ⛳ quadro | esteira; sem merge automático, ⛳ o usuário vê o diff | P | `fase-19/t0-regras` | Integrada em 31/12/2026 | [31](https://github.com/yuricassu/PbiQuality/pull/31) |
 | T1 | Fim da entrada no GitHub | `ConnectViewModel`, `VersionServices`, `App.xaml.cs`, classe nova em `Views` | ⛳ quadro | esteira: pequena | P | `fase-19/t1-entrada-github` | Integrada em 31/12/2026 | [32](https://github.com/yuricassu/PbiQuality/pull/32) |
 | T2 | Escolher as duas versões | `VersionsViewModel`, `VersionPickerViewModel` novo, `VersionsPage.xaml` | T1 | esteira: mesma página da T4 | M | `fase-19/t2-escolher-versoes` | Integrada em 31/12/2026 | [33](https://github.com/yuricassu/PbiQuality/pull/33) |
-| T3a | Esconder as senhas | `PowerQuery/`, `ArchitectureTests` | T0 | sessão | G | t3a-senhas | Integração | neste |
+| T3a | Esconder as senhas | `PowerQuery/`, `ArchitectureTests` | T0 | sessão | G | t3a-senhas | Integrada em 31/12/2026; D25 e D26 num pull request próprio | [37](https://github.com/yuricassu/PbiQuality/pull/37) |
 | T3b | Ler os arquivos dos dois lados e comparar linhas | `Analysis/Versions/LineDiff` novo, `Files/Versions/` | ⛳ quadro | esteira: o cartão da sessão não foi aberto | M | `fase-19/t3b-linhas` | Integrada em 31/12/2026 | [36](https://github.com/yuricassu/PbiQuality/pull/36) |
 | T4 | Vista Código | `CodeReader` e `CodeViewModel` novos, `VersionComparisonViewModel`, `VersionsPage.xaml` | T2, T3a, T3b | esteira: junta as três | G | `fase-19/t4-vista-codigo` | Desenvolvimento | |
 | T5 | Página Claude, autorização guardada, desligar por relatório e ligar sozinho | `ClaudeViewModel`, `ClaudeLink`, `ClaudeCard`, `Assist`, `Files` (classe nova), `WindowAnswer`, `MainViewModel`, `MainWindow`, `SettingsPage`, `ProposalsPage`, `App.xaml.cs` | T0, T1 | esteira: arquivos de uso comum | G | `fase-19/t5-pagina-claude` | Integrada em 31/12/2026 | [34](https://github.com/yuricassu/PbiQuality/pull/34) |
@@ -224,6 +224,8 @@ título, `annotation SenhasAtendidas`, e o arquivo TMDL inteiro quando há uma p
 | D22 | T3a | qa-tester | IMPORTANTE | Três rodadas de ataque com 201 entradas: senhas em blocos TMDL, JSON dentro de texto, nomes compostos, SQL e comentários ainda apareciam | Corrigido; o que resta está em "Limites das senhas" |
 | D23 | T3a | qa-tester | IMPORTANTE | A PQ001 acusava a chave de acesso de nota fiscal e marcadores comuns (`$(senha)`, `:1`, `<<senha>>`); a máscara escondia nomes de colunas do esquema linguístico | Corrigido |
 | D24 | T3a | qa-tester | MENOR | Um texto feito para isso deixava a PQ001 lenta (18 s com 400 mil letras); a senha de um `OPENROWSET` não era procurada | Corrigido, com teste de tempo |
+| D25 | T3a | revisor-pbi, no trecho que a revisão do GitHub não leu | IMPORTANTE | Senha entre aspas simples (`BY PASSWORD = '…'`, `'password': '…'`) não era reconhecida, nem pela PQ001; na máscara, `@Admin12` e `@dmin` passavam por marcador | Corrigido, com teste |
+| D26 | T3a | revisor-pbi | MENOR | `/*` repetido sem fechar deixava a leitura lenta; o fim do nome de uma pasta com senha e um valor começado por `•` apareciam | Corrigido, com teste |
 
 ## Validação no modelo real
 

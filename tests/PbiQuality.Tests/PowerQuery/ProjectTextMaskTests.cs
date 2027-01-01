@@ -542,6 +542,13 @@ public class ProjectTextMaskTests
     [InlineData("X(\"select * from openrowset('p', 'srv';'ana';'Zq7-Lamb9', 'q')\")")]
     [InlineData("1 // r[Password] = \"Zq7-Lamb9\"")]
     [InlineData("F(\"Zq7-Lamb9\") // var password = \"Zq7-Lamb9\"")]
+    [InlineData("X(\"OPEN SYMMETRIC KEY k DECRYPTION BY PASSWORD = 'Zq7-Lamb9'; SELECT 1\")")]
+    [InlineData("X(\"DECLARE @a int; OPEN SYMMETRIC KEY k DECRYPTION BY PASSWORD='Zq7-Lamb9'\")")]
+    [InlineData("X(\"CREATE USER a IDENTIFIED BY 'Zq7-Lamb9'\")")]
+    [InlineData("X(\"ALTER USER a IDENTIFIED BY 'Zq7-Lamb9' ACCOUNT UNLOCK\")")]
+    [InlineData("X(\"CREATE LOGIN a WITH PASSWORD = N'Zq7-Lamb9'\")")]
+    [InlineData("X(\"{'user': 'ana', 'password': 'Zq7-Lamb9'}\")")]
+    [InlineData("1 // senha: •Zq7-Lamb9")]
     [InlineData("X(\"pwd={a\n\t\t\tZq7-Lamb9};b=1\")")]
     public void Hidden_in_a_query(string value)
     {
@@ -571,7 +578,20 @@ public class ProjectTextMaskTests
     [InlineData("$senha")]
     [InlineData("#[Senha]")]
     [InlineData("<<senha>>")]
+    [InlineData("@Admin12")]
+    [InlineData("@dmin")]
+    [InlineData(":Verao9")]
     public void In_doubt_the_mask_hides(string value) => Assert.DoesNotContain(value, One("a.tmdl", $"expression q = X(\"dsn=x;pwd={value};a=1\")\n"));
+
+    [Theory]
+    [InlineData("dsn=x;pwd=@p1;a=1")]
+    [InlineData("dsn=x;pwd=:senha;a=1")]
+    [InlineData("select 1 from t where senha = 'x' and token = @token")]
+    public void A_parameter_and_a_column_stay(string value) => Assert.Contains(value, One("a.tmdl", $"expression q = X(\"{value}\")\n"));
+
+    [Fact]
+    public void Of_a_folder_nothing_is_an_extension() =>
+        Assert.Equal("d/••••/a.json", Assert.Single(Hide(new ProjectText("d/pwd=Zq7.Lamb9/a.json", "{}")).Files).ShownPath);
 
     [Fact]
     public void The_key_of_an_invoice_is_hidden_by_the_mask() =>

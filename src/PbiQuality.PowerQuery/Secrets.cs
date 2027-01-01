@@ -63,8 +63,8 @@ internal static partial class Secrets
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex OtherPlaceholder();
 
-    /// <summary>@Admin2024 has the form of a name, and the one of a password.</summary>
-    [GeneratedRegex(@"^['""]?[@:][\p{L}_]+\d{3,}['""]?$", RegexOptions.CultureInvariant)]
+    /// <summary>@Admin2024, @Admin12 and @dmin have the form of a name, and the one of a password. @p, :p1 and @senha only of a name.</summary>
+    [GeneratedRegex(@"^['""]?[@:](?!((\p{L}|param|parameter|valor|value|user|usuario|senha|password|passwd|pwd|token|secret)\d{0,2}|(senha|password|passwd|pwd|token|secret)_?\p{L}*)['""]?$)[\p{L}_]+\d*['""]?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LooseName();
 
     [GeneratedRegex(@"[A-ZÀ-Þ]+(?![a-zß-ÿ])|[A-ZÀ-Þ]?[a-zß-ÿ]+", RegexOptions.CultureInvariant)]
@@ -101,12 +101,22 @@ internal static partial class Secrets
         return (after < text.Length && !char.IsWhiteSpace(text[after]) && !";&\"',)]*@".Contains(text[after])) || IsValue(text.Substring(value.Index, length), isMask);
     }
 
+    /// <summary>OPEN SYMMETRIC KEY k DECRYPTION BY PASSWORD = 'x', CREATE LOGIN a WITH PASSWORD = N'x'. Not where senha = 'x', which compares a column.</summary>
+    [GeneratedRegex(@"\b(((by|with)\s+|encryption\s+|old_)password\s*=|identified\s+by)\s*N?'(?<value>(?>(?:[^']|'')+))'", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SqlPassword();
+
+    /// <summary>{'user': 'ana', 'password': 'x'}</summary>
+    [GeneratedRegex(@"'(?<name>" + Names + @"|authorization)'\s*:\s*'(?<value>[^'\s][^']*)'", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SinglePair();
+
     /// <summary>Whether a text of the query has a secret inside it.</summary>
     public static SecretPlace? InText(string text)
     {
         if (UserInAddress().Match(text) is { Success: true } user && IsValue(text, user.Groups["value"])) return SecretPlace.Address;
         if (LongKey().IsMatch(text)) return SecretPlace.Address;
         if (HeaderValue().IsMatch(text)) return SecretPlace.Field;
+        if (SqlPassword().Matches(text).Any(p => IsValue(p.Groups["value"].Value))) return SecretPlace.Field;
+        if (SinglePair().Matches(text).Any(p => IsInField(p.Groups["name"].Value, p.Groups["value"].Value))) return SecretPlace.Field;
         // senha = @p, token = t.token are not a secret; a connection written inside of the command is.
         var sql = WithoutSqlComments(text);
         if (SqlStart().IsMatch(sql))
@@ -123,7 +133,7 @@ internal static partial class Secrets
     private static bool HasPair(string text) => Pair().Matches(text).Any(p => IsValue(text, p.Groups["value"]));
 
     /// <summary>A quote in a comment does not start a text, nor "--" in a text a comment.</summary>
-    [GeneratedRegex(@"'(?>(?:[^']|'')*)'|--[^\r\n]*|/\*(?>(?:[^*]|\*(?!/))*)\*/", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"'(?>(?:[^']|'')*)'|--[^\r\n]*|/\*(?>(?:[^*]|\*(?!/))*)(\*/|\z)", RegexOptions.CultureInvariant)]
     private static partial Regex SqlCommentOrText();
 
     /// <summary>With spaces in the place of the comments: what is left is where it was.</summary>
